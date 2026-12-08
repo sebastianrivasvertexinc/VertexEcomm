@@ -120,6 +120,8 @@ var priceFormatMessage = '<s:message code="message.price.cents" text="Wrong form
                             <div id="store.success" class="alert alert-success" style="<c:choose><c:when test="${success!=null}">display:block;</c:when><c:otherwise>display:none;</c:otherwise></c:choose>"><s:message code="message.success" text="Request successfull"/></div>   
                             <div id="store.error" class="alert alert-error" style="display:none;"><s:message code="message.error" text="An error occured"/></div>
 
+                            <jsp:include page="/pages/admin/products/smartCategorization.jsp" />
+
                         <div class="control-group">
 	                        <label><s:message code="label.product.sku" text="Sku"/></label>
 	                        <div class="controls">

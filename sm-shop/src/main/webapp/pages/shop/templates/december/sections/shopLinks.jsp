@@ -10,7 +10,6 @@
 
 
 		<!-- CORE CSS -->
-		<link href="<c:url value="/resources/templates/december/css/bootstrap.min.css" />" rel="stylesheet" type="text/css">
 
 		<!-- more fonts, cursor up -->
         <link href="<c:url value="/resources/templates/december/css/animate.css" />" rel="stylesheet" type="text/css">

@@ -11,7 +11,6 @@
 
     
     
-    <script src="<c:url value="/resources/templates/generic/js/bootstrap.min.js" />"></script>
     <script src="<c:url value="/resources/templates/generic/js/owl.carousel.min.js" />"></script>
     <script src="<c:url value="/resources/templates/generic/js/jquery.meanmenu.js" />"></script>
     <script src="<c:url value="/resources/templates/generic/js/jquery-ui.min.js" />"></script>

@@ -141,7 +141,7 @@ response.setDateHeader ("Expires", -1);
 			<div class="header-bottom-area ptb-10">
 				<div class="container">
 					<div class="row">
-						<div class="col-lg-4 col-md-2 col-sm-3 col-xs-12">
+						<div class="col-lg-4 col-md-2 col-sm-3 col-12">
 						    <!-- logo -->
 							<div class="logo">
 								<c:choose>
@@ -187,7 +187,7 @@ response.setDateHeader ("Expires", -1);
 							</div>
 							-->
 						</div>
-						<div class="col-lg-4 col-md-4 col-sm-9 col-xs-12">
+						<div class="col-lg-4 col-md-4 col-sm-9 col-12">
 						    <!-- search box -->
 		                    <c:if test="${requestScope.CONFIGS['displaySearchBox'] == true}">
 

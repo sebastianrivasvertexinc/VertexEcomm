@@ -60,7 +60,7 @@ response.setDateHeader ("Expires", -1);
             <ul class="nav admin-account">
                 <c:if test="${fn:length(requestScope.ADMIN_STORE.languages)>1}">
                     <li class="dropdown">
-                        <a href="#" class="dropdown-toggle" data-toggle="dropdown">
+                        <a href="#" class="dropdown-toggle" data-bs-toggle="dropdown">
                             <s:message code="label.generic.language" text="Language" /> <b class="caret"></b>
                         </a>
                         <ul class="dropdown-menu">
@@ -71,7 +71,7 @@ response.setDateHeader ("Expires", -1);
                     </li>
                 </c:if>
                 <li class="dropdown">
-                    <a href="#" class="dropdown-toggle" data-toggle="dropdown">
+                    <a href="#" class="dropdown-toggle" data-bs-toggle="dropdown">
                         <i class="icon-user icon-white" aria-hidden="true"></i>
                         <sec:authentication property="principal.username" htmlEscape="true" />
                         <b class="caret"></b>
@@ -92,18 +92,40 @@ response.setDateHeader ("Expires", -1);
                 <s:message code="label.generic.menu" text="Menu" /> <b class="caret"></b>
             </button>
             <nav id="admin-navigation" aria-label="<s:message code="label.storeadministration" text="Store administration" />">
-                <ul class="nav nav-list">
-                    <c:forEach items="${requestScope.MENULIST}" var="menu">
-                        <sec:authorize access="hasRole('${menu.role}') and fullyAuthenticated">
-                            <li <c:if test="${activeMenus[menu.code]!=null}">class="active"</c:if>>
-                                <a href="<c:url value="${menu.url}" />" <c:if test="${activeMenus[menu.code]!=null}">aria-current="true"</c:if>>
-                                    <i class="${menu.icon}" aria-hidden="true"></i>
-                                    <s:message code="menu.${menu.code}" text="${menu.code}" />
-                                </a>
-                            </li>
-                        </sec:authorize>
-                    </c:forEach>
-                </ul>
+                <c:forTokens items="home,storefront,operations,administration" delims="," var="section">
+                    <c:set var="sectionLinks">
+                        <c:forEach items="${requestScope.MENULIST}" var="menu">
+                            <c:choose>
+                                <c:when test="${menu.code == 'home'}"><c:set var="menuSection" value="home" /></c:when>
+                                <c:when test="${menu.code == 'store' || menu.code == 'catalogue' || menu.code == 'content'}">
+                                    <c:set var="menuSection" value="storefront" />
+                                </c:when>
+                                <c:when test="${menu.code == 'shipping' || menu.code == 'payment' || menu.code == 'customer' || menu.code == 'order' || menu.code == 'tax'}">
+                                    <c:set var="menuSection" value="operations" />
+                                </c:when>
+                                <c:otherwise><c:set var="menuSection" value="administration" /></c:otherwise>
+                            </c:choose>
+                            <c:if test="${menuSection == section}">
+                                <sec:authorize access="hasRole('${menu.role}') and fullyAuthenticated">
+                                    <li>
+                                        <a class="admin-nav-link" href="<c:url value="${menu.url}" />" <c:if test="${activeMenus[menu.code]!=null}">aria-current="true"</c:if>>
+                                            <span class="admin-nav-icon" aria-hidden="true"><i class="<c:out value="${menu.icon}" />"></i></span>
+                                            <span><s:message code="menu.${menu.code}" text="${menu.code}" htmlEscape="true" /></span>
+                                        </a>
+                                    </li>
+                                </sec:authorize>
+                            </c:if>
+                        </c:forEach>
+                    </c:set>
+                    <c:if test="${not empty fn:trim(sectionLinks)}">
+                        <c:if test="${section != 'home'}">
+                            <p class="admin-nav-heading" id="admin-nav-${section}"><s:message code="menu.section.${section}" /></p>
+                        </c:if>
+                        <ul class="admin-nav-list" <c:if test="${section != 'home'}">aria-labelledby="admin-nav-${section}"</c:if>>
+                            <c:out value="${sectionLinks}" escapeXml="false" />
+                        </ul>
+                    </c:if>
+                </c:forTokens>
             </nav>
         </div>
         <main class="admin-main">
@@ -117,20 +139,9 @@ response.setDateHeader ("Expires", -1);
     <!-- Le javascript
     ================================================== -->
     <!-- Placed at the end of the document so the pages load faster -->
-    <script src="<c:url value="/resources/js/bootstrap/bootstrap-button.js" />"></script>
-    <script src="<c:url value="/resources/js/bootstrap/bootstrap-modal.js" />"></script>
-    <script src="<c:url value="/resources/js/bootstrap/bootstrap-tab.js" />"></script>
-    <script src="<c:url value="/resources/js/bootstrap/bootstrap-transition.js" />"></script>
-    <script src="<c:url value="/resources/js/bootstrap/bootstrap-alert.js" />"></script>
     
-    <script src="<c:url value="/resources/js/bootstrap/bootstrap-dropdown.js" />"></script>
-    <script src="<c:url value="/resources/js/bootstrap/bootstrap-scrollspy.js" />"></script>
     
-    <script src="<c:url value="/resources/js/bootstrap/bootstrap-tooltip.js" />"></script>
-    <script src="<c:url value="/resources/js/bootstrap/bootstrap-popover.js" />"></script>
     
-    <script src="<c:url value="/resources/js/bootstrap/bootstrap-collapse.js" />"></script>
-    <script src="<c:url value="/resources/js/bootstrap/bootstrap-carousel.js" />"></script>
     <script src="<c:url value="/resources/js/bootstrap/bootstrap-typeahead.js" />"></script>
      
 

@@ -40,7 +40,10 @@ response.setDateHeader ("Expires", -1);
 		
 		
 				$(document).ready(function() {
-					    $("#cvvImage").popover({ title: '<s:message code="label.payment.creditcard.cardcvv" text="Card validation number" />', content: img, html: true });
+					    var cvvHelp = document.getElementById("cvvImage");
+					    if (cvvHelp) {
+					        bootstrap.Popover.getOrCreateInstance(cvvHelp, { title: '<s:message code="label.payment.creditcard.cardcvv" text="Card validation number" />', content: img, html: true });
+					    }
 					    var creditCardDiv = '#creditcard_card_number';
 					    //set to invalid by default
 					    invalidCreditCardNumber(creditCardDiv);
@@ -164,13 +167,13 @@ response.setDateHeader ("Expires", -1);
 						<label class="control-label"><s:message
 								code="label.payment.creditcard.cardexpiry"
 								text="Card expiry year" /><span class="required">*</span></label>
-						<div class="col-xs-4 no-padding-left">
+						<div class="col-4 no-padding-left">
 							<select id="creditCardDays"
 								name="payment['creditcard_card_expirationmonth']"
 								class="input-large form-control width-75"
 								data-stripe="exp-month"></select>
 						</div>
-						<div class="col-xs-4 no-padding-left">
+						<div class="col-4 no-padding-left">
 							<select id="creditCardYears"
 								name="payment['creditcard_card_expirationyear']"
 								class="input-large form-control width-75" data-stripe="exp-year"></select>

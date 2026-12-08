@@ -19,7 +19,7 @@ response.setDateHeader ("Expires", -1);
 		<div class="footer-area ptb-80">
 			<div class="container">
 				<div class="row">
-					<div class="col-lg-4 col-md-4 col-sm-12 col-xs-12 mar_b-30">
+					<div class="col-lg-4 col-md-4 col-sm-12 col-12 mar_b-30">
 						<div class="footer-wrapper">
 							<c:if test="${requestScope.CONFIGS['displayStoreAddress'] == true}"> 
 							<ul>
@@ -50,8 +50,8 @@ response.setDateHeader ("Expires", -1);
 
 						</div>
 					</div>
-					<!--<div class="col-lg-2 col-md-3 hidden-sm col-xs-12 mar_b-30">-->
-					<div class="col-lg-4 col-md-4 col-sm-12 col-xs-12 mar_b-30">
+					<!--<div class="col-lg-2 col-md-3 hidden-sm col-12 mar_b-30">-->
+					<div class="col-lg-4 col-md-4 col-sm-12 col-12 mar_b-30">
 						<div class="footer-wrapper">
 						    <!--
 							<div class="footer-title">
@@ -106,7 +106,7 @@ response.setDateHeader ("Expires", -1);
 							</div>
 						</div>
 					</div>
-					<div class="col-lg-4 col-md-4 col-sm-12 col-xs-12">
+					<div class="col-lg-4 col-md-4 col-sm-12 col-12">
 						<div class="footer-wrapper">
 						<c:if test="${requestScope.CONTENT['footerImage']!=null}">
 						<div class="footer-logo">
@@ -123,12 +123,12 @@ response.setDateHeader ("Expires", -1);
 		<div class="copyright-area">
 			<div class="container">
 				<div class="row">
-					<div class="col-lg-6 col-md-6 col-sm-6 col-xs-12 mar_b-30">
+					<div class="col-lg-6 col-md-6 col-sm-6 col-12 mar_b-30">
 						<div class="copyright text-left">
 							<p><sm:storeCopy/>&nbsp;-&nbsp;<s:message code="label.generic.providedby" /> <a href="http://www.shopizer.com" class="footer-href" target="_blank">Shopizer</a></p>
 						</div>
 					</div>
-					<div class="col-lg-6 col-md-6 col-sm-6 col-xs-12">
+					<div class="col-lg-6 col-md-6 col-sm-6 col-12">
 						<c:if test="${requestScope.CONFIGS['allowPurchaseItems'] == true}">
 						<div class="copyright-img text-right">
 							<img src="/resources/img/payment/icons/MasterCard.png" width="50" alt="" />&nbsp;<img src="/resources/img/payment/icons/Visa.png" width="50" alt="" />&nbsp;<img src="/resources/img/payment/icons/AmericanExpress.png" width="50" alt="" />&nbsp;<img src="/resources/img/payment/icons/PayPal.png" width="50" alt="" />

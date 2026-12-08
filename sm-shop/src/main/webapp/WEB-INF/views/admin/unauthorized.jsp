@@ -12,7 +12,7 @@
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <title><s:message code="label.storeadministration" text="Store administration" /></title>
-    <link href="<c:url value="/resources/css/bootstrap/css/sm-bootstrap.css" />" rel="stylesheet">
+    <%@ include file="/common/modernUi.jspf" %>
     <link href="<c:url value="/resources/css/shopizer-admin.css" />" rel="stylesheet">
     <link href="<c:url value="/resources/css/vertex-admin.css" />" rel="stylesheet">
 </head>

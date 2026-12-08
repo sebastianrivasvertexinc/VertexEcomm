@@ -14,6 +14,9 @@ public class TaxConfiguration implements JSONAware {
 	
 	private boolean collectTaxIfDifferentProvinceOfStoreCountry = true;
 	private boolean collectTaxIfDifferentCountryOfStoreCountry = false;
+	private String smartCategorizationClientId = "";
+	private String smartCategorizationClientSecret = "";
+	private String smartCategorizationIdentifierType = "SKU";
 
 	// Made some changes to the taxconfiguration toJSONString call to capture additonal persistence data fields = Dave Read
 	@SuppressWarnings("unchecked")
@@ -30,9 +33,36 @@ public class TaxConfiguration implements JSONAware {
 		data.put("taxamoValidationURL", this.taxamoValidationURL);
 		data.put("taxamoAuthToken", this.taxamoAuthToken);
 		data.put("taxAuthURL", this.authenticationURL);
+		data.put("smartCategorizationClientId", smartCategorizationClientId);
+		data.put("smartCategorizationClientSecret", smartCategorizationClientSecret);
+		data.put("smartCategorizationIdentifierType", smartCategorizationIdentifierType);
 
 		
 		return data.toJSONString();
+	}
+
+	public String getSmartCategorizationClientId() {
+		return smartCategorizationClientId;
+	}
+
+	public void setSmartCategorizationClientId(String smartCategorizationClientId) {
+		this.smartCategorizationClientId = smartCategorizationClientId;
+	}
+
+	public String getSmartCategorizationClientSecret() {
+		return smartCategorizationClientSecret;
+	}
+
+	public void setSmartCategorizationClientSecret(String smartCategorizationClientSecret) {
+		this.smartCategorizationClientSecret = smartCategorizationClientSecret;
+	}
+
+	public String getSmartCategorizationIdentifierType() {
+		return smartCategorizationIdentifierType;
+	}
+
+	public void setSmartCategorizationIdentifierType(String smartCategorizationIdentifierType) {
+		this.smartCategorizationIdentifierType = smartCategorizationIdentifierType;
 	}
 
 	public void setTaxBasisCalculation(TaxBasisCalculation taxBasisCalculation) {

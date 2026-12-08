@@ -103,13 +103,13 @@ $(document).ready(function() {
 	    //reset password link
 	    $('a[href="#resetPassword"]').click(function(){
 	    	var customerId = this.id;
-			$('#confirmModal').modal();
+			bootstrap.Modal.getOrCreateInstance('#confirmModal').show();
 		});
 		
 	    //set credentials link
 	    $('a[href="#setCredentials"]').click(function(){
 	    	var customerId = this.id;
-			$('#credentialsModal').modal();
+			bootstrap.Modal.getOrCreateInstance('#credentialsModal').show();
 		});
 	    
 });
@@ -284,7 +284,7 @@ function resetCustomerPassword(customerId){
 		  dataType: 'json',
 		  success: function(response){
 			   $('#confirmationInnerBox').hideLoading();
-			   $('#confirmModal').modal('hide');
+			   bootstrap.Modal.getOrCreateInstance('#confirmModal').hide();
 				var status = isc.XMLTools.selectObjects(response, "/response/status");
 				if(status==0 || status ==9999) {
 					
@@ -302,7 +302,7 @@ function resetCustomerPassword(customerId){
 		  error: function(xhr, textStatus, errorThrown) {
 		  	//alert('error ' + errorThrown);
 		  	$('#confirmationInnerBox').hideLoading();
-			$('#confirmModal').modal('hide');
+			bootstrap.Modal.getOrCreateInstance('#confirmModal').hide();
 		  	$('#customerError').html('<s:message code="message.error" text="An error occured" />');
 			$('#customerError').show();
 		  }
@@ -325,7 +325,7 @@ function setCredentials(customerId, userName, password){
 	  dataType: 'json',
 	  success: function(response){
 		   $('#crConfirmationInnerBox').hideLoading();
-		   $('#confirmModal').modal('hide');
+		   bootstrap.Modal.getOrCreateInstance('#credentialsModal').hide();
 			var status = isc.XMLTools.selectObjects(response, "/response/status");
 			if(status==0 || status ==9999) {
 				
@@ -342,8 +342,8 @@ function setCredentials(customerId, userName, password){
 	  },
 	  error: function(xhr, textStatus, errorThrown) {
 	  	//alert('error ' + errorThrown);
-	  	$('#confirmationInnerBox').hideLoading();
-		$('#confirmModal').modal('hide');
+          $('#crConfirmationInnerBox').hideLoading();
+		bootstrap.Modal.getOrCreateInstance('#credentialsModal').hide();
 	  	$('#customerError').html('<s:message code="message.error" text="An error occured" />');
 		$('#customerError').show();
 	  }
@@ -380,7 +380,7 @@ function setCredentials(customerId, userName, password){
 				
 				<c:if test="${customer.id!=null && customer.id>0}">
 				<div class="btn-group" style="z-index:400000;">
-                    <button class="btn btn-info dropdown-toggle" data-toggle="dropdown"><s:message code="label.generic.moreoptions" text="More options"/> ... <span class="caret"></span></button>
+                    <button class="btn btn-info dropdown-toggle" data-bs-toggle="dropdown"><s:message code="label.generic.moreoptions" text="More options"/> ... <span class="caret"></span></button>
                      <ul class="dropdown-menu">
 				    	<li><a id="${customer.id}" href="#resetPassword"><s:message code="button.label.resetpassword" text="Reset password" /></a></li>
 				    	<li><a id="${customer.id}" href="#setCredentials"><s:message code="button.label.setcredentials" text="Set credentials" /></a></li>
@@ -649,62 +649,66 @@ function setCredentials(customerId, userName, password){
 
 
 
-<div id="confirmModal"  class="modal hide" style="z-index:600000" tabindex="-1" role="dialog" aria-labelledby="myModalLabel" aria-hidden="true">
-  <span id="confirmationInnerBox">
-  <div class="modal-header">
-          <button type="button" class="close close-modal" data-dismiss="modal" aria-hidden="true">X</button>
-          <h3 id="modalTitle"><s:message code="label.generic.confirm" text="Please confirm!" /></h3>
-  </div>
-  <div class="modal-body">
-           <p id="modalMessage">
-				<s:message code="label.customer.resetpasswor.confirm" text="Are you sure you want to reset the customer password?" />
-           </p>
-  </div>  
-  <div class="modal-footer">
+<div id="confirmModal" class="modal" tabindex="-1" role="dialog" aria-labelledby="confirmModalTitle" aria-hidden="true">
+  <div class="modal-dialog modal-dialog-centered modal-dialog-scrollable">
+    <div class="modal-content" id="confirmationInnerBox">
+      <div class="modal-header">
+              <button type="button" class="btn-close close-modal" data-bs-dismiss="modal" aria-label="<s:message code="button.label.close" text="Close" />"></button>
+              <h3 id="confirmModalTitle"><s:message code="label.generic.confirm" text="Please confirm!" /></h3>
+      </div>
+      <div class="modal-body">
+               <p id="modalMessage">
+                    <s:message code="label.customer.resetpasswor.confirm" text="Are you sure you want to reset the customer password?" />
+               </p>
+      </div>
+      <div class="modal-footer">
   
-  		   <button class="btn btn-primary" aria-hidden="true"
-	  		   	onClick="resetCustomerPassword( $('#customerId').val() );" >
-	  		   	<s:message  code="button.label.ok" text="-" />
-	  	   </button>
+                 <button class="btn btn-primary" aria-hidden="true"
+                         onClick="resetCustomerPassword( $('#customerId').val() );" >
+                         <s:message  code="button.label.ok" text="-" />
+                 </button>
   		   	
   		   	
-           <button class="btn cancel-modal" data-dismiss="modal" aria-hidden="true"><s:message code="button.label.cancel" text="Cancel" /></button>
-           <button class="btn btn-success close-modal" id="closeModal" data-dismiss="modal" aria-hidden="true" style="display:none;"><s:message code="button.label.close" text="Close" /></button>
+               <button class="btn cancel-modal" data-bs-dismiss="modal" aria-hidden="true"><s:message code="button.label.cancel" text="Cancel" /></button>
+               <button class="btn btn-success close-modal" id="closeModal" data-bs-dismiss="modal" aria-hidden="true" style="display:none;"><s:message code="button.label.close" text="Close" /></button>
+      </div>
+    </div>
   </div>
-  </span>
 </div>
 
 
-<div id="credentialsModal"  class="modal hide" style="z-index:650000" tabindex="-1" role="dialog" aria-labelledby="myModalLabel" aria-hidden="true">
-  <span id="crConfirmationInnerBox">
-  <div class="modal-header">
-          <button type="button" class="close close-modal" data-dismiss="modal" aria-hidden="true">X</button>
-          <h3 id="modalTitle"><s:message code="button.label.setcredentials" text="Set credentials" /></h3>
-  </div>
-  <div class="modal-body">
+<div id="credentialsModal" class="modal" tabindex="-1" role="dialog" aria-labelledby="credentialsModalTitle" aria-hidden="true">
+  <div class="modal-dialog modal-dialog-centered modal-dialog-scrollable">
+    <div class="modal-content" id="crConfirmationInnerBox">
+      <div class="modal-header">
+              <button type="button" class="btn-close close-modal" data-bs-dismiss="modal" aria-label="<s:message code="button.label.close" text="Close" />"></button>
+              <h3 id="credentialsModalTitle"><s:message code="button.label.setcredentials" text="Set credentials" /></h3>
+      </div>
+      <div class="modal-body">
 
-           <p id="modalMessage">
-           		    <label>
-           		    	<s:message code="label.generic.username" text="User Name"/>
-           		    </label>&nbsp;<input type="text" id="crUserName" name="crUserName" class="input-small">            		    
-           </p>
-           <p id="modalMessage">
-                    <label>
-           		    	<s:message code="label.generic.password" text="Password"/>
-           		    </label>&nbsp;<input type="text" id="crPassword" name="crPassworde" class="input-small"> 
-           </p>
-  </div>  
-  <div class="modal-footer">
+               <p id="modalMessage">
+                           <label>
+                               <s:message code="label.generic.username" text="User Name"/>
+                           </label>&nbsp;<input type="text" id="crUserName" name="crUserName" class="input-small">
+               </p>
+               <p id="modalMessage">
+                        <label>
+                               <s:message code="label.generic.password" text="Password"/>
+                           </label>&nbsp;<input type="text" id="crPassword" name="crPassworde" class="input-small">
+               </p>
+      </div>
+      <div class="modal-footer">
   
-  		   <button class="btn btn-primary" aria-hidden="true"
-	  		   	onClick="setCredentials( $('#customerId').val(), $('#crUserName').val(), $('#crPassword').val() );" >
-	  		   	<s:message  code="button.label.submit2" text="Submit" />
-	  	   </button>
+                 <button class="btn btn-primary" aria-hidden="true"
+                         onClick="setCredentials( $('#customerId').val(), $('#crUserName').val(), $('#crPassword').val() );" >
+                         <s:message  code="button.label.submit2" text="Submit" />
+                 </button>
   		   	
   		   	
-           <button class="btn cancel-modal" data-dismiss="modal" aria-hidden="true"><s:message code="button.label.cancel" text="Cancel" /></button>
-           <button class="btn btn-success close-modal" id="closeModal" data-dismiss="modal" aria-hidden="true" style="display:none;"><s:message code="button.label.close" text="Close" /></button>
+               <button class="btn cancel-modal" data-bs-dismiss="modal" aria-hidden="true"><s:message code="button.label.cancel" text="Cancel" /></button>
+               <button class="btn btn-success close-modal" id="closeModal" data-bs-dismiss="modal" aria-hidden="true" style="display:none;"><s:message code="button.label.close" text="Close" /></button>
+      </div>
+    </div>
   </div>
-  </span>
 </div>
 

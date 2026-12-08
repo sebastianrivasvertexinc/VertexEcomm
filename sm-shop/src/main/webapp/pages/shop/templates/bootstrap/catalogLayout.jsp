@@ -15,7 +15,7 @@ response.setDateHeader ("Expires", -1);
 <%@page pageEncoding="UTF-8"%>
  
 
-<!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Transitional//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-transitional.dtd">
+<!doctype html>
   
  <%@ taglib uri="http://tiles.apache.org/tags-tiles" prefix="tiles" %>
  <%@ taglib prefix="c" uri="http://java.sun.com/jsp/jstl/core" %>
@@ -23,7 +23,7 @@ response.setDateHeader ("Expires", -1);
  <c:set var="lang" scope="request" value="${requestScope.locale.language}"/> 
  
  
- <html xmlns="http://www.w3.org/1999/xhtml"> 
+ <html>
  
  
      <head>
@@ -34,10 +34,11 @@ response.setDateHeader ("Expires", -1);
     			<meta name="author" content="<c:out value="${requestScope.MERCHANT_STORE.storename}"/>">
 
 
+                <%@ include file="/common/modernUi.jspf" %>
                 <jsp:include page="/pages/shop/templates/bootstrap/sections/shopLinks.jsp" />
  	</head>
  
- 	<body>
+     <body class="bootstrap-storefront">
  	
 	<div id="pageContainer" class="container">
 				<tiles:insertAttribute name="header" ignore="true"/>
@@ -49,7 +50,6 @@ response.setDateHeader ("Expires", -1);
 				<tiles:insertAttribute name="footer" ignore="true"/>
 	</div>
 	<!-- end container -->
-	   <jsp:include page="/pages/shop/templates/bootstrap/sections/jsLinks.jsp" />
 	   
 	   	<c:if test="${requestScope.CONTENT['beforeCloseBody']!=null}">
 			<sm:pageContent contentCode="beforeCloseBody"/>

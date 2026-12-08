@@ -96,7 +96,7 @@ function listTransactions(orderId){
 				console.log(status);
 				if((status==0 || status ==9999) && data) {
 					//console.log(data);
-					$('#transactionsModal').modal();
+					bootstrap.Modal.getOrCreateInstance('#transactionsModal').show();
 					var transactions = data;
 					//console.log(transactions);
 					for(i=0;i<transactions.length;i++) {
@@ -224,7 +224,7 @@ function captureOrder(orderId){
 	
 		$("#refundAction").click(function() {
 			resetMessages();
-			$('#refundModal').modal();
+			bootstrap.Modal.getOrCreateInstance('#refundModal').show();
 		}); 
 		
 		$("#transactionsAction").click(function() {
@@ -366,7 +366,7 @@ function captureOrder(orderId){
 		<br/>
 		<br/>
 		    <div class="btn-group" style="z-index:400000;">
-                    <button class="btn btn-info dropdown-toggle" data-toggle="dropdown"><s:message code="label.generic.moreoptions" text="More options"/> ... <span class="caret"></span></button>
+                    <button class="btn btn-info dropdown-toggle" data-bs-toggle="dropdown"><s:message code="label.generic.moreoptions" text="More options"/> ... <span class="caret"></span></button>
                      <ul class="dropdown-menu">
 				    	<li><a id="transactionsAction" href="#"><s:message code="label.order.transactions" text="Transactions list"/></a></li>
 				    	<li><a id="sendInvoiceAction" href="#"><s:message code="label.order.sendinvoice" text="Send email invoice"/></a></li>
@@ -662,62 +662,70 @@ function captureOrder(orderId){
 
 
 
-<div id="transactionsModal"  class="modal hide" tabindex="-1" role="dialog" aria-labelledby="myModalLabel" aria-hidden="true" style="z-index:500000;">
-  <div class="modal-header">
-          <button type="button" class="close close-modal" data-dismiss="modal" aria-hidden="true">X</button>
-          <h3 id="myModalLabel"><s:message code="label.order.transactions" text="List of transactions" /></h3>
-  </div>
-    <div class="modal-body">
-           <div class="admin-table-scroll">
-			<table class="table table-hover">
-			<thead>
-				<tr>
-				<th><s:message code="label.entity.id" text="Id" /></th>
-				<th><s:message code="label.generic.date" text="Date" /></th>
-				<th><s:message code="label.entity.type" text="Type" /></th>
-				<th><s:message code="label.entity.amount" text="Amount" /></th>
-				<th><s:message code="label.entity.details" text="Details" /></th>
-				</tr>
-			</thead>
-			<tbody id="transactionList">
-			</tbody>
-			</table>
-			</div>
+<div id="transactionsModal" class="modal" tabindex="-1" role="dialog" aria-labelledby="transactionsModalTitle" aria-hidden="true">
+  <div class="modal-dialog modal-dialog-centered modal-dialog-scrollable modal-lg">
+    <div class="modal-content">
+      <div class="modal-header">
+              <button type="button" class="btn-close close-modal" data-bs-dismiss="modal" aria-label="<s:message code="button.label.close" text="Close" />"></button>
+              <h3 id="transactionsModalTitle"><s:message code="label.order.transactions" text="List of transactions" /></h3>
+      </div>
+        <div class="modal-body">
+               <div class="admin-table-scroll">
+                <table class="table table-hover">
+                <thead>
+                    <tr>
+                    <th><s:message code="label.entity.id" text="Id" /></th>
+                    <th><s:message code="label.generic.date" text="Date" /></th>
+                    <th><s:message code="label.entity.type" text="Type" /></th>
+                    <th><s:message code="label.entity.amount" text="Amount" /></th>
+                    <th><s:message code="label.entity.details" text="Details" /></th>
+                    </tr>
+                </thead>
+                <tbody id="transactionList">
+                </tbody>
+                </table>
+                </div>
              
-    </div>  
-    <div class="modal-footer">
-           <button class="btn btn-primary" id="closeModal" data-dismiss="modal" aria-hidden="true"><s:message code="button.label.close" text="Close" /></button>
+        </div>
+        <div class="modal-footer">
+               <button class="btn btn-primary" id="closeModal" data-bs-dismiss="modal" aria-hidden="true"><s:message code="button.label.close" text="Close" /></button>
+        </div>
     </div>
+  </div>
 </div>
 
-<div id="refundModal"  class="modal hide" tabindex="-1" role="dialog" aria-labelledby="myModalLabel" aria-hidden="true" style="z-index:500000;">
-  <div class="modal-header">
-          <button type="button" class="close close-modal" data-dismiss="modal" aria-hidden="true">X</button>
-          <h3 id="myModalLabel"><s:message code="label.order.refund" text="Apply refund"/> - 
-          		<s:message code="label.order.id2" text="Order ID"/> 
-                <c:out value="${order.order.id}" />
-           </h3>
-  </div>
-    <div class="modal-body">
+<div id="refundModal" class="modal" tabindex="-1" role="dialog" aria-labelledby="refundModalTitle" aria-hidden="true">
+  <div class="modal-dialog modal-dialog-centered modal-dialog-scrollable">
+    <div class="modal-content">
+      <div class="modal-header">
+              <button type="button" class="btn-close close-modal" data-bs-dismiss="modal" aria-label="<s:message code="button.label.close" text="Close" />"></button>
+              <h3 id="refundModalTitle"><s:message code="label.order.refund" text="Apply refund"/> -
+                      <s:message code="label.order.id2" text="Order ID"/>
+                    <c:out value="${order.order.id}" />
+               </h3>
+      </div>
+        <div class="modal-body">
     
-    	  <div id="store.success" class="alert alert-success alert-success-modal" style="<c:choose><c:when test="${success!=null}">display:block;</c:when><c:otherwise>display:none;</c:otherwise></c:choose>"><s:message code="message.success" text="Request successfull"/></div>   
-	      <div id="store.error" class="alert alert-error alert-error-modal" style="display:none;"><s:message code="message.error" text="An error occured"/></div>
+              <div id="store.success" class="alert alert-success alert-success-modal" style="<c:choose><c:when test="${success!=null}">display:block;</c:when><c:otherwise>display:none;</c:otherwise></c:choose>"><s:message code="message.success" text="Request successfull"/></div>
+              <div id="store.error" class="alert alert-error alert-error-modal" style="display:none;"><s:message code="message.error" text="An error occured"/></div>
 
-           <p>
-           		<s:message code="label.order.total" text="Total" />: <strong><c:out value="${order.order.total}"/></strong>
-           		<span id="refundMessage" style="display:none;"><s:message code="" text=""/><span id="refundAmount"></span></span>
-           </p>
-           <p>
-           		<form id="refund" class="form-inline">
-           		    <label><s:message code="label.generic.amount" text="Amount" /></label>&nbsp;<input type="text" id="amount" name="amount" class="input-small" placeholder="<s:message code="label.generic.amount" text="Amount" />">
-           		    <input name="orderId" id="orderId" type="hidden" value="<c:out value="${order.id}"/>">
-           		    <button id="refundButton" type="submit" class="btn btn-danger"><s:message code="label.order.refund" text="Apply refund"/></button>
-           		 </form>
+               <p>
+                       <s:message code="label.order.total" text="Total" />: <strong><c:out value="${order.order.total}"/></strong>
+                       <span id="refundMessage" style="display:none;"><s:message code="" text=""/><span id="refundAmount"></span></span>
+               </p>
+               <p>
+                       <form id="refund" class="form-inline">
+                           <label><s:message code="label.generic.amount" text="Amount" /></label>&nbsp;<input type="text" id="amount" name="amount" class="input-small" placeholder="<s:message code="label.generic.amount" text="Amount" />">
+                           <input name="orderId" id="orderId" type="hidden" value="<c:out value="${order.id}"/>">
+                           <button id="refundButton" type="submit" class="btn btn-danger"><s:message code="label.order.refund" text="Apply refund"/></button>
+                        </form>
            
-           </p>
+               </p>
              
-    </div>  
-    <div class="modal-footer">
-           <button class="btn btn-primary close-modal" id="closeModal" data-dismiss="modal" aria-hidden="true"><s:message code="button.label.close" text="Close" /></button>
+        </div>
+        <div class="modal-footer">
+               <button class="btn btn-primary close-modal" id="closeModal" data-bs-dismiss="modal" aria-hidden="true"><s:message code="button.label.close" text="Close" /></button>
+        </div>
     </div>
+  </div>
 </div>

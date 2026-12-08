@@ -16,8 +16,6 @@
     <script src="<c:url value="/resources/js/jquery.showLoading.min.js" />"></script>
     
     <!-- specific css -->
-    <link href="<c:url value="/resources/templates/bootstrap/css/bootstrap.min.css" />" rel="stylesheet">
-    <link href="<c:url value="/resources/templates/bootstrap/css/bootstrap-responsive.min.css" />" rel="stylesheet">
     
     <!-- generic and common css file -->
     <link href="<c:url value="/resources/css/sm.css" />" rel="stylesheet">
@@ -27,8 +25,6 @@
     <link href="<c:url value="/resources/templates/bootstrap/css/theme.css" />" rel="stylesheet">
     <link href="<c:url value="/resources/css/vertex-storefront.css" />" rel="stylesheet">
     
-    <script src="<c:url value="/resources/templates/bootstrap/js/bootstrap-tooltip.js" />"></script>
-    <script src="<c:url value="/resources/templates/bootstrap/js/bootstrap-popover.js" />"></script>
     
     <link rel="icon" href="<c:url value="/resources/templates/bootstrap/img/favicon.ico"/> ">
 

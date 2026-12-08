@@ -103,7 +103,7 @@ response.setDateHeader ("Expires", -1);
 						<!-- category-products-area-start -->
 						<div class="caregory-products-area">
 							<div class="row">
-								<div class="col-lg-12 col-md-12 col-sm-12 col-xs-12">
+								<div class="col-lg-12 col-md-12 col-sm-12 col-12">
 									<div class="product-option">
 										<div class="porduct-option-left floatleft">
 											<strong><div id="products-qty"></div></strong>

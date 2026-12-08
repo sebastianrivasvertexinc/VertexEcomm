@@ -29,20 +29,20 @@
 				<div style="margin-top:20px;">
 				<jsp:include page="/pages/shop/templates/exoticamobilia/sections/breadcrumb.jsp" />
 				</div>
-				<div class="col-lg-9 col-md-9 col-sm-12 col-xs-12">
+				<div class="col-lg-9 col-md-9 col-sm-12 col-12">
 					<!-- product-simple-area-start -->
 					<div class="product-simple-area ptb-80 ptb-40-md ptb-20-xs">
 						<div class="row">
-							<div class="col-lg-5 col-md-7 col-sm-7 col-xs-12">
+							<div class="col-lg-5 col-md-7 col-sm-7 col-12">
 								<div class="tab-content">
-									<div class="tab-pane active" id="view1">
+									<div class="tab-pane active" id="view-main">
 										<a class="image-link" href="${product.image.imageUrl}"><img
 											src="${product.image.imageUrl}" alt=""></a>
 									</div>
 									<c:if
 										test="${product.images!=null && fn:length(product.images) gt 1}">
 										<c:forEach items="${product.images}" var="thumbnail">
-											<c:if test="${thumbnail.imageType==0}">
+											<c:if test="${thumbnail.imageType==0 && thumbnail.id!=product.image.id}">
 												<div class="tab-pane"
 													id="view<c:out value="${thumbnail.id}"/>">
 													<c:choose>
@@ -72,12 +72,17 @@
 								</div>
 								<!-- Nav tabs -->
 								<ul class="sinple-tab-menu" role="tablist">
+                                    <c:if test="${product.image!=null && fn:length(product.images) gt 1}">
+                                        <li><a class="nav-link active" href="#view-main" data-bs-toggle="tab" aria-label="<s:message code="label.generic.pictures" text="Main product image"/>">
+                                            <img src="<c:url value="${product.image.imageUrl}" />" alt="">
+                                        </a></li>
+                                    </c:if>
 									<c:if
 										test="${product.images!=null && fn:length(product.images) gt 1}">
 										<c:forEach items="${product.images}" var="thumbnail">
-											<c:if test="${thumbnail.imageType==0}">
-												<li><a href="#view<c:out value="${thumbnail.id}"/>"
-													data-toggle="tab"><img
+											<c:if test="${thumbnail.imageType==0 && thumbnail.id!=product.image.id}">
+												<li><a class="nav-link" href="#view<c:out value="${thumbnail.id}"/>"
+													data-bs-toggle="tab"><img
 														src="<c:url value="${thumbnail.imageUrl}"/>"
 														alt="<c:url value="${thumbnail.imageName}"/>" /></a></li>
 											</c:if>
@@ -86,7 +91,7 @@
 								</ul>
 							</div>
 							<!-- fin col-lg -->
-							<div class="col-lg-7 col-md-5 col-sm-5 col-xs-12">
+							<div class="col-lg-7 col-md-5 col-sm-5 col-12">
 								<div class="product-simple-content">
 									<div class="sinple-c-title">
 										<h1>${product.description.name}</h1>
@@ -156,7 +161,7 @@
 								<div class="product-info-tab">
 									<!-- Nav tabs -->
 									<ul class="product-info-tab-menu" role="tablist">
-										<li class="active"><a href="#details"><i
+										<li><a class="nav-link active" href="#details"><i
 												class="fa fa-file-text-o pr-5"></i> 
 													<s:message
 													code="label.productedit.productdesc"
@@ -236,14 +241,14 @@
 								<div class="product-info-tab">
 									<!-- Nav tabs -->
 									<ul class="product-info-tab-menu" role="tablist">
-										<li class="active"><a href="#reviews" data-toggle="tab"><i
+										<li><a class="nav-link active" href="#reviews" data-bs-toggle="tab"><i
 												class="fa fa-star pr-5"></i> <s:message
 													code="label.product.customer.reviews"
 													text="Customer reviews" /></a></li>
 									</ul>
 									<!-- Tab panes -->
-									<div>
-										<div class="tab-pane" id="reviews">
+									<div class="tab-content">
+										<div class="tab-pane active" id="reviews">
 											<div class="customer-review-top">
 												<h4>
 													<s:message code="label.product.customer.reviews"
@@ -264,7 +269,7 @@
 				<!-- customer review -->
 
 				<!-- Related items -->
-				<div class="col-lg-3 col-md-3 col-sm-12 col-xs-12">
+				<div class="col-lg-3 col-md-3 col-sm-12 col-12">
 					<c:if test="${relatedProducts!=null}">
 						<div
 							class="feature-preduct-area hyperion home-page-2 pb-50 pb-50-md"

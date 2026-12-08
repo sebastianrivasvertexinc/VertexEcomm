@@ -95,7 +95,7 @@ function isFormValid() {
 			<div class="login-area ptb-80">
 				<div class="container">
 					<div class="row">
-						<div class=" col-lg-6 col-md-6 col-sm-8  col-xs-12">
+						<div class=" col-lg-6 col-md-6 col-sm-8  col-12">
 							<div class="login-title">
 								<h3><s:message code="label.register.personal.information" text="Personal information"/></h3>
 							</div>

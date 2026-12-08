@@ -38,6 +38,26 @@ If this is your first time using Github, review http://help.github.com to learn 
 
 You can also download the zip file containing the code from https://github.com/sebastianrivasvertexinc/VertexEcomm 
 
+## Smart Categorization in the product editor
+
+For recommendations, go to **Tax Configuration → Smart Categorization** for the current store and save its Smart Categorization client ID, secret, and identifier type. The product tile links to these settings for users with tax permissions. Server-managed recommendation credentials take precedence for the store named below.
+
+Set these server environment variables for O Series category lookup and publishing, or to manage recommendation credentials centrally.
+
+| Variable | Value |
+| --- | --- |
+| `VERTEX_PRODUCT_STORE_CODE` | Shop store code authorized to use these Vertex accounts |
+| `VERTEX_SMART_CATEGORIZATION_CLIENT_ID`, `VERTEX_SMART_CATEGORIZATION_CLIENT_SECRET` | Optional server-managed Smart Categorization credentials |
+| `VERTEX_OSERIES_CLIENT_ID`, `VERTEX_OSERIES_CLIENT_SECRET` | O Series credentials with permission to read categories and create drivers and mappings |
+| `VERTEX_OSERIES_CONFIG_URL` | Tenant configuration API base ending in `/tax-config-api/config/v2` |
+| `VERTEX_OSERIES_TAXPAYER_ID` | O Series taxpayer UUID corresponding to the seller on the store's transactions |
+
+`VERTEX_SMART_CATEGORIZATION_IDENTIFIER_TYPE` defaults to `SKU`. Set it to the identifier type configured for the Smart Categorization account. The product SKU must be valid for that type. Both integrations default to Vertex Cloud's token caching endpoint and VERX audience. For a different deployment, set `VERTEX_OSERIES_TOKEN_URL`, `VERTEX_OSERIES_AUDIENCE`, or `VERTEX_OSERIES_SCOPE` as appropriate. The Smart Categorization settings also accept `TOKEN_URL`, `AUDIENCE`, and `SCOPE` with the `VERTEX_SMART_CATEGORIZATION_` prefix.
+
+After saving a product, turn on **Use Smart Categorization**, find the recommended category or enter an exact O Series name or code, and review the qualifying conditions. Confirming publishes a Product driver using the SKU and maps it to the category. Selecting the optional Product Class makes the mapping require both values. Reviewed condition notes are recorded on the mapping. If a different mapping is already in effect or scheduled for the SKU, review it in O Series before publishing a replacement.
+
+The storefront themes and admin share the locally hosted Bootstrap 5.3.9 stylesheet and JavaScript bundle. Use the Bootstrap 5 component classes and `data-bs-*` attributes in JSPs. `shopizer-bootstrap.css` supplies layout and form styles for older Shopizer markup used by the themes.
+
 ## Contributing
 
 Contributions are always welcome😁!

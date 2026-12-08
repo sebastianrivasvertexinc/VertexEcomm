@@ -8,6 +8,7 @@ import com.salesmanager.shop.constants.Constants;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.stereotype.Controller;
 import org.springframework.ui.Model;
+import org.springframework.util.StringUtils;
 import org.springframework.validation.BindingResult;
 import org.springframework.web.bind.annotation.ModelAttribute;
 import org.springframework.web.bind.annotation.RequestMapping;
@@ -20,6 +21,7 @@ import javax.validation.Valid;
 import java.util.HashMap;
 import java.util.Locale;
 import java.util.Map;
+import java.util.Objects;
 
 @Controller
 public class TaxConfigurationController {
@@ -56,12 +58,29 @@ public class TaxConfigurationController {
 		setMenu(model, request);
 		MerchantStore store = (MerchantStore)request.getAttribute(Constants.ADMIN_STORE);
 		
+		TaxConfiguration previous = taxService.getTaxConfiguration(store);
+		if (previous != null) {
+			boolean sameAuthUrl = Objects.equals(previous.getTaxAuthURL(), taxConfiguration.getTaxAuthURL());
+			taxConfiguration.setTaxCalcClientSecret(savedSecret(taxConfiguration.getTaxCalcClientSecret(),
+					previous.getTaxCalcClientSecret(), sameAuthUrl && Objects.equals(previous.getTaxCalcClientId(), taxConfiguration.getTaxCalcClientId())));
+			taxConfiguration.setTaxEinvClientSecret(savedSecret(taxConfiguration.getTaxEinvClientSecret(),
+					previous.getTaxEinvClientSecret(), sameAuthUrl && Objects.equals(previous.getTaxEinvClientId(), taxConfiguration.getTaxEinvClientId())));
+			taxConfiguration.setTaxamoAuthToken(savedSecret(taxConfiguration.getTaxamoAuthToken(),
+					previous.getTaxamoAuthToken(), Objects.equals(previous.getTaxamoValidationURL(), taxConfiguration.getTaxamoValidationURL())));
+			taxConfiguration.setSmartCategorizationClientSecret(savedSecret(taxConfiguration.getSmartCategorizationClientSecret(),
+					previous.getSmartCategorizationClientSecret(), Objects.equals(previous.getSmartCategorizationClientId(),
+							taxConfiguration.getSmartCategorizationClientId())));
+		}
 		taxService.saveTaxConfiguration(taxConfiguration, store);
 		
 		model.addAttribute("success","success");
 		
 		return com.salesmanager.shop.admin.controller.ControllerConstants.Tiles.Tax.taxConfiguration;
 		
+	}
+
+	private String savedSecret(String submitted, String previous, boolean sameConnection) {
+		return !StringUtils.hasText(submitted) && sameConnection ? previous : submitted;
 	}
 	
 	

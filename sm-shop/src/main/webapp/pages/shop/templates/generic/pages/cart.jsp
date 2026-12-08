@@ -52,7 +52,7 @@
 						<div class="cart-main-area ptb-40">
 							<div class="container">
 								<div class="row">
-									<div class="col-lg-12 col-md-12 col-sm-12 col-xs-12">
+									<div class="col-lg-12 col-md-12 col-sm-12 col-12">
 										<div id="store.error" class="alert alert-error"
 											style="display: block;">
 											<s:message code="message.error.shoppingcart.unavailables"
@@ -124,7 +124,7 @@
 						<div class="cart-main-area ptb-40">
 							<div class="container">
 								<div class="row">
-									<div class="col-lg-12 col-md-12 col-sm-12 col-xs-12">
+									<div class="col-lg-12 col-md-12 col-sm-12 col-12">
 										<div class="table-content table-responsive">
 											<!-- 
 											Shopping cart has to be id=mainartTable
@@ -218,7 +218,7 @@
 										</div>
 
 										<div class="row">
-											<div class="col-lg-8 col-md-8 col-sm-7 col-xs-12">
+											<div class="col-lg-8 col-md-8 col-sm-7 col-12">
 												<div class="buttons-cart">
 													<a href="#"
 														onClick="javascript:updateCart('#mainCartTable');"><s:message
@@ -235,7 +235,7 @@
 												</div>
 												-->
 											</div>
-											<div class="col-lg-4 col-md-4 col-sm-5 col-xs-12">
+											<div class="col-lg-4 col-md-4 col-sm-5 col-12">
 												<div class="cart_totals">
 
 													<h2>

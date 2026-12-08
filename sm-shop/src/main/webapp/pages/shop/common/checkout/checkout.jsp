@@ -840,6 +840,12 @@ $(document).ready(function() {
 		}
 		
 		setPaymentModule(paymentModule);
+        document.querySelectorAll('.paymentTab').forEach(function (tab) {
+            tab.addEventListener('shown.bs.tab', function () {
+                setPaymentModule(tab.dataset.paymentModule);
+                isFormValid();
+            });
+        });
 
 		bindActions();
 		
@@ -1324,10 +1330,10 @@ $(document).ready(function() {
 										</span>
 
 									    		<div class="tabbable"> 
-												    	<ul class="nav nav-tabs nav-tabs-checkout">
+                                                        <ul class="nav nav-tabs nav-tabs-checkout" role="tablist">
 												    		<c:forEach items="${paymentMethods}" var="paymentMethod">
-												    			<li class="<c:choose><c:when test="${order.paymentMethodType!=null && order.paymentMethodType==paymentMethod.paymentType}">active</c:when><c:otherwise><c:if test="${order.paymentMethodType==null && paymentMethod.defaultSelected==true}">active</c:if></c:otherwise></c:choose>">
-												    				<a href="#${paymentMethod.paymentType}" data-toggle="tab" class="paymentTab" onClick="setPaymentModule('${paymentMethod.paymentMethodCode}');">
+                                                                <li class="nav-item <c:choose><c:when test="${order.paymentMethodType!=null && order.paymentMethodType==paymentMethod.paymentType}">active</c:when><c:otherwise><c:if test="${order.paymentMethodType==null && paymentMethod.defaultSelected==true}">active</c:if></c:otherwise></c:choose>">
+                                                                    <a href="#${paymentMethod.paymentType}" data-bs-toggle="tab" class="nav-link paymentTab <c:choose><c:when test="${order.paymentMethodType!=null && order.paymentMethodType==paymentMethod.paymentType}">active</c:when><c:otherwise><c:if test="${order.paymentMethodType==null && paymentMethod.defaultSelected==true}">active</c:if></c:otherwise></c:choose>" data-payment-module="${paymentMethod.paymentMethodCode}">
 												    					<c:choose>
 												    						<c:when test="${paymentMethod.paymentType=='CREDITCARD' || paymentMethod.paymentType=='PAYPAL'}">
 												    							<c:if test="${paymentMethod.paymentType=='CREDITCARD'}">

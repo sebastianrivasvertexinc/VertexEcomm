@@ -12,7 +12,7 @@
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <title><s:message code="label.storeadministration" text="Store administration" /></title>
-    <link href="<c:url value="/resources/css/bootstrap/css/sm-bootstrap.css" />" rel="stylesheet">
+    <%@ include file="/common/modernUi.jspf" %>
     <link href="<c:url value="/resources/css/shopizer-admin.css" />" rel="stylesheet">
     <link href="<c:url value="/resources/css/vertex-admin.css" />" rel="stylesheet">
 </head>
@@ -39,63 +39,74 @@
                     <input type="checkbox" id="remember">
                     <s:message code="label.logonform.rememberusername" text="Remember my user name" />
                 </label>
-                <a href="#getPassword" id="changePassword" data-toggle="modal"><s:message code="label.logonform.forgotpassword" text="Forgot password" />?</a>
+                <a href="#getPassword" id="changePassword" data-bs-toggle="modal"><s:message code="label.logonform.forgotpassword" text="Forgot password" />?</a>
             </div>
             <button type="submit" class="btn btn-primary"><s:message code="button.label.logon" text="Logon" /></button>
         </form>
     </main>
 
-    <div id="getPassword" class="modal hide" role="dialog" aria-labelledby="resetTitle" aria-hidden="true" tabindex="-1">
-        <div class="modal-header">
-            <button type="button" class="close" data-dismiss="modal" aria-label="<s:message code="button.label.close" text="Close" />">&times;</button>
-            <h3 id="resetTitle"><s:message code="label.logonform.resetpassword" text="Password reset" /></h3>
+    <div id="getPassword" class="modal" role="dialog" aria-labelledby="resetTitle" aria-hidden="true" tabindex="-1">
+        <div class="modal-dialog modal-dialog-centered modal-dialog-scrollable">
+            <div class="modal-content">
+                <div class="modal-header">
+                    <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="<s:message code="button.label.close" text="Close" />"></button>
+                    <h3 id="resetTitle"><s:message code="label.logonform.resetpassword" text="Password reset" /></h3>
+                </div>
+                <form method="post" action="<c:url value="/admin/users/resetPassword.html" />">
+                    <div class="modal-body">
+                        <div class="alert alert-error hide" role="alert"></div>
+                        <label for="resetUsername"><s:message code="label.username" text="Username" /></label>
+                        <input type="text" id="resetUsername" name="username" autocomplete="username" required>
+                    </div>
+                    <div class="modal-footer">
+                        <button type="submit" class="btn btn-primary"><s:message code="label.generic.next" text="Next" /></button>
+                    </div>
+                </form>
+            </div>
         </div>
-        <form method="post" action="<c:url value="/admin/users/resetPassword.html" />">
-            <div class="modal-body">
-                <div class="alert alert-error hide" role="alert"></div>
-                <label for="resetUsername"><s:message code="label.username" text="Username" /></label>
-                <input type="text" id="resetUsername" name="username" autocomplete="username" required>
-            </div>
-            <div class="modal-footer">
-                <button type="submit" class="btn btn-primary"><s:message code="label.generic.next" text="Next" /></button>
-            </div>
-        </form>
     </div>
 
-    <div id="getSecurityQtn" class="modal hide" role="dialog" aria-labelledby="questionsTitle" aria-hidden="true" tabindex="-1">
-        <div class="modal-header">
-            <button type="button" class="close" data-dismiss="modal" aria-label="<s:message code="button.label.close" text="Close" />">&times;</button>
-            <h3 id="questionsTitle"><s:message code="label.logonform.securityquestion" text="Security questions" /></h3>
+    <div id="getSecurityQtn" class="modal" role="dialog" aria-labelledby="questionsTitle" aria-hidden="true" tabindex="-1">
+        <div class="modal-dialog modal-dialog-centered modal-dialog-scrollable">
+            <div class="modal-content">
+                <div class="modal-header">
+                    <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="<s:message code="button.label.close" text="Close" />"></button>
+                    <h3 id="questionsTitle"><s:message code="label.logonform.securityquestion" text="Security questions" /></h3>
+                </div>
+                <form method="post" action="<c:url value="/admin/users/resetPasswordSecurityQtn.html" />">
+                    <div class="modal-body">
+                        <div class="alert alert-error hide" role="alert"></div>
+                        <c:forEach begin="1" end="3" var="question">
+                            <label id="question${question}" for="answer${question}"><s:message code="security.question${question}" text="Security question ${question}" /></label>
+                            <input type="text" id="answer${question}" name="answer${question}" required>
+                        </c:forEach>
+                    </div>
+                    <div class="modal-footer">
+                        <button type="submit" class="btn btn-primary"><s:message code="button.label.submit2" text="Submit" /></button>
+                    </div>
+                </form>
+            </div>
         </div>
-        <form method="post" action="<c:url value="/admin/users/resetPasswordSecurityQtn.html" />">
-            <div class="modal-body">
-                <div class="alert alert-error hide" role="alert"></div>
-                <c:forEach begin="1" end="3" var="question">
-                    <label id="question${question}" for="answer${question}"><s:message code="security.question${question}" text="Security question ${question}" /></label>
-                    <input type="text" id="answer${question}" name="answer${question}" required>
-                </c:forEach>
-            </div>
-            <div class="modal-footer">
-                <button type="submit" class="btn btn-primary"><s:message code="button.label.submit2" text="Submit" /></button>
-            </div>
-        </form>
     </div>
 
-    <div id="finalWindow" class="modal hide" role="dialog" aria-labelledby="resultTitle" aria-hidden="true" tabindex="-1">
-        <div class="modal-header">
-            <h3 id="resultTitle"><s:message code="label.logonform.resetpassword" text="Password reset" /></h3>
-        </div>
-        <div class="modal-body">
-            <p id="resetResult" role="status"></p>
-        </div>
-        <div class="modal-footer">
-            <button type="button" class="btn" data-dismiss="modal"><s:message code="button.label.close" text="Close" /></button>
+    <div id="finalWindow" class="modal" role="dialog" aria-labelledby="resultTitle" aria-hidden="true" tabindex="-1">
+        <div class="modal-dialog modal-dialog-centered modal-dialog-scrollable">
+            <div class="modal-content">
+                <div class="modal-header">
+                    <h3 id="resultTitle"><s:message code="label.logonform.resetpassword" text="Password reset" /></h3>
+                </div>
+                <div class="modal-body">
+                    <p id="resetResult" role="status"></p>
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn" data-bs-dismiss="modal"><s:message code="button.label.close" text="Close" /></button>
+                </div>
+            </div>
         </div>
     </div>
 
     <script src="<c:url value="/resources/js/bootstrap/jquery.js" />"></script>
     <script src="<c:url value="/resources/js/jquery-cookie.js" />"></script>
-    <script src="<c:url value="/resources/js/bootstrap/bootstrap-modal.js" />"></script>
     <script>
         $(function () {
             var rememberedName = $.cookie('usernamecookie');
@@ -153,13 +164,13 @@
                 $('#question1').text(questions.question1);
                 $('#question2').text(questions.question2);
                 $('#question3').text(questions.question3);
-                resetDialog.modal('hide');
-                questionsDialog.modal('show');
+                bootstrap.Modal.getOrCreateInstance(resetDialog[0]).hide();
+                bootstrap.Modal.getOrCreateInstance(questionsDialog[0]).show();
             });
             submitReset(questionsDialog.find('form'), function (response) {
                 $('#resetResult').text(response.statusMessage);
-                questionsDialog.modal('hide');
-                $('#finalWindow').modal('show');
+                bootstrap.Modal.getOrCreateInstance(questionsDialog[0]).hide();
+                bootstrap.Modal.getOrCreateInstance('#finalWindow').show();
             });
         });
     </script>

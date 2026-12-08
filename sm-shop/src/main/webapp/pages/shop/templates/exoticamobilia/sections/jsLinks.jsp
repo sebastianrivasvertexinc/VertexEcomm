@@ -11,7 +11,6 @@
 
     
     
-    <script src="<c:url value="/resources/templates/exoticamobilia/js/bootstrap.js" />"></script>
     <script src="<c:url value="/resources/templates/exoticamobilia/js/iframe_api" />"></script>
     <script src="<c:url value="/resources/templates/exoticamobilia/js/jquery.magnific-popup.min.js" />"></script>
     <script src="<c:url value="/resources/templates/exoticamobilia/js/isotope.js" />"></script>

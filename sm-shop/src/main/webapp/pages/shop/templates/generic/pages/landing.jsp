@@ -135,13 +135,13 @@ response.setDateHeader ("Expires", -1);
 		<div class="contact-area ptb-40">
 			<div class="container">
 				<div class="row">
-					<div class="col-lg-4 col-md-4 col-sm-12 col-xs-12 mar_b-30">
+					<div class="col-lg-4 col-md-4 col-sm-12 col-12 mar_b-30">
 						<div class="contuct-info text-center">
 							<h4>Sign up for news & offers!</h4>
 							<p>You may safely unsubscribe at any time</p>
 						</div>
 					</div>
-					<div class="col-lg-6 col-md-8 col-sm-12 col-lg-offset-1 col-xs-12">
+					<div class="col-lg-6 col-md-8 col-sm-12 offset-lg-1 col-12">
 						<div class="search-box">
 							<form action="#">
 								<input type="email" placeholder="Enter your email address"/>

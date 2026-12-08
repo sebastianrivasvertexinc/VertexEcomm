@@ -1,6 +1,5 @@
 package com.salesmanager.shop.admin.controller.products;
 
-import com.fasterxml.jackson.databind.ObjectMapper;
 import com.salesmanager.core.business.services.catalog.category.CategoryService;
 import com.salesmanager.core.business.services.catalog.product.ProductService;
 import com.salesmanager.core.business.services.catalog.product.image.ProductImageService;
@@ -32,14 +31,7 @@ import com.salesmanager.shop.constants.Constants;
 import com.salesmanager.shop.utils.CategoryUtils;
 import com.salesmanager.shop.utils.DateUtil;
 import com.salesmanager.shop.utils.LabelUtils;
-import com.squareup.okhttp.OkHttpClient;
-import com.squareup.okhttp.Request;
-import com.squareup.okhttp.Response;
 import org.apache.commons.lang3.StringUtils;
-import org.apache.xmlbeans.impl.xb.xsdschema.Public;
-import org.json.simple.JSONArray;
-import org.json.simple.JSONObject;
-import org.json.simple.parser.JSONParser;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.http.HttpHeaders;
@@ -59,7 +51,6 @@ import javax.servlet.http.HttpServletRequest;
 import javax.servlet.http.HttpServletResponse;
 import javax.validation.Valid;
 import java.awt.image.BufferedImage;
-import java.io.IOException;
 import java.math.BigDecimal;
 import java.util.*;
 
@@ -130,12 +121,6 @@ public class ProductController {
 	
 	
 	private String displayProduct(Long productId, Model model, HttpServletRequest request, HttpServletResponse response) throws Exception {
-		///DJR - This method is the generic displayProduct attributes that get sent to the front end UI
-		///Need to make sure the tax class is displayed correctly if SmartCat has reviewed it
-		///This gets called first for both product display and new product - need logic to determine when reference system identifier is null
-		///to skip checking for updated Tax Category
-
-
 		//display menu
 		setMenu(model,request);
 
@@ -166,9 +151,6 @@ public class ProductController {
 				return "redirect:/admin/products/products.html";
 			}
 
-			//Check and see if tax data is presented
-
-
 			product.setProduct(dbProduct);
 			Set<ProductDescription> productDescriptions = dbProduct.getDescriptions();
 			
@@ -180,17 +162,7 @@ public class ProductController {
 					Language lang = desc.getLanguage();
 					if(lang.getCode().equals(l.getCode())) {
 						productDesc = desc;
-						if(productDesc.getMetatagDescription()!= null ||  !productDesc.getMetatagDescription().isEmpty() || productDesc.getMetatagDescription().equals("IN_PROGRESS"))
-						{
-							if (product.getProduct().getRefSku() != null || !product.getProduct().getRefSku().isEmpty()) {
-								String taxData = getSmartCatString("update", product);
-								if (!taxData.contains("IN_PROGRESS")) {
-									productDesc.setMetatagDescription(taxData);
-								} else {
-									productDesc.setMetatagDescription(taxData);
-								}
-							}
-						}
+						break;
 					}
 				}
 				
@@ -279,133 +251,9 @@ public class ProductController {
 		model.addAttribute("taxClasses", taxClasses);
 		return "admin-products-edit";
 	}
-	/// Function to remove escape new line and richtext characters because it fails in processing in smartcat
-	public String cleanString(String desc)
-	{
-		String returnClean = desc.replace("\n","");
-		returnClean = returnClean.replace("<p>","");
-		returnClean = returnClean.replace("</p>","");
-		returnClean = returnClean.stripLeading();
-
-		return returnClean;
-	}
-
-	public String getSmartCatString(String identifier, com.salesmanager.shop.admin.model.catalog.Product product) throws IOException {
-		String test = "";
-
-			OkHttpClient client = new OkHttpClient();
-			com.squareup.okhttp.MediaType mediaType = com.squareup.okhttp.MediaType.parse("application/x-www-form-urlencoded");
-			com.squareup.okhttp.RequestBody body = com.squareup.okhttp.RequestBody.create(mediaType, "client_id=ILMHT1KD46DWVet98Y1Xxnjv2jBKAmFx" + "&client_secret=eGbuDygHJkDKqtWdYflqj6YMywmDYJR0U6kRfGK7DY20WoWwFgq32CcI7d_mjOxn&grant_type=client_credentials&audience=verx://migration-api&Scope=vcd-platform-api smart-categorization-persist");
-			Request requestAuth = new Request.Builder()
-					.url("https://tokenguard.vertexcloud.com/cached/oauth/token")
-					.method("POST", body)
-					.addHeader("Content-Type", "application/x-www-form-urlencoded")
-					//.addHeader("audience", "verx://migration-api")
-					//.addHeader("Scope","vcd-platform-api smart-categorization-persist")
-					.build();
-			Response response = client.newCall(requestAuth).execute();
-
-			Map<String, Object> responseMap = new ObjectMapper().readValue(response.body().byteStream(), HashMap.class);
-			// Read the value of the "access_token" key from the hashmap
-			String accessToken = (String) responseMap.get("access_token");
-
-			//returns the Ref Id for the SmartCat Product
-			if(identifier.contains("id"))
-			{
-				//Making call to SmartCat
-				String desc = product.getDescriptions().get(0).getDescription();
-				OkHttpClient clientSmartCat = new OkHttpClient();
-				com.squareup.okhttp.MediaType mediaTypeSmartCat = com.squareup.okhttp.MediaType.parse("application/json");
-				String descClean = cleanString(desc);
-				com.squareup.okhttp.RequestBody bodySmartCat = com.squareup.okhttp.RequestBody.create(mediaTypeSmartCat,
-						"{" +
-								"\"uniqueIdentifierType\": \"GTIN\"," +
-								"  \"products\": [" +
-								"    {" +
-								"\"productUniqueId\": \"" + product.getProduct().getSku().toString() + "\"," +
-								"      \"productTitle\": \"" + product.getDescriptions().get(0).getName().toString() + "\"," +
-								"      \"productDescription\": \"" + descClean + "\"," +
-								"      \"concatenatedExtraColumns\": {" +
-								"        \"key_0\": \"End-2-End Demo API\"," +
-								"        \"key_1\": \"" + product.getDateAvailable() + "\"" +
-								"      }" +
-								"    }]}");
-
-
-				Request requestSmartCat = new Request.Builder()
-						.url("https://smartcategorization.vertexcloud.com/public-api/categorize/persist")
-						.method("POST", bodySmartCat)
-						.addHeader("Content-Type", "application/json")
-						.addHeader("Authorization", "Bearer " + accessToken)
-						.build();
-				Response responseSmartCat = null;
-				try {
-
-					responseSmartCat = clientSmartCat.newCall(requestSmartCat).execute();
-
-
-				} catch (Exception e) {
-					String tests = e.getMessage();
-				}
-
-
-				// Read the value of the "UUID and Tax Cat key from the hashmap
-				Map<String, Object> responseMapSmartCat = new ObjectMapper().readValue(responseSmartCat.body().byteStream(), HashMap.class);
-				//test to read the UUID from SmartCat
-				return (String) responseMapSmartCat.get("id");
-			}
-			//Gets the updated SmartCat Tax Category
-			if(identifier.contains("update"))
-			{
-				//Making call to SmartCat
-
-				OkHttpClient clientSmartCat = new OkHttpClient();
-				Request requestSmartCat = new Request.Builder()
-						.url("https://smartcategorization.vertexcloud.com/public-api/categorize/status/"+ product.getProduct().getRefSku().toString())
-						.get()
-						.addHeader("Content-Type", "application/json")
-						.addHeader("Authorization", "Bearer " + accessToken)
-						.build();
-				Response responseSmartCat = null;
-				try {
-
-					responseSmartCat = clientSmartCat.newCall(requestSmartCat).execute();
-
-
-				} catch (Exception e) {
-					String tests = e.getMessage();
-				}
-
-
-				// Read the value of the "UUID and Tax Cat key from the hashmap
-				Map<String, Object> responseMapSmartCat = null;
-				//test to read the TaxCat from SmartCat
-				try {
-					responseMapSmartCat = new ObjectMapper().readValue(responseSmartCat.body().byteStream(), HashMap.class);
-					JSONParser parser = new JSONParser();
-					JSONArray result = (JSONArray) parser.parse((String) responseMapSmartCat.get("result"));
-					JSONObject taxCat = (JSONObject) result.get(0); //check to see value before sending back
-					return (String) taxCat.get("category");
-
-				} catch (Exception  e)
-				{
-					return "IN_PROGRESS";//Do check for failure
-				}
-			}
-
-		//This will only get called if all else fails
-		return test;
-	}
-
-
-
 	@PreAuthorize("hasRole('PRODUCTS')")
 	@RequestMapping(value="/admin/products/save.html", method=RequestMethod.POST)
 	public String saveProduct(@Valid @ModelAttribute("product") com.salesmanager.shop.admin.model.catalog.Product product, BindingResult result, Model model, HttpServletRequest request, Locale locale) throws Exception {
-		///DJR - Called when saving from the front page, this is where we will:
-		/// 1. Call TaxCat Auth call
-		/// 2. Store UUID from tax cat product back into reference
-
 		Language language = (Language)request.getAttribute("LANGUAGE");
 		
 		//display menu
@@ -418,23 +266,6 @@ public class ProductController {
 		List<ProductType> productTypes = productTypeService.list();
 		
 		List<TaxClass> taxClasses = taxClassService.listByStore(store);
-		//DJR Test
-		//Example works
-		//String taxCat = product.getDescription().getMetatagDescription().toString();
-		String test2 = product.getDescriptions().get(0).getMetatagDescription().toString();
-		String test3 = product.getProduct().getRefSku();
-
-		//;For UUID from Smartcat if not already available
-		// using is_blank in Java 11 - this is a better string empty check
-		// DJR approves...honestly need to refactor this module as open source contribution is a mess. 14/3/2026
-		String respUUID = "";
-		if(product.getProduct().getRefSku() == null || product.getProduct().getRefSku().isBlank()) {
-			respUUID = getSmartCatString("id", product);
-		} else {
-			respUUID = product.getProduct().getRefSku().toString();
-		}
-
-
 		List<Language> languages = store.getLanguages();
 		
 		model.addAttribute("manufacturers", manufacturers);
@@ -559,11 +390,7 @@ public class ProductController {
 			//copy properties
 			newProduct.setSku(product.getProduct().getSku());
 
-			// Set Reference SKU to be UUID from Smart Cat
-
-			newProduct.setRefSku(respUUID);
-
-
+			newProduct.setRefSku(product.getProduct().getRefSku());
 			newProduct.setAvailable(product.getProduct().isAvailable());
 			newProduct.setDateAvailable(date);
 			newProduct.setManufacturer(product.getProduct().getManufacturer());

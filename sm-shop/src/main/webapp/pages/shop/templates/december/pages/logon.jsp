@@ -20,7 +20,7 @@ response.setDateHeader ("Expires", -1);
 			<div class="login-area ptb-80">
 				<div class="container">
 					<div class="row">
-						<div class=" col-lg-6 col-md-6 col-sm-6 col-xs-12">
+						<div class=" col-lg-6 col-md-6 col-sm-6 col-12">
 							<div class="login-title">
 								<h3><s:message code="label.customer.registered" text="Registered customer"/></h3>
 								<span><s:message code="label.customer.registered.signinemail" text="If you have an account, sign in with your email address"/>.</span>
@@ -62,7 +62,7 @@ response.setDateHeader ("Expires", -1);
   								  </a>
   								  -->
 						</div>
-						<div class="col-lg-6 col-md-6 col-sm-6 col-xs-12">
+						<div class="col-lg-6 col-md-6 col-sm-6 col-12">
 							<div class="login-title">
 								<h3><s:message code="label.customer.new" text="New customer"/></h3>
 								<span><s:message code="label.customer.faster" text="Creating an account has many benefits: check out faster, keep more than one address, track orders and more."/></span>

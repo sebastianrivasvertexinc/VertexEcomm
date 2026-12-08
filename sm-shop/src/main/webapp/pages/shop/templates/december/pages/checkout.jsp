@@ -433,12 +433,12 @@ function bindActions() {
     });
    
      
-     $(".paymentMethodSelected").click(function() { 
-    	 var paymentClicked = $(this).attr("name");
-    	 //console.log('Selected payment' + paymentClicked);
-    	 setPaymentModule(paymentClicked);
-    	 isFormValid();
-     });
+    document.querySelectorAll('.paymentMethodSelected').forEach(function (tab) {
+        tab.addEventListener('shown.bs.tab', function () {
+            setPaymentModule(tab.dataset.paymentModule);
+            isFormValid();
+        });
+    });
     
     //shipping / billing decision checkbox
     $("#shipToDeliveryAddress").click(function() {
@@ -969,12 +969,12 @@ function initPayment(paymentSelection) {
 									<c:forEach items="${paymentMethods}" var="paymentMethod">
 
 										<li role="presentation"
-											class="<c:choose><c:when test="${order.paymentMethodType!=null && order.paymentMethodType==paymentMethod.paymentType}">active</c:when><c:otherwise><c:if test="${order.paymentMethodType==null && paymentMethod.defaultSelected==true}">active</c:if></c:otherwise></c:choose>">
+											class="nav-item <c:choose><c:when test="${order.paymentMethodType!=null && order.paymentMethodType==paymentMethod.paymentType}">active</c:when><c:otherwise><c:if test="${order.paymentMethodType==null && paymentMethod.defaultSelected==true}">active</c:if></c:otherwise></c:choose>">
 											<a href="#${paymentMethod.paymentType}"
-											class="paymentMethodSelected"
-											name="${paymentMethod.paymentMethodCode}"
-											aria-controls="#${paymentMethod.paymentType}" role="tab"
-											data-toggle="tab"> 
+											class="nav-link paymentMethodSelected <c:choose><c:when test="${order.paymentMethodType!=null && order.paymentMethodType==paymentMethod.paymentType}">active</c:when><c:otherwise><c:if test="${order.paymentMethodType==null && paymentMethod.defaultSelected==true}">active</c:if></c:otherwise></c:choose>"
+											data-payment-module="${paymentMethod.paymentMethodCode}"
+											aria-controls="${paymentMethod.paymentType}" role="tab"
+											data-bs-toggle="tab">
 
 														<h5>
 															<s:message

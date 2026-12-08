@@ -64,7 +64,7 @@ public class TaxServiceImpl
 			try {
 				taxConfiguration = mapper.readValue(value, TaxConfiguration.class);
 			} catch(Exception e) {
-				throw new ServiceException("Cannot parse json string " + value);
+				throw new ServiceException("Cannot parse tax configuration");
 			}
 		}
 		return taxConfiguration;

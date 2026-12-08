@@ -233,11 +233,11 @@ response.setDateHeader ("Expires", -1);
 			<div class="bedroom-all-product-area ptb-80">
 			<div class="container">
 				<div class="row">
-					<div class="col-lg-9 col-md-9 col-sm-9 col-xs-12">
+					<div class="col-lg-9 col-md-9 col-sm-9 col-12">
 						<!-- category-products-area-start -->
 						<div class="caregory-products-area">
 							<div class="row">
-								<div class="col-lg-12 col-md-12 col-sm-12 col-xs-12">
+								<div class="col-lg-12 col-md-12 col-sm-12 col-12">
 									<div class="product-option">
 										<div class="porduct-option-left floatleft">
 											<div class="sort-by">
@@ -272,7 +272,7 @@ response.setDateHeader ("Expires", -1);
 								</div>
 						</div>
 					</div>
-					<div class="col-lg-3 col-md-3 col-sm-3 col-xs-12">
+					<div class="col-lg-3 col-md-3 col-sm-3 col-12">
 							<c:if test="${parent!=null}">
               					<h3><c:out value="${parent.description.name}" /></h3>
              				</c:if>

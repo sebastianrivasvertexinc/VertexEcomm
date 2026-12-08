@@ -290,7 +290,8 @@ OrderProductDownloadRepository orderProductDownloadRepository) {
         VtxTaxCalc vtxEngineCalculation = taxService.commitTax(order, customer, store, summary);
        // ArrayList<LineItem> vtxLineItems =vtxEngineCalculation.data.getlineItems();
         //create an invoice with Taxamo
-        String urlInvoice=createInvoice(order,customer,vtxEngineCalculation.data.getlineItems(),store);//TODO DJR Calling taxamo e-inv print results in the UI
+        String urlInvoice = createInvoice(order, customer, vtxEngineCalculation.data.getlineItems(), store,
+                summary.getTaxDateOverride());
         //Create the electronic invoice
          if(!getHardcodedValue(order.getBilling().getCountry().getIsoCode(),"Sender").isEmpty())
        /*          order.getBilling().getCountry().getIsoCode().equals("MY")||
@@ -865,6 +866,11 @@ OrderProductDownloadRepository orderProductDownloadRepository) {
 	}
 
     public String createInvoice(Order order, Customer customer, ArrayList<LineItem> items, MerchantStore store){
+        return createInvoice(order, customer, items, store, null);
+    }
+
+    String createInvoice(Order order, Customer customer, ArrayList<LineItem> items, MerchantStore store,
+                         LocalDate invoiceDate) {
         // Don't want to throw exception back since we're overriding createInvoice, so ignore exception
         try {
             GetConfigData(store);
@@ -884,6 +890,9 @@ OrderProductDownloadRepository orderProductDownloadRepository) {
         trans.setBuyer_email(order.getCustomerEmailAddress());
         trans.setStatus("C");
         trans.setInvoice_number(order.getId().toString()); //adding set invoice number DJR
+        if (invoiceDate != null) {
+            trans.setInvoice_date(invoiceDate.toString());
+        }
         trans.setCurrency_code(order.getCurrency().getCode());
 
         //Check if Company name is null / empty if it is make sure that VAT number is n/a

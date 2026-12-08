@@ -24,7 +24,10 @@ response.setDateHeader ("Expires", -1);
 		
 		
 				$(document).ready(function() {
-					    $("#cvvImage").popover({ title: '<s:message code="label.payment.creditcard.cardcvv" text="Card validation number" />', content: img, html: true });
+					    var cvvHelp = document.getElementById("cvvImage");
+					    if (cvvHelp) {
+					        bootstrap.Popover.getOrCreateInstance(cvvHelp, { title: '<s:message code="label.payment.creditcard.cardcvv" text="Card validation number" />', content: img, html: true });
+					    }
 					    var creditCardDiv = '#creditcard_card_number';
 					    invalidCreditCardNumber(creditCardDiv);
 						$(creditCardDiv).validateCreditCard(function(result) {

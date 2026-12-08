@@ -7,8 +7,7 @@
 
     <!-- Le styles -->
     
-    <link href="<c:url value="/resources/css/bootstrap/css/sm-bootstrap.css" />" rel="stylesheet">
-    <link href="<c:url value="/resources/css/bootstrap/css/sm-bootstrap-responsive.css" />" rel="stylesheet">
+    <%@ include file="/common/modernUi.jspf" %>
     
  
  
