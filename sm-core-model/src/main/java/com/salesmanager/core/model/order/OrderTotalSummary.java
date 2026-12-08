@@ -25,6 +25,7 @@ public class OrderTotalSummary implements Serializable {
 	private List<OrderTotal> totals;//all other fees (tax, shipping ....)
 	private List<String> restCalls;
 	private Boolean vatNumberValid;
+	private String taxNotes;
 
 	public BigDecimal getSubTotal() {
 		return subTotal;
@@ -81,5 +82,13 @@ public class OrderTotalSummary implements Serializable {
 
 	public void setVatNumberValid(Boolean vatNumberValid) {
 		this.vatNumberValid = vatNumberValid;
+	}
+
+	public String getTaxNotes() {
+		return taxNotes;
+	}
+
+	public void setTaxNotes(String taxNotes) {
+		this.taxNotes = taxNotes;
 	}
 }

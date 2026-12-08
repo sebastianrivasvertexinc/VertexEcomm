@@ -9,27 +9,69 @@ function setCountrySettings(prefix, countryCode) {
 	
 }
 
-//populate provinces drop down list
-$.fn.addItems = function(div, data, defaultValue) {
-	//console.log('Populating div ' + div + ' defaultValue ' + defaultValue);
-	var selector = div + ' > option';
-	var defaultExist = false;
-    $(selector).remove();
-        return this.each(function() {
-            var list = this;
-            $.each(data, function(index, itemData) {
-            	//console.log(itemData.code + ' ' + defaultValue);
-            	if(itemData.code==defaultValue) {
-            		defaultExist = true;
-            	}
-                var option = new Option(itemData.name, itemData.code);
-                list.add(option);
-            });
-            if(defaultExist && (defaultValue!=null && defaultValue!='')) {
-           	 	$(div).val(defaultValue);
-            }
-     });
-};
+function populateZoneSelect(list, zones, defaultValue, lang) {
+	var locale = lang ? lang.replace(/_/g, '-') : undefined;
+	var collator = new Intl.Collator(locale, {sensitivity: 'base'});
+	var orderedZones = zones.slice().sort(function(first, second) {
+		return collator.compare(first.name, second.name);
+	});
+	var search = list.prev('.checkout-zone-search');
+	if (!search.length) {
+		var searchLabel = 'Search states or provinces';
+		search = $('<input>', {
+			type: 'search',
+			class: 'checkout-zone-search',
+			autocomplete: 'off',
+			placeholder: searchLabel,
+			'aria-label': searchLabel,
+			'aria-controls': list.attr('id')
+		}).insertBefore(list);
+	}
+
+	function searchKey(value) {
+		return value.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLocaleLowerCase();
+	}
+
+	function showOptions(query, selection) {
+		var matches = orderedZones.filter(function(zone) {
+			return searchKey(zone.name).indexOf(query) !== -1 || searchKey(zone.code) === query;
+		});
+		list.empty().append(new Option(
+			matches.length ? 'Select a state or province' : 'No matching states or provinces',
+			''
+		));
+		orderedZones.forEach(function(zone) {
+			if (zone.code === selection || matches.indexOf(zone) !== -1) {
+				list.append(new Option(zone.name, zone.code));
+			}
+		});
+		list.val(selection || '');
+		return matches;
+	}
+
+	search.prop('hidden', false).val('').off('.zoneSearch');
+	search.on('input.zoneSearch', function() {
+		showOptions(searchKey(this.value.trim()), list.val());
+	});
+	search.on('keydown.zoneSearch', function(event) {
+		if (event.key === 'Enter') {
+			event.preventDefault();
+			var matches = showOptions(searchKey(this.value.trim()), list.val());
+			if (matches.length === 1) {
+				list.val(matches[0].code).trigger('change');
+			} else {
+				list.trigger('focus');
+			}
+		}
+	});
+	list.off('change.zoneSearch').on('change.zoneSearch', function() {
+		search.val('');
+		showOptions('', this.value);
+	});
+
+	var selected = orderedZones.some(function(zone) { return zone.code === defaultValue; }) ? defaultValue : '';
+	showOptions('', selected);
+}
 
 
 <!-- creates a json representation of the form -->
@@ -63,12 +105,21 @@ $.fn.serializeObject = function()
  * callback to invoke
  */
 function getZones(listDiv, textDiv, countryCode, defaultValue, defaultLongValue, lang, callBackFunction){
+	var list = $(listDiv);
+	if (!list.length) {
+		return;
+	}
+	var zoneRequest = (list.data('zoneRequest') || 0) + 1;
+	list.data('zoneRequest', zoneRequest);
 	$.ajax({
 	  type: 'POST',
 	  url: getContextPath() + '/shop/reference/provinces.html',
 	  data: 'countryCode=' + countryCode + '&lang=' + lang,
 	  dataType: 'json',
 	  success: function(response){
+			if (zoneRequest !== list.data('zoneRequest')) {
+				return;
+			}
 			var status = response.response.status;
 			var data = response.response.data;
 			//console.log(status);
@@ -76,22 +127,18 @@ function getZones(listDiv, textDiv, countryCode, defaultValue, defaultLongValue,
 
 				//console.log(data);
 				if(data && data.length>0) {
-					$(listDiv).addClass('required');
-					$(listDiv).show();  
-					$(textDiv).removeClass('required');
-					$(textDiv).hide();
-					$(listDiv).addItems(listDiv, data, defaultValue);		
+					list.addClass('required').show();
+					$(textDiv).removeClass('required').hide().val('');
+					populateZoneSelect(list, data, defaultValue, lang);
 				} else {
-					$(listDiv).removeClass('required');
-					$(listDiv).hide();  
+					list.empty().removeClass('required').hide();
+					list.prev('.checkout-zone-search').prop('hidden', true);
 					$(textDiv).addClass('required');
-					$(textDiv).show();
-					if(defaultValue!=null || defaultValue !='') {
-						$(textDiv).val(defaultValue);
-					}
+					$(textDiv).show().val(defaultLongValue || '');
 				}
 			} else {
-				$(listDiv).hide();             
+				list.empty().removeClass('required').hide();
+				list.prev('.checkout-zone-search').prop('hidden', true);
 				$(textDiv).show();
 				$(textDiv).val(defaultLongValue);
 			}
@@ -104,7 +151,9 @@ function getZones(listDiv, textDiv, countryCode, defaultValue, defaultLongValue,
 			}
 	  },
 	    error: function(xhr, textStatus, errorThrown) {
-	  	alert('error ' + errorThrown);
+			if (zoneRequest === list.data('zoneRequest')) {
+				alert('error ' + errorThrown);
+			}
 	  }
 
 	});
@@ -112,23 +161,16 @@ function getZones(listDiv, textDiv, countryCode, defaultValue, defaultLongValue,
 
 
 
-function shippingQuotes(url, useDistanceWindow, vatOnly) {
+function shippingQuotes(url, useDistanceWindow, background) {
 
+	clearTimeout(addressQuoteTimer);
 	resetErrorMessage();
-	var showPageLoading = !vatOnly && !getVatNumber();
+	var showPageLoading = !background && !getVatNumber();
 	if (showPageLoading) {
 		showSMLoading('#pageContainer');
 	}
 	var data = $(checkoutFormId).serialize();
-	var vatRequest = beginVatCheck();
-	//log(data);
-	
-	//log('Checked ? ' + $('#shipToDeliveryAddress').is(':checked'));
-	if ($('#shipToDeliveryAddress').is(':checked')) {
-		//log('It is checked');
-		data.shipToBillingAdress = false;
-		log(data);
-	}
+	var quote = beginCheckoutQuote();
 	
 	formValid = false;
 
@@ -144,13 +186,14 @@ function shippingQuotes(url, useDistanceWindow, vatOnly) {
 		    if (showPageLoading) {
 				hideSMLoading('#pageContainer');
 			}
-			finishVatCheck(vatRequest, response);
+			if (!finishCheckoutQuote(quote, response)) {
+				return;
+			}
 		  	if(response.errorMessage!=null && response.errorMessage!='') {
 
 		  		showErrorMessage(response.errorMessage);
 		  		//reset shipping options
-		  		$('#shippingSection').html('');
-		  		$('#shippingSection').html(response.errorMessage);
+				$('#shippingSection').text(response.errorMessage);
 		  		
 		  		$('#confirm_address').remove();
 		  		$("#confirmShippingAddress").hide();
@@ -184,7 +227,6 @@ function shippingQuotes(url, useDistanceWindow, vatOnly) {
 
 			} 
 			updateCheckoutTotals(response);
-			$('#comments').html(response.comments); //added this to update the notes field
 			formValid = isFormValid();
 			
 			//if(formValid && response.shippingSummary!=null) {
@@ -197,9 +239,10 @@ function shippingQuotes(url, useDistanceWindow, vatOnly) {
 	    error: function(xhr, textStatus, errorThrown) {
 			if (showPageLoading) {
 				hideSMLoading('#pageContainer');
-				alert('error ' + errorThrown);
 			}
-			finishVatCheck(vatRequest);
+			if (finishCheckoutQuote(quote)) {
+				showErrorMessage('Unable to refresh checkout totals. Please try again.');
+			}
 	  }
 
 	});
@@ -317,7 +360,7 @@ function calculateTotal(url,useDistanceWindow){
 		showSMLoading('#pageContainer');
 	}
 	var data = $(checkoutFormId).serialize();
-	var vatRequest = beginVatCheck();
+	var quote = beginCheckoutQuote();
 	//console.log(data);
 	formValid = false;
 	
@@ -332,7 +375,9 @@ function calculateTotal(url,useDistanceWindow){
 		    if (showPageLoading) {
 				hideSMLoading('#pageContainer');
 			}
-			finishVatCheck(vatRequest, response);
+			if (!finishCheckoutQuote(quote, response)) {
+				return;
+			}
 			if (response.errorMessage) {
 		  		showErrorMessage(response.errorMessage);
 		  		return;
@@ -346,8 +391,9 @@ function calculateTotal(url,useDistanceWindow){
 			if (showPageLoading) {
 				hideSMLoading('#pageContainer');
 			}
-			finishVatCheck(vatRequest);
-	  		console.log('error ' + errorThrown);
+			if (finishCheckoutQuote(quote)) {
+				showErrorMessage('Unable to refresh checkout totals. Please try again.');
+			}
 	  }
 
 	});
@@ -441,45 +487,107 @@ function setPaymentModule(module) {
 	
 }
 
-var vatRequestVersion = 0;
+var checkoutQuoteVersion = 0;
+var addressQuoteTimer;
+var pendingQuoteVersion;
+
+function markCheckoutQuotePending() {
+	pendingQuoteVersion = ++checkoutQuoteVersion;
+	$('#submitOrder').prop('disabled', true);
+	return pendingQuoteVersion;
+}
+
+function isCheckoutQuotePending() {
+	return pendingQuoteVersion === checkoutQuoteVersion;
+}
+
+function scheduleAddressQuote() {
+	markCheckoutQuotePending();
+	clearTimeout(addressQuoteTimer);
+	addressQuoteTimer = setTimeout(function() {
+		shippingQuotes(shippingQuotesUrl, useDistanceWindow, true);
+	}, 350);
+}
 
 $(function() {
+	$('.billing-country-list, .shipping-country-list').on('change', function() {
+		checkoutQuoteVersion++;
+		clearTimeout(addressQuoteTimer);
+		var address = $(this).hasClass('billing-country-list') ? 'billing' : 'delivery';
+		$('#' + address + 'StateList').empty().prev('.checkout-zone-search').prop('hidden', true);
+		$('#' + address + 'StateProvince').val('');
+	});
 	var input = $('#customerBillingVatNumber');
-	var initial = input.closest('.vat-check').attr('data-vat-valid');
-	if (getVatNumber() && (initial === 'true' || initial === 'false')) {
-		setVatCheckState(initial === 'true' ? 'valid' : 'invalid');
+	if (!input.length) {
+		return;
 	}
+	var company = $('#customer\\.billing\\.company');
+	var country = $('.billing-country-list');
 	var timer;
-	input.on('input', function() {
-		vatRequestVersion++;
+
+	function updateVatField() {
+		var countryCode = country.val();
+		var eligible = !!countryCode && countryCode !== 'US' && !!(company.val() || '').trim();
+		var changed = input.prop('disabled') === eligible;
+		input.prop('disabled', !eligible);
+		input.closest('.vat-field').prop('hidden', !eligible);
+		if (changed) {
+			clearTimeout(timer);
+			checkoutQuoteVersion++;
+			setVatCheckState('');
+		}
+		return changed;
+	}
+
+	function queueVatQuote() {
+		markCheckoutQuotePending();
 		setVatCheckState(getVatNumber() ? 'checking' : '');
 		clearTimeout(timer);
 		timer = setTimeout(function() {
 			shippingQuotes(shippingQuotesUrl, useDistanceWindow, true);
 		}, 450);
+	}
+
+	updateVatField();
+	var initial = input.closest('.vat-check').attr('data-vat-valid');
+	if (getVatNumber() && (initial === 'true' || initial === 'false')) {
+		setVatCheckState(initial === 'true' ? 'valid' : 'invalid');
+	}
+	input.on('input', queueVatQuote);
+	company.on('input change', function() {
+		if (updateVatField() && (input.val() || '').trim()) {
+			queueVatQuote();
+		}
 	});
+	country.on('change', function() {
+		clearTimeout(timer);
+		updateVatField();
+	});
+	$(window).on('pageshow', updateVatField);
 });
 
 function getVatNumber() {
-	return ($('#customerBillingVatNumber').val() || '').trim();
+	return ($('#customerBillingVatNumber:enabled').val() || '').trim();
 }
 
-function beginVatCheck() {
+function beginCheckoutQuote() {
 	if (getVatNumber()) {
 		setVatCheckState('checking');
 	}
-	return ++vatRequestVersion;
+	return markCheckoutQuotePending();
 }
 
-function finishVatCheck(request, order) {
-	if (request !== vatRequestVersion) {
-		return;
+function finishCheckoutQuote(request, order) {
+	if (request !== checkoutQuoteVersion) {
+		return false;
 	}
+	pendingQuoteVersion = undefined;
+	updateCheckoutTaxNotes(order && order.taxNotes);
 	if (order && (order.restCalls || !order.errorMessage)) {
 		updateRestCalls(order.restCalls);
 	}
 	if (!getVatNumber()) {
-		return;
+		return true;
 	}
 	var valid = order && order.vatNumberValid;
 	if (valid === true) {
@@ -489,6 +597,12 @@ function finishVatCheck(request, order) {
 	} else {
 		setVatCheckState('unavailable');
 	}
+	return true;
+}
+
+function updateCheckoutTaxNotes(taxNotes) {
+	var notes = $('#checkoutTaxNotes');
+	notes.val(taxNotes || '').closest('.checkout-tax-details').prop('hidden', !taxNotes);
 }
 
 function setVatCheckState(state) {

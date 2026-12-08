@@ -197,6 +197,12 @@ section.products-grid .product { height: auto; min-height: 0; margin-bottom: 24p
 .checkout-form-list label { display: block; margin-bottom: 7px; }
 .checkout-form-list input, .checkout-form-list select,
 .checkout-form-list textarea, .order-notes textarea { width: 100%; min-height: 44px; padding: 10px 12px; background: #fff; }
+.checkout-zone-search { box-sizing: border-box; margin-bottom: 6px; }
+.checkout-zone-search[hidden] { display: none; }
+.checkout-tax-details { margin: var(--checkout-gap) 0 0; }
+.checkout-tax-details[hidden] { display: none; }
+.checkout-tax-details textarea { background: var(--store-wash); resize: vertical; }
+.vat-field[hidden] { display: none; }
 .vat-check-input { position: relative; }
 .vat-check[data-state="checking"] input[type="text"] { padding-inline-end: 38px; }
 .vat-check[data-state="checking"] .vat-check-input::after {

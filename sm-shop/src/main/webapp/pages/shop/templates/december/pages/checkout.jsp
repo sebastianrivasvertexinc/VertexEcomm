@@ -22,7 +22,7 @@ response.setDateHeader ("Expires", -1);
 <c:set var="creditCardInformationsPage" value="creditCardInformations-v2" scope="request"/>
 <!-- generic checkout script -->
 <c:url value="/resources/js/shop-checkout.js" var="checkoutScriptUrl">
-	<c:param name="v" value="vat-spinner"/>
+	<c:param name="v" value="checkout-review"/>
 </c:url>
 <script src="${checkoutScriptUrl}"></script>
 
@@ -142,7 +142,7 @@ $(document).ready(function() {
 		- lang code
 		- callback
 		**/
-		getZones('#billingStateList','#billingStateProvince','<c:out value="${order.customer.billing.country}" />','<c:out value="${order.customer.billing.zone}" />', '<c:out value="${order.customer.billing.zone}" />', '${requestScope.LANGUAGE.code}', validateForm); 
+		getZones('#billingStateList','#billingStateProvince','<c:out value="${order.customer.billing.country}" />','<c:out value="${order.customer.billing.zone}" />', '<c:out value="${order.customer.billing.stateProvince}" />', '${requestScope.LANGUAGE.code}', validateForm);
 	</c:if>
 	
 	<c:if test="${order.customer.delivery.stateProvince!=null && order.customer.delivery.stateProvince!=''}">  
@@ -155,22 +155,32 @@ $(document).ready(function() {
 		$('#deliveryStateList').show();          
 		$('#deliveryStateProvince').hide();
 		//populate zones
-		getZones('#deliveryStateList','#deliveryStateProvince','<c:out value="${order.customer.delivery.country}" />','<c:out value="${order.customer.billing.zone}" />', '<c:out value="${order.customer.billing.zone}" />', '${requestScope.LANGUAGE.code}', validateForm);
+		getZones('#deliveryStateList','#deliveryStateProvince','<c:out value="${order.customer.delivery.country}" />','<c:out value="${order.customer.delivery.zone}" />', '<c:out value="${order.customer.delivery.stateProvince}" />', '${requestScope.LANGUAGE.code}', validateForm);
 	</c:if>
 
 	//when the list of country changes in the billing section
 	$(".billing-country-list").change(function() {
 		//populate zones
-		getZones('#billingStateList','#billingStateProvince',$(this).val(),'<c:out value="${order.customer.billing.zone}" />', '<c:out value="${order.customer.billing.zone}" />', '${requestScope.LANGUAGE.code}', countryListChanged);
-		setCountrySettings('billing',$(this).val());
+		var countryCode = $(this).val();
+		var matchesSavedCountry = countryCode === '<c:out value="${order.customer.billing.country}" />';
+		getZones('#billingStateList', '#billingStateProvince', countryCode,
+			matchesSavedCountry ? '<c:out value="${order.customer.billing.zone}" />' : '',
+			matchesSavedCountry ? '<c:out value="${order.customer.billing.stateProvince}" />' : '',
+			'${requestScope.LANGUAGE.code}', countryListChanged);
+		setCountrySettings('billing', countryCode);
 
     })
 
     
     //when the list of country changes in the shipping section
     $(".shipping-country-list").change(function() {
-		getZones('#deliveryStateList','#deliveryStateProvince',$(this).val(),'<c:out value="${order.customer.delivery.zone}" />', '<c:out value="${order.customer.delivery.zone}" />', '${requestScope.LANGUAGE.code}', countryListChanged);
-		setCountrySettings('delivery',$(this).val());
+		var countryCode = $(this).val();
+		var matchesSavedCountry = countryCode === '<c:out value="${order.customer.delivery.country}" />';
+		getZones('#deliveryStateList', '#deliveryStateProvince', countryCode,
+			matchesSavedCountry ? '<c:out value="${order.customer.delivery.zone}" />' : '',
+			matchesSavedCountry ? '<c:out value="${order.customer.delivery.stateProvince}" />' : '',
+			'${requestScope.LANGUAGE.code}', countryListChanged);
+		setCountrySettings('delivery', countryCode);
     })
 
 
@@ -212,6 +222,9 @@ function validateForm() {
 }
 
 function isFormValid() {
+	if (isCheckoutQuotePending()) {
+		return false;
+	}
 	$(formErrorMessageId).hide();//reset error message
 	var $inputs = $(checkoutFormId).find(':input');
 	var valid = true;
@@ -354,7 +367,7 @@ function showErrorMessage(message) {
 	
 	$(formErrorMessageId).addClass('alert-error alert-danger');
 	$(formErrorMessageId).removeClass('alert-success');
-	$(formErrorMessageId).html('<!--<img src="<c:url value="/resources/img/icon_error.png"/>" width="40"/>&nbsp;--><strong><font color="red">' + message + '</font></strong>');
+	$(formErrorMessageId).text(message);
 	$(formErrorMessageId).show();
 	
 }
@@ -363,7 +376,7 @@ function showResponseErrorMessage(message) {
 	
 	$('#checkoutError').addClass('alert');
 	$('#checkoutError').addClass('alert-error alert-danger');
-	$('#checkoutError').html(message);
+	$('#checkoutError').text(message);
 	
 }
 
@@ -407,28 +420,16 @@ function bindActions() {
     	shippingQuotes(shippingQuotesUrl,useDistanceWindow);	
     })
     
-    $("#shippingStateList").change(function() {
+    $("#deliveryStateList").change(function() {
     	shippingQuotes(shippingQuotesUrl,useDistanceWindow);		
     })
     
-    $("input[id=billingPostalCode]").on('blur input', function() {
-		if (!$('#shipToDeliveryAddress').is(':checked')) {
-			shippingQuotes(shippingQuotesUrl,useDistanceWindow);
-		}
-     });
-
-
-     $("input[id=deliveryPostalCode]").on('blur input', function() {
-		if ($('#shipToDeliveryAddress').is(':checked')) {
-			shippingQuotes(shippingQuotesUrl,useDistanceWindow);
-		}
-     });
-     
-     $("#customer.emailAddress").on('blur input', function() {
- 		if (!$('#shipToDeliveryAddress').is(':checked')) {
- 			shippingQuotes(shippingQuotesUrl,useDistanceWindow);
- 		}
-      });
+    $("#billingPostalCode, #billingStateProvince").on('input', scheduleAddressQuote);
+    $("#deliveryPostalCode, #deliveryStateProvince").on('input', function() {
+        if ($('#shipToDeliveryAddress').is(':checked')) {
+            scheduleAddressQuote();
+        }
+    });
    
      
      $(".paymentMethodSelected").click(function() { 
@@ -467,7 +468,7 @@ function bindActions() {
 		}
 		
 		showSMLoading('#pageContainer');
-		var paymentSelection = $('#paymentModule').val();
+		var paymentSelection = $('#paymentModule').val() || '';
 		log('Selection-> ' + paymentSelection);
 		if(paymentSelection.indexOf('paypal') >= 0 || paymentSelection.indexOf('PAYPAL') >= 0) {
 
@@ -543,7 +544,7 @@ function initPayment(paymentSelection) {
 						//query for the field
 						var f = $(document.getElementById('error-'+fieldName));
 						if(f) {
-							f.html(message);
+							f.text(message);
 						}
 						globalMessage = globalMessage + message + '<br/>';
 						
@@ -693,7 +694,7 @@ function initPayment(paymentSelection) {
 									</div>
 									<div class="col-md-6">
 										<div class="checkout-form-list zone-select">
-											<label><s:message code="label.generic.stateprovince" text="State / Province"/> <span class="required">*</span></label>										
+											<label for="billingStateList"><s:message code="label.generic.stateprovince" text="State / Province"/> <span class="required">*</span></label>
 											<form:select cssClass="zone-list" id="billingStateList" path="customer.billing.zone"/>
 											<s:message code="NotEmpty.customer.billing.stateProvince" text="State / Province is required" var="msgStateProvince"/>
 											<form:input  class="${cssClass}" id="billingStateProvince"  maxlength="100" name="billingStateProvince" path="customer.billing.stateProvince" title="${msgStateProvince}" disabled="${fieldDisabled}"/>
@@ -728,11 +729,12 @@ function initPayment(paymentSelection) {
 											<span id="error-customer.billing.phone" class="error"></span>
 										</div>
 									</div>
-									<div class="col-md-6">
+									<c:set var="showBillingVat" value="${not empty fn:trim(order.customer.billing.company) and not empty order.customer.billing.country and order.customer.billing.country ne 'US'}"/>
+									<div class="col-md-6 vat-field" <c:if test="${not showBillingVat}">hidden</c:if>>
 										<div class="checkout-form-list vat-check" data-vat-valid="<c:out value='${order.orderTotalSummary.vatNumberValid}'/>">
 											<label for="customerBillingVatNumber"><s:message code="label.generic.vatnumber" text="VAT Number"/></label>
 											<div class="vat-check-input">
-												<form:input id="customerBillingVatNumber" path="customer.billing.vatNumber" aria-describedby="vatStatus" />
+												<form:input id="customerBillingVatNumber" path="customer.billing.vatNumber" disabled="${not showBillingVat}" aria-describedby="vatStatus" />
 											</div>
 											<p id="vatStatus" class="vat-check-status" role="status" aria-atomic="true"></p>
 										</div>
@@ -807,7 +809,7 @@ function initPayment(paymentSelection) {
 									</div>
 									<div class="col-md-6">
 										<div class="checkout-form-list zone-select">
-											<label><s:message code="label.customer.shipping.zone" text="Shipping state / province"/> <span class="required">*</span></label>										
+											<label for="deliveryStateList"><s:message code="label.customer.shipping.zone" text="Shipping state / province"/> <span class="required">*</span></label>
 											<form:select cssClass="zone-list" id="deliveryStateList" path="customer.delivery.zone"/>
 											<s:message code="NotEmpty.customer.shipping.stateProvince" text="Shipping State / Province is required" var="msgShippingState"/>
 											<form:input  class="required" id="deliveryStateProvince"  maxlength="100" name="shippingStateProvince" path="customer.delivery.stateProvince" title="${msgShippingState}"/>
@@ -831,6 +833,10 @@ function initPayment(paymentSelection) {
 									</div>
 								</div>
 								</c:if>													
+							</div>
+							<div class="checkout-tax-details checkout-form-list" <c:if test="${empty order.orderTotalSummary.taxNotes}">hidden</c:if>>
+								<label for="checkoutTaxNotes"><s:message code="label.order.tax.details" text="Tax details"/></label>
+								<textarea id="checkoutTaxNotes" rows="4" readonly="readonly"><c:out value="${order.orderTotalSummary.taxNotes}"/></textarea>
 							</div>
 							<details class="rest-calls-panel">
 								<summary id="restCallsLabel"><s:message code="label.order.rest.calls" text="REST calls"/></summary>

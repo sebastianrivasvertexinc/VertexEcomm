@@ -22,6 +22,7 @@ public class ReadableShopOrder extends ReadableOrder implements Serializable {
 	private String grandTotalLocal; // grand total - order calculation local currency
 	private List<String> restCalls;
 	private Boolean vatNumberValid;
+	private String taxNotes;
 	
 
 	public String getErrorMessage() {
@@ -70,5 +71,13 @@ public class ReadableShopOrder extends ReadableOrder implements Serializable {
 
 	public void setVatNumberValid(Boolean vatNumberValid) {
 		this.vatNumberValid = vatNumberValid;
+	}
+
+	public String getTaxNotes() {
+		return taxNotes;
+	}
+
+	public void setTaxNotes(String taxNotes) {
+		this.taxNotes = taxNotes;
 	}
 }
