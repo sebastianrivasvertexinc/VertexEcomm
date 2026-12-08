@@ -139,7 +139,7 @@ public class  TaxServiceVtxImpl
 		String 	accessToken = "";
 		try {
 			accessToken = getAuthentication(taxConfiguration.getTaxCalcClientId(), taxConfiguration.getTaxCalcClientSecret(), taxConfiguration.getTaxAuthURL());
-			calcRequest.setDocumentDate(LocalDate.now().toString());
+			calcRequest.setDocumentDate(taxDocumentDate(orderSummary.getTaxDateOverride()));
 			calcRequest.setSaleMessageType("QUOTATION");
 			calcRequest.setTransactionType("SALE");
 			Seller seller = new Seller();
@@ -278,7 +278,7 @@ public class  TaxServiceVtxImpl
 		String 	accessToken = "";
 		try {
 			accessToken = getAuthentication(taxConfiguration.getTaxCalcClientId(), taxConfiguration.getTaxCalcClientSecret(), taxConfiguration.getTaxAuthURL());
-			calcRequest.setDocumentDate(LocalDate.now().toString());
+			calcRequest.setDocumentDate(taxDocumentDate(summary.getTaxDateOverride()));
 			calcRequest.setSaleMessageType("INVOICE");
 			calcRequest.setTransactionType("SALE");
 			Seller seller = new Seller();
@@ -431,6 +431,10 @@ public class  TaxServiceVtxImpl
 			return null;
 		}
 		return taxamoResponse.getTransaction().getAdditional_currencies().invoice;
+	}
+
+	private String taxDocumentDate(LocalDate override) {
+		return (override == null ? LocalDate.now() : override).toString();
 	}
 
 	private boolean validateBillingVat(Billing billing, TaxConfiguration taxConfiguration) {

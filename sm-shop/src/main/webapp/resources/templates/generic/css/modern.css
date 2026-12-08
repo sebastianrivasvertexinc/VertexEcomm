@@ -375,6 +375,34 @@ section.products-grid .product { height: auto; min-height: 0; margin-bottom: 24p
     letter-spacing: 0;
     text-transform: none;
 }
+.checkout-billing-heading {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    flex-wrap: wrap;
+    gap: 12px 24px;
+    margin-bottom: 20px;
+}
+.checkout-details .checkbox-form .checkout-billing-heading h3 { margin: 0; }
+.checkout-tax-date { width: min(100%, 190px); }
+.checkout-tax-date label {
+    display: block;
+    margin: 0 0 4px;
+    color: var(--store-muted);
+    font-size: 13px;
+    font-weight: 700;
+}
+.checkout-tax-date input {
+    box-sizing: border-box;
+    width: 100%;
+    min-height: 40px;
+    padding: 7px 10px;
+    border: 1px solid var(--store-line);
+    border-radius: var(--store-radius);
+    background: #fff;
+    color: var(--store-ink);
+    font: inherit;
+}
 .checkout-details .country-select { margin-bottom: 18px; }
 .checkout-details .country-select label, .checkout-details .checkout-form-list label {
     color: var(--store-ink);

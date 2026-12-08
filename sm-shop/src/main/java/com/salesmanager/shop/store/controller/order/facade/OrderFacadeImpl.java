@@ -254,6 +254,7 @@ public class OrderFacadeImpl implements OrderFacade {
 
 		if (order instanceof ShopOrder) {
 			ShopOrder o = (ShopOrder) order;
+			summary.setTaxDateOverride(o.getTaxDateOverride());
 			summary.setProducts(o.getShoppingCartItems());
 
 			if (o.getShippingSummary() != null) {

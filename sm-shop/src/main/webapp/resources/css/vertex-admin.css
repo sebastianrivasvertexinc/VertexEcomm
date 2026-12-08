@@ -315,6 +315,55 @@
     font: 12px var(--admin-font);
 }
 
+.vertex-admin .admin-category-panel :is(.sectionHeaderopened, .sectionHeaderclosed, .sectionHeaderTitleopened, .sectionHeaderTitleclosed) {
+    background: var(--admin-wash);
+    border-color: var(--admin-line);
+    color: var(--vertex-plum);
+    font: 700 14px var(--admin-font);
+}
+.admin-category-panel img[src*="/SectionHeader/opener_"] { filter: brightness(.5); }
+.admin-category-tree td:is([class^="adminCategoryRoot"], [class^="adminCategoryNode"]) {
+    border: 0;
+    background: var(--admin-surface);
+    color: var(--vertex-ink);
+    font: 500 14px var(--admin-font);
+}
+.admin-category-tree td[class^="adminCategoryRoot"] {
+    background: var(--admin-wash);
+    color: var(--vertex-plum);
+    font-weight: 700;
+}
+.admin-category-tree td:is([class^="adminCategoryRoot"], [class^="adminCategoryNode"])[class*="Over"] {
+    background: #f2e7f4;
+}
+.admin-category-tree td:is([class^="adminCategoryRoot"], [class^="adminCategoryNode"])[class*="Selected"] {
+    background: #ead7ee;
+    color: var(--vertex-plum);
+    font-weight: 700;
+}
+.admin-category-tree img[src*="/TreeGrid/opener_"] {
+    box-sizing: border-box;
+    width: 24px;
+    height: 24px;
+    padding: 12px;
+    border-radius: 7px;
+    background:
+        linear-gradient(45deg, transparent 36%, var(--admin-accent) 37% 65%, transparent 66%) center top 6px / 7px 7px no-repeat,
+        linear-gradient(-45deg, transparent 36%, var(--admin-accent) 37% 65%, transparent 66%) center bottom 6px / 7px 7px no-repeat;
+}
+.admin-category-tree img[src*="/TreeGrid/opener_"]:hover { background-color: #ead7ee; }
+.admin-category-tree img[src*="/TreeGrid/opener_opened"] { transform: rotate(90deg); }
+.admin-category-tree img[src*="/TreeGrid/folder"] {
+    box-sizing: border-box;
+    width: 18px;
+    height: 18px;
+    padding: 9px;
+    border-radius: 4px;
+    background:
+        linear-gradient(var(--admin-accent), var(--admin-accent)) 2px 4px / 7px 4px no-repeat,
+        linear-gradient(var(--admin-accent), var(--admin-accent)) center 7px / 14px 8px no-repeat;
+}
+
 .vertex-admin .modal {
     box-sizing: border-box;
     left: 50%;

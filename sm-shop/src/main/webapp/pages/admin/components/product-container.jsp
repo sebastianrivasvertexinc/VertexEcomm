@@ -41,7 +41,7 @@
 								
 
 								//iterate from category objects to display data
-      							isc.TreeGrid.create({
+								isc.AdminCategoryTree.create({
     								ID:"categoryTree",
     								showResizeBar: false,
     								data: isc.Tree.create({
@@ -61,7 +61,6 @@
     								nodeClick:"itemList.fetchData({categoryId:node.categoryId})",
     								showHeader:false,
     								leaveScrollbarGap:false,
-    								animateFolders:true,
     								canAcceptDroppedRecords:false,
     								canReparentNodes:false,
     								selectionType:"single",
@@ -162,6 +161,8 @@ isc.HLayout.create({
     members:[
         isc.SectionStack.create({
             ID:"leftSideLayout",
+            styleName:"admin-category-panel",
+            headerHeight:40,
             width:200,
             showResizeBar:true,
             visibilityMode:"multiple",

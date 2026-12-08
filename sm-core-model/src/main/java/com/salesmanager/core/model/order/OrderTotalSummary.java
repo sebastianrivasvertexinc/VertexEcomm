@@ -1,6 +1,7 @@
 package com.salesmanager.core.model.order;
 
 import java.io.Serializable;
+import java.time.LocalDate;
 import java.math.BigDecimal;
 import java.util.List;
 
@@ -26,6 +27,7 @@ public class OrderTotalSummary implements Serializable {
 	private List<String> restCalls;
 	private Boolean vatNumberValid;
 	private String taxNotes;
+	private LocalDate taxDateOverride;
 
 	public BigDecimal getSubTotal() {
 		return subTotal;
@@ -90,5 +92,12 @@ public class OrderTotalSummary implements Serializable {
 
 	public void setTaxNotes(String taxNotes) {
 		this.taxNotes = taxNotes;
+	}
+	public LocalDate getTaxDateOverride() {
+		return taxDateOverride;
+	}
+
+	public void setTaxDateOverride(LocalDate taxDateOverride) {
+		this.taxDateOverride = taxDateOverride;
 	}
 }

@@ -425,6 +425,7 @@ function bindActions() {
     })
     
     $("#billingPostalCode, #billingStateProvince").on('input', scheduleAddressQuote);
+    $("#checkoutTaxDateOverride").on('change', scheduleAddressQuote);
     $("#deliveryPostalCode, #deliveryStateProvince").on('input', function() {
         if ($('#shipToDeliveryAddress').is(':checked')) {
             scheduleAddressQuote();
@@ -625,7 +626,16 @@ function initPayment(paymentSelection) {
 						<div class="checkout-layout">
 						<div class="checkout-details">
 							<div class="checkbox-form">						
-								<h3><s:message code="label.customer.billinginformation" text="Billing information"/></h3>
+								<div class="checkout-billing-heading">
+									<h3><s:message code="label.customer.billinginformation" text="Billing information"/></h3>
+									<c:if test="${taxDateOverrideEnabled}">
+										<div class="checkout-tax-date">
+											<label for="checkoutTaxDateOverride"><s:message code="label.checkout.tax.date.override" text="Tax date override"/></label>
+											<form:input type="date" id="checkoutTaxDateOverride" path="taxDateOverride" />
+											<form:errors path="taxDateOverride" cssClass="error" />
+										</div>
+									</c:if>
+								</div>
 								<div class="row">
 									<div class="col-md-6">
 										<div class="checkout-form-list">
