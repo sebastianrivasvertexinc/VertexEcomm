@@ -16,7 +16,7 @@ response.setDateHeader ("Expires", -1);
 <%@page contentType="text/html; charset=UTF-8"%>
 <%@page pageEncoding="UTF-8"%>
  
-<!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Transitional//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-transitional.dtd">
+<!doctype html>
   
  <%@ taglib uri="http://tiles.apache.org/tags-tiles" prefix="tiles" %>
  <%@ taglib prefix="c" uri="http://java.sun.com/jsp/jstl/core" %>
@@ -24,7 +24,7 @@ response.setDateHeader ("Expires", -1);
  <c:set var="lang" scope="request" value="${requestScope.locale.language}"/> 
  
  
- <html xmlns="http://www.w3.org/1999/xhtml"> 
+ <html lang="<c:out value="${lang}" default="en" />">
  
  
      <head>
@@ -50,128 +50,69 @@ response.setDateHeader ("Expires", -1);
  	
  	</head>
  
- 	<body class="body">
+ <body class="vertex-admin sm">
+    <header class="admin-header">
+        <div class="admin-header-inner">
+            <a class="admin-brand" href="<c:url value="/admin/home.html" />">
+                <strong>Vertex</strong>
+                <span><s:message code="label.storeadministration" text="Store administration" /></span>
+            </a>
+            <ul class="nav admin-account">
+                <c:if test="${fn:length(requestScope.ADMIN_STORE.languages)>1}">
+                    <li class="dropdown">
+                        <a href="#" class="dropdown-toggle" data-toggle="dropdown">
+                            <s:message code="label.generic.language" text="Language" /> <b class="caret"></b>
+                        </a>
+                        <ul class="dropdown-menu">
+                            <c:forEach items="${requestScope.ADMIN_STORE.languages}" var="lang">
+                                <li><a href="<c:url value="/admin?locale=${lang.code}" />"><s:message code="${lang.code}" text="${lang.code}" /></a></li>
+                            </c:forEach>
+                        </ul>
+                    </li>
+                </c:if>
+                <li class="dropdown">
+                    <a href="#" class="dropdown-toggle" data-toggle="dropdown">
+                        <i class="icon-user icon-white" aria-hidden="true"></i>
+                        <sec:authentication property="principal.username" htmlEscape="true" />
+                        <b class="caret"></b>
+                    </a>
+                    <ul class="dropdown-menu">
+                        <li><a href="<c:url value="/admin/users/displayUser.html" />"><s:message code="label.my.profile" text="My profile" /></a></li>
+                        <li class="divider"></li>
+                        <li><a href="<c:url value="/admin/logout" />"><s:message code="button.label.logout" text="Logout" /></a></li>
+                    </ul>
+                </li>
+            </ul>
+        </div>
+    </header>
 
-     <p>&nbsp;</p>
-
-<div class="sm">
-	<div class="container">
-
-		<div class="row">
-
-  			<div class="span4"><a class="brand" href="#"><img src="<c:url value="/resources/img/shopizer_small.jpg" />"/></a></div>
-
-  			<div class="span4 offset4">
-
-					<div class="btn-group pull-right">
-						<div class="nav-collapse">
-												
-						
-							<ul class="nav pull-right" style="z-index:500000;position:relative">
-								<li class="dropdown">
-									
-									<a data-toggle="dropdown" class="dropdown-toggle" href="#">
-										<i class="icon-user"></i> 
-										<sec:authentication property="principal.username" />
-										<b class="caret"></b>
-									</a>
-									
-									<ul class="dropdown-menu">
-										<li><a href="<c:url value="/admin/users/displayUser.html" />"><s:message code="label.my.profile" text="My profile" /></a></li>
-										<li class="divider"></li>
-										<li>
-											<c:url value="/admin/logout" var="logoutUrl"/>
-											<a href="${logoutUrl}"><s:message code="button.label.logout" text="Logout" /></a>
-										</li>
-									</ul>
-									
-								</li>
-						   </ul>
-						   
-						   <c:if test="${fn:length(requestScope.ADMIN_STORE.languages)>1}">
-						   	<ul class="nav pull-right" style="z-index:500000;position:relative">
-								<li class="dropdown">
-									
-									<a data-toggle="dropdown" class="dropdown-toggle" href="#">
-										<i class="icon-globe"></i> 
-											<s:message code="label.generic.language" text="Language"/>
-										<b class="caret"></b>
-									</a>
-									
-									<ul class="dropdown-menu">
-										<c:forEach items="${requestScope.ADMIN_STORE.languages}" var="lang">
-											<li><a href="<c:url value="/admin?locale=${lang.code}" />"><s:message code="${lang.code}" text="${lang.code}" /></a></li>
-										</c:forEach>
-									</ul>
-									
-								</li>
-						   </ul>
-						   </c:if>
-
-				
-				</div><!--/.nav-collapse -->	
-
-			</div>
-
-  			</div>
-
-
-   
-		
-		</div>
-		
-	</div>
-
-	
-	<div class="row">&nbsp;</div>
-
-
-
-	<div class="container"> 
-		<div class="row">	
-			
-			<div class="span3">
-				<ul class="nav nav-list">
-					  <c:forEach items="${requestScope.MENULIST}" var="menu">
-					  			<sec:authorize access="hasRole('${menu.role}') and fullyAuthenticated">
-					  			<li <c:if test="${activeMenus[menu.code]!=null}"> class="active"</c:if>>
-									<a href="<c:url value="${menu.url}" />">
-										<i class="${menu.icon}"></i>
-											<s:message code="menu.${menu.code}" text="${menu.code}"/>
-									</a>
-					  			</li>
-					  			</sec:authorize>
-					  </c:forEach>
-				</ul>
-			</div><!-- end span 3 -->
-			
-			
-
-			<div class="span9">
-
-				<tiles:insertAttribute name="body"/>
-
-			</div>
-
-
-		</div>
-
-
-
-  
-		<hr> 
-  
-  
-		<footer> 
- 			<p>&copy; Shopizer 2010-<%=Calendar.getInstance().get(Calendar.YEAR)%></p> 
-		</footer> 
-  
-  
-	</div> <!-- /container --> 
-	
-
-  
-</div>
+    <div class="admin-shell">
+        <div class="admin-sidebar">
+            <button type="button" class="admin-menu-toggle btn" aria-controls="admin-navigation" aria-expanded="false">
+                <s:message code="label.generic.menu" text="Menu" /> <b class="caret"></b>
+            </button>
+            <nav id="admin-navigation" aria-label="<s:message code="label.storeadministration" text="Store administration" />">
+                <ul class="nav nav-list">
+                    <c:forEach items="${requestScope.MENULIST}" var="menu">
+                        <sec:authorize access="hasRole('${menu.role}') and fullyAuthenticated">
+                            <li <c:if test="${activeMenus[menu.code]!=null}">class="active"</c:if>>
+                                <a href="<c:url value="${menu.url}" />" <c:if test="${activeMenus[menu.code]!=null}">aria-current="true"</c:if>>
+                                    <i class="${menu.icon}" aria-hidden="true"></i>
+                                    <s:message code="menu.${menu.code}" text="${menu.code}" />
+                                </a>
+                            </li>
+                        </sec:authorize>
+                    </c:forEach>
+                </ul>
+            </nav>
+        </div>
+        <main class="admin-main">
+            <tiles:insertAttribute name="body" />
+        </main>
+        <footer class="admin-footer">
+            <p>&copy; Shopizer 2010-<%=Calendar.getInstance().get(Calendar.YEAR)%></p>
+        </footer>
+    </div>
 
     <!-- Le javascript
     ================================================== -->
@@ -198,8 +139,10 @@ response.setDateHeader ("Expires", -1);
      	
      <script>
 	
-		$(document).ready(function(){ 
-			
+		$(document).ready(function(){
+            $('.admin-menu-toggle').click(function () {
+                this.setAttribute('aria-expanded', this.getAttribute('aria-expanded') !== 'true');
+            });
 
 			$("#catalogue-categories-list-link").click(function() {
 				window.location='<c:url value="/admin/categories/categories.html" />';

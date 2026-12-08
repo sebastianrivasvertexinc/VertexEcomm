@@ -4,6 +4,7 @@
 <%@ taglib uri="http://www.springframework.org/tags/form" prefix="form" %>
 <%@ page session="false" %>				
 
+<div id="admin-grid" class="admin-grid" tabindex="0">
 <script>
 								//isc.showConsole();
 								//Always fetch products for a given category
@@ -155,7 +156,7 @@
 
 isc.HLayout.create({
     ID:"pageLayout",
-    width: "700",
+    autoDraw: false,
     height: "600",
     position:"relative",
     members:[
@@ -196,11 +197,12 @@ isc.HLayout.create({
 
 
 
-isc.Page.setEvent("load", "pageLayout.draw()");
+mountAdminGrid(pageLayout, 700);
 
       			     
 
 								
 								
 </script>
+</div>
 	      			     

@@ -1203,36 +1203,8 @@ public class ShoppingOrderController extends AbstractController {
 			
 			OrderTotalSummary orderTotalSummary = orderFacade.calculateOrderTotal(store, order, language);
 			super.setSessionAttribute(Constants.ORDER_SUMMARY, orderTotalSummary, request);
-			
-			
-			ReadableOrderTotalPopulator totalPopulator = new ReadableOrderTotalPopulator();
-			totalPopulator.setMessages(messages);
-			totalPopulator.setPricingService(pricingService);
+			populateCheckoutTotals(orderTotalSummary, readableOrder, store, language);
 
-			List<ReadableOrderTotal> subtotals = new ArrayList<ReadableOrderTotal>();
-			for(OrderTotal total : orderTotalSummary.getTotals()) {
-				if(!total.getOrderTotalCode().equals("order.total.total")) {
-					ReadableOrderTotal t = new ReadableOrderTotal();
-					totalPopulator.populate(total, t, store, language);
-					subtotals.add(t);
-				} else {//grand total
-					ReadableOrderTotal ot = new ReadableOrderTotal();
-					totalPopulator.populate(total, ot, store, language);
-					readableOrder.setGrandTotal(ot.getTotal());
-				}
-			}
-
-			String totalInLocal = "";
-			readableOrder.setSubTotals(subtotals);
-			if(orderTotalSummary.getTotalLocal()!=null)
-			{
-				 totalInLocal = orderTotalSummary.getTotalLocal().toString();
-				 readableOrder.setGrandTotalLocal(totalInLocal);
-				 readableOrder.setCurrency(orderTotalSummary.getCurrency());
-			}
-
-
-		
 		} catch(Exception e) {
 			LOGGER.error("Error while getting shipping quotes",e);
 			readableOrder.setErrorMessage(messages.getMessage("message.error", locale));
@@ -1368,28 +1340,8 @@ public class ShoppingOrderController extends AbstractController {
 			//order total calculation
 			OrderTotalSummary orderTotalSummary = orderFacade.calculateOrderTotal(store, order, language);
 			super.setSessionAttribute(Constants.ORDER_SUMMARY, orderTotalSummary, request);
-			
-			
-			ReadableOrderTotalPopulator totalPopulator = new ReadableOrderTotalPopulator();
-			totalPopulator.setMessages(messages);
-			totalPopulator.setPricingService(pricingService);
+			populateCheckoutTotals(orderTotalSummary, readableOrder, store, language);
 
-			List<ReadableOrderTotal> subtotals = new ArrayList<ReadableOrderTotal>();
-			for(OrderTotal total : orderTotalSummary.getTotals()) {
-				if(total.getOrderTotalCode() == null || !total.getOrderTotalCode().equals("order.total.total")) {
-					ReadableOrderTotal t = new ReadableOrderTotal();
-					totalPopulator.populate(total, t, store, language);
-					subtotals.add(t);
-				} else {//grand total
-					ReadableOrderTotal ot = new ReadableOrderTotal();
-					totalPopulator.populate(total, ot, store, language);
-					readableOrder.setGrandTotal(ot.getTotal());
-				}
-			}
-			
-
-			readableOrder.setSubTotals(subtotals);
-		
 		} catch(Exception e) {
 			LOGGER.error("Error while getting shipping quotes",e);
 			readableOrder.setErrorMessage(messages.getMessage("message.error", locale));
@@ -1397,7 +1349,27 @@ public class ShoppingOrderController extends AbstractController {
 		
 		return readableOrder;
 	}
-	
 
+	private void populateCheckoutTotals(OrderTotalSummary summary, ReadableShopOrder order,
+			MerchantStore store, Language language) throws Exception {
+		ReadableOrderTotalPopulator totalPopulator = new ReadableOrderTotalPopulator();
+		totalPopulator.setMessages(messages);
+		totalPopulator.setPricingService(pricingService);
 
+		List<ReadableOrderTotal> subtotals = new ArrayList<>();
+		for (OrderTotal total : summary.getTotals()) {
+			String code = total.getOrderTotalCode();
+			if (!"order.total.total".equals(code) && !"order.total.total.local".equals(code)) {
+				subtotals.add(totalPopulator.populate(total, new ReadableOrderTotal(), store, language));
+			}
+		}
+		order.setSubTotals(subtotals);
+		order.setGrandTotal(pricingService.getDisplayAmount(summary.getTotal(), store));
+		if (summary.getTotalLocal() != null && StringUtils.isNotBlank(summary.getCurrency())) {
+			order.setGrandTotalLocal(summary.getTotalLocal().toPlainString());
+			order.setCurrency(summary.getCurrency());
+		}
+		order.setRestCalls(summary.getRestCalls());
+		order.setVatNumberValid(summary.getVatNumberValid());
+	}
 }

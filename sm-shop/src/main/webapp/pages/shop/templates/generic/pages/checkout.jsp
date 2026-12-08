@@ -30,21 +30,22 @@ Templates definition
  
  <!-- subtotals template -->
 <script type="text/html" id="subTotalsTemplate">
-		{{#subTotals}}
-			<tr id="cart-subtotal-{{code}}" class="cart-subtotal subt"> 									
-				<td class="order-total-label">{{#discounted}}<s:message code="label.generic.rebate" text="Rebate" />&nbsp;-&nbsp;{{text}}{{/discounted}}{{^discounted}}{{title}}{{/discounted}}</td> 
-				<td class="order-total-label"><strong>{{#discounted}}<font color="red">-{{total}}</font>{{/discounted}}{{^discounted}}{{total}}{{/discounted}}</strong></td> 
-			</tr>
-		{{/subTotals}}
+    {{#subTotals}}
+    <tr data-total-text="{{text}}" class="cart-subtotal subt">
+        <th scope="row">{{#discounted}}<s:message code="label.generic.rebate" text="Rebate" />&nbsp;-&nbsp;{{text}}{{/discounted}}{{^discounted}}{{title}}{{/discounted}}</th>
+        <td class="summary-amount{{#discounted}} summary-discount{{/discounted}}">{{#discounted}}&minus;{{/discounted}}{{total}}</td>
+    </tr>
+    {{/subTotals}}
 </script>
 
-<!-- total template -->
 <script type="text/html" id="totalTemplate">
-		<th><s:message code="order.total.total" text="Total"/></th>
-		<td><strong><span class="amount grand-total">{{grandTotal}}</td>
+    <span class="amount grand-total">{{grandTotal}}</span>
 </script>
 
-											
+<script type="text/html" id="totalLocalTemplate">
+    <span class="amount">{{currency}} {{grandTotalLocal}}</span>
+</script>
+
 <!-- shipping template -->
 <script type="text/html" id="shippingTemplate">
 			<table id="shippingOptions">
@@ -277,6 +278,9 @@ function isCheckoutFieldValid(field) {
 	var validateField = true;
 	var fieldId = field.prop('id');
 	var value = field.val();
+	if (fieldId === 'customer.password' && !$('#cbox').is(':checked')) {
+		return true; // The optional account password is only required after opting in.
+	}
 	if (fieldId.indexOf("creditcard") >= 0) {
 		validateField = false;	//ignore credit card number field
 	}
@@ -443,6 +447,9 @@ function bindActions() {
 		e.preventDefault();//do not submit form
 		formValid = isFormValid();
 		resetErrorMessage();
+		if (!formValid) {
+			return false;
+		}
 		setCountrySettings('billing',$('.billing-country-list').val());
 		setCountrySettings('delivery',$('.shipping-country-list').val());
 		//$('#submitOrder').disable();
@@ -569,7 +576,7 @@ function initPayment(paymentSelection) {
 
 		<!-- page-title-wrapper-end -->
 		<!-- entry-header-area start -->
-		<div class="entry-header-area ptb-40">
+		<div class="entry-header-area checkout-heading">
 			<div class="container">
 				<div class="row">
 					<div class="col-md-12">
@@ -582,7 +589,7 @@ function initPayment(paymentSelection) {
 		</div>
 		<!-- entry-header-area end -->
 		<!-- coupon-area start -->
-		<div class="coupon-area">
+		<div class="coupon-area checkout-sign-in">
 			<div class="container">
 				<div class="row">
 					<div class="col-md-12">
@@ -617,7 +624,8 @@ function initPayment(paymentSelection) {
    					<c:set var="commitUrl" value="${pageContext.request.contextPath}/shop/order/commitOrder.html"/>
    					<form:form autocomplete="off" id="checkoutForm" method="POST" enctype="multipart/form-data" modelAttribute="order" action="${commitUrl}">
 						<input type="hidden" id="useDistanceWindow" name="useDistanceWindow" value="<c:out value="${shippingMetaData.useDistanceModule}"/>">
-						<div class="col-lg-6 col-md-6">
+						<div class="checkout-layout">
+						<div class="checkout-details">
 							<div class="checkbox-form">						
 								<h3><s:message code="label.customer.billinginformation" text="Billing information"/></h3>
 								<div class="row">
@@ -817,66 +825,31 @@ function initPayment(paymentSelection) {
 								</div>
 								</c:if>													
 							</div>
+							<details class="rest-calls-panel">
+								<summary id="restCallsLabel"><s:message code="label.order.rest.calls" text="REST calls"/></summary>
+								<textarea id="restCalls" rows="8" readonly="readonly" aria-labelledby="restCallsLabel" aria-live="polite" placeholder="Tax service calls will appear here when the order total is calculated."><c:if test="${not empty order.orderTotalSummary.restCalls}"><c:forEach items="${order.orderTotalSummary.restCalls}" var="restCall" varStatus="restCallStatus"><c:out value="${restCallStatus.count}"/>. <c:out value="${restCall}"/><c:if test="${not restCallStatus.last}">&#10;&#10;</c:if></c:forEach></c:if></textarea>
+							</details>
 						</div>	
-						<div class="col-lg-6 col-md-6">
-							<div class="your-order">
-								<h3><s:message code="label.order.summary" text="Order summary" /></h3>
-								<div class="your-order-table table-responsive">
+						<div class="checkout-summary">
+							<section class="your-order" aria-labelledby="orderSummaryTitle">
+								<h3 id="orderSummaryTitle"><s:message code="label.order.summary" text="Order summary" /></h3>
+								<div class="your-order-table">
 									<table id="summary-table"><!-- requires summary-table -->
 										<thead>
 											<tr>
-												<th class="product-name"><s:message code="label.order.item" text="Item" /></th>
-												<th class="product-total"><s:message code="label.order.total" text="Total" /></th>
+												<th scope="col" class="product-name"><s:message code="label.order.item" text="Item" /></th>
+												<th scope="col" class="summary-amount"><s:message code="label.order.total" text="Total" /></th>
 											</tr>							
 										</thead>
-										<tbody id="summaryRows">
-											<c:forEach items="${cart.shoppingCartItems}" var="shoppingCartItem">
-											<tr class="cart_item">
-												<td class="product-name">
-													${shoppingCartItem.name} <strong class="product-quantity"> x ${shoppingCartItem.quantity}</strong>
-													<c:if test="${fn:length(shoppingCartItem.shoppingCartAttributes)>0}">
-													<br/>
-														<ul>
-														<c:forEach items="${shoppingCartItem.shoppingCartAttributes}" var="option">
-															<li>${option.optionName} - ${option.optionValue}</li>
-														</c:forEach>
-														</ul>
-													</c:if>
-												</td>
-												<td class="product-total">
-													<span class="amount">${shoppingCartItem.subTotal}</span>
-												</td>
-											</tr>
-											</c:forEach>
-										</tbody>
+										<%@ include file="/pages/shop/templates/generic/pages/checkout-summary-rows.jspf" %>
 										<tfoot>
-											<!-- subtotals -->
-											<c:forEach items="${order.orderTotalSummary.totals}" var="total">
-												<c:if test="${total.orderTotalCode!='order.total.total'}">
-												<tr id="cart-subtotal-${total.orderTotalCode}" class="cart-subtotal subt"> 
-														<td class="order-total-label">
-														<c:choose>
-																<c:when test="${total.orderTotalCode=='order.total.discount'}">
-																<s:message code="label.generic.rebate" text="Rebate"/>&nbsp;-&nbsp;<s:message code="${total.text}" text="${total.text}"/>
-																</c:when>
-																<c:otherwise>
-																	<s:message code="${total.orderTotalCode}" text="${total.orderTotalCode}"/>
-																</c:otherwise>
-														</c:choose>
-														</td> 
-														<td><strong><c:choose><c:when test="${total.orderTotalCode=='order.total.discount'}"><font color="red">- <sm:monetary value="${total.value}" /></span></c:when><c:otherwise><sm:monetary value="${total.value}" /></c:otherwise></c:choose></strong></td> 
-												</tr> 
-												</c:if>
-											</c:forEach>
-											
-											<!-- Shipping box THIS IS ALL BROKEN -->
+											<!-- Shipping options -->
 											<c:if test="${shippingQuote!=null}">
 											<tr class="shipping">
-												<td class="order-total-label" style="border:none !important;">
-													<s:message code="label.shipping.fees" text="Shipping fees" />
+												<td class="shipping-methods" colspan="2">
+													<div class="shipping-methods-label"><s:message code="label.shipping.fees" text="Shipping fees" /></div>
 													<input type="hidden" id="shippingModule" name="shippingModule" value="${shippingQuote.shippingModuleCode}">
-												</td>
-												<td id="shippingSection" style="border:none !important;">
+												<div id="shippingSection">
 													<c:choose>
 								        			<c:when test="${fn:length(shippingQuote.shippingOptions)>0}">
 								       				<c:if test="${shippingQuote.shippingReturnCode=='NO_POSTAL_CODE'}">
@@ -922,7 +895,7 @@ function initPayment(paymentSelection) {
 											       					<c:otherwise>
 											       						<c:choose>
 											       							<c:when test="${shippingQuote.shippingReturnCode=='NO_POSTAL_CODE'}">
-											       								<div id="shippingSection" class="control-group"> 
+																									<div class="control-group">
 											       								<strong>
 											       									<font color="orange"><s:message code="label.shipping.nopostalcode" text="A shipping quote will be available after filling the postal code"/></font>
 											       								</strong>
@@ -940,6 +913,7 @@ function initPayment(paymentSelection) {
 								       					</c:choose>
 													</c:otherwise>
 								        			</c:choose>
+												</div>
 												</td>
 											</tr>
 											<tr class="shipping">
@@ -950,16 +924,24 @@ function initPayment(paymentSelection) {
 											</tr>
 											</c:if>
 											
-											<tr id="totalRow" class="total-box order-total">
-												<th><s:message code="order.total.total" text="Total"/></th>
-												<td><strong><span class="amount grand-total"><sm:monetary value="${order.orderTotalSummary.total}"/></td>
-											</tr>						
+                                            <tr id="totalRow" class="total-box order-total">
+                                                <th scope="row"><s:message code="order.total.total" text="Total"/></th>
+                                                <td class="summary-amount" id="orderGrandTotal" aria-live="polite" aria-atomic="true">
+                                                    <span class="amount grand-total"><sm:monetary value="${order.orderTotalSummary.total}"/></span>
+                                                </td>
+                                            </tr>
+                                            <tr id="totalLocalRow" class="cart-subtotal"<c:if test="${empty order.orderTotalSummary.totalLocal or empty order.orderTotalSummary.currency or order.customer.billing.country == 'US'}"> hidden</c:if>>
+                                                <th scope="row"><s:message code="order.total.total" text="Total"/> (<s:message code="order.total.currency.warning" text="Indicative"/>)</th>
+                                                <td class="summary-amount" id="orderLocalAmount"><c:if test="${not empty order.orderTotalSummary.totalLocal and not empty order.orderTotalSummary.currency}"><span class="amount"><c:out value="${order.orderTotalSummary.currency}"/> <c:out value="${order.orderTotalSummary.totalLocal.toPlainString()}"/></span></c:if></td>
+                                            </tr>
 										</tfoot>
 									</table>
 								</div>
+							</section>
 						<!-- Payments -->
 						<c:if test="${fn:length(paymentMethods)>0}">
 							<div class="payment-method">
+								<h3><s:message code="label.payment.module.title" text="Payment method"/></h3>
 								<ul class="nav nav-tabs" role="tablist">
 									<c:forEach items="${paymentMethods}" var="paymentMethod">
 
@@ -1078,7 +1060,7 @@ function initPayment(paymentSelection) {
 								</div>
 							</div>
 						</c:if>
-					</div>
+						</div>
 						</div>
 					</form:form>
 				</div>

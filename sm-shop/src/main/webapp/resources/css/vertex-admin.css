@@ -1,0 +1,606 @@
+/* Brand colors from the Vertex What's Hiding campaign. */
+.vertex-admin {
+    --vertex-ink: #120a1e;
+    --vertex-plum: #330024;
+    --vertex-lime: #dfff89;
+    --vertex-magenta: #e156ff;
+    --vertex-cyan: #c4f5ed;
+    --admin-accent: #792595;
+    --admin-muted: #625767;
+    --admin-line: #e5dfe7;
+    --admin-wash: #f5f1f6;
+    --admin-surface: #fff;
+    --admin-radius: 14px;
+    --admin-space: clamp(14px, 2.5vw, 32px);
+    --admin-font: "Sharp Sans", "Segoe UI", system-ui, sans-serif;
+    margin: 0;
+    background: var(--admin-wash);
+    color: var(--vertex-ink);
+    font: 15px/1.55 var(--admin-font);
+}
+
+.vertex-admin a { color: var(--admin-accent); }
+.vertex-admin a:hover { color: var(--vertex-plum); }
+.vertex-admin :focus-visible {
+    outline: 2px solid var(--admin-accent);
+    outline-offset: 3px;
+}
+.vertex-admin ::selection { background: var(--vertex-lime); color: var(--vertex-ink); }
+
+.admin-header {
+    position: relative;
+    z-index: 30;
+    background: var(--vertex-plum);
+    border-bottom: 3px solid var(--vertex-lime);
+    color: #fff;
+}
+.admin-header-inner,
+.admin-shell {
+    box-sizing: border-box;
+    max-width: 1560px;
+    margin-inline: auto;
+    padding-inline: var(--admin-space);
+}
+.admin-header-inner {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 8px 24px;
+    padding-block: 14px;
+}
+.vertex-admin .admin-brand {
+    display: inline-flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 6px 14px;
+    color: #fff;
+    text-decoration: none;
+}
+.admin-brand strong {
+    color: var(--vertex-lime);
+    font: 800 32px/1 var(--admin-font);
+    letter-spacing: normal;
+}
+.admin-brand span { font-size: 14px; font-weight: 600; }
+.admin-header :focus-visible { outline-color: var(--vertex-lime); }
+.vertex-admin .admin-account {
+    display: flex;
+    gap: 6px;
+    flex-wrap: wrap;
+    margin: 0;
+}
+.vertex-admin .admin-account > li { min-width: 0; }
+.vertex-admin .admin-account > li > a {
+    padding: 8px 12px;
+    border: 1px solid rgba(255, 255, 255, .3);
+    border-radius: 8px;
+    color: #fff;
+    overflow-wrap: anywhere;
+}
+.vertex-admin .admin-account > li > a:hover,
+.vertex-admin .admin-account > .open > a { background: rgba(255, 255, 255, .15); }
+.vertex-admin .admin-account > li > a .caret { border-top-color: var(--vertex-lime); }
+.vertex-admin .admin-account .dropdown-menu { right: 0; left: auto; }
+.vertex-admin .dropdown-menu {
+    box-sizing: border-box;
+    max-width: calc(100vw - 28px);
+    padding: 6px;
+    border-color: var(--admin-line);
+    border-radius: 10px;
+    box-shadow: 0 12px 30px rgba(18, 10, 30, .16);
+}
+.vertex-admin .dropdown-menu li > a {
+    padding: 7px 10px;
+    border-radius: 5px;
+    white-space: normal;
+}
+.vertex-admin .dropdown-menu li > a:hover,
+.vertex-admin .dropdown-menu li > a:focus {
+    background: var(--admin-wash);
+    color: var(--vertex-plum);
+}
+
+.admin-shell {
+    display: grid;
+    grid-template-columns: minmax(180px, 230px) minmax(0, 1fr);
+    align-items: start;
+    gap: var(--admin-space);
+    padding-block: var(--admin-space);
+}
+.admin-sidebar,
+.admin-main {
+    min-width: 0;
+    border: 1px solid var(--admin-line);
+    border-radius: var(--admin-radius);
+    background: var(--admin-surface);
+}
+.admin-sidebar { padding: 8px; }
+.vertex-admin .admin-menu-toggle { display: none; }
+.vertex-admin .admin-sidebar .nav-list { margin: 0; padding: 0; }
+.vertex-admin .admin-sidebar .nav-list > li > a {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    min-height: 24px;
+    margin: 2px 0;
+    padding: 9px 10px;
+    color: var(--vertex-ink);
+    border-radius: 8px;
+    font-weight: 600;
+    text-shadow: none;
+}
+.vertex-admin .admin-sidebar .nav-list > li > a:hover { background: var(--admin-wash); }
+.vertex-admin .admin-sidebar .nav-list > .active > a {
+    color: var(--vertex-plum);
+    background: var(--vertex-lime);
+}
+.vertex-admin .admin-sidebar [class^="icon-"] { flex-shrink: 0; margin: 0; }
+.admin-main { padding: var(--admin-space); box-shadow: 0 8px 28px rgba(18, 10, 30, .05); }
+.admin-popup { margin: var(--admin-space); }
+.admin-footer { grid-column: 2; color: var(--admin-muted); font-size: 13px; }
+.admin-footer p { margin: 0; }
+
+.vertex-admin h1,
+.vertex-admin h2,
+.vertex-admin h3 {
+    margin: 0 0 16px;
+    font-family: var(--admin-font);
+    line-height: 1.15;
+}
+.vertex-admin h1 { font-size: clamp(29px, 4vw, 44px); letter-spacing: normal; }
+.vertex-admin h2 { font-size: clamp(24px, 3vw, 34px); letter-spacing: normal; }
+.vertex-admin h3 { font-size: clamp(20px, 2.6vw, 27px); }
+.vertex-admin legend { border-color: var(--admin-line); color: var(--vertex-plum); }
+.vertex-admin .box,
+.vertex-admin .well {
+    padding: clamp(14px, 2vw, 24px);
+    border: 1px solid var(--admin-line);
+    border-radius: 10px;
+    background: var(--admin-wash);
+    box-shadow: none;
+}
+.vertex-admin .box { margin-bottom: 20px; }
+.vertex-admin .box-title {
+    display: block;
+    position: static;
+    width: auto;
+    height: auto;
+    margin: 0 0 10px;
+    background: transparent;
+    border: 0;
+    color: var(--vertex-plum);
+    font-size: 16px;
+}
+.vertex-admin .box-title p { margin: 0; padding: 0; }
+
+.vertex-admin .nav-tabs {
+    position: relative;
+    z-index: 20;
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+    padding-bottom: 10px;
+    border-color: var(--admin-line);
+}
+.vertex-admin .nav-tabs::before,
+.vertex-admin .nav-tabs::after { display: none; }
+.vertex-admin .nav-tabs > li { min-width: 0; margin: 0; }
+.vertex-admin .nav-tabs > li > a {
+    margin: 0;
+    border: 1px solid var(--admin-line);
+    border-radius: 8px;
+    color: var(--vertex-plum);
+    font-weight: 600;
+    overflow-wrap: anywhere;
+}
+.vertex-admin .nav-tabs > li > a:hover { background: var(--admin-wash); }
+.vertex-admin .nav-tabs > .active > a,
+.vertex-admin .nav-tabs > .active > a:hover {
+    border-color: var(--vertex-plum);
+    background: var(--vertex-plum);
+    color: #fff;
+}
+.vertex-admin .nav-tabs > .active > a .caret { border-top-color: var(--vertex-lime); }
+
+.vertex-admin label,
+.vertex-admin input,
+.vertex-admin select,
+.vertex-admin textarea,
+.vertex-admin button { font-family: var(--admin-font); }
+.vertex-admin :where(.admin-main, .admin-auth-card, .modal) label { font-weight: 600; }
+.vertex-admin .sm-ui-component label { font-weight: inherit; }
+.vertex-admin input:not([type="checkbox"], [type="radio"], [type="hidden"]),
+.vertex-admin select,
+.vertex-admin textarea {
+    box-sizing: border-box;
+    max-width: 100%;
+}
+.vertex-admin :is(input:not([type="checkbox"], [type="radio"], [type="file"], [type="hidden"], [type="button"], [type="submit"], [type="reset"]), select, textarea):not(.admin-grid *) {
+    min-height: 40px;
+    padding: 8px 10px;
+    border-color: #c9bfce;
+    border-radius: 8px;
+    box-shadow: none;
+}
+.vertex-admin :is(input, select, textarea):not(.admin-grid *):focus { border-color: var(--admin-accent); }
+.vertex-admin textarea { resize: vertical; }
+.vertex-admin .admin-main [class*="span"] { max-width: 100%; }
+.vertex-admin fieldset,
+.vertex-admin .controls { min-width: 0; }
+.vertex-admin .form-actions {
+    margin-bottom: 0;
+    padding: 16px;
+    border: 1px solid var(--admin-line);
+    border-radius: 8px;
+    background: var(--admin-wash);
+}
+.vertex-admin .btn {
+    box-sizing: border-box;
+    max-width: 100%;
+    padding: 8px 14px;
+    border: 1px solid #c9bfce;
+    border-radius: 8px;
+    background: var(--admin-surface);
+    color: var(--vertex-plum);
+    box-shadow: none;
+    text-shadow: none;
+    font-weight: 650;
+    white-space: normal;
+}
+.vertex-admin .btn:hover { background: var(--admin-wash); }
+.vertex-admin .btn-primary {
+    border-color: var(--vertex-magenta);
+    background: var(--vertex-magenta);
+    color: var(--vertex-ink);
+}
+.vertex-admin .btn-primary:hover { border-color: #d745f2; background: #d745f2; }
+.vertex-admin .btn-info { border-color: #a7ddd5; background: var(--vertex-cyan); color: var(--vertex-ink); }
+.vertex-admin .btn-info:hover { background: #a7ddd5; }
+.vertex-admin .btn-danger { border-color: #a32447; background: #a32447; color: #fff; }
+.vertex-admin .btn-danger:hover { background: #861b39; }
+.vertex-admin .btn-success { border-color: #2f6a51; background: #2f6a51; color: #fff; }
+.vertex-admin .btn-success:hover { background: #24533f; }
+.vertex-admin .alert { border-radius: 8px; text-shadow: none; overflow-wrap: anywhere; }
+.vertex-admin .alert-info { background: var(--vertex-cyan); border-color: #a7ddd5; color: #174b47; }
+
+.admin-order-addresses {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(min(260px, 100%), 1fr));
+    gap: var(--admin-space);
+    margin-bottom: 16px;
+}
+.admin-order-addresses > section {
+    min-width: 0;
+    padding: 16px;
+    border: 1px solid var(--admin-line);
+    border-radius: 10px;
+}
+.vertex-admin .admin-order-addresses h2 { font-size: 20px; margin-bottom: 12px; }
+.admin-order-addresses address { margin: 0; }
+.admin-grid { isolation: isolate; }
+.admin-table-scroll,
+.admin-grid {
+    max-width: 100%;
+    overflow: auto;
+    border: 1px solid var(--admin-line);
+    border-radius: 10px;
+}
+.vertex-admin .admin-table-scroll > .table { margin: 0; border: 0; }
+.vertex-admin .table th,
+.vertex-admin .table td { border-color: var(--admin-line); }
+.vertex-admin .table th { background: var(--admin-wash); color: var(--vertex-plum); }
+.vertex-admin pre {
+    max-width: 100%;
+    overflow: auto;
+    overflow-wrap: anywhere;
+    white-space: pre-wrap;
+    background: var(--admin-wash);
+    border-color: var(--admin-line);
+    border-radius: 8px;
+}
+.vertex-admin .admin-grid :is(.sectionHeaderopened, .sectionHeaderclosed, .sectionHeaderTitleopened, .sectionHeaderTitleclosed) {
+    background: var(--vertex-plum);
+    border-color: var(--vertex-plum);
+    color: #fff;
+    font: 700 14px var(--admin-font);
+}
+.vertex-admin .admin-grid :is(.headerButton, .headerButtonSelected, .headerButtonOver, .headerButtonSelectedOver) {
+    background: var(--admin-wash);
+    color: var(--vertex-plum);
+    font: 600 12px var(--admin-font);
+    text-shadow: none;
+}
+.vertex-admin .admin-grid :is(.cell, .cellDark, .cellOver, .cellOverDark, .cellSelected, .cellSelectedDark, .cellSelectedOver, .cellSelectedOverDark, .emptyMessage) {
+    font: 12px var(--admin-font);
+}
+
+.vertex-admin .modal {
+    box-sizing: border-box;
+    left: 50%;
+    right: auto;
+    width: min(560px, calc(100vw - 28px));
+    max-width: calc(100vw - 28px);
+    margin: 0;
+    transform: translateX(-50%);
+    border-color: var(--admin-line);
+    border-radius: var(--admin-radius);
+}
+.vertex-admin .modal.in { top: 5vh; }
+.vertex-admin .modal-body {
+    max-height: min(65vh, 560px);
+    overflow: auto;
+}
+.vertex-admin .modal-header,
+.vertex-admin .modal-footer { border-color: var(--admin-line); }
+.vertex-admin .modal-footer { background: var(--admin-wash); }
+.vertex-admin .modal-header h3,
+.vertex-admin .modal > form { margin: 0; }
+.vertex-admin #transactionsModal { width: min(900px, calc(100vw - 28px)); }
+
+/* CKEditor dialogs */
+.vertex-admin table.cke_dialog { --dialog-padding: clamp(12px, 3vw, 22px); }
+.vertex-admin table.cke_dialog:has(.ImagePreviewBox) {
+    left: 50% !important;
+    top: 50% !important;
+    width: min(680px, calc(100vw - 24px));
+    transform: translate(-50%, -50%);
+}
+.vertex-admin .cke_dialog .cke_dialog_body {
+    position: relative;
+    margin: 0;
+    overflow: hidden;
+    border: 1px solid var(--admin-line);
+    border-radius: var(--admin-radius);
+    background: var(--admin-surface);
+    box-shadow: 0 18px 52px rgba(18, 10, 30, .26);
+}
+.vertex-admin .cke_dialog .cke_dialog_title {
+    padding: 14px 52px 14px var(--dialog-padding);
+    border: 0;
+    background: var(--vertex-plum);
+    color: #fff;
+    font: 700 19px/1.3 var(--admin-font);
+    cursor: default;
+}
+.vertex-admin .cke_dialog .cke_dialog_close_button {
+    inset: 10px 12px auto auto;
+    display: grid;
+    place-items: center;
+    width: 32px;
+    height: 32px;
+    border-radius: 8px;
+    background: rgba(255, 255, 255, .12);
+    color: #fff;
+    font: 600 15px var(--admin-font);
+}
+.vertex-admin .cke_dialog .cke_dialog_close_button .cke_label { display: inline; color: inherit; }
+.vertex-admin .cke_dialog .cke_dialog_close_button:focus-visible { outline-color: var(--vertex-lime); }
+.vertex-admin .cke_dialog:not(.cke_single_page) .cke_dialog_tabs {
+    position: static;
+    display: flex;
+    flex-wrap: wrap;
+    gap: 5px;
+    height: auto;
+    margin: 0;
+    padding: 8px var(--dialog-padding);
+    border-bottom: 1px solid var(--admin-line);
+    background: var(--admin-wash);
+}
+.vertex-admin .cke_dialog a.cke_dialog_tab {
+    height: auto;
+    margin: 0;
+    padding: 5px 10px;
+    border: 1px solid transparent;
+    border-radius: 6px;
+    background: transparent;
+    color: var(--vertex-plum);
+    font: 600 13px/1.4 var(--admin-font);
+}
+.vertex-admin .cke_dialog a.cke_dialog_tab_selected {
+    border-color: var(--admin-line);
+    background: var(--admin-surface);
+}
+.vertex-admin .cke_dialog table.cke_dialog_contents {
+    width: 100%;
+    table-layout: fixed;
+    border: 0;
+    background: var(--admin-surface);
+}
+.vertex-admin .cke_dialog td.cke_dialog_contents {
+    padding: 0;
+    border: 0;
+    background: var(--admin-surface);
+}
+.vertex-admin .cke_dialog:has(.ImagePreviewBox) td.cke_dialog_contents {
+    height: auto !important;
+    width: auto !important;
+}
+.vertex-admin .cke_dialog:has(.ImagePreviewBox) .cke_dialog_page_contents { height: auto !important; }
+.vertex-admin .cke_dialog .cke_dialog_page_contents {
+    box-sizing: border-box;
+    max-height: calc(100dvh - 176px);
+    padding: var(--dialog-padding);
+    overflow: auto;
+    color: var(--vertex-ink);
+    font: 14px/1.5 var(--admin-font);
+}
+.vertex-admin .cke_dialog :is(label, .cke_dialog_ui_labeled_label) {
+    color: var(--vertex-ink);
+    font: 600 13px/1.4 var(--admin-font);
+}
+.vertex-admin .cke_dialog :is(div.cke_dialog_ui_input_text, div.cke_dialog_ui_input_select, div.cke_dialog_ui_input_textarea) {
+    padding: 0;
+    border: 0;
+    background: transparent;
+}
+.vertex-admin .cke_dialog :is(input.cke_dialog_ui_input_text, select.cke_dialog_ui_input_select, textarea.cke_dialog_ui_input_textarea) {
+    box-sizing: border-box;
+    min-height: 36px;
+    margin: 0;
+    padding: 7px 8px;
+    border: 1px solid #c9bfce;
+    border-radius: 7px;
+    background: var(--admin-surface);
+    color: var(--vertex-ink);
+    font: 14px/1.4 var(--admin-font);
+}
+.vertex-admin .cke_dialog:has(.ImagePreviewBox) div.cke_dialog_ui_input_text[style*="width:40px"] { width: 62px !important; }
+.vertex-admin .cke_dialog:has(.ImagePreviewBox) tr.cke_dialog_ui_hbox:has(> td.cke_dialog_ui_hbox_last .ImagePreviewBox) {
+    display: grid;
+    grid-template-columns: minmax(140px, 2fr) minmax(0, 3fr);
+    gap: 12px;
+}
+.vertex-admin .cke_dialog:has(.ImagePreviewBox) tr.cke_dialog_ui_hbox:has(> td.cke_dialog_ui_hbox_last .ImagePreviewBox) > td {
+    min-width: 0;
+    width: auto !important;
+    padding: 0;
+}
+.vertex-admin .cke_dialog:has(.ImagePreviewBox) .ImagePreviewBox {
+    box-sizing: border-box;
+    display: grid;
+    place-items: center;
+    width: 100%;
+    height: clamp(130px, 28vh, 230px);
+    margin-top: 5px;
+    padding: 10px;
+    overflow: hidden;
+    border: 1px solid var(--admin-line);
+    border-radius: 9px;
+    background: var(--admin-wash);
+}
+.vertex-admin .cke_dialog:has(.ImagePreviewBox) .ImagePreviewBox table { width: 100%; table-layout: fixed; }
+.vertex-admin .cke_dialog:has(.ImagePreviewBox) .ImagePreviewBox td { font-size: 0; }
+.vertex-admin .cke_dialog:has(.ImagePreviewBox) .ImagePreviewBox img {
+    display: block;
+    float: none !important;
+    width: auto !important;
+    height: auto !important;
+    max-width: 100%;
+    max-height: clamp(106px, 24vh, 206px);
+    margin: 0 auto !important;
+    object-fit: contain;
+}
+.vertex-admin .cke_dialog .cke_dialog_footer {
+    padding: 6px var(--dialog-padding);
+    border: 0;
+    border-top: 1px solid var(--admin-line);
+    background: var(--admin-wash);
+}
+.vertex-admin .cke_dialog span.cke_dialog_ui_button {
+    min-width: 0;
+    margin: 0;
+    padding: 7px 12px;
+    border: 1px solid #c9bfce;
+    border-radius: 7px;
+    background: var(--admin-surface);
+    color: var(--vertex-plum);
+    font: 650 13px/1.4 var(--admin-font);
+    cursor: pointer;
+}
+.vertex-admin .cke_dialog .cke_dialog_ui_button_ok span.cke_dialog_ui_button {
+    border-color: var(--vertex-magenta);
+    background: var(--vertex-magenta);
+    color: var(--vertex-ink);
+}
+.vertex-admin .cke_dialog :is(.cke_dialog_tl, .cke_dialog_tc, .cke_dialog_tr, .cke_dialog_ml, .cke_dialog_mr, .cke_dialog_bl, .cke_dialog_bc, .cke_dialog_br) { display: none; }
+.vertex-admin .cke_dialog:has(.ImagePreviewBox) .cke_resizer { display: none; }
+.vertex-admin .cke_dialog a.cke_dialog_ui_button:hover span.cke_dialog_ui_button { border-color: var(--admin-accent); }
+
+@media (max-width: 640px) {
+    .vertex-admin table.cke_dialog {
+        left: 50% !important;
+        top: 50% !important;
+        width: calc(100vw - 24px);
+        transform: translate(-50%, -50%);
+    }
+    .vertex-admin .cke_dialog td.cke_dialog_contents {
+        width: auto !important;
+        height: auto !important;
+    }
+    .vertex-admin .cke_dialog .cke_dialog_page_contents { height: auto !important; }
+    .vertex-admin .cke_dialog .cke_resizer { display: none; }
+}
+
+@media (max-width: 520px) {
+    .vertex-admin .cke_dialog:has(.ImagePreviewBox) tr.cke_dialog_ui_hbox:has(> td.cke_dialog_ui_hbox_last .ImagePreviewBox) {
+        grid-template-columns: minmax(0, 1fr);
+    }
+    .vertex-admin .cke_dialog:has(.ImagePreviewBox) td.cke_dialog_ui_hbox_last:has(.ImagePreviewBox) { grid-row: 1; }
+    .vertex-admin .cke_dialog:has(.ImagePreviewBox) .cke_dialog_page_contents tr.cke_dialog_ui_hbox:has(> td.cke_dialog_ui_hbox_last a.cke_dialog_ui_button) {
+        display: grid;
+        grid-template-columns: minmax(0, 1fr);
+        gap: 5px;
+    }
+    .vertex-admin .cke_dialog:has(.ImagePreviewBox) .cke_dialog_page_contents tr.cke_dialog_ui_hbox:has(> td.cke_dialog_ui_hbox_last a.cke_dialog_ui_button) > td { width: auto !important; }
+}
+
+.vertex-admin.admin-auth {
+    box-sizing: border-box;
+    display: grid;
+    place-items: center;
+    min-height: 100vh;
+    padding: var(--admin-space);
+    background: radial-gradient(ellipse at top right, #69295c, transparent 60%), var(--vertex-plum);
+}
+.admin-auth-card {
+    box-sizing: border-box;
+    width: min(100%, 440px);
+    padding: clamp(20px, 5vw, 40px);
+    border-top: 4px solid var(--vertex-lime);
+    border-radius: var(--admin-radius);
+    background: var(--admin-surface);
+    box-shadow: 0 18px 50px rgba(18, 10, 30, .28);
+}
+.vertex-admin .admin-auth-brand {
+    margin: 0 0 12px;
+    color: var(--vertex-plum);
+    font: 800 30px/1 var(--admin-font);
+    letter-spacing: normal;
+}
+.admin-auth-card form { margin: 0; }
+.admin-auth-card input:is([type="text"], [type="password"]),
+.admin-auth-card .btn-primary { width: 100%; min-height: 44px; }
+.admin-auth-card .control-group { margin-bottom: 14px; }
+.admin-auth-options {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: space-between;
+    gap: 8px 14px;
+    margin-bottom: 16px;
+}
+
+@media (max-width: 840px) {
+    .admin-shell { grid-template-columns: minmax(0, 1fr); }
+    .admin-footer { grid-column: 1; }
+    .vertex-admin .admin-menu-toggle {
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        width: 100%;
+        text-align: left;
+    }
+    .admin-menu-toggle[aria-expanded="false"] + nav { display: none; }
+    .admin-sidebar nav { margin-top: 6px; }
+    .vertex-admin .admin-account { position: relative; width: 100%; }
+    .vertex-admin .admin-account > .dropdown,
+    .vertex-admin .nav-tabs > .dropdown { position: static; }
+    .vertex-admin .admin-account .dropdown-menu,
+    .vertex-admin .nav-tabs .dropdown-menu { right: auto; left: 0; }
+}
+
+@media (max-width: 767px) {
+    .vertex-admin .form-horizontal .control-label {
+        display: block;
+        float: none;
+        width: auto;
+        margin-bottom: 5px;
+        text-align: left;
+    }
+    .vertex-admin .form-horizontal .controls { margin-left: 0; }
+    .vertex-admin .form-horizontal .controls > :is(input:not([type="checkbox"], [type="radio"], [type="button"], [type="submit"], [type="hidden"]), select, textarea) {
+        width: 100%;
+        font-size: 16px;
+    }
+    .vertex-admin .admin-auth-card input { font-size: 16px; }
+}

@@ -12,6 +12,7 @@ import com.salesmanager.core.model.reference.language.Language;
 import com.salesmanager.core.model.tax.TaxConfiguration;
 
 import java.math.BigDecimal;
+import java.util.List;
 
 
 public interface TaxServiceVtx {
@@ -51,4 +52,6 @@ public interface TaxServiceVtx {
 
 
 	Invoice currencyConversion(MerchantStore store, String destCurrency,String zone, BigDecimal grandTotal) throws ServiceException;
+
+	List<String> getRestCalls();
 }

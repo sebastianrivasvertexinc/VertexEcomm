@@ -26,7 +26,8 @@
 								<div class="sm-ui-component">
 
       							
-			      			     <script>
+								<div id="admin-grid" class="admin-grid" tabindex="0">
+									<script>
 
 ///isc.showConsole();
       			     
@@ -159,7 +160,7 @@
 
 isc.HLayout.create({
     ID:"pageLayout",
-    width: "700",
+    autoDraw: false,
     height: "600",
     position:"relative",
     members:[
@@ -184,13 +185,14 @@ isc.HLayout.create({
     ]
 });
 
-isc.Page.setEvent("load", "pageLayout.draw()");
+mountAdminGrid(pageLayout, 580);
 
       			     
 
 								
 								
-												</script>		
+												</script>
+</div>
       							
 
 

@@ -41,6 +41,7 @@
 								
 								
 								    <div class="control-group">
+								<div class="admin-table-scroll">
 						      			  		<table class="table table-hover">
 
 									  <c:forEach items="${modules}" var="module">
@@ -79,6 +80,7 @@
 					                  
 					                  </c:forEach>
 					     				</table>
+								</div>
 						                        
 						                  </div>             
 

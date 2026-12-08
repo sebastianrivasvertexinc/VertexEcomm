@@ -408,11 +408,11 @@ function captureOrder(orderId){
 		  			<form:hidden path="order.id" />
 		  			<form:hidden path="order.customerId" />
  			
- 		<div class="span8"> 
+		<div class="admin-order-addresses">
  		
- 			<div class="span4" style="margin-left:0px;"> 
+			<section>
 			
-			<h6> <s:message code="label.customer.billinginformation" text="Billing information"/> </h6>
+			<h2> <s:message code="label.customer.billinginformation" text="Billing information"/> </h2>
 			<address>			        
 
 				<label><s:message code="label.customer.firstname" text="First Name"/></label>
@@ -429,8 +429,6 @@ function captureOrder(orderId){
 		 					<span class="help-inline"><form:errors path="order.billing.lastName" cssClass="error" /></span>
 	            </div>
 	            
-	            
-	            <address>
 	            
 	            		<label><s:message code="label.customer.billing.streetaddress" text="Billing address"/></label>
 			            <div class="controls">
@@ -477,12 +475,12 @@ function captureOrder(orderId){
 		 				<span class="help-inline"><form:errors path="order.customerEmailAddress" cssClass="error" /></span>
 	            </div>
 	            
-	            </div>
+	            </section>
 	            
-	            <div span="4">
+	            <section>
 	            
 	            
-				<h6><s:message code="label.customer.shippinginformation" text="Shipping information"/></h6>
+				<h2><s:message code="label.customer.shippinginformation" text="Shipping information"/></h2>
 				<address>
 						<label><s:message code="label.customer.shipping.firstName" text="Shipping first name"/></label>
 			            <div class="controls">
@@ -524,7 +522,7 @@ function captureOrder(orderId){
 				</address>	
 	            
 	            
-	            </div>
+	            </section>
 	            
 	            </div>
 	
@@ -570,6 +568,7 @@ function captureOrder(orderId){
 	
       
       	  <div class="span8" style="margin-top:20px;">
+		      <div class="admin-table-scroll">
 		      <table class="table table-bordered table-striped"> 
 					<thead> 
 						<tr> 
@@ -612,6 +611,7 @@ function captureOrder(orderId){
 						</c:forEach> 	 
 					</tbody>    
 				</table>
+				</div>
     	  </div>  
 
             <br/>   
@@ -662,14 +662,14 @@ function captureOrder(orderId){
 
 
 
-<div id="transactionsModal"  class="modal hide" tabindex="-1" role="dialog" aria-labelledby="myModalLabel" aria-hidden="true" style="width:900px;z-index:500000;">
+<div id="transactionsModal"  class="modal hide" tabindex="-1" role="dialog" aria-labelledby="myModalLabel" aria-hidden="true" style="z-index:500000;">
   <div class="modal-header">
           <button type="button" class="close close-modal" data-dismiss="modal" aria-hidden="true">X</button>
           <h3 id="myModalLabel"><s:message code="label.order.transactions" text="List of transactions" /></h3>
   </div>
     <div class="modal-body">
-           <p>
-			<table class="table table-hover" style="font-size:10px;">
+           <div class="admin-table-scroll">
+			<table class="table table-hover">
 			<thead>
 				<tr>
 				<th><s:message code="label.entity.id" text="Id" /></th>
@@ -682,7 +682,7 @@ function captureOrder(orderId){
 			<tbody id="transactionList">
 			</tbody>
 			</table>
-           </p>
+			</div>
              
     </div>  
     <div class="modal-footer">

@@ -18,7 +18,7 @@
 <script
 	src="<c:url value="/resources/js/jquery.alphanumeric.pack.js" />"></script>
 
-<div class="entry-header-area ptb-40">
+<div class="entry-header-area cart-heading ptb-40">
 	<div class="container">
 		<div class="row">
 			<div class="col-md-12">

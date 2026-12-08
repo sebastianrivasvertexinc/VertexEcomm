@@ -202,7 +202,7 @@ response.setDateHeader ("Expires", -1);
 
 
 
-<div id="mainContent" class="container">
+<div id="mainContent" class="container catalog-page">
 	
 			  <header class="page-header row">
 			  <c:if test="${category.description.name!=null}">
@@ -223,10 +223,10 @@ response.setDateHeader ("Expires", -1);
 			  </c:if>
 			  
 
-			<div class="bedroom-all-product-area ptb-80" style="padding-top:10px;">
+			<div class="bedroom-all-product-area ptb-80">
 			<div class="container">
-				<div class="row">
-					<div class="col-lg-9 col-md-9 col-sm-9 col-xs-12">
+				<div class="catalog-layout">
+					<div class="catalog-results">
 						<!-- category-products-area-start -->
 						<div class="caregory-products-area">
 							<div class="row">
@@ -265,7 +265,7 @@ response.setDateHeader ("Expires", -1);
 								</div>
 						</div>
 					</div>
-					<div class="col-lg-3 col-md-3 col-sm-3 col-xs-12">
+					<div class="catalog-sidebar">
 							<c:if test="${parent!=null}">
               					<h3><c:out value="${parent.description.name}" /></h3>
              				</c:if>
@@ -289,10 +289,9 @@ response.setDateHeader ("Expires", -1);
 					              		<a href="javascript:filterCategory('BRAND','${manufacturer.id}')"><i class="fa fa-angle-right"></i>&nbsp;<c:out value="${manufacturer.description.name}" /></a></li>
 					              </c:forEach>
 					            </ul>
-					          </div>          
           					</c:if>
 					</div>
 				</div>
 			</div>
 		</div>
-</div>		
+</div>

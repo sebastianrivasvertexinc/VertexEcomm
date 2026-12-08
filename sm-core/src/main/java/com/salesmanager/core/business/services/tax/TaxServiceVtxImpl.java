@@ -1,6 +1,8 @@
 package com.salesmanager.core.business.services.tax;
 
+import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
+import com.fasterxml.jackson.databind.node.ObjectNode;
 import com.google.gson.Gson;
 import com.salesmanager.core.business.exception.ServiceException;
 import com.salesmanager.core.business.services.system.MerchantConfigurationService;
@@ -29,6 +31,7 @@ import javax.inject.Inject;
 import java.io.IOException;
 import java.math.BigDecimal;
 import java.math.RoundingMode;
+import java.net.URLEncoder;
 import java.text.DateFormat;
 import java.text.SimpleDateFormat;
 import java.util.*;
@@ -46,6 +49,7 @@ public class  TaxServiceVtxImpl
 	private String taxamoValidationURL  = "";
 	private String taxamoAuthToken = "";
 	private String authenticationURL = "";
+	private final ThreadLocal<List<String>> restCalls = ThreadLocal.withInitial(ArrayList::new);
 	@Inject
 	private MerchantConfigurationService merchantConfigurationService;
 	
@@ -98,10 +102,14 @@ public class  TaxServiceVtxImpl
 
 	@Override
 	public VtxTaxCalc calculateTax(OrderSummary orderSummary, Customer customer, MerchantStore store, Language language) throws ServiceException {
+		restCalls.get().clear();
 
 
 		if(customer==null) {
 			return null;
+		}
+		if (customer.getBilling() != null) {
+			customer.getBilling().setIsVatValid(null);
 		}
 
 		//set all the config information
@@ -125,6 +133,10 @@ public class  TaxServiceVtxImpl
 			return null;
 		}
 
+		if (!StringUtils.isBlank(customer.getBilling().getVatNumber())) {
+			validVAT = doVatValidation(customer.getBilling().getVatNumber());
+			customer.getBilling().setIsVatValid(validVAT == null ? null : validVAT.toString());
+		}
 
 		Country country = customer.getBilling().getCountry();
 		Zone zone = customer.getBilling().getZone();
@@ -169,19 +181,6 @@ public class  TaxServiceVtxImpl
 			CustomerCode custCode=new CustomerCode();
 			custCode.value	=customer.getEmailAddress();
 
-			if	(!StringUtils.isBlank(customer.getBilling().getVatNumber()))
-			try {
-				validVAT = doVatValidation(customer.getBilling().getVatNumber(), store);
-				customer.getBilling().setIsVatValid(String.valueOf(validVAT)); //setting VAT is true or false and storing
-			}
-			catch (Exception e)
-			{
-				//If it fails on Service don't worry about error yet...
-			}
-
-
-
-
 			cust.customerCode=custCode;
 		/*	if (validVAT==Boolean.TRUE)//TODO need to make sure this logic is valid for US
 				cust.isTaxExempt= true;*/
@@ -202,7 +201,7 @@ public class  TaxServiceVtxImpl
 
 			cust.taxRegistrations = new ArrayList<TaxRegistration>();
 			TaxRegistration tr = new TaxRegistration();
-			if (validVAT){ // only set when VAT is valid.
+			if (Boolean.TRUE.equals(validVAT)){ // only set when VAT is valid.
 				tr.setTaxRegistrationNumber(customer.getBilling().getVatNumber()); //modified to get VAT number from front page
 				tr.setIsoCountryCode(customer.getBilling().getCountry().getIsoCode());
 				cust.customerCode.isBusinessIndicator=true;
@@ -355,7 +354,7 @@ public class  TaxServiceVtxImpl
 
 			if	(!StringUtils.isBlank(customer.getBilling().getVatNumber())) // perform VAT ID Validation if it is not valid do not add it to the registration.
 				try {
-					validVAT = doVatValidation(customer.getBilling().getVatNumber(), store);
+					validVAT = doVatValidation(customer.getBilling().getVatNumber());
 					customer.getBilling().setIsVatValid(String.valueOf(validVAT)); //setting VAT is true or false and storing
 				}
 				catch (Exception e)
@@ -383,7 +382,7 @@ public class  TaxServiceVtxImpl
 
 			cust.taxRegistrations = new ArrayList<TaxRegistration>();
 			TaxRegistration tr = new TaxRegistration();
-			if(validVAT){
+			if(Boolean.TRUE.equals(validVAT)){
 				tr.setTaxRegistrationNumber(customer.getBilling().getVatNumber()); //modified to get VAT number from front page
 				tr.setIsoCountryCode(customer.getBilling().getCountry().getIsoCode());
 				cust.customerCode.isBusinessIndicator=true;
@@ -491,19 +490,18 @@ public class  TaxServiceVtxImpl
 				.addHeader("Content-Type", "application/json")
 				.build();
 		Response response = null;
+		String responseBody = "";
 		try {
 			response = client.newCall(request).execute();
+			responseBody = response.body() == null ? "" : response.body().string();
+			recordRestCall("Taxamo currency conversion", "POST", taxamoValidationURL + "/transactions", response.code(), jsonDataReq, responseBody);
 		} catch (IOException e) {
+			recordRestCall("Taxamo currency conversion", "POST", taxamoValidationURL + "/transactions", 0);
 			throw new RuntimeException(e);
 		}
 
 		TaxamoResponse taxamoResponse= new TaxamoResponse();
-		String jsonData = null;
-		try {
-			jsonData = response.body().string();
-		} catch (IOException e) {
-			throw new RuntimeException(e);
-		}
+		String jsonData = responseBody;
 
 		taxamoResponse=gson.fromJson(jsonData,TaxamoResponse.class);
 		if (taxamoResponse.getTransaction().getAdditional_currencies()!=null)
@@ -515,30 +513,67 @@ public class  TaxServiceVtxImpl
 	;
 	@Inject
 	private TaxService taxService = null;
-	private Boolean doVatValidation(String taxRegistrationNumber, MerchantStore store) throws Exception {
-
-
-		Gson gson = new Gson();
+	private Boolean doVatValidation(String taxRegistrationNumber) {
 		OkHttpClient client = new OkHttpClient();
-		MediaType mediaType = MediaType.parse("application/json");
-		RequestBody body = RequestBody.create(mediaType, "");
-		Request request = new Request.Builder()
-				.url(this.taxamoValidationURL + "/tax/vat_numbers/"+taxRegistrationNumber+"/validate")
-				.get()
-				.addHeader("Content-Type", "application/json")
-				.addHeader("Private-Token", this.taxamoAuthToken)
-				.build();
+		String service = "Taxamo VAT validation";
+		String endpoint = taxamoValidationURL + "/tax/vat_numbers/[REDACTED]/validate";
+		if (StringUtils.isBlank(taxamoValidationURL) || StringUtils.isBlank(taxamoAuthToken)) {
+			recordRestCall(service, "GET", endpoint, 0, "", "VAT validation service is not configured");
+			return null;
+		}
 
-		Response response = client.newCall(request).execute();
-		VatValidate taxamovatvalidate=new VatValidate();
-		String jsonData = response.body().string();
-
-		taxamovatvalidate=gson.fromJson(jsonData,VatValidate.class);
-		System.out.println(jsonData);
-		return taxamovatvalidate.getBuyer_tax_number_valid();
+		int status = 0;
+		try {
+			String encodedNumber = URLEncoder.encode(taxRegistrationNumber, "UTF-8").replace("+", "%20");
+			Request request = new Request.Builder()
+					.url(taxamoValidationURL + "/tax/vat_numbers/" + encodedNumber + "/validate")
+					.get()
+					.addHeader("Content-Type", "application/json")
+					.addHeader("Private-Token", taxamoAuthToken)
+					.build();
+			Response response = client.newCall(request).execute();
+			status = response.code();
+			ObjectMapper mapper = new ObjectMapper();
+			JsonNode result = response.body() == null ? null : mapper.readTree(response.body().string());
+			ObjectNode details = mapper.createObjectNode();
+			Boolean valid = null;
+			if (result != null) {
+				JsonNode validNumber = result.path("buyer_tax_number_valid");
+				if (response.isSuccessful() && validNumber.isBoolean()) {
+					valid = validNumber.booleanValue();
+					details.put("buyer_tax_number_valid", valid);
+				}
+				JsonNode formatValid = result.path("buyer_tax_number_format_valid");
+				if (formatValid.isBoolean()) {
+					details.set("buyer_tax_number_format_valid", formatValid);
+				}
+				String country = result.path("billing_country_code").asText();
+				if (country.matches("[A-Z]{2}")) {
+					details.put("billing_country_code", country);
+				}
+				for (String key : Arrays.asList("message", "warnings")) {
+					if (result.path(key).isTextual()) {
+						String message = result.path(key).asText().replace(taxRegistrationNumber, "[REDACTED]");
+						String normalizedNumber = result.path("buyer_tax_number_normalized").asText();
+						if (!normalizedNumber.isEmpty()) {
+							message = message.replace(normalizedNumber, "[REDACTED]");
+						}
+						details.put(key, message.substring(0, Math.min(message.length(), 500)));
+					}
+				}
+			}
+			if (valid == null) {
+				details.put("status", "VAT validation unavailable");
+			}
+			recordRestCall(service, "GET", endpoint, status, "", details.toString());
+			return valid;
+		} catch (IOException | IllegalArgumentException e) {
+			recordRestCall(service, "GET", endpoint, status, "", "VAT validation response unavailable");
+			return null;
+		}
 	}
 
-	public static String getAuthentication(String client_Id, String client_secret, String auth_url) throws IOException {
+	public String getAuthentication(String client_Id, String client_secret, String auth_url) throws IOException {
 
 		OkHttpClient client = new OkHttpClient();
 		MediaType mediaType = MediaType.parse("application/x-www-form-urlencoded");
@@ -549,16 +584,25 @@ public class  TaxServiceVtxImpl
 				.method("POST", body)
 				.addHeader("Content-Type", "application/x-www-form-urlencoded")
 				.build();
-		Response response = client.newCall(request).execute();
+		Response response;
+		String responseBody = "";
+		try {
+			response = client.newCall(request).execute();
+			responseBody = response.body() == null ? "" : response.body().string();
+			recordRestCall("Vertex authentication", "POST", auth_url, response.code(), "client_id=" + client_Id + "&client_secret=" + client_secret + "&grant_type=client_credentials", responseBody);
+		} catch (IOException e) {
+			recordRestCall("Vertex authentication", "POST", auth_url, 0);
+			throw e;
+		}
 
-		Map<String, Object> responseMap = new ObjectMapper().readValue(response.body().byteStream(), HashMap.class);
+		Map<String, Object> responseMap = new ObjectMapper().readValue(responseBody, HashMap.class);
 		// Read the value of the "access_token" key from the hashmap
 		String accessToken = (String) responseMap.get("access_token");
 		return accessToken;
 
 	}
 
-	public static VtxTaxCalc doCalculation(VtxTaxCalcReq calcRequest, String accessToken, String calc_url) throws IOException {
+	public VtxTaxCalc doCalculation(VtxTaxCalcReq calcRequest, String accessToken, String calc_url) throws IOException {
 		Gson gson = new Gson();
 		OkHttpClient client = new OkHttpClient();
 		MediaType mediaType = MediaType.parse("application/json");
@@ -571,15 +615,48 @@ public class  TaxServiceVtxImpl
 				.addHeader("Content-Type", "application/json")
 				.addHeader("Authorization", "Bearer "+accessToken)
 				.build();
-		Response response = client.newCall(request).execute();;
+		Response response;
+		String responseBody = "";
+		try {
+			response = client.newCall(request).execute();
+			responseBody = response.body() == null ? "" : response.body().string();
+			recordRestCall("Vertex tax calculation", "POST", calc_url, response.code(), jsonDataReq, responseBody);
+		} catch (IOException e) {
+			recordRestCall("Vertex tax calculation", "POST", calc_url, 0);
+			throw e;
+		}
 
-		String jsonData = response.body().string();
+		String jsonData = responseBody;
 
 		VtxTaxCalc vtx = gson.fromJson(jsonData,VtxTaxCalc.class);
 		System.out.println("Vertex O Series Request:" +jsonDataReq);
 		System.out.println("Vertex O Series Response:" +jsonData);
 
 		return vtx;
+	}
+
+	@Override
+	public List<String> getRestCalls() {
+		return new ArrayList<>(restCalls.get());
+	}
+
+	private void recordRestCall(String service, String method, String endpoint, int status) {
+		recordRestCall(service, method, endpoint, status, "", "");
+	}
+
+	private void recordRestCall(String service, String method, String endpoint, int status, String request, String response) {
+		String safeEndpoint = endpoint == null ? "" : endpoint.replaceAll("\\?.*$", "");
+		String outcome = status > 0 ? "HTTP " + status : "NO RESPONSE";
+		restCalls.get().add(service + " - " + method + " " + safeEndpoint + " - " + outcome
+				+ "\nRequest:\n" + redactSecrets(request) + "\nResponse:\n" + redactSecrets(response));
+	}
+
+	private String redactSecrets(String value) {
+		if (value == null || value.isEmpty()) return "(empty)";
+		return value
+				.replaceAll("(?i)(\"(?:access_token|refresh_token|id_token|client_secret|private_token|private-token|authorization|password|api[_-]?key)\"\\s*:\\s*\")[^\"]*", "$1[REDACTED]")
+				.replaceAll("(?i)(client_secret|private_token|access_token|authorization|password|api[_-]?key)=([^&\\s]+)", "$1=[REDACTED]")
+				.replaceAll("(?i)(Bearer\\s+)[A-Za-z0-9._~+/=-]+", "$1[REDACTED]");
 	}
 
 

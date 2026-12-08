@@ -112,11 +112,15 @@ function getZones(listDiv, textDiv, countryCode, defaultValue, defaultLongValue,
 
 
 
-function shippingQuotes(url,useDistanceWindow){
+function shippingQuotes(url, useDistanceWindow, vatOnly) {
 
 	resetErrorMessage();
-	showSMLoading('#pageContainer');
+	var showPageLoading = !vatOnly && !getVatNumber();
+	if (showPageLoading) {
+		showSMLoading('#pageContainer');
+	}
 	var data = $(checkoutFormId).serialize();
+	var vatRequest = beginVatCheck();
 	//log(data);
 	
 	//log('Checked ? ' + $('#shipToDeliveryAddress').is(':checked'));
@@ -137,7 +141,10 @@ function shippingQuotes(url,useDistanceWindow){
 	  dataType: 'json',
 	  success: function(response){
 		  
-		    hideSMLoading('#pageContainer');
+		    if (showPageLoading) {
+				hideSMLoading('#pageContainer');
+			}
+			finishVatCheck(vatRequest, response);
 		  	if(response.errorMessage!=null && response.errorMessage!='') {
 
 		  		showErrorMessage(response.errorMessage);
@@ -151,31 +158,13 @@ function shippingQuotes(url,useDistanceWindow){
 		  		return;
 		  	}
 
-			console.log(response);
-			
-		  	//remove subtotal
-			$('#summary-table tr.subt').remove();
-			$('#totalRow').html('');
-			
-			
-			var subTotalsTemplate = Hogan.compile(document.getElementById("subTotalsTemplate").innerHTML);
-			var totalTemplate = Hogan.compile(document.getElementById("totalTemplate").innerHTML);
 			var quotesTemplate = Hogan.compile(document.getElementById("shippingTemplate").innerHTML);
-			var totalLocalTemplate = Hogan.compile(document.getElementById("totalLocalTemplate").innerHTML);
-			var subTotalsRendered = subTotalsTemplate.render(response);
-			var totalRendred = totalTemplate.render(response);
-			var totalLocalRendered = totalLocalTemplate.render(response);
-
-			console.log(totalRendred);
-			console.log(subTotalsRendered);
-			console.log(totalLocalRendered);
-			
 			if(response.shippingSummary!=null) {
 
 				//create extra fields
-				summary = response.shippingSummary;
+				var summary = response.shippingSummary;
 				for(var i = 0; i< summary.shippingOptions.length; i++) {
-					if(summary.shippingOptions[i].optionId == summary.selectedShippingOption.optionId) {
+					if(summary.selectedShippingOption && summary.shippingOptions[i].optionId == summary.selectedShippingOption.optionId) {
 						summary.shippingOptions[i].checked = true;
 						break;
 					}
@@ -194,9 +183,7 @@ function shippingQuotes(url,useDistanceWindow){
 				///bindActions();//TODO NO NO NO
 
 			} 
-			$('#summaryRows').append(subTotalsRendered);
-			$('#totalRow').html(totalRendred);
-			$('#totalLocalRow').html(totalLocalRendered);
+			updateCheckoutTotals(response);
 			$('#comments').html(response.comments); //added this to update the notes field
 			formValid = isFormValid();
 			
@@ -208,8 +195,11 @@ function shippingQuotes(url,useDistanceWindow){
 			
 	  },
 	    error: function(xhr, textStatus, errorThrown) {
-	    	hideSMLoading('#pageContainer');
-	  		alert('error ' + errorThrown);
+			if (showPageLoading) {
+				hideSMLoading('#pageContainer');
+				alert('error ' + errorThrown);
+			}
+			finishVatCheck(vatRequest);
 	  }
 
 	});
@@ -322,8 +312,12 @@ function calculateTotal(url,useDistanceWindow){
 	console.log('URL' + url);
 	console.log('Distance window ' + useDistanceWindow);
 	resetErrorMessage();
-	showSMLoading('#pageContainer');
+	var showPageLoading = !getVatNumber();
+	if (showPageLoading) {
+		showSMLoading('#pageContainer');
+	}
 	var data = $(checkoutFormId).serialize();
+	var vatRequest = beginVatCheck();
 	//console.log(data);
 	formValid = false;
 	
@@ -335,36 +329,61 @@ function calculateTotal(url,useDistanceWindow){
 	  dataType: 'json',
 	  success: function(response){
 
-		    hideSMLoading('#pageContainer');
-		  	if(response.errorMessage!==null && response.errorMessage!=='') {
+		    if (showPageLoading) {
+				hideSMLoading('#pageContainer');
+			}
+			finishVatCheck(vatRequest, response);
+			if (response.errorMessage) {
 		  		showErrorMessage(response.errorMessage);
 		  		return;
 		  	}
 
-			//console.log(response);
-			
-			$('#summary-table tr.subt').remove();
-			$('#totalRow').html('');
-			
-			
-			var subTotalsTemplate = Hogan.compile(document.getElementById("subTotalsTemplate").innerHTML);
-			var totalTemplate = Hogan.compile(document.getElementById("totalTemplate").innerHTML);
-			var subTotalsRendered = subTotalsTemplate.render(response);
-			var totalRendred = totalTemplate.render(response);
-			
-
-			//console.log(rendered);
-			$('#summaryRows').append(subTotalsRendered);
-			$('#totalRow').append(totalRendred);
+			updateCheckoutTotals(response);
 			formValid = isFormValid();
 			validateConfirmShipping(response,useDistanceWindow);
 	  },
 	    error: function(xhr, textStatus, errorThrown) {
-	    	hideSMLoading('#pageContainer');
+			if (showPageLoading) {
+				hideSMLoading('#pageContainer');
+			}
+			finishVatCheck(vatRequest);
 	  		console.log('error ' + errorThrown);
 	  }
 
 	});
+}
+
+function updateCheckoutTotals(order) {
+	var subtotals = Hogan.compile(document.getElementById("subTotalsTemplate").innerHTML);
+	var total = Hogan.compile(document.getElementById("totalTemplate").innerHTML);
+	var localTotal = Hogan.compile(document.getElementById("totalLocalTemplate").innerHTML);
+	$("#checkoutSubtotals").html(subtotals.render(order));
+	$("#orderGrandTotal").html(total.render(order));
+	$("#orderLocalAmount").html(order.grandTotalLocal && order.currency ? localTotal.render(order) : "");
+	updateIndicativeTotalVisibility($(".billing-country-list").val());
+}
+
+function updateIndicativeTotalVisibility(countryCode) {
+	$("#totalLocalRow").prop("hidden", countryCode === "US" || !$("#orderLocalAmount").text().trim());
+}
+
+$(function() {
+	$(".summary-thumbnail img").each(function() {
+		$(this).on("error", function() { this.hidden = true; });
+		if (this.complete && !this.naturalWidth) {
+			this.hidden = true;
+		}
+	});
+});
+
+function updateRestCalls(calls) {
+	var field = $('#restCalls');
+	if (!field.length) {
+		return;
+	}
+	field.val(calls && calls.length ? calls.map(function(call, index) {
+		return (index + 1) + '. ' + call;
+	}).join('\n\n') : 'No Vertex or Taxamo calls were recorded for this calculation.');
 }
 
 
@@ -422,53 +441,69 @@ function setPaymentModule(module) {
 	
 }
 
-function checkVat(countryCode){
+var vatRequestVersion = 0;
 
-            //Jquery has an issue with certain characters such as . and :
-            //This will do the green check if VAT number is valid or not
-            //console.log(countryCode);
+$(function() {
+	var input = $('#customerBillingVatNumber');
+	var initial = input.closest('.vat-check').attr('data-vat-valid');
+	if (getVatNumber() && (initial === 'true' || initial === 'false')) {
+		setVatCheckState(initial === 'true' ? 'valid' : 'invalid');
+	}
+	var timer;
+	input.on('input', function() {
+		vatRequestVersion++;
+		setVatCheckState(getVatNumber() ? 'checking' : '');
+		clearTimeout(timer);
+		timer = setTimeout(function() {
+			shippingQuotes(shippingQuotesUrl, useDistanceWindow, true);
+		}, 450);
+	});
+});
 
-            var getCompany = $("#customer\\.billing\\.company").val();
+function getVatNumber() {
+	return ($('#customerBillingVatNumber').val() || '').trim();
+}
 
-            if((!(countryCode=="US" || countryCode== "CA")) && (getCompany !=""))
-            {
+function beginVatCheck() {
+	if (getVatNumber()) {
+		setVatCheckState('checking');
+	}
+	return ++vatRequestVersion;
+}
 
-                $("#vatNumberCheck").css('visibility', 'visible');
+function finishVatCheck(request, order) {
+	if (request !== vatRequestVersion) {
+		return;
+	}
+	if (order && (order.restCalls || !order.errorMessage)) {
+		updateRestCalls(order.restCalls);
+	}
+	if (!getVatNumber()) {
+		return;
+	}
+	var valid = order && order.vatNumberValid;
+	if (valid === true) {
+		setVatCheckState('valid');
+	} else if (valid === false) {
+		setVatCheckState('invalid');
+	} else {
+		setVatCheckState('unavailable');
+	}
+}
 
-                            if($("#cart-subtotal-VAT\\_VALID").length){
-                                $("#vatCheck").css({'visibility':'visible',
-                                                         'color':'#00FF00'});
-                                $("#customerBillingVatNumber").css({'visibility':'visible',
-                                                              'background-color':'#DFF0D8'});
-                                // add logic to correct text in Order Summary Total
-                                }
-
-                            if($("#cart-subtotal-VAT\\_INVALID").length){
-                                $("#vatCheck").css({'visibility':'hidden',
-                                                         'color':'#00FF00'});
-                                $("#customerBillingVatNumber").css({'visibility':'visible',
-                                                              'background-color':'#F2DEDE'});
-
-                                }
-            }
-            else
-            {
-                $("#vatNumberCheck").css('visibility', 'hidden');
-                 $("#vatCheck").css({'visibility':'hidden',
-                                          'color':'#00FF00'});
-                 $("#customerBillingVatNumber").css({'visibility':'hidden',
-                                               'background-color':'#F2DEDE'});
-            }
-
-            if(countryCode=="US")
-            {
-                $("#totalLocalRow").css('visibility', 'hidden');
-            }
-            else
-            {
-                $("#totalLocalRow").css('visibility', 'visible'); //switches on view local currency
-            }
-
-
-
+function setVatCheckState(state) {
+	var messages = {
+		checking: 'Checking VAT number…',
+		valid: 'VAT number verified',
+		invalid: 'VAT number could not be verified. Check the number and try again.',
+		unavailable: 'VAT verification is unavailable right now.'
+	};
+	var input = $('#customerBillingVatNumber');
+	input.attr('aria-invalid', state === 'invalid' ? 'true' : 'false');
+	input.closest('.vat-check').attr('data-state', state);
+	var status = $('#vatStatus');
+	var message = messages[state] || '';
+	if (status.text() !== message) {
+		status.text(message);
+	}
 }

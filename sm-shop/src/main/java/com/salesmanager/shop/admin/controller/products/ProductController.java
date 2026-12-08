@@ -319,6 +319,7 @@ public class ProductController {
 				String descClean = cleanString(desc);
 				com.squareup.okhttp.RequestBody bodySmartCat = com.squareup.okhttp.RequestBody.create(mediaTypeSmartCat,
 						"{" +
+								"\"uniqueIdentifierType\": \"GTIN\"," +
 								"  \"products\": [" +
 								"    {" +
 								"\"productUniqueId\": \"" + product.getProduct().getSku().toString() + "\"," +

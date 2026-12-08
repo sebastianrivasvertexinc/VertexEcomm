@@ -465,7 +465,7 @@ OrderProductDownloadRepository orderProductDownloadRepository) {
 
         if (vtxLineItems!=null && !vtxLineItems.isEmpty()) {
             int taxCount = 200;
-            BigDecimal totalTaxes = new BigDecimal(0);
+            BigDecimal totalTaxes = BigDecimal.ZERO;
             for (LineItem vtxItem : vtxLineItems) {
 
                 // Ordering of Product First, then Tax line items
@@ -479,14 +479,12 @@ OrderProductDownloadRepository orderProductDownloadRepository) {
                 taxLine.setOrderTotalCode((vtxItem.product.productClass+"("+vtxItem.product.value + ") - TOTAL ITEM TAX"));
                 taxLine.setValue(vtxItem.totalTax);
                 orderTotals.add(taxLine);
-                grandTotal = grandTotal.add(vtxItem.totalTax);
-                // totalTaxes= totalTaxes.add(vtxItem.totalTax);
-                totalSummary.setTaxTotal(vtxItem.totalTax);
+                totalTaxes = totalTaxes.add(vtxItem.totalTax);
 
 
-                if (vtxItem.taxes != null || !vtxItem.taxes.isEmpty()) {
+                if (vtxItem.taxes != null && !vtxItem.taxes.isEmpty()) {
                     for (VtxTaxItem vtxItemtax : vtxItem.taxes) {
-                        if(vtxItemtax.imposition!=null){
+                        if(vtxItemtax != null && vtxItemtax.imposition != null) {
                             taxLine = new OrderTotal();
                             taxLine.setModule(Constants.OT_TAX_MODULE_CODE);
                             taxLine.setOrderTotalType(OrderTotalType.TAX);
@@ -495,7 +493,11 @@ OrderProductDownloadRepository orderProductDownloadRepository) {
                             taxLine.setSortOrder(taxCount);
                             taxCount++;
 
-                            taxLine.setOrderTotalCode((vtxItemtax.imposition.value + " in the " + vtxItemtax.jurisdiction.jurisdictionType + " of " + vtxItemtax.jurisdiction.value + "(" + BigDecimal.valueOf(vtxItemtax.getNominalRate()).multiply(BigDecimal.valueOf(100)) + "%)"));
+                            String jurisdiction = vtxItemtax.jurisdiction == null
+                                    ? ""
+                                    : " in the " + vtxItemtax.jurisdiction.jurisdictionType + " of " + vtxItemtax.jurisdiction.value;
+                            taxLine.setOrderTotalCode(vtxItemtax.imposition.value + jurisdiction + " ("
+                                    + BigDecimal.valueOf(vtxItemtax.getNominalRate()).multiply(BigDecimal.valueOf(100)) + "%)");
 
                            // Gson gson = new Gson();
                          //   taxLine.setOrderTotalCode(gson.toJson(vtxTaxCalc, VtxTaxCalc.class));
@@ -514,8 +516,9 @@ OrderProductDownloadRepository orderProductDownloadRepository) {
 
 
             String country = customer.getBilling().getCountry().getIsoCode().toString();
-            String zone = customer.getBilling().getZone().getCode();
-            Object tester = customer.getAttributes();
+            String zone = customer.getBilling().getZone() == null
+                    ? customer.getBilling().getState()
+                    : customer.getBilling().getZone().getCode();
 
             if (country.equals("US")) {
                 taxLine.setTitle("Total" + Constants.OT_TAX_MODULE_CODE);
@@ -527,7 +530,7 @@ OrderProductDownloadRepository orderProductDownloadRepository) {
                 taxLine.setOrderTotalCode("GST/HST");
             } else {
 
-                if (customer.getBilling().getIsVatValid() == "true") {
+                if ("true".equals(customer.getBilling().getIsVatValid())) {
                     taxLine.setTitle("VAT_VALID");
                     taxLine.setText("VAT_VALID");
                 } else {
@@ -541,38 +544,40 @@ OrderProductDownloadRepository orderProductDownloadRepository) {
 
             taxLine.setSortOrder(taxCount);
             taxCount++;
-            taxLine.setValue(BigDecimal.valueOf(vtxTaxCalc.data.getTotalTax()));
+            taxLine.setValue(totalTaxes);
             orderTotals.add(taxLine);
 
-
-            // grand total
-            OrderTotal orderTotal = new OrderTotal();
-            orderTotal.setModule(Constants.OT_TOTAL_MODULE_CODE);
-            orderTotal.setOrderTotalType(OrderTotalType.TOTAL);
-            orderTotal.setOrderTotalCode("order.total.total");
-            orderTotal.setTitle(Constants.OT_TOTAL_MODULE_CODE);
-            //orderTotal.setText("order.total.total");
-            orderTotal.setSortOrder(500);
-            orderTotal.setValue(BigDecimal.valueOf(vtxTaxCalc.data.getTotal()));
-            orderTotals.add(orderTotal);
-
-            totalSummary.setTotal(grandTotal);
-            totalSummary.setTotals(orderTotals);
-            // fx
-           // if(!country.equals(store.getCountry().getIsoCode().toString())) {
-            com.salesmanager.core.business.services.tax.taxamo.Invoice currencyDetails = new com.salesmanager.core.business.services.tax.taxamo.Invoice();
-            currencyDetails=taxService.currencyConversion(store, country,zone, orderTotal.getValue());
-            //TODO return currency code and amount to the UI
-            if (currencyDetails!=null){
-                // Add conversion after Website Currency to the totalSummary. Since these
-                // are not required to be calculated or totalled push to object ReadableOrder
-
-                totalSummary.setTotalLocal(currencyDetails.amount);
-                totalSummary.setCurrency(currencyDetails.currency_code);
-
+            grandTotal = grandTotal.add(totalTaxes);
+            totalSummary.setTaxTotal(totalTaxes);
+            try {
+                com.salesmanager.core.business.services.tax.taxamo.Invoice currencyDetails =
+                        taxService.currencyConversion(store, country, zone, grandTotal);
+                if (currencyDetails != null) {
+                    totalSummary.setTotalLocal(currencyDetails.amount);
+                    totalSummary.setCurrency(currencyDetails.currency_code);
+                }
+            } catch (ServiceException | RuntimeException e) {
+                LOGGER.warn("Unable to calculate the indicative currency total", e);
             }
+        }
 
+        OrderTotal orderTotal = new OrderTotal();
+        orderTotal.setModule(Constants.OT_TOTAL_MODULE_CODE);
+        orderTotal.setOrderTotalType(OrderTotalType.TOTAL);
+        orderTotal.setOrderTotalCode("order.total.total");
+        orderTotal.setTitle(Constants.OT_TOTAL_MODULE_CODE);
+        orderTotal.setSortOrder(500);
+        orderTotal.setValue(grandTotal);
+        orderTotals.add(orderTotal);
 
+        totalSummary.setTotal(grandTotal);
+        totalSummary.setTotals(orderTotals);
+        totalSummary.setRestCalls(taxService.getRestCalls());
+        if (customer != null && customer.getBilling() != null) {
+            String vatResult = customer.getBilling().getIsVatValid();
+            if ("true".equals(vatResult) || "false".equals(vatResult)) {
+                totalSummary.setVatNumberValid(Boolean.valueOf(vatResult));
+            }
         }
         return totalSummary;
 

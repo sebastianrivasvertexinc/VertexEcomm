@@ -19,6 +19,7 @@
       <!--<script src="http://html5shim.googlecode.com/svn/trunk/html5.js"></script>-->
     <![endif]-->
 	<link href="<c:url value="/resources/css/shopizer-admin.css" />" rel="stylesheet">
+    <link href="<c:url value="/resources/css/vertex-admin.css" />" rel="stylesheet">
 
 
     <script src="<c:url value="/resources/js/jquery.showLoading.min.js" />"></script>
@@ -33,4 +34,4 @@
     <script SRC="<c:url value="/resources/smart-client/system/modules/ISC_Forms.js" />"></script>
     <script SRC="<c:url value="/resources/smart-client/system/modules/ISC_DataBinding.js" />"></script>
     <script SRC="<c:url value="/resources/smart-client/skins/Graphite/load_skin.js" />"></script>
-
+    <script src="<c:url value="/resources/js/vertex-admin.js" />"></script>

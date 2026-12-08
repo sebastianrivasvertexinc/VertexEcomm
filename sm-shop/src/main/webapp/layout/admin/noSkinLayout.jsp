@@ -15,7 +15,7 @@ response.setDateHeader ("Expires", -1);
 <%@page pageEncoding="UTF-8"%>
  
 
-<!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Transitional//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-transitional.dtd">
+<!doctype html>
   
  <%@ taglib uri="http://tiles.apache.org/tags-tiles" prefix="tiles" %>
  <%@ taglib prefix="c" uri="http://java.sun.com/jsp/jstl/core" %>
@@ -23,7 +23,7 @@ response.setDateHeader ("Expires", -1);
  <c:set var="lang" scope="request" value="${requestScope.locale.language}"/> 
  
  
- <html xmlns="http://www.w3.org/1999/xhtml"> 
+ <html lang="<c:out value="${lang}" default="en" />">
  
  
      <head>
@@ -48,24 +48,10 @@ response.setDateHeader ("Expires", -1);
  	
  	</head>
  
- 	<body class="body">
-
-     <p>&nbsp;</p>
-
-<div class="sm">
-
-	<!-- <div class="container">-->
-	<div class="span6">
-		<!--<div class="row">-->
-				<tiles:insertAttribute name="body"/>
-		<!--</div>-->
-  
-  
-	</div> <!-- /container --> 
-	
-
-  
-</div>
+ <body class="vertex-admin sm">
+    <main class="admin-main admin-popup">
+        <tiles:insertAttribute name="body" />
+    </main>
 
     <!-- Le javascript
     ================================================== -->

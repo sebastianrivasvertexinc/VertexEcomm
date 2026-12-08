@@ -14,52 +14,6 @@ response.setDateHeader ("Expires", -1);
 <%@page contentType="text/html"%>
 <%@page pageEncoding="UTF-8"%>
 
- <script type="text/html" id="productBoxTemplate">
-{{#products}}
-<div itemscope itemtype="http://schema.org/Enumeration" class="col-md-4 productItem" item-order="{{sortOrder}}" item-name="{{description.name}}" item-price="{{price}}" data-id="{{id}}" class="col-sm-4">
-<div class="box-style-4 white-bg object-non-visible animated object-visible">
- 	{{#description.highlights}}  
-    <div class="ribbon-wrapper-green">
-   		<div class="ribbon-green">
-   			{{description.highlights}} 
-   		</div>
-   	</div>
-    {{/description.highlights}}
-	{{^canBePurchased}}
-		<div class="sold-out-box">
-	    			<span class="sold-out-text"><s:message code="label.soldout" text="Sold out" /></span>
-	  	</div> 
-	{{/canBePurchased}}
-	<div class="product-image">
-    {{#image}}                              
-	<img class="product-img" src="<c:url value=""/>{{image.imageUrl}}"><a class="overlay" href="<c:url value="/shop/product/" />{{description.friendlyUrl}}.html<sm:breadcrumbParam/>"><img class="product-img" src="<c:url value="/"/>{{image.imageUrl}}"></a>
-    {{/image}}
-    </div>
-	<!--  *** Product Name & Price Starts *** -->
-	<div class="caption">
-	<div class="product-details">
-	<div class="clearfix">
-		<h3 class="product-heading product-name" itemprop="name">{{description.name}}</h3>
-		<h4 class="price">
-			{{#discounted}}<del>{{originalPrice}}</del>&nbsp;<span itemprop="price" class="specialPrice">{{finalPrice}}</span>{{/discounted}}
-			{{^discounted}}<span itemprop="price" class="specialPrice">{{finalPrice}}</span>{{/discounted}}
-		</h4>
-		<!-- Product Name & Price Ends -->
-		<!-- Product Buttons Starts -->
-		<div class="clearfix">
-			<a class="btn btn-default pull-left" href="<c:url value="/shop/product/" />{{description.friendlyUrl}}.html<sm:breadcrumbParam/>" class="details"><s:message code="button.label.view" text="Details" /></a>
-		<c:if test="${requestScope.CONFIGS['allowPurchaseItems'] == true}">
-		{{#canBePurchased}}<a class="btn btn-buy pull-right addToCart" href="javascript:void(0);" class="addToCart" productId="{{id}}"><s:message code="button.label.addToCart" text="Add to cart" /></a>{{/canBePurchased}}
-		</c:if>
-		</div>
-	</div>
-	</div>
-	</div>
-</div>
-</div>
-{{/products}}
-</script>
-</script>
  
 
  
@@ -138,14 +92,14 @@ response.setDateHeader ("Expires", -1);
 </script>
 
 
-	<div id="mainContent" class="container">
+<div id="mainContent" class="container catalog-page">
 
         
         
 		<div class="bedroom-all-product-area ptb-80">
 			<div class="container">
-				<div class="row">
-					<div class="col-lg-9 col-md-9 col-sm-9 col-xs-12">
+				<div class="catalog-layout">
+					<div class="catalog-results">
 						<!-- category-products-area-start -->
 						<div class="caregory-products-area">
 							<div class="row">
@@ -176,7 +130,7 @@ response.setDateHeader ("Expires", -1);
 								</div>
 						</div>
 					</div>
-					<div class="col-lg-3 col-md-3 col-sm-3 col-xs-12">
+					<div class="catalog-sidebar">
 								<h3 id="categoryLabel"><s:message code="label.categories.title" text="Categories"/></h3>
         			            <ul id="categoriesFacets" class="nav nav-list"></ul>
 					</div>

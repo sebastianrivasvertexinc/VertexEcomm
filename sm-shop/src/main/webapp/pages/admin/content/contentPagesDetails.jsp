@@ -174,7 +174,7 @@
 
 
 
-                        <textarea cols="30" id="descriptions[${counter.index}].description" class="ckeditor" name="descriptions[${counter.index}].description">
+                        <textarea cols="30" id="descriptions[${counter.index}].description" name="descriptions[${counter.index}].description">
                         		<c:out value="${content.descriptions[counter.index].description}"/>
                         </textarea>
 

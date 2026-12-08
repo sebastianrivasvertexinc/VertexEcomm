@@ -26,7 +26,8 @@
 								</div>
 								<br/>
       							
-			      			     <script>
+								<div id="admin-grid" class="admin-grid">
+									<script>
 			      			     
 			      			     
 
@@ -128,7 +129,7 @@
 
 isc.HLayout.create({
     ID:"pageLayout",
-    width: "680",
+    autoDraw: false,
     height: "600",
     position:"relative",
     members:[
@@ -146,9 +147,10 @@ isc.HLayout.create({
    ]
 });
 
-isc.Page.setEvent("load", "pageLayout.draw()");
+mountAdminGrid(pageLayout);
 			      			     
 			      			     </script>
+</div>
 			      			     
 			      			     
 			      			     

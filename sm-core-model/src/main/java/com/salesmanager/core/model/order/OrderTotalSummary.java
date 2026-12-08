@@ -23,6 +23,8 @@ public class OrderTotalSummary implements Serializable {
 
 	private String currency; // final price local currency
 	private List<OrderTotal> totals;//all other fees (tax, shipping ....)
+	private List<String> restCalls;
+	private Boolean vatNumberValid;
 
 	public BigDecimal getSubTotal() {
 		return subTotal;
@@ -64,4 +66,20 @@ public class OrderTotalSummary implements Serializable {
 		return currency;
 	}
 	public void setCurrency(String currency) {this.currency = currency;}
+
+	public List<String> getRestCalls() {
+		return restCalls;
+	}
+
+	public void setRestCalls(List<String> restCalls) {
+		this.restCalls = restCalls;
+	}
+
+	public Boolean getVatNumberValid() {
+		return vatNumberValid;
+	}
+
+	public void setVatNumberValid(Boolean vatNumberValid) {
+		this.vatNumberValid = vatNumberValid;
+	}
 }

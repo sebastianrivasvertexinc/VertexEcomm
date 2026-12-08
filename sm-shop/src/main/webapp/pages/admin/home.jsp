@@ -13,6 +13,7 @@
 
 
 <div class="tabbable">
+    <h1><s:message code="menu.home" text="Home" /></h1>
 
 					<jsp:include page="/common/adminTabs.jsp" />
 					<div id="messages" class="alert alert-info" style="display:none">
@@ -64,9 +65,7 @@
 					
 				<sec:authorize access="hasAnyRole('ADMIN', 'SUPERADMIN', 'ADMIN_ORDER')">
 					
-					<br/>
 					<h3><s:message code="label.order.recent" text="Recent orders"/></h3>
-					<br/><br/>
 					
 				 <!-- Listing grid include -->
 				 <c:set value="/admin/orders/paging.html?_endRow=10" var="pagingUrl" scope="request"/>

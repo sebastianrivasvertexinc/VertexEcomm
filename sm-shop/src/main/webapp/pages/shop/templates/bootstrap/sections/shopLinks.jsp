@@ -25,6 +25,7 @@
     
     <!-- template css file -->
     <link href="<c:url value="/resources/templates/bootstrap/css/theme.css" />" rel="stylesheet">
+    <link href="<c:url value="/resources/css/vertex-storefront.css" />" rel="stylesheet">
     
     <script src="<c:url value="/resources/templates/bootstrap/js/bootstrap-tooltip.js" />"></script>
     <script src="<c:url value="/resources/templates/bootstrap/js/bootstrap-popover.js" />"></script>

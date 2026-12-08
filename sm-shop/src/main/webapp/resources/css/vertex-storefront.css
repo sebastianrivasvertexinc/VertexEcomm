@@ -1,0 +1,77 @@
+/* Shared typography and colors for the storefront templates. */
+:root {
+    --store-ink: #120a1e;
+    --store-plum: #330024;
+    --store-muted: #625767;
+    --store-line: #e5dfe7;
+    --store-surface: #fbfbfb;
+    --store-wash: #f5f1f6;
+    --store-accent: #dfff89;
+    --store-magenta: #e156ff;
+    --store-link: #792595;
+    --store-button: var(--store-plum);
+    --store-button-hover: #571042;
+    --store-button-ink: #fff;
+    --store-cyan: #c4f5ed;
+    --store-radius: 8px;
+    --store-shadow: 0 12px 32px rgba(18, 10, 30, .10);
+    --store-font-body: "Sharp Sans", "Segoe UI", system-ui, sans-serif;
+}
+
+body {
+    color: var(--store-ink);
+    font: 15px/1.6 var(--store-font-body);
+}
+
+h1, h2, h3, h4, h5, h6,
+body.sm :is(h1, h2, h3, h4, h5, h6),
+.entry-header .entry-title,
+.section-title :is(h1, h2, h3),
+.service-area .container :is(h1, h2, h3),
+.product-simple-content h1,
+.catalog-page .shop-banner-title {
+    font-family: var(--store-font-body);
+    font-weight: 700;
+    line-height: 1.2;
+    letter-spacing: normal;
+    text-transform: none;
+    overflow-wrap: anywhere;
+}
+
+h1, h2, h3, h4, h5, h6 { color: var(--store-ink); }
+h1 { font-size: clamp(29px, 4vw, 44px); }
+h2 { font-size: clamp(22px, 3vw, 32px); }
+h3 { font-size: clamp(18px, 2.5vw, 23px); }
+footer :is(h1, h2, h3, h4, h5, h6) { color: inherit; }
+
+button, input, select, textarea { font-family: var(--store-font-body); }
+:is(input, textarea)::placeholder { color: var(--store-muted); opacity: 1; }
+
+:is(.product-content, .product-info, .product-simple-content, .cart-totals-table, .checkout-summary) :is(.price, .amount),
+#productPrice {
+    color: var(--store-plum);
+    font-variant-numeric: tabular-nums;
+    letter-spacing: normal;
+}
+:is(.product-content, .product-info, .product-simple-content) :is(del, .old-price) { color: var(--store-muted); }
+
+a { color: var(--store-plum); }
+a:hover { color: var(--store-link); }
+:where(a, button, input, select, textarea, summary):focus-visible {
+    outline: 2px solid var(--store-link);
+    outline-offset: 3px;
+}
+::selection { color: var(--store-ink); background: var(--store-accent); }
+
+.btn-primary {
+    border-color: var(--store-button);
+    background: var(--store-button);
+    background-image: none;
+    color: var(--store-button-ink);
+    text-shadow: none;
+}
+.btn-primary:hover, .btn-primary:focus-visible {
+    border-color: var(--store-button-hover);
+    background: var(--store-button-hover);
+    color: var(--store-button-ink);
+}

@@ -23,7 +23,7 @@ response.setDateHeader ("Expires", -1);
  <c:set var="lang" scope="request" value="${requestScope.locale.language}"/> 
  
  
- <html xmlns="http://www.w3.org/1999/xhtml"> 
+ <html xmlns="http://www.w3.org/1999/xhtml" lang="<c:out value="${lang}" default="en"/>">
  
  
      <head>
@@ -42,10 +42,10 @@ response.setDateHeader ("Expires", -1);
     <script type="text/html" id="productBoxTemplate">
 			{{#products}}
                         <div itemscope itemtype="http://schema.org/Enumeration" class="col-md-COLUMN-SIZE col-sm-6 col-xs-12 product" item-order="{{sortOrder}}" item-name="{{description.name}}" item-price="{{price}}" data-id="{{id}}">
-								<div class="thumbnail product-img" style="border:none !important;">
+								<div class="thumbnail product-img">
                                     {{#image}}
 									<a href="<c:url value="/shop/product/" />{{description.friendlyUrl}}.html/ref=<c:out value="${requestScope.ref}"/>">
-										<img src="<c:url value=""/>{{image.imageUrl}}" alt="" />
+										<img src="<c:url value=""/>{{image.imageUrl}}" alt="{{description.name}}" loading="lazy" />
 									</a>
 									{{/image}}
 								</div>
@@ -86,7 +86,7 @@ response.setDateHeader ("Expires", -1);
 
 	 </head>
  
- 	<body>
+	<body class="december-storefront">
  	
  	     <!--[if lt IE 8]>
             <p class="browserupgrade">You are using an <strong>outdated</strong> browser. Please <a href="http://browsehappy.com/">upgrade your browser</a> to improve your experience.</p>
@@ -130,4 +130,3 @@ response.setDateHeader ("Expires", -1);
  	</body>
  
  </html>
- 
