@@ -29,7 +29,7 @@
 
 .smart-categorization {
     margin: 0 0 24px;
-    padding: clamp(14px, 3vw, 24px);
+    padding: clamp(14px, 2.5vw, 24px);
     border: 1px solid var(--admin-line);
     border-radius: var(--admin-radius);
     background: var(--admin-wash);
@@ -44,8 +44,16 @@
     gap: 12px 24px;
 }
 .smart-categorization h4,
-.smart-categorization h5 { margin: 0 0 6px; }
-.smart-categorization p { margin: 4px 0; color: var(--admin-muted); }
+.smart-categorization h5 { margin: 0; }
+.smart-categorization h5 { font-size: 1rem; font-weight: 700; }
+.smart-categorization p { margin: 0; color: var(--admin-muted); }
+.smart-categorization-links {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 4px 16px;
+    margin-top: 4px;
+    font-size: .875rem;
+}
 .smart-categorization .smart-categorization-check {
     display: flex;
     flex-wrap: wrap;
@@ -79,39 +87,108 @@
 .smart-categorization input[role="switch"]:checked::before { left: 17px; background: var(--vertex-lime); }
 .smart-categorization [data-smart="workflow"] {
     display: grid;
-    gap: 12px;
-    justify-items: start;
+    gap: clamp(12px, 2vw, 18px);
     margin-top: 16px;
     padding-top: 16px;
     border-top: 1px solid var(--admin-line);
 }
-.smart-categorization-search > div { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
-.smart-categorization-search input,
-.smart-categorization select,
-.smart-categorization textarea { box-sizing: border-box; max-width: 100%; margin-bottom: 0; }
-.smart-categorization-search input { flex: 1 1 220px; min-width: min(155px, 100%); }
-.smart-categorization-search,
-.smart-categorization [data-smart="results"] { width: min(100%, 550px); }
-.smart-categorization select,
-.smart-categorization textarea { width: 100%; }
-.smart-categorization-review {
+.smart-categorization-grid {
     display: grid;
-    grid-template-columns: repeat(auto-fit, minmax(min(100%, 250px), 1fr));
-    gap: 16px;
-    width: 100%;
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 315px), 1fr));
+    align-items: start;
+    gap: clamp(12px, 2vw, 18px);
 }
-.smart-categorization-review > div {
+.smart-categorization-card {
+    display: grid;
+    gap: 10px;
     min-width: 0;
-    padding: 14px;
+    padding: clamp(14px, 2vw, 20px);
     border: 1px solid var(--admin-line);
-    border-radius: 10px;
+    border-radius: 12px;
     background: var(--admin-surface);
 }
-.smart-categorization-review .btn { margin-top: 8px; max-width: 100%; white-space: normal; }
-.smart-categorization [data-smart="status"] { margin: 0; font-weight: 600; }
+.smart-categorization-card .form-label { margin-bottom: 0; }
+.smart-categorization-card [data-smart="results"],
+.smart-categorization-card [data-smart="identifierField"] {
+    display: grid;
+    align-content: start;
+    gap: 4px;
+    min-width: 0;
+}
+.smart-categorization-controls {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: end;
+    gap: 8px;
+}
+.smart-categorization-controls > .form-control,
+.smart-categorization-controls > [data-smart="identifierField"] { flex: 1 1 170px; min-width: 0; }
+.smart-categorization input,
+.smart-categorization select,
+.smart-categorization textarea { box-sizing: border-box; max-width: 100%; min-width: 0; margin-bottom: 0; }
+.smart-categorization select,
+.smart-categorization textarea { width: 100%; }
+.smart-categorization .btn { max-width: 100%; white-space: normal; }
+.smart-categorization .form-text { font-size: .875rem; }
+.smart-categorization .smart-categorization-suggestion {
+    padding: 8px 10px;
+    border-radius: 8px;
+    background: var(--admin-wash);
+    color: var(--vertex-ink);
+}
+.smart-categorization-details summary {
+    width: fit-content;
+    max-width: 100%;
+    cursor: pointer;
+    color: var(--admin-accent);
+    font-weight: 600;
+}
+.smart-categorization-details[open] > :not(summary) { margin-top: 8px; }
+.smart-categorization-details p { line-height: 1.6; }
+.smart-categorization-conditions:empty { display: none; }
+.smart-categorization-drivers {
+    display: grid;
+    gap: 6px;
+    margin: 0;
+}
+.smart-categorization-drivers > div {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 2fr);
+    gap: 2px 10px;
+    padding: 8px 10px;
+    border-radius: 8px;
+    background: var(--admin-wash);
+}
+.smart-categorization-drivers dd { margin: 0; }
+.smart-categorization-review { display: grid; gap: 12px; }
+.smart-categorization-actions {
+    display: flex;
+    justify-content: flex-end;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 8px 16px;
+}
+.smart-categorization-actions p { flex: 1 1 200px; }
+.smart-categorization .alert { margin: 0; }
+.smart-categorization-confirmation {
+    min-width: 0;
+    padding: 11px 14px;
+    border: 1px solid #bedacc;
+    border-radius: 10px;
+    background: #edf8f1;
+    color: #17623d;
+}
+.smart-categorization-confirmation div { font-size: .875rem; }
+.smart-categorization [data-smart="status"] { font-weight: 600; }
 .smart-categorization .spinner-border { margin-inline-end: 6px; }
 .smart-categorization [data-state="error"] { color: #9d2439; }
 .smart-categorization [data-state="success"] { color: #17623d; }
+
+@media (max-width: 575.98px) {
+    .smart-categorization-controls > *,
+    .smart-categorization-actions > .btn { flex: 1 1 100%; }
+    .smart-categorization-drivers > div { grid-template-columns: 1fr; }
+}
 .tax-configuration-card {
     margin: 24px 0;
     padding: 16px;

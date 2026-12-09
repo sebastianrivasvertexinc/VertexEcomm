@@ -13,8 +13,6 @@
 
 
 <div class="tabbable">
-    <h1><s:message code="menu.home" text="Home" /></h1>
-
 					<jsp:include page="/common/adminTabs.jsp" />
 					<div id="messages" class="alert alert-info" style="display:none">
 					</div>

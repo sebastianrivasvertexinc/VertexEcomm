@@ -44,6 +44,8 @@ import org.springframework.ui.Model;
 import org.springframework.validation.BindingResult;
 import org.springframework.validation.ObjectError;
 import org.springframework.web.bind.annotation.*;
+import org.springframework.web.bind.WebDataBinder;
+import org.springframework.web.util.UriComponentsBuilder;
 
 import javax.imageio.ImageIO;
 import javax.inject.Inject;
@@ -52,6 +54,7 @@ import javax.servlet.http.HttpServletResponse;
 import javax.validation.Valid;
 import java.awt.image.BufferedImage;
 import java.math.BigDecimal;
+import java.net.URI;
 import java.util.*;
 
 @Controller
@@ -64,6 +67,14 @@ public class ProductController {
 	
 	@Inject
 	private ProductService productService;
+
+	@Inject
+	private ProductCategorizationRecord categorizationRecord;
+
+	@InitBinder("product")
+	public void protectCategorizationRecord(WebDataBinder binder) {
+		binder.setDisallowedFields("product.smartCategorizationRecommendation", "product.smartCategorizationConfirmation");
+	}
 	
 	@Inject
 	private ManufacturerService manufacturerService;
@@ -246,6 +257,7 @@ public class ProductController {
 
 		}
 		model.addAttribute("product",product);
+		addProductLinks(model, request, store, product.getProduct(), product.getDescriptions());
 		model.addAttribute("manufacturers", manufacturers);
 		model.addAttribute("productTypes", productTypes);
 		model.addAttribute("taxClasses", taxClasses);
@@ -536,10 +548,46 @@ public class ProductController {
 			
 		//}
 		
+		Long savedProductId = newProduct.getId();
+		categorizationRecord.attachRecommendation(newProduct,
+				ProductCategorizationController.completedRecommendation(request, store, savedProductId));
 		productService.create(newProduct);
+		if (savedProductId == null || savedProductId == 0) {
+			ProductCategorizationController.linkDraftRecommendation(request, store, newProduct, categorizationRecord);
+		}
+		addProductLinks(model, request, store, newProduct, product.getDescriptions());
 		model.addAttribute("success","success");
 		
 		return "admin-products-edit";
+	}
+
+	private void addProductLinks(Model model, HttpServletRequest request, MerchantStore store,
+								 Product product, List<ProductDescription> descriptions) {
+		if (product.getId() == null || product.getId() <= 0) {
+			return;
+		}
+		String origin = "";
+		if (StringUtils.isNotBlank(store.getDomainName())) {
+			String domain = store.getDomainName().trim();
+			try {
+				URI uri = URI.create(domain.matches("(?i)^https?://.*") ? domain : "https://" + domain);
+				if (uri.getHost() != null && uri.getUserInfo() == null) {
+					origin = uri.getScheme() + "://" + uri.getRawAuthority();
+				}
+			} catch (IllegalArgumentException ignored) {
+				// The preview can still use links relative to the current store.
+			}
+		}
+		Set<String> links = new LinkedHashSet<>();
+		for (ProductDescription description : descriptions) {
+			String slug = description.getSeUrl();
+			String section = StringUtils.isBlank(slug) ? Constants.PRODUCT_ID_URI : Constants.PRODUCT_URI;
+			String identifier = StringUtils.isBlank(slug) ? product.getSku() : slug;
+			String path = UriComponentsBuilder.fromPath(request.getContextPath()).path(section)
+					.pathSegment(identifier + Constants.URL_EXTENSION).build().encode().toUriString();
+			links.add(origin + path);
+		}
+		model.addAttribute("productLinks", links);
 	}
 	
 	

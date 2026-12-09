@@ -1,23 +1,34 @@
 package com.salesmanager.shop.admin.controller.tax;
 
+import com.fasterxml.jackson.databind.JsonNode;
 import com.salesmanager.core.business.services.tax.TaxService;
 import com.salesmanager.core.model.merchant.MerchantStore;
 import com.salesmanager.core.model.tax.TaxConfiguration;
+import com.salesmanager.shop.admin.controller.products.VertexProductCategorization;
 import com.salesmanager.shop.admin.model.web.Menu;
 import com.salesmanager.shop.constants.Constants;
+import com.salesmanager.shop.utils.OseriesConfigurationUrl;
 import org.springframework.security.access.prepost.PreAuthorize;
+import org.springframework.http.CacheControl;
+import org.springframework.http.HttpStatus;
+import org.springframework.http.MediaType;
+import org.springframework.http.ResponseEntity;
 import org.springframework.stereotype.Controller;
 import org.springframework.ui.Model;
 import org.springframework.util.StringUtils;
 import org.springframework.validation.BindingResult;
 import org.springframework.web.bind.annotation.ModelAttribute;
+import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestMethod;
+import org.springframework.web.bind.annotation.RequestParam;
+import org.springframework.web.server.ResponseStatusException;
 
 import javax.inject.Inject;
 import javax.servlet.http.HttpServletRequest;
 import javax.servlet.http.HttpServletResponse;
 import javax.validation.Valid;
+import java.net.URI;
 import java.util.HashMap;
 import java.util.Locale;
 import java.util.Map;
@@ -28,6 +39,30 @@ public class TaxConfigurationController {
 	
 	@Inject
 	private TaxService taxService = null;
+
+	@Inject
+	private VertexProductCategorization vertex;
+
+	@PreAuthorize("hasRole('TAX')")
+	@GetMapping(value = "/admin/tax/taxconfiguration/oseries-taxpayers.html", produces = MediaType.APPLICATION_JSON_VALUE,
+			headers = "X-Requested-With=XMLHttpRequest")
+	public ResponseEntity<?> findOseriesTaxpayers(@RequestParam(defaultValue = "") String query,
+												 HttpServletRequest request) throws Exception {
+		MerchantStore store = (MerchantStore) request.getAttribute(Constants.ADMIN_STORE);
+		if (store == null) {
+			return ResponseEntity.status(HttpStatus.FORBIDDEN).body(Map.of("message", "Select a store before finding taxpayers."));
+		}
+		query = query.strip();
+		if (query.length() > 128) {
+			return ResponseEntity.badRequest().body(Map.of("message", "Enter a taxpayer code or name of up to 128 characters."));
+		}
+		try {
+			JsonNode response = vertex.findTaxpayers(store.getCode(), taxService.getTaxConfiguration(store), query);
+			return ResponseEntity.ok().cacheControl(CacheControl.noStore()).body(response);
+		} catch (ResponseStatusException error) {
+			return ResponseEntity.status(error.getStatus()).body(Map.of("message", error.getReason()));
+		}
+	}
 	
 	
 	@PreAuthorize("hasRole('TAX')")
@@ -70,6 +105,8 @@ public class TaxConfigurationController {
 			taxConfiguration.setSmartCategorizationClientSecret(savedSecret(taxConfiguration.getSmartCategorizationClientSecret(),
 					previous.getSmartCategorizationClientSecret(), Objects.equals(previous.getSmartCategorizationClientId(),
 							taxConfiguration.getSmartCategorizationClientId())));
+			taxConfiguration.setOseriesClientSecret(savedSecret(taxConfiguration.getOseriesClientSecret(),
+					previous.getOseriesClientSecret(), sameOseriesConnection(previous, taxConfiguration)));
 		}
 		taxService.saveTaxConfiguration(taxConfiguration, store);
 		
@@ -81,6 +118,13 @@ public class TaxConfigurationController {
 
 	private String savedSecret(String submitted, String previous, boolean sameConnection) {
 		return !StringUtils.hasText(submitted) && sameConnection ? previous : submitted;
+	}
+
+	private boolean sameOseriesConnection(TaxConfiguration previous, TaxConfiguration submitted) {
+		URI previousBase = OseriesConfigurationUrl.base(previous.getOseriesConfigUrl());
+		return previousBase != null && previousBase.equals(OseriesConfigurationUrl.base(submitted.getOseriesConfigUrl()))
+				&& Objects.equals(StringUtils.trimWhitespace(previous.getOseriesClientId()),
+						StringUtils.trimWhitespace(submitted.getOseriesClientId()));
 	}
 	
 	
@@ -99,6 +143,10 @@ public class TaxConfigurationController {
 		Menu currentMenu = (Menu) menus.get("tax");
 		model.addAttribute("currentMenu", currentMenu);
 		model.addAttribute("activeMenus", activeMenus);
+		MerchantStore store = (MerchantStore) request.getAttribute(Constants.ADMIN_STORE);
+		if (store != null) {
+			model.addAttribute("oseriesSellerCode", store.getStorename());
+		}
 		//
 
 	}

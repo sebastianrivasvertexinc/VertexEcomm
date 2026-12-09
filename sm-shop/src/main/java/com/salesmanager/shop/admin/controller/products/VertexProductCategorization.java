@@ -5,6 +5,7 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 import com.fasterxml.jackson.databind.node.ArrayNode;
 import com.fasterxml.jackson.databind.node.ObjectNode;
 import com.salesmanager.core.model.tax.TaxConfiguration;
+import com.salesmanager.shop.utils.OseriesConfigurationUrl;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.core.env.Environment;
 import org.springframework.http.HttpStatus;
@@ -27,16 +28,25 @@ import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Locale;
 import java.util.Set;
+import java.util.TreeSet;
 import java.util.UUID;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
 
 @Service
 public class VertexProductCategorization {
     private static final String SMART_PREFIX = "VERTEX_SMART_CATEGORIZATION_";
     private static final String SMART_API_URL = "https://smartcategorization.vertexcloud.com/public-api";
+    private static final String SMART_SERVICE = "Smart Categorization";
+    private static final List<String> IDENTIFIER_TYPES =
+            List.of("GTIN", "SKU", "NDC", "UDI-DI", "HIBC", "MPN", "Catalog Number", "UNSPSC", "HSN");
+    private static final Pattern CONFIGURED_IDENTIFIER =
+            Pattern.compile("(?i)\\bclient is configured for ['\"]([^'\"]+)['\"]");
     private static final String TOKEN_URL = "https://tokenguard.vertexcloud.com/cached/oauth/token";
     private static final String DRIVERS = "/taxability-drivers";
     private static final String CATEGORIES = "/taxability-categories";
     private static final String MAPPINGS = "/taxability-mappings";
+    private static final String TAXPAYERS = "/taxpayers";
 
     private final Environment settings;
     private final ObjectMapper json = new ObjectMapper();
@@ -63,36 +73,82 @@ public class VertexProductCategorization {
                 && !settings.getProperty(SMART_PREFIX + "CLIENT_SECRET", "").isBlank();
     }
 
-    ObjectNode classify(String storeCode, TaxConfiguration storeSettings, String sku, String title, String description) {
-        String identifier = "SKU";
-        String token;
-        boolean serverCredentials = hasServerRecommendationCredentials(storeCode);
-        if (serverCredentials) {
-            token = smartCategorization.token(SMART_PREFIX, "verx://migration-api");
-            identifier = settings.getProperty(SMART_PREFIX + "IDENTIFIER_TYPE", identifier);
-        } else {
-            if (storeSettings == null || blank(storeSettings.getSmartCategorizationClientId())
-                    || blank(storeSettings.getSmartCategorizationClientSecret())) {
-                throw new ResponseStatusException(HttpStatus.SERVICE_UNAVAILABLE,
-                        "Add the Smart Categorization client ID and secret in Tax Configuration for this store.");
-            }
-            token = smartCategorization.token(storeSettings.getSmartCategorizationClientId().strip(),
-                    storeSettings.getSmartCategorizationClientSecret().strip(), TOKEN_URL, "verx://migration-api", "");
-            if (!blank(storeSettings.getSmartCategorizationIdentifierType())) {
-                identifier = storeSettings.getSmartCategorizationIdentifierType().strip();
+    boolean hasServerIdentifierType(String storeCode) {
+        return hasServerRecommendationCredentials(storeCode)
+                && !blank(settings.getProperty(SMART_PREFIX + "IDENTIFIER_TYPE"));
+    }
+
+    String recommendationIdentifierType(String storeCode, TaxConfiguration storeSettings) {
+        String configuredType = hasServerIdentifierType(storeCode)
+                ? settings.getProperty(SMART_PREFIX + "IDENTIFIER_TYPE")
+                : storeSettings == null ? null : storeSettings.getSmartCategorizationIdentifierType();
+        return blank(configuredType) ? "SKU" : IDENTIFIER_TYPES.stream()
+                .filter(value -> value.equalsIgnoreCase(configuredType.strip())).findFirst()
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.BAD_REQUEST,
+                        "Set the Smart Categorization identifier type to a supported value in Connection settings."));
+    }
+
+    ObjectNode startRecommendation(String storeCode, TaxConfiguration storeSettings, String sku, String title,
+                                   String description, String productIdentifier) {
+        String type = recommendationIdentifierType(storeCode, storeSettings);
+        boolean usesSku = "SKU".equals(type);
+        String identifier = usesSku ? sku : productIdentifier;
+        if (identifier.isBlank() || identifier.length() > 20) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST,
+                    "Enter a " + type + " of up to 20 characters "
+                            + (usesSku ? "in the product SKU field." : "in the Smart Categorization identifier field."));
+        }
+        ObjectNode body = json.createObjectNode().put("uniqueIdentifierType", type);
+        ObjectNode product = body.putArray("products").addObject()
+                .put("productUniqueId", identifier).put("productTitle", title);
+        if (!description.isEmpty()) {
+            product.put("productDescription", description);
+        }
+        if (!usesSku && !sku.isEmpty() && sku.length() <= 20) {
+            product.putObject("identifiers").put("SKU", sku);
+        }
+        String jobId = smartRequest(storeCode, storeSettings, "/categorize/persist", body).path("id").asText();
+        if (!isUuid(jobId)) {
+            throw upstream("Vertex did not return a valid Smart Categorization job ID.");
+        }
+        return json.createObjectNode().put("jobId", jobId);
+    }
+
+    ObjectNode recommendationStatus(String storeCode, TaxConfiguration storeSettings, String jobId) {
+        JsonNode response = smartRequest(storeCode, storeSettings, "/categorize/status/" + jobId, null);
+        String status = response.path("status").asText("").toUpperCase(Locale.ROOT);
+        switch (status) {
+            case "ERROR":
+            case "FAILED":
+            case "CANCELED":
+            case "CANCELLED":
+            case "EXPIRED":
+                return json.createObjectNode().put("state", "failed")
+                        .put("message", "Vertex ended the categorization job without a recommendation. You can start a new one.");
+            case "DONE":
+            case "COMPLETED":
+            case "SUCCEEDED":
+                return recommendationResult(response);
+            default:
+                return response.hasNonNull("endTime") ? recommendationResult(response)
+                        : json.createObjectNode().put("state", "pending");
+        }
+    }
+
+    private ObjectNode recommendationResult(JsonNode response) {
+        JsonNode items = response.path("result");
+        if (items.isTextual() && items.asText().stripLeading().startsWith("[")) {
+            try {
+                items = json.readTree(items.asText());
+            } catch (IOException e) {
+                throw upstream("Vertex returned unusable categorization results. Check the job status again.");
             }
         }
-        ObjectNode body = json.createObjectNode()
-                .put("uniqueIdentifierType", identifier.toUpperCase(Locale.ROOT))
-                .put("enableQC", true);
-        body.putArray("products").addObject().put("productUniqueId", sku)
-                .put("productTitle", title).put("productDescription", description);
-        String base = serverCredentials ? settings.getProperty(SMART_PREFIX + "API_URL", SMART_API_URL) : SMART_API_URL;
-        JsonNode response = request(uri(trimSlash(base) + "/categorize/sync"), token, body, "Smart Categorization");
-        if (!response.isArray() || response.size() != 1 || !response.get(0).isObject()) {
-            throw upstream("Smart Categorization returned an unexpected classification response.");
+        if (!items.isArray() || items.size() != 1 || !items.get(0).isObject()) {
+            return json.createObjectNode().put("state", "failed")
+                    .put("message", "Vertex finished the job without a usable product result. Review the job in Smart Categorization.");
         }
-        JsonNode item = response.get(0);
+        JsonNode item = items.get(0);
         String category = firstText(item, "Category", "category");
         Set<String> conditions = new LinkedHashSet<>();
         // Vertex's public example omits condition details. Preserve them when the tenant returns them.
@@ -104,19 +160,38 @@ public class VertexProductCategorization {
                 addCondition(conditions, values);
             }
         }
-        ObjectNode result = json.createObjectNode().put("category", category)
-                .put("confidence", firstText(item, "confidence", "Confidence"));
+        ObjectNode result = json.createObjectNode().put("state", "complete").put("category", category)
+                .put("confidence", firstText(item, "confidence", "Confidence"))
+                .put("categoryId", firstText(item, "category_id", "categoryId"))
+                .put("reasoning", firstText(item, "Reasoning", "reasoning"));
+        if (item.path("used_existing_mapping").isBoolean()) {
+            result.put("usedExistingMapping", item.path("used_existing_mapping").asBoolean());
+        }
         ArrayNode labels = result.putArray("qualifyingConditions");
         conditions.forEach(labels::add);
         return result;
     }
 
-    ArrayNode findCategories(String query) {
-        String token = configToken();
+    private JsonNode smartRequest(String storeCode, TaxConfiguration storeSettings, String path, ObjectNode body) {
+        boolean serverCredentials = hasServerRecommendationCredentials(storeCode);
+        if (!serverCredentials && (storeSettings == null || blank(storeSettings.getSmartCategorizationClientId())
+                || blank(storeSettings.getSmartCategorizationClientSecret()))) {
+            throw new ResponseStatusException(HttpStatus.SERVICE_UNAVAILABLE,
+                    "Add the Smart Categorization client ID and secret in Tax Configuration for this store.");
+        }
+        String token = serverCredentials ? smartCategorization.token(SMART_PREFIX, "verx://migration-api")
+                : smartCategorization.token(storeSettings.getSmartCategorizationClientId().strip(),
+                    storeSettings.getSmartCategorizationClientSecret().strip(), TOKEN_URL, "verx://migration-api", "");
+        String base = serverCredentials ? settings.getProperty(SMART_PREFIX + "API_URL", SMART_API_URL) : SMART_API_URL;
+        return request(uri(trimSlash(base) + path), token, body, SMART_SERVICE);
+    }
+
+    ArrayNode findCategories(String storeCode, TaxConfiguration storeSettings, String query) {
+        OseriesConnection connection = configConnection(storeCode, storeSettings, false);
         ArrayNode choices = json.createArrayNode();
         Set<String> seen = new HashSet<>();
         for (String field : new String[] {"name", "code"}) {
-            for (JsonNode category : list(CATEGORIES, eq(field, query), "categories", token)) {
+            for (JsonNode category : list(CATEGORIES, eq(field, query), "categories", connection)) {
                 String id = identifier(category);
                 if (active(category, LocalDate.now().toString()) && seen.add(id)) {
                     choices.addObject().put("id", id).put("name", category.path("name").asText())
@@ -128,78 +203,244 @@ public class VertexProductCategorization {
         return choices;
     }
 
-    synchronized ObjectNode publish(String categoryId, String sku, String name, boolean includeProductClass,
-                                    String qualifyingConditions) {
-        String taxpayer = required("VERTEX_OSERIES_TAXPAYER_ID");
-        if (!isUuid(taxpayer)) {
-            throw new ResponseStatusException(HttpStatus.SERVICE_UNAVAILABLE, "Configure a valid O Series taxpayer ID.");
-        }
-        String token = configToken();
+    public ObjectNode findTaxpayers(String storeCode, TaxConfiguration storeSettings, String query) {
+        OseriesConnection connection = configConnection(storeCode, storeSettings, false);
+        ArrayNode taxpayers = json.createArrayNode();
         String today = LocalDate.now().toString();
-        JsonNode category = config(CATEGORIES + "/" + categoryId, null, null, token);
+        Set<String> seen = new HashSet<>();
+        boolean truncated = false;
+        for (String field : query.isEmpty() ? List.of("") : List.of("code", "name")) {
+            JsonNode response = field.isEmpty() ? config(TAXPAYERS + "?%24top=50", null, null, connection)
+                    : config(TAXPAYERS, null, eq(field, query), connection);
+            JsonNode items = configurationItems(response, "taxpayers");
+            truncated |= response.path("truncated").asBoolean();
+            for (JsonNode item : items) {
+                String id = identifier(item);
+                if (active(item, today) && seen.add(id)) {
+                    taxpayers.addObject().put("id", id).put("code", item.path("code").asText())
+                            .put("name", item.path("name").asText());
+                }
+            }
+        }
+        return json.createObjectNode().put("truncated", truncated).set("taxpayers", taxpayers);
+    }
+
+    synchronized ObjectNode publish(String storeCode, TaxConfiguration storeSettings, String categoryId, String sku,
+                                    String name, boolean includeProductClass, String qualifyingConditions) {
+        OseriesConnection connection = configConnection(storeCode, storeSettings, true);
+        String taxpayer = connection.taxpayer;
+        String today = LocalDate.now().toString();
+        validateTaxpayer(connection, today);
+        JsonNode category = config(CATEGORIES + "/" + categoryId, null, null, connection);
         if (!categoryId.equalsIgnoreCase(identifier(category)) || !active(category, today)) {
             throw new ResponseStatusException(HttpStatus.CONFLICT, "The selected taxability category is no longer active.");
+        }
+        String categoryName = category.path("name").asText("");
+        if (categoryName.isBlank() || categoryName.length() > 255) {
+            throw upstream("O Series returned a category name that cannot be saved in Shopizer.");
         }
 
         ObjectNode productDriver = driver(sku, name, "PRODUCT", taxpayer, today);
         ObjectNode classDriver = includeProductClass ? driver(name, name, "PRODUCT_CLASS", taxpayer, today) : null;
-        String productId = existingDriver(productDriver, today, token);
-        String classId = classDriver == null ? null : existingDriver(classDriver, today, token);
+        String productId = existingDriver(productDriver, today, connection);
+        String classId = classDriver == null ? null : existingDriver(classDriver, today, connection);
+        String note = qualifyingConditions.isEmpty() ? "" : "Reviewed qualifying conditions: " + qualifyingConditions;
         if (productId != null) {
-            boolean allDriversExist = classDriver == null || classId != null;
-            String mappingId = existingMapping(categoryId, taxpayer, productId, classId, allDriversExist, today, token);
-            if (mappingId != null) {
-                return confirmation(category, mappingId, true);
+            ObjectNode result = reconcileMapping(category, taxpayer, productId, classId,
+                    classDriver, today, note, connection);
+            if (result != null) {
+                return result;
             }
         }
         if (productId == null) {
-            productId = identifier(config(DRIVERS, productDriver, null, token));
+            productId = identifier(config(DRIVERS, productDriver, null, connection));
         }
         if (classDriver != null && classId == null) {
-            classId = identifier(config(DRIVERS, classDriver, null, token));
+            classId = identifier(config(DRIVERS, classDriver, null, connection));
         }
         ObjectNode mapping = json.createObjectNode().put("categoryId", categoryId).put("startDate", today);
-        if (!qualifyingConditions.isEmpty()) {
-            mapping.put("note", "Reviewed qualifying conditions: " + qualifyingConditions);
+        if (!note.isEmpty()) {
+            mapping.put("note", note);
         }
         ArrayNode driverIds = mapping.putObject("mappedEntities").put("taxpayerId", taxpayer).putArray("driverIds");
         driverIds.add(productId);
         if (classId != null) {
             driverIds.add(classId);
         }
-        String mappingId = identifier(config(MAPPINGS, mapping, null, token));
-        return confirmation(category, mappingId, false);
+        String mappingId = identifier(config(MAPPINGS, mapping, null, connection));
+        return confirmation(category, mappingId, "created");
     }
 
-    private String existingMapping(String categoryId, String taxpayer, String productId, String classId,
-                                   boolean allDriversExist, String today, String token) {
-        Set<String> expected = classId == null ? Set.of(productId) : Set.of(productId, classId);
-        String existing = null;
-        for (JsonNode mapping : list(MAPPINGS, eq("driverId", productId), "mappings", token)) {
+    private ObjectNode reconcileMapping(JsonNode category, String taxpayer, String productId, String classId,
+                                        ObjectNode classDriver, String today, String note, OseriesConnection connection) {
+        String categoryId = identifier(category);
+        Set<String> skuOnly = Set.of(productId);
+        Set<String> expected = classId == null ? skuOnly : Set.of(productId, classId);
+        JsonNode mappings = list(MAPPINGS, eq("driverId", productId), "mappings", connection);
+        JsonNode matching = null;
+        JsonNode superseded = null;
+        JsonNode skuFallback = null;
+        String mappingTaxpayer = null;
+        for (JsonNode mapping : mappings) {
             if (expired(mapping, today)) {
                 continue;
             }
             JsonNode entities = mapping.path("mappedEntities");
+            String scopedTaxpayer = entities.path("taxpayerId").asText("");
             Set<String> actual = new HashSet<>();
             entities.path("driverIds").forEach(id -> actual.add(id.asText()));
-            if (allDriversExist && taxpayer.equalsIgnoreCase(entities.path("taxpayerId").asText()) && expected.equals(actual)
-                    && categoryId.equalsIgnoreCase(mapping.path("categoryId").asText()) && active(mapping, today)) {
-                existing = identifier(mapping);
+            boolean sameDrivers = (classDriver == null || classId != null) && expected.equals(actual);
+            boolean addNameDriver = classDriver != null && skuOnly.equals(actual);
+            if ((!sameDrivers && !addNameDriver) || (!scopedTaxpayer.isEmpty() && !taxpayer.equalsIgnoreCase(scopedTaxpayer))
+                    || (mappingTaxpayer != null && !mappingTaxpayer.equalsIgnoreCase(scopedTaxpayer))
+                    || !active(mapping, today) || !mapping.hasNonNull("startDate")) {
+                throw mappingConflict();
+            }
+            mappingTaxpayer = scopedTaxpayer;
+            boolean sameCategory = categoryId.equalsIgnoreCase(mapping.path("categoryId").asText());
+            if (addNameDriver && sameCategory && mapping.path("startDate").asText().compareTo(today) < 0) {
+                if (skuFallback != null) {
+                    throw mappingConflict();
+                }
+                skuFallback = mapping;
+                continue;
+            }
+            boolean matches = sameDrivers && sameCategory
+                    && (note.isEmpty() || note.equals(mapping.path("note").asText("")));
+            if (matches && matching == null) {
+                matching = mapping;
+            } else if (!matches && superseded == null) {
+                superseded = mapping;
             } else {
-                throw new ResponseStatusException(HttpStatus.CONFLICT,
-                        "This SKU already has a different or scheduled O Series mapping. Review it in O Series before making changes.");
+                throw mappingConflict();
             }
         }
-        return existing;
+        if (skuFallback != null && superseded == null) {
+            if (matching != null) {
+                return confirmation(category, identifier(matching), "unchanged").put("keptSkuMapping", true);
+            }
+            String fallbackId = identifier(skuFallback);
+            ObjectNode addition = mappingBody(skuFallback).put("startDate", today);
+            if (classId == null) {
+                classId = identifier(config(DRIVERS, classDriver, null, connection));
+            }
+            writeDriverCombination(addition, productId, classId);
+            if (!note.isEmpty()) {
+                addition.put("note", note);
+            }
+            String addedId = createReplacement(addition, fallbackId, connection,
+                    "O Series could not add the SKU and Product Class mapping. If O Series rejects both scopes, "
+                            + "end-date the existing SKU mapping in O Series before retrying.");
+            return confirmation(category, addedId, "created").put("keptSkuMapping", true);
+        }
+        if (superseded == null) {
+            return matching == null ? null : confirmation(category, identifier(matching), "unchanged");
+        }
+
+        String supersededId = identifier(superseded);
+        ObjectNode old = mappingBody(superseded);
+        ObjectNode replacement = old.deepCopy().put("categoryId", categoryId).put("startDate", today);
+        if (classDriver != null) {
+            if (classId == null) {
+                classId = identifier(config(DRIVERS, classDriver, null, connection));
+            }
+            writeDriverCombination(replacement, productId, classId);
+        }
+        if (!note.isEmpty()) {
+            replacement.put("note", note);
+        }
+        if (matching != null && !replacement.equals(mappingBody(matching))) {
+            throw mappingConflict();
+        }
+        // Keep past effective dates available before removing the original mapping.
+        if (old.path("startDate").asText().compareTo(today) < 0) {
+            ObjectNode history = old.deepCopy().put("endDate", LocalDate.parse(today).minusDays(1).toString());
+            boolean historyExists = false;
+            for (JsonNode mapping : mappings) {
+                if (history.equals(mappingBody(mapping))) {
+                    historyExists = !supersededId.equalsIgnoreCase(identifier(mapping));
+                    break;
+                }
+            }
+            if (!historyExists) {
+                createReplacement(history, supersededId, connection,
+                        "O Series could not preserve the previous mapping dates. End-date the existing mapping "
+                                + "in O Series before the new mapping takes effect, then retry.");
+            }
+        }
+        String replacementId = matching == null
+                ? createReplacement(replacement, supersededId, connection, "O Series could not confirm the replacement mapping.")
+                : identifier(matching);
+        JsonNode latest = config(MAPPINGS + "/" + supersededId, null, null, connection);
+        if (!supersededId.equalsIgnoreCase(identifier(latest)) || !old.equals(mappingBody(latest))) {
+            throw mappingConflict();
+        }
+        try {
+            send(HttpRequest.newBuilder(uri(connection.base + MAPPINGS + "/" + supersededId))
+                    .header("Authorization", "Bearer " + connection.token).DELETE(), "O Series");
+        } catch (ResponseStatusException failure) {
+            throw new ResponseStatusException(failure.getStatus(),
+                    "O Series could not confirm removal of the superseded mapping. Retry the same selection or review the SKU in O Series.",
+                    failure);
+        }
+        return confirmation(category, replacementId, "updated");
     }
 
-    private String existingDriver(ObjectNode driver, String today, String token) {
+    private void writeDriverCombination(ObjectNode mapping, String productId, String classId) {
+        ArrayNode driverIds = ((ObjectNode) mapping.get("mappedEntities")).putArray("driverIds");
+        new TreeSet<>(Set.of(productId, classId)).forEach(driverIds::add);
+    }
+
+    private String createReplacement(ObjectNode body, String supersededId, OseriesConnection connection, String message) {
+        try {
+            String createdId = identifier(config(MAPPINGS, body, null, connection));
+            if (supersededId.equalsIgnoreCase(createdId)) {
+                throw mappingConflict();
+            }
+            return createdId;
+        } catch (ResponseStatusException failure) {
+            throw new ResponseStatusException(failure.getStatus(),
+                    message + " The prior mapping is still in place. Retry or review the SKU in O Series.", failure);
+        }
+    }
+
+    private ObjectNode mappingBody(JsonNode mapping) {
+        ObjectNode body = json.createObjectNode();
+        for (String field : new String[] {"categoryId", "startDate", "endDate", "note"}) {
+            String value = mapping.path(field).asText("");
+            if (!value.isEmpty()) {
+                body.put(field, value);
+            }
+        }
+        JsonNode entities = mapping.path("mappedEntities");
+        ObjectNode scope = body.putObject("mappedEntities");
+        String taxpayer = entities.path("taxpayerId").asText("");
+        if (!taxpayer.isEmpty()) {
+            scope.put("taxpayerId", taxpayer);
+        }
+        ArrayNode drivers = scope.putArray("driverIds");
+        Set<String> ids = new TreeSet<>();
+        entities.path("driverIds").forEach(id -> ids.add(id.asText()));
+        ids.forEach(drivers::add);
+        return body;
+    }
+
+    private static ResponseStatusException mappingConflict() {
+        return new ResponseStatusException(HttpStatus.CONFLICT,
+                "This SKU has scheduled, overlapping, or differently scoped mappings. Review them in O Series before publishing.");
+    }
+
+    private String existingDriver(ObjectNode driver, String today, OseriesConnection connection) {
         String filter = eq("code", driver.path("code").asText()) + " and "
                 + eq("owningTaxpayerId", driver.path("owningTaxpayerId").asText());
         String existing = null;
-        for (JsonNode candidate : list(DRIVERS, filter, "drivers", token)) {
+        for (JsonNode candidate : list(DRIVERS, filter, "drivers", connection)) {
             if (!driver.path("driverType").equals(candidate.path("driverType")) || expired(candidate, today)) {
                 continue;
+            }
+            if (!driver.path("code").asText().equalsIgnoreCase(candidate.path("code").asText())
+                    || !driver.path("owningTaxpayerId").asText().equalsIgnoreCase(candidate.path("owningTaxpayerId").asText())) {
+                throw upstream("O Series returned a driver with a different code or owner.");
             }
             if (existing != null || !active(candidate, today) || !candidate.path("endDate").asText("").isEmpty()) {
                 throw new ResponseStatusException(HttpStatus.CONFLICT,
@@ -217,35 +458,126 @@ public class VertexProductCategorization {
                 .put("owningTaxpayerId", taxpayer).put("startDate", today);
     }
 
-    private ObjectNode confirmation(JsonNode category, String mappingId, boolean alreadyMapped) {
+    private ObjectNode confirmation(JsonNode category, String mappingId, String action) {
         return json.createObjectNode().put("category", category.path("name").asText())
-                .put("mappingId", mappingId).put("alreadyMapped", alreadyMapped);
+                .put("mappingId", mappingId).put("action", action).put("alreadyMapped", "unchanged".equals(action));
     }
 
-    private JsonNode list(String path, String filter, String field, String token) {
-        JsonNode response = config(path, null, filter, token);
+    private JsonNode list(String path, String filter, String field, OseriesConnection connection) {
+        JsonNode response = config(path, null, filter, connection);
+        if (response.path("truncated").asBoolean()) {
+            throw upstream("O Series returned an incomplete " + field + " list.");
+        }
+        return configurationItems(response, field);
+    }
+
+    private JsonNode configurationItems(JsonNode response, String field) {
         JsonNode items = response.isArray() ? response : response.path(field);
         if (items.isMissingNode() && response.has("id")) {
             items = json.createArrayNode().add(response);
+        } else if (items.isMissingNode() && response.isObject()
+                && (response.isEmpty() || response.path("count").asInt(-1) == 0)) {
+            // O Series returns an empty object for some filtered lookups with no matches.
+            items = json.createArrayNode();
         }
-        if (!items.isArray() || response.path("truncated").asBoolean()) {
-            throw upstream("O Series returned an incomplete or unexpected " + field + " list.");
+        if (!items.isArray()) {
+            throw upstream("O Series returned an unexpected " + field + " list.");
         }
         return items;
     }
 
-    private JsonNode config(String path, ObjectNode body, String filter, String token) {
-        String url = trimSlash(required("VERTEX_OSERIES_CONFIG_URL")) + path;
+    private JsonNode config(String path, ObjectNode body, String filter, OseriesConnection connection) {
+        String url = connection.base + path;
         if (filter != null) {
             url = UriComponentsBuilder.fromUri(uri(url)).queryParam("$top", 500)
                     .queryParam("$filter", "{filter}").encode().buildAndExpand(filter).toUriString();
         }
-        return request(uri(url), token, body, "O Series");
+        return request(uri(url), connection.token, body, "O Series");
     }
 
-    private String configToken() {
-        required("VERTEX_OSERIES_CONFIG_URL");
-        return taxConfiguration.token("VERTEX_OSERIES_", "verx://migration-api");
+    private OseriesConnection configConnection(String storeCode, TaxConfiguration storeSettings, boolean publishing) {
+        if (storeSettings != null && (!blank(storeSettings.getOseriesConfigUrl())
+                || !blank(storeSettings.getOseriesClientId()) || !blank(storeSettings.getOseriesClientSecret())
+                || !blank(storeSettings.getOseriesTaxpayerId()))) {
+            URI configUri = OseriesConfigurationUrl.base(storeSettings.getOseriesConfigUrl());
+            if (configUri == null) {
+                throw new ResponseStatusException(HttpStatus.SERVICE_UNAVAILABLE,
+                        "Enter the Vertex-hosted HTTPS API address in O Series connection settings. The site address or "
+                                + OseriesConfigurationUrl.PATH + " URL works.");
+            }
+            String clientId = storeSettings.getOseriesClientId();
+            String secret = storeSettings.getOseriesClientSecret();
+            if (blank(clientId) && blank(secret)
+                    && OseriesConfigurationUrl.matchesCalculationHost(configUri, storeSettings.getTaxCalcURL())
+                    && savedCalculationCredential(storeSettings.getTaxCalcClientId())
+                    && savedCalculationCredential(storeSettings.getTaxCalcClientSecret())) {
+                clientId = storeSettings.getTaxCalcClientId();
+                secret = storeSettings.getTaxCalcClientSecret();
+            }
+            if (blank(clientId) || blank(secret)) {
+                String missing = blank(clientId) && blank(secret) ? "client ID and client secret"
+                        : blank(clientId) ? "client ID" : "client secret";
+                throw new ResponseStatusException(HttpStatus.SERVICE_UNAVAILABLE,
+                        "Enter the configuration " + missing + " in O Series connection settings.");
+            }
+            String taxpayer = publishing ? validTaxpayer(storeSettings.getOseriesTaxpayerId()) : "";
+            String host = configUri.getHost();
+            boolean onDemand = host.endsWith(".ondemand.vertexinc.com");
+            String tokenUrl = onDemand ? "https://" + host + "/oseries-auth/oauth/token" : TOKEN_URL;
+            String token = taxConfiguration.token(clientId.strip(), secret.strip(), tokenUrl,
+                    onDemand ? "" : "verx://migration-api", "");
+            return new OseriesConnection(configUri.toString(), token, taxpayer);
+        }
+        if (!supportsStore(storeCode)) {
+            throw new ResponseStatusException(HttpStatus.SERVICE_UNAVAILABLE,
+                    "Add this store's connection under O Series Tax Configuration before finding or publishing a category.");
+        }
+        String base = trimSlash(required("VERTEX_OSERIES_CONFIG_URL"));
+        uri(base);
+        String taxpayer = publishing ? validTaxpayer(settings.getProperty("VERTEX_OSERIES_TAXPAYER_ID")) : "";
+        return new OseriesConnection(base, taxConfiguration.token("VERTEX_OSERIES_", "verx://migration-api"), taxpayer);
+    }
+
+    private static boolean savedCalculationCredential(String value) {
+        return !blank(value) && !value.startsWith("This value is the Calc Vertex O Series");
+    }
+
+    private String validTaxpayer(String taxpayer) {
+        if (blank(taxpayer) || !isUuid(taxpayer.strip())) {
+            throw new ResponseStatusException(HttpStatus.SERVICE_UNAVAILABLE,
+                    "Use Find taxpayers in O Series connection settings to select an active taxpayer before publishing.");
+        }
+        return taxpayer.strip();
+    }
+
+    private void validateTaxpayer(OseriesConnection connection, String today) {
+        JsonNode taxpayer;
+        try {
+            taxpayer = config(TAXPAYERS + "/" + connection.taxpayer, null, null, connection);
+        } catch (ResponseStatusException failure) {
+            if (failure.getStatus() == HttpStatus.NOT_FOUND || failure.getStatus() == HttpStatus.BAD_REQUEST) {
+                throw new ResponseStatusException(HttpStatus.CONFLICT,
+                        "The saved taxpayer is unavailable in this O Series partition. Open O Series connection settings, "
+                                + "use Find taxpayers, and save a taxpayer from the list.", failure);
+            }
+            throw failure;
+        }
+        if (!connection.taxpayer.equalsIgnoreCase(identifier(taxpayer)) || !active(taxpayer, today)) {
+            throw new ResponseStatusException(HttpStatus.CONFLICT,
+                    "The saved taxpayer is inactive. Open O Series connection settings and select an active taxpayer.");
+        }
+    }
+
+    private static class OseriesConnection {
+        final String base;
+        final String token;
+        final String taxpayer;
+
+        OseriesConnection(String base, String token, String taxpayer) {
+            this.base = base;
+            this.token = token;
+            this.taxpayer = taxpayer;
+        }
     }
 
     private JsonNode request(URI uri, String token, ObjectNode body, String service) {
@@ -253,14 +585,36 @@ public class VertexProductCategorization {
         if (body != null) {
             request.header("Content-Type", "application/json").POST(HttpRequest.BodyPublishers.ofString(body.toString()));
         }
-        return send(request, service);
+        return send(request, service, body);
     }
 
     private JsonNode send(HttpRequest.Builder request, String service) {
+        return send(request, service, null);
+    }
+
+    private JsonNode send(HttpRequest.Builder request, String service, ObjectNode submission) {
         try {
-            HttpResponse<String> response = http.send(request.header("Accept", "application/json")
-                    .timeout(Duration.ofSeconds(45)).build(), HttpResponse.BodyHandlers.ofString());
+            HttpRequest outgoing = request.header("Accept", "application/json").timeout(Duration.ofSeconds(45)).build();
+            HttpResponse<String> response = http.send(outgoing, HttpResponse.BodyHandlers.ofString());
+            if (response.statusCode() == 204) {
+                return json.createObjectNode();
+            }
             if (response.statusCode() < 200 || response.statusCode() >= 300) {
+                if (SMART_SERVICE.equals(service)) {
+                    throw smartError(response, submission == null ? "" : submission.path("uniqueIdentifierType").asText());
+                }
+                if ("O Series".equals(service) && (response.statusCode() == 401 || response.statusCode() == 403)) {
+                    throw new ResponseStatusException(HttpStatus.FORBIDDEN,
+                            "O Series denied the configuration request. Check the client credentials and their Tax Configuration permissions.");
+                }
+                if ("O Series".equals(service) && (response.statusCode() == 400 || response.statusCode() == 404)) {
+                    String path = outgoing.uri().getPath();
+                    String item = path.contains(TAXPAYERS) ? "taxpayer" : path.contains(DRIVERS) ? "taxability driver"
+                            : path.contains(MAPPINGS) ? "taxability mapping" : "taxability category";
+                    String action = "GET".equals(outgoing.method()) ? "lookup" : "request";
+                    throw new ResponseStatusException(HttpStatus.valueOf(response.statusCode()),
+                            "O Series rejected the " + item + " " + action + " (HTTP " + response.statusCode() + ").");
+                }
                 throw upstream(service + " returned HTTP " + response.statusCode() + ".");
             }
             JsonNode body = json.readTree(response.body());
@@ -274,6 +628,63 @@ public class VertexProductCategorization {
             Thread.currentThread().interrupt();
             throw upstream(service + " request was interrupted. Try again.");
         }
+    }
+
+    private ResponseStatusException smartError(HttpResponse<String> response, String submittedType) {
+        switch (response.statusCode()) {
+            case 400:
+            case 422:
+                return new ResponseStatusException(HttpStatus.BAD_REQUEST,
+                        rejectedRecommendation(response.body(), submittedType));
+            case 401:
+            case 403:
+                return new ResponseStatusException(HttpStatus.FORBIDDEN,
+                        "Vertex denied access to Smart Categorization. Check the credentials and account permissions in Connection settings.");
+            case 404:
+                return new ResponseStatusException(HttpStatus.NOT_FOUND,
+                        "Vertex could not find the Smart Categorization job. It may have expired.");
+            case 413:
+                return new ResponseStatusException(HttpStatus.PAYLOAD_TOO_LARGE,
+                        "The Smart Categorization request is too large. Shorten the product description and try again.");
+            case 429:
+                return new ResponseStatusException(HttpStatus.TOO_MANY_REQUESTS,
+                        "Vertex is limiting status requests. Try again in a minute.");
+            default:
+                return upstream("Vertex Smart Categorization returned HTTP " + response.statusCode() + ". Try again.");
+        }
+    }
+
+    private String rejectedRecommendation(String body, String submittedType) {
+        String detail = body;
+        try {
+            JsonNode problem = json.readTree(body);
+            if (problem != null && problem.isObject()) {
+                detail = firstText(problem, "detail", "message", "error", "title") + " " + problem.path("errors");
+            }
+        } catch (IOException ignored) {
+            // Match known terms in plain-text errors as well.
+        }
+        Matcher configuredIdentifier = CONFIGURED_IDENTIFIER.matcher(detail);
+        if (!submittedType.isEmpty() && configuredIdentifier.find()) {
+            String configuredType = configuredIdentifier.group(1);
+            for (String type : IDENTIFIER_TYPES) {
+                if (type.equalsIgnoreCase(configuredType) && !type.equals(submittedType)) {
+                    return "Vertex rejected the submitted " + submittedType
+                            + " identifier. The connected Smart Categorization account requires " + type
+                            + ". To use " + submittedType + ", connect a Vertex account configured for "
+                            + submittedType + ".";
+                }
+            }
+        }
+        detail = detail.toLowerCase(Locale.ROOT);
+        if (detail.contains("productuniqueid") || detail.contains("duplicate")) {
+            return "Vertex rejected the product identifier. Check that it is valid and unique for the configured identifier type.";
+        }
+        if (detail.contains("producttitle")) {
+            return "Vertex rejected the product name. Check that it is present and uses up to 128 characters.";
+        }
+        return "Vertex rejected the request. Check that the identifier type in Connection settings matches "
+                + "your Vertex account, and review the product identifier and name.";
     }
 
     private String required(String key) {

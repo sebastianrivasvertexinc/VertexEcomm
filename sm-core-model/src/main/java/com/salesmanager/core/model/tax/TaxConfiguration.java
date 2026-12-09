@@ -17,6 +17,10 @@ public class TaxConfiguration implements JSONAware {
 	private String smartCategorizationClientId = "";
 	private String smartCategorizationClientSecret = "";
 	private String smartCategorizationIdentifierType = "SKU";
+	private String oseriesConfigUrl = "";
+	private String oseriesClientId = "";
+	private String oseriesClientSecret = "";
+	private String oseriesTaxpayerId = "";
 
 	// Made some changes to the taxconfiguration toJSONString call to capture additonal persistence data fields = Dave Read
 	@SuppressWarnings("unchecked")
@@ -36,6 +40,10 @@ public class TaxConfiguration implements JSONAware {
 		data.put("smartCategorizationClientId", smartCategorizationClientId);
 		data.put("smartCategorizationClientSecret", smartCategorizationClientSecret);
 		data.put("smartCategorizationIdentifierType", smartCategorizationIdentifierType);
+		data.put("oseriesConfigUrl", oseriesConfigUrl);
+		data.put("oseriesClientId", oseriesClientId);
+		data.put("oseriesClientSecret", oseriesClientSecret);
+		data.put("oseriesTaxpayerId", oseriesTaxpayerId);
 
 		
 		return data.toJSONString();
@@ -63,6 +71,38 @@ public class TaxConfiguration implements JSONAware {
 
 	public void setSmartCategorizationIdentifierType(String smartCategorizationIdentifierType) {
 		this.smartCategorizationIdentifierType = smartCategorizationIdentifierType;
+	}
+
+	public String getOseriesConfigUrl() {
+		return oseriesConfigUrl;
+	}
+
+	public void setOseriesConfigUrl(String oseriesConfigUrl) {
+		this.oseriesConfigUrl = oseriesConfigUrl;
+	}
+
+	public String getOseriesClientId() {
+		return oseriesClientId;
+	}
+
+	public void setOseriesClientId(String oseriesClientId) {
+		this.oseriesClientId = oseriesClientId;
+	}
+
+	public String getOseriesClientSecret() {
+		return oseriesClientSecret;
+	}
+
+	public void setOseriesClientSecret(String oseriesClientSecret) {
+		this.oseriesClientSecret = oseriesClientSecret;
+	}
+
+	public String getOseriesTaxpayerId() {
+		return oseriesTaxpayerId;
+	}
+
+	public void setOseriesTaxpayerId(String oseriesTaxpayerId) {
+		this.oseriesTaxpayerId = oseriesTaxpayerId;
 	}
 
 	public void setTaxBasisCalculation(TaxBasisCalculation taxBasisCalculation) {

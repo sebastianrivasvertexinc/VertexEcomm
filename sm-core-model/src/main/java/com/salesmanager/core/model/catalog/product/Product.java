@@ -28,6 +28,9 @@ import javax.validation.constraints.NotEmpty;
 import javax.validation.constraints.Pattern;
 
 import org.hibernate.annotations.Cascade;
+import org.hibernate.annotations.Type;
+
+import com.fasterxml.jackson.annotation.JsonIgnore;
 
 import com.salesmanager.core.model.catalog.category.Category;
 import com.salesmanager.core.model.catalog.product.attribute.ProductAttribute;
@@ -171,6 +174,16 @@ public class Product extends SalesManagerEntity<Long, Product> implements Audita
 	 */
 	@Column(name = "REF_SKU")
 	private String refSku;
+
+	@JsonIgnore
+	@Column(name = "SMART_CATEGORIZATION_RECOMMENDATION")
+	@Type(type = "org.hibernate.type.TextType")
+	private String smartCategorizationRecommendation;
+
+	@JsonIgnore
+	@Column(name = "SMART_CATEGORIZATION_CONFIRMATION")
+	@Type(type = "org.hibernate.type.TextType")
+	private String smartCategorizationConfirmation;
 	
 	@Column(name="COND", nullable = true)
 	private ProductCondition condition;
@@ -485,6 +498,22 @@ public class Product extends SalesManagerEntity<Long, Product> implements Audita
 
 	public void setRefSku(String refSku) {
 		this.refSku = refSku;
+	}
+
+	public String getSmartCategorizationRecommendation() {
+		return smartCategorizationRecommendation;
+	}
+
+	public void setSmartCategorizationRecommendation(String recommendation) {
+		this.smartCategorizationRecommendation = recommendation;
+	}
+
+	public String getSmartCategorizationConfirmation() {
+		return smartCategorizationConfirmation;
+	}
+
+	public void setSmartCategorizationConfirmation(String confirmation) {
+		this.smartCategorizationConfirmation = confirmation;
 	}
 
 	public ProductCondition getCondition() {

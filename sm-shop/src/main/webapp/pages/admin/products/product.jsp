@@ -105,13 +105,16 @@ var priceFormatMessage = '<s:message code="message.price.cents" text="Wrong form
 					</c:choose>
 					
 				</h3>	
-				<br/>
-				<c:if test="${product.product.id!=null && product.product.id>0}">
-					<c:forEach items="${product.descriptions}" var="description" varStatus="counter">
-						<strong><sm:productUrl productDescription="${description}" /></strong><br/>
-					</c:forEach>
+				<c:if test="${not empty productLinks}">
+					<aside class="alert alert-secondary my-3 text-break" aria-label="Storefront product links">
+						<strong>Storefront product links</strong>
+						<ul class="list-unstyled mb-0">
+							<c:forEach items="${productLinks}" var="productLink">
+								<li><a href="<c:out value='${productLink}' />" target="_blank" rel="noopener noreferrer"><c:out value="${productLink}" /></a></li>
+							</c:forEach>
+						</ul>
+					</aside>
 				</c:if>
-				<br/><br/>
 
       					<c:url var="productSave" value="/admin/products/save.html"/>
                         <form:form method="POST" enctype="multipart/form-data" modelAttribute="product" action="${productSave}">
@@ -282,7 +285,7 @@ var priceFormatMessage = '<s:message code="message.price.cents" text="Wrong form
                         <div class="control-group">
                               <label class="required"><s:message code="label.metatags.description" text="Metatag description"/> (<c:out value="${description.language.code}"/>)</label>
                               <div class="controls">
-                                          <form:input cssClass="input-large" path="descriptions[${counter.index}].metatagDescription"/>
+                                          <form:input cssClass="input-large" path="descriptions[${counter.index}].metatagDescription" data-vertex-tax-category="true"/>
                                           <span class="help-inline"><form:errors path="descriptions[${counter.index}].metatagDescription" cssClass="error" /></span>
                               </div>
                        </div>

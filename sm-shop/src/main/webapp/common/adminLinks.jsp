@@ -18,7 +18,10 @@
       <!--<script src="http://html5shim.googlecode.com/svn/trunk/html5.js"></script>-->
     <![endif]-->
 	<link href="<c:url value="/resources/css/shopizer-admin.css" />" rel="stylesheet">
-    <link href="<c:url value="/resources/css/vertex-admin.css" />" rel="stylesheet">
+    <c:url var="vertexAdminCss" value="/resources/css/vertex-admin.css">
+        <c:param name="v" value="2" />
+    </c:url>
+    <link href="${vertexAdminCss}" rel="stylesheet">
 
 
     <script src="<c:url value="/resources/js/jquery.showLoading.min.js" />"></script>

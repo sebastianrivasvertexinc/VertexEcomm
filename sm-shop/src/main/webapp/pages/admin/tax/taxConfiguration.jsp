@@ -107,7 +107,60 @@
             </div>
             <div class="col-md-2">
                 <label class="form-label" for="smartCatIdentifier">Identifier type</label>
-                <form:input cssClass="form-control" id="smartCatIdentifier" path="smartCategorizationIdentifierType" placeholder="SKU" maxlength="24" />
+                <form:input cssClass="form-control" id="smartCatIdentifier" path="smartCategorizationIdentifierType" placeholder="SKU" maxlength="24" aria-describedby="smartCatIdentifierHelp" />
+                <div id="smartCatIdentifierHelp" class="form-text">Match the identifier type in your Vertex Smart Categorization account. For example, GTIN uses the number on the product barcode.</div>
+            </div>
+        </div>
+    </fieldset>
+
+    <c:url var="oseriesTaxpayersUrl" value="/admin/tax/taxconfiguration/oseries-taxpayers.html" />
+    <fieldset id="oseries-configuration-settings" class="tax-configuration-card"
+              data-taxpayers-url="<c:out value='${oseriesTaxpayersUrl}' />" data-seller-code="<c:out value='${oseriesSellerCode}' />">
+        <legend>O Series Tax Configuration</legend>
+        <div class="row g-3">
+            <div class="col-md-7">
+                <label class="form-label" for="oseriesConfigUrl">Configuration API base URL</label>
+                <form:input cssClass="form-control" id="oseriesConfigUrl" path="oseriesConfigUrl"
+                            inputmode="url" spellcheck="false" aria-describedby="oseriesConfigHelp" />
+                <div id="oseriesConfigHelp" class="form-text">Enter your Vertex HTTPS site address or the full /tax-config-api/config/v2 URL.</div>
+            </div>
+            <div class="col-md-5">
+                <label class="form-label" for="oseriesTaxpayerId">Taxpayer ID (UUID)</label>
+                <form:input cssClass="form-control" id="oseriesTaxpayerId" path="oseriesTaxpayerId" maxlength="36" spellcheck="false" />
+                <div class="form-text">Choose a taxpayer from the connected O Series partition.</div>
+            </div>
+            <div class="col-md-6">
+                <label class="form-label" for="oseriesClientId">Configuration client ID</label>
+                <form:input cssClass="form-control" id="oseriesClientId" path="oseriesClientId" autocomplete="off" spellcheck="false" />
+            </div>
+            <div class="col-md-6">
+                <label class="form-label" for="oseriesClientSecret">Configuration client secret</label>
+                <form:password cssClass="form-control" id="oseriesClientSecret" path="oseriesClientSecret" showPassword="false"
+                               autocomplete="new-password" aria-describedby="oseriesSecretHelp" />
+                <div id="oseriesSecretHelp" class="form-text">
+                    <c:choose>
+                        <c:when test="${not empty taxConfiguration.oseriesClientSecret}">
+                            A configuration secret is saved. Leave blank to keep it for the same client ID and site.
+                        </c:when>
+                        <c:otherwise>
+                            Leave both credential fields blank to use the saved calculation credentials on the same Vertex host.
+                        </c:otherwise>
+                    </c:choose>
+                </div>
+            </div>
+            <div class="col-12">
+                <label class="form-label" for="oseries-taxpayer-query">Taxpayer code or name</label>
+                <div class="d-flex flex-wrap gap-2">
+                    <input class="form-control flex-grow-1 w-auto" type="search" id="oseries-taxpayer-query" maxlength="128"
+                           value="<c:out value='${oseriesSellerCode}' />">
+                    <button type="button" class="btn btn-outline-secondary" id="oseries-find-taxpayers">Find taxpayers</button>
+                </div>
+                <div class="form-text">Uses the saved connection. Clear the search to browse active taxpayers.</div>
+                <div class="mt-2" id="oseries-taxpayer-results" hidden>
+                    <label class="form-label" for="oseries-taxpayer-choice">Taxpayer in O Series</label>
+                    <select class="form-select" id="oseries-taxpayer-choice"></select>
+                </div>
+                <p class="form-text mb-0" id="oseries-taxpayer-status" role="status"></p>
             </div>
         </div>
     </fieldset>
@@ -116,3 +169,4 @@
         <button type="submit" class="btn btn-success"><s:message code="button.label.submit" text="Save" /></button>
     </div>
 </form:form>
+<script defer src="<c:url value="/resources/js/oseries-taxpayer-picker.js" />"></script>
