@@ -601,8 +601,7 @@ function finishCheckoutQuote(request, order) {
 }
 
 function updateCheckoutTaxNotes(taxNotes) {
-	var notes = $('#checkoutTaxNotes');
-	notes.val(taxNotes || '').closest('.checkout-tax-details').prop('hidden', !taxNotes);
+	$('#checkoutTaxNotes').val(taxNotes || '');
 }
 
 function setVatCheckState(state) {

@@ -591,6 +591,7 @@ function shippingQuotes(){
 			} 
 			$('#summaryRows').append(subTotalsRendered);
 			$('#totalRow').html(totalRendred);
+			$('#checkoutTaxNotes').val(response.taxNotes || '');
 			formValid = isFormValid();
 			
 			//if(formValid && response.shippingSummary!=null) {
@@ -810,6 +811,7 @@ function calculateTotal(){
 			//console.log(rendered);
 			$('#summaryRows').append(subTotalsRendered);
 			$('#totalRow').html(totalRendred);
+			$('#checkoutTaxNotes').val(response.taxNotes || '');
 			formValid = isFormValid();
 			validateConfirmShipping(response);
 	  },
@@ -1320,6 +1322,7 @@ $(document).ready(function() {
 									</div>
 									<!-- end confirm shipping box -->
 									<br/>
+									<%@ include file="/WEB-INF/jspf/shop/taxDetails.jspf" %>
 														
 									
 									<c:if test="${fn:length(paymentMethods)>0}">

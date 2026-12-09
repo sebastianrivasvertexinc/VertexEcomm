@@ -16,9 +16,12 @@ import java.util.stream.Collectors;
 import java.util.stream.Stream;
 
 
+import org.springframework.beans.factory.ObjectProvider;
+import org.springframework.beans.factory.config.BeanPostProcessor;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.web.bind.annotation.RequestMethod;
+import org.springframework.web.servlet.mvc.method.RequestMappingInfoHandlerMapping;
 
 import springfox.documentation.RequestHandler;
 import springfox.documentation.builders.RequestHandlerSelectors;
@@ -35,6 +38,8 @@ import springfox.documentation.service.VendorExtension;
 import springfox.documentation.spi.DocumentationType;
 import springfox.documentation.spi.service.contexts.SecurityContext;
 import springfox.documentation.spring.web.plugins.Docket;
+import springfox.documentation.spring.web.plugins.WebMvcRequestHandlerProvider;
+import springfox.documentation.spring.web.readers.operation.HandlerMethodResolver;
 import springfox.documentation.swagger2.annotations.EnableSwagger2;
 
 @Configuration
@@ -42,6 +47,24 @@ import springfox.documentation.swagger2.annotations.EnableSwagger2;
 public class DocumentationConfiguration {
 
 	public static final Contact DEFAULT_CONTACT = new Contact("Shopizer", "http://www.shopizer.com", "");
+
+	@Bean
+	static BeanPostProcessor springfoxHandlerMappings(ObjectProvider<HandlerMethodResolver> methodResolver,
+			ObjectProvider<RequestMappingInfoHandlerMapping> mappings) {
+		return new BeanPostProcessor() {
+			@Override
+			public Object postProcessAfterInitialization(Object bean, String beanName) {
+				if (bean instanceof WebMvcRequestHandlerProvider) {
+					// Springfox 2.x cannot read parsed patterns, which Actuator uses by default.
+					List<RequestMappingInfoHandlerMapping> mvcMappings = mappings.orderedStream()
+							.filter(mapping -> mapping.getPatternParser() == null)
+							.collect(Collectors.toList());
+					return new WebMvcRequestHandlerProvider(methodResolver.getObject(), mvcMappings);
+				}
+				return bean;
+			}
+		};
+	}
 
 	/**
 	 * http://localhost:8080/swagger-ui.html#/ http://localhost:8080/v2/api-docs
