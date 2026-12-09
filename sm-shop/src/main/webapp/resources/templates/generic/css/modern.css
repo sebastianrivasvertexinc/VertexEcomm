@@ -200,7 +200,6 @@ section.products-grid .product { height: auto; min-height: 0; margin-bottom: 24p
 .checkout-zone-search { box-sizing: border-box; margin-bottom: 6px; }
 .checkout-zone-search[hidden] { display: none; }
 .checkout-tax-details { margin: var(--checkout-gap) 0 0; }
-.checkout-tax-details[hidden] { display: none; }
 .checkout-tax-details textarea { background: var(--store-wash); resize: vertical; }
 .vat-field[hidden] { display: none; }
 .vat-check-input { position: relative; }

@@ -844,10 +844,7 @@ function initPayment(paymentSelection) {
 								</div>
 								</c:if>													
 							</div>
-							<div class="checkout-tax-details checkout-form-list" <c:if test="${empty order.orderTotalSummary.taxNotes}">hidden</c:if>>
-								<label for="checkoutTaxNotes"><s:message code="label.order.tax.details" text="Tax details"/></label>
-								<textarea id="checkoutTaxNotes" rows="4" readonly="readonly"><c:out value="${order.orderTotalSummary.taxNotes}"/></textarea>
-							</div>
+							<%@ include file="/WEB-INF/jspf/shop/taxDetails.jspf" %>
 							<details class="rest-calls-panel">
 								<summary id="restCallsLabel"><s:message code="label.order.rest.calls" text="REST calls"/></summary>
 								<textarea id="restCalls" rows="8" readonly="readonly" aria-labelledby="restCallsLabel" aria-live="polite" placeholder="Tax service calls will appear here when the order total is calculated."><c:if test="${not empty order.orderTotalSummary.restCalls}"><c:forEach items="${order.orderTotalSummary.restCalls}" var="restCall" varStatus="restCallStatus"><c:out value="${restCallStatus.count}"/>. <c:out value="${restCall}"/><c:if test="${not restCallStatus.last}">&#10;&#10;</c:if></c:forEach></c:if></textarea>
