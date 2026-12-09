@@ -18,7 +18,6 @@ response.setDateHeader ("Expires", -1);
  
 <!doctype html>
   
- <%@ taglib uri="http://tiles.apache.org/tags-tiles" prefix="tiles" %>
  <%@ taglib prefix="c" uri="http://java.sun.com/jsp/jstl/core" %>
   
  <c:set var="lang" scope="request" value="${requestScope.locale.language}"/> 
@@ -51,85 +50,12 @@ response.setDateHeader ("Expires", -1);
  	</head>
  
  <body class="vertex-admin sm">
-    <header class="admin-header">
-        <div class="admin-header-inner">
-            <a class="admin-brand" href="<c:url value="/admin/home.html" />">
-                <strong>Vertex</strong>
-                <span><s:message code="label.storeadministration" text="Store administration" /></span>
-            </a>
-            <ul class="nav admin-account">
-                <c:if test="${fn:length(requestScope.ADMIN_STORE.languages)>1}">
-                    <li class="dropdown">
-                        <a href="#" class="dropdown-toggle" data-bs-toggle="dropdown">
-                            <s:message code="label.generic.language" text="Language" /> <b class="caret"></b>
-                        </a>
-                        <ul class="dropdown-menu">
-                            <c:forEach items="${requestScope.ADMIN_STORE.languages}" var="lang">
-                                <li><a href="<c:url value="/admin?locale=${lang.code}" />"><s:message code="${lang.code}" text="${lang.code}" /></a></li>
-                            </c:forEach>
-                        </ul>
-                    </li>
-                </c:if>
-                <li class="dropdown">
-                    <a href="#" class="dropdown-toggle" data-bs-toggle="dropdown">
-                        <i class="icon-user icon-white" aria-hidden="true"></i>
-                        <sec:authentication property="principal.username" htmlEscape="true" />
-                        <b class="caret"></b>
-                    </a>
-                    <ul class="dropdown-menu">
-                        <li><a href="<c:url value="/admin/users/displayUser.html" />"><s:message code="label.my.profile" text="My profile" /></a></li>
-                        <li class="divider"></li>
-                        <li><a href="<c:url value="/admin/logout" />"><s:message code="button.label.logout" text="Logout" /></a></li>
-                    </ul>
-                </li>
-            </ul>
-        </div>
-    </header>
+    <%@ include file="/WEB-INF/jspf/admin/header.jspf" %>
 
     <div class="admin-shell">
-        <div class="admin-sidebar">
-            <button type="button" class="admin-menu-toggle btn" aria-controls="admin-navigation" aria-expanded="false">
-                <s:message code="label.generic.menu" text="Menu" /> <b class="caret"></b>
-            </button>
-            <nav id="admin-navigation" aria-label="<s:message code="label.storeadministration" text="Store administration" />">
-                <c:forTokens items="home,storefront,operations,administration" delims="," var="section">
-                    <c:set var="sectionLinks">
-                        <c:forEach items="${requestScope.MENULIST}" var="menu">
-                            <c:choose>
-                                <c:when test="${menu.code == 'home'}"><c:set var="menuSection" value="home" /></c:when>
-                                <c:when test="${menu.code == 'store' || menu.code == 'catalogue' || menu.code == 'content'}">
-                                    <c:set var="menuSection" value="storefront" />
-                                </c:when>
-                                <c:when test="${menu.code == 'shipping' || menu.code == 'payment' || menu.code == 'customer' || menu.code == 'order' || menu.code == 'tax'}">
-                                    <c:set var="menuSection" value="operations" />
-                                </c:when>
-                                <c:otherwise><c:set var="menuSection" value="administration" /></c:otherwise>
-                            </c:choose>
-                            <c:if test="${menuSection == section}">
-                                <sec:authorize access="hasRole('${menu.role}') and fullyAuthenticated">
-                                    <li>
-                                        <a class="admin-nav-link" href="<c:url value="${menu.url}" />" <c:if test="${activeMenus[menu.code]!=null}">aria-current="true"</c:if>>
-                                            <span class="admin-nav-icon" aria-hidden="true"><i class="<c:out value="${menu.icon}" />"></i></span>
-                                            <span><s:message code="menu.${menu.code}" text="${menu.code}" htmlEscape="true" /></span>
-                                        </a>
-                                    </li>
-                                </sec:authorize>
-                            </c:if>
-                        </c:forEach>
-                    </c:set>
-                    <c:if test="${not empty fn:trim(sectionLinks)}">
-                        <c:if test="${section != 'home'}">
-                            <p class="admin-nav-heading" id="admin-nav-${section}"><s:message code="menu.section.${section}" /></p>
-                        </c:if>
-                        <ul class="admin-nav-list" <c:if test="${section != 'home'}">aria-labelledby="admin-nav-${section}"</c:if>>
-                            <c:out value="${sectionLinks}" escapeXml="false" />
-                        </ul>
-                    </c:if>
-                </c:forTokens>
-            </nav>
-        </div>
+        <%@ include file="/WEB-INF/jspf/admin/navigation.jspf" %>
         <main class="admin-main">
-            <tiles:insertAttribute name="body" />
+            <jsp:include page="${requestScope.jspLayoutBody}" />
         </main>
         <footer class="admin-footer">
             <p>&copy; Shopizer 2010-<%=Calendar.getInstance().get(Calendar.YEAR)%></p>

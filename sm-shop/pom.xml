@@ -99,20 +99,7 @@
 			<artifactId>spring-security-taglibs</artifactId>
 		</dependency>
 
-		<!-- Add Apache Tiles into the mix -->
-		<dependency>
-			<groupId>org.apache.tiles</groupId>
-			<artifactId>tiles-jsp</artifactId>
-			<exclusions>
-				<exclusion>
-					<groupId>javax.servlet</groupId>
-					<artifactId>servlet-api</artifactId>
-				</exclusion>
-			</exclusions>
-		</dependency>
-
 		<!-- https://mvnrepository.com/artifact/commons-collections/commons-collections -->
-		<!-- For Tiles -->
 		<dependency>
 			<groupId>commons-collections</groupId>
 			<artifactId>commons-collections</artifactId>

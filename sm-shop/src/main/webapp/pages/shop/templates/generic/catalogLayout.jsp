@@ -18,8 +18,8 @@ response.setDateHeader ("Expires", -1);
 
 <!doctype html>
   
- <%@ taglib uri="http://tiles.apache.org/tags-tiles" prefix="tiles" %>
  <%@ taglib prefix="c" uri="http://java.sun.com/jsp/jstl/core" %>
+ <%@ taglib prefix="layout" tagdir="/WEB-INF/tags" %>
   
  <c:set var="lang" scope="request" value="${requestScope.locale.language}"/> 
  
@@ -76,13 +76,7 @@ response.setDateHeader ("Expires", -1);
             <p class="browserupgrade">You are using an <strong>outdated</strong> browser. Please <a href="http://browsehappy.com/">upgrade your browser</a> to improve your experience.</p>
         <![endif]-->
 
-		<tiles:insertAttribute name="header" ignore="true"/>
-	
-		<tiles:insertAttribute name="navbar" ignore="true"/>
-	
-		<tiles:insertAttribute name="body" ignore="true"/>
-	
-		<tiles:insertAttribute name="footer" ignore="true"/>
+		<layout:storefrontSections theme="generic" />
 
 		<jsp:include page="/pages/shop/templates/generic/sections/jsLinks.jsp" />
 		

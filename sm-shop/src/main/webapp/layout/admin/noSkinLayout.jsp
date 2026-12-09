@@ -17,7 +17,6 @@ response.setDateHeader ("Expires", -1);
 
 <!doctype html>
   
- <%@ taglib uri="http://tiles.apache.org/tags-tiles" prefix="tiles" %>
  <%@ taglib prefix="c" uri="http://java.sun.com/jsp/jstl/core" %>
   
  <c:set var="lang" scope="request" value="${requestScope.locale.language}"/> 
@@ -50,7 +49,7 @@ response.setDateHeader ("Expires", -1);
  
  <body class="vertex-admin sm">
     <main class="admin-main admin-popup">
-        <tiles:insertAttribute name="body" />
+        <jsp:include page="${requestScope.jspLayoutBody}" />
     </main>
 
     <!-- Le javascript
