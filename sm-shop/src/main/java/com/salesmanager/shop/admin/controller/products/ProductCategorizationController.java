@@ -25,8 +25,8 @@ import org.springframework.web.bind.annotation.RestController;
 import org.springframework.web.server.ResponseStatusException;
 import org.springframework.web.util.WebUtils;
 
-import javax.servlet.http.HttpServletRequest;
-import javax.servlet.http.HttpSession;
+import jakarta.servlet.http.HttpServletRequest;
+import jakarta.servlet.http.HttpSession;
 import java.io.Serializable;
 import java.time.Instant;
 import java.util.Comparator;
@@ -276,7 +276,7 @@ public class ProductCategorizationController {
 
     @ExceptionHandler(ResponseStatusException.class)
     public ResponseEntity<Map<String, String>> vertexError(ResponseStatusException error) {
-        return ResponseEntity.status(error.getStatus()).body(Map.of("message", error.getReason()));
+        return ResponseEntity.status(error.getStatusCode()).body(Map.of("message", error.getReason()));
     }
 
     private MerchantStore store(HttpServletRequest request) {

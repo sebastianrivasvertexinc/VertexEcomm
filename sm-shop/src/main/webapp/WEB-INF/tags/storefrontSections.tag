@@ -1,7 +1,7 @@
 <%@ tag body-content="empty" pageEncoding="UTF-8" %>
 <%@ attribute name="theme" required="true" %>
 <%@ attribute name="hideNavigation" type="java.lang.Boolean" %>
-<%@ taglib prefix="c" uri="http://java.sun.com/jsp/jstl/core" %>
+<%@ taglib prefix="c" uri="jakarta.tags.core" %>
 
 <c:set var="sections" value="/pages/shop/templates/${theme}/sections" />
 <c:if test="${not requestScope.jspLayoutHideStorefrontSections}">

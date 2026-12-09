@@ -5,8 +5,8 @@ response.setHeader("Pragma","no-cache");
 response.setDateHeader ("Expires", -1);
 %>
 
-<%@ taglib uri="http://java.sun.com/jsp/jstl/core" prefix="c" %>
-<%@ taglib uri="http://java.sun.com/jsp/jstl/functions" prefix="fn" %>
+<%@ taglib uri="jakarta.tags.core" prefix="c" %>
+<%@ taglib uri="jakarta.tags.functions" prefix="fn" %>
 <%@ taglib uri="http://www.springframework.org/tags" prefix="s" %>
 <%@ taglib uri="http://www.springframework.org/tags/form" prefix="form" %>
 <%@ taglib uri="/WEB-INF/shopizer-tags.tld" prefix="sm" %> 
@@ -67,7 +67,7 @@ response.setDateHeader ("Expires", -1);
 			
 			//facets
 			if(productList.categoryFacets!=null && productList.categoryFacets.length>0) {	
-				$('#categoryLabel').show();
+				$('#search-facets').prop('hidden', false);
 				for (var i = 0; i < productList.categoryFacets.length; i++) {
 					var categoryFacets = '<li>';
 					categoryFacets = categoryFacets + '<a href="<c:url value="/shop"/>/category/' + productList.categoryFacets[i].description.friendlyUrl + '.html">' + productList.categoryFacets[i].description.name;
@@ -76,10 +76,8 @@ response.setDateHeader ("Expires", -1);
 					}
 					categoryFacets = categoryFacets + '</a>';
 					categoryFacets = categoryFacets + '</li>';
-					$(categoriesFacets).append(categoryFacets);
+					$('#categoriesFacets').append(categoryFacets);
 				}
-			} else {
-				$('#categoryLabel').hide();
 			}
 			
 
@@ -105,12 +103,7 @@ response.setDateHeader ("Expires", -1);
 							<div class="row">
 								<div class="col-lg-12 col-md-12 col-sm-12 col-12">
 									<div class="product-option">
-										<div class="porduct-option-left floatleft">
-											<strong><div id="products-qty"></div></strong>
-										</div>
-										<div class="product-option-right floatright">
-											&nbsp;
-										</div>
+										<strong id="products-qty" role="status"></strong>
 									</div>
 								</div>
 							</div>
@@ -130,8 +123,8 @@ response.setDateHeader ("Expires", -1);
 								</div>
 						</div>
 					</div>
-					<div class="catalog-sidebar">
-								<h3 id="categoryLabel"><s:message code="label.categories.title" text="Categories"/></h3>
+					<div class="catalog-sidebar" id="search-facets" hidden>
+							<h3><s:message code="label.categories.title" text="Categories"/></h3>
         			            <ul id="categoriesFacets" class="nav nav-list"></ul>
 					</div>
 				</div>

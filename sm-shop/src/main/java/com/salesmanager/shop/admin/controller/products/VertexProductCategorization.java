@@ -379,7 +379,7 @@ public class VertexProductCategorization {
             send(HttpRequest.newBuilder(uri(connection.base + MAPPINGS + "/" + supersededId))
                     .header("Authorization", "Bearer " + connection.token).DELETE(), "O Series");
         } catch (ResponseStatusException failure) {
-            throw new ResponseStatusException(failure.getStatus(),
+            throw new ResponseStatusException(failure.getStatusCode(),
                     "O Series could not confirm removal of the superseded mapping. Retry the same selection or review the SKU in O Series.",
                     failure);
         }
@@ -399,7 +399,7 @@ public class VertexProductCategorization {
             }
             return createdId;
         } catch (ResponseStatusException failure) {
-            throw new ResponseStatusException(failure.getStatus(),
+            throw new ResponseStatusException(failure.getStatusCode(),
                     message + " The prior mapping is still in place. Retry or review the SKU in O Series.", failure);
         }
     }
@@ -555,7 +555,7 @@ public class VertexProductCategorization {
         try {
             taxpayer = config(TAXPAYERS + "/" + connection.taxpayer, null, null, connection);
         } catch (ResponseStatusException failure) {
-            if (failure.getStatus() == HttpStatus.NOT_FOUND || failure.getStatus() == HttpStatus.BAD_REQUEST) {
+            if (failure.getStatusCode() == HttpStatus.NOT_FOUND || failure.getStatusCode() == HttpStatus.BAD_REQUEST) {
                 throw new ResponseStatusException(HttpStatus.CONFLICT,
                         "The saved taxpayer is unavailable in this O Series partition. Open O Series connection settings, "
                                 + "use Find taxpayers, and save a taxpayer from the list.", failure);

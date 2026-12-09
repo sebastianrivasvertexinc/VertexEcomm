@@ -110,6 +110,7 @@ public class MultipleEntryPointsSecurityConfig {
             @Qualifier("customerAuthenticationManager") AuthenticationManager manager) throws Exception {
         http.securityMatcher(new AntPathRequestMatcher("/shop/**"))
                 .authenticationManager(manager)
+                .securityContext(context -> context.requireExplicitSave(false))
                 .csrf(csrf -> csrf.disable())
                 // Protected customer operations enforce their roles through method security.
                 .authorizeHttpRequests(auth -> auth.shouldFilterAllDispatcherTypes(false).anyRequest().permitAll())
@@ -127,6 +128,7 @@ public class MultipleEntryPointsSecurityConfig {
             ServicesAuthenticationSuccessHandler successHandler) throws Exception {
         http.securityMatcher(new AntPathRequestMatcher("/services/**"))
                 .authenticationManager(manager)
+                .securityContext(context -> context.requireExplicitSave(false))
                 .csrf(csrf -> csrf.disable())
                 .authorizeHttpRequests(auth -> auth.shouldFilterAllDispatcherTypes(false)
                         .requestMatchers(paths("/services/public/**")).permitAll()
@@ -144,6 +146,7 @@ public class MultipleEntryPointsSecurityConfig {
             UserAuthenticationSuccessHandler successHandler) throws Exception {
         http.securityMatcher(new AntPathRequestMatcher("/admin/**"))
                 .authenticationManager(manager)
+                .securityContext(context -> context.requireExplicitSave(false))
                 .csrf(csrf -> csrf.disable())
                 .authorizeHttpRequests(auth -> auth.shouldFilterAllDispatcherTypes(false)
                         .requestMatchers(paths("/admin/logon*", "/admin/resources/**", "/admin/layout/**",
@@ -166,6 +169,7 @@ public class MultipleEntryPointsSecurityConfig {
             AuthenticationTokenFilter tokenFilter) throws Exception {
         http.securityMatcher(new AntPathRequestMatcher(PRIVATE_API + "/**"))
                 .authenticationManager(manager)
+                .securityContext(context -> context.requireExplicitSave(false))
                 .csrf(csrf -> csrf.disable())
                 .authorizeHttpRequests(auth -> auth.shouldFilterAllDispatcherTypes(false)
                         .requestMatchers(paths(PRIVATE_API + "/login*", PRIVATE_API + "/refresh")).permitAll()
@@ -184,6 +188,7 @@ public class MultipleEntryPointsSecurityConfig {
             AuthenticationTokenFilter tokenFilter) throws Exception {
         http.securityMatcher(new AntPathRequestMatcher(CUSTOMER_API + "/**"))
                 .authenticationManager(manager)
+                .securityContext(context -> context.requireExplicitSave(false))
                 .csrf(csrf -> csrf.disable())
                 .authorizeHttpRequests(auth -> auth.shouldFilterAllDispatcherTypes(false)
                         .requestMatchers(paths(CUSTOMER_API + "/refresh", CUSTOMER_API + "/login",

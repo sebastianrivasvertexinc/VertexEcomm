@@ -121,7 +121,7 @@ public class VertexProductCategorizationTest {
     public void pointsAnUnconfiguredStoreToTaxConfiguration() {
         ResponseStatusException error = assertThrows(ResponseStatusException.class,
                 () -> vertex.startRecommendation("OTHER", new TaxConfiguration(), "DS001", "Dextrose Tabs", "", ""));
-        assertEquals(HttpStatus.SERVICE_UNAVAILABLE, error.getStatus());
+        assertEquals(HttpStatus.SERVICE_UNAVAILABLE, error.getStatusCode());
         assertTrue(error.getReason().contains("Tax Configuration"));
         assertTrue(tokenRequests.isEmpty());
     }
@@ -148,12 +148,12 @@ public class VertexProductCategorizationTest {
         startJobCode = 400;
         ResponseStatusException rejected = assertThrows(ResponseStatusException.class,
                 () -> vertex.startRecommendation("DEMO", null, "DS001", "Dextrose Tabs", "", ""));
-        assertEquals(HttpStatus.BAD_REQUEST, rejected.getStatus());
+        assertEquals(HttpStatus.BAD_REQUEST, rejected.getStatusCode());
         assertTrue(rejected.getReason().contains("identifier type in Connection settings"));
         jobStatusCode = 404;
         ResponseStatusException missing = assertThrows(ResponseStatusException.class,
                 () -> vertex.recommendationStatus("DEMO", null, JOB));
-        assertEquals(HttpStatus.NOT_FOUND, missing.getStatus());
+        assertEquals(HttpStatus.NOT_FOUND, missing.getStatusCode());
     }
 
     @Test
@@ -162,7 +162,7 @@ public class VertexProductCategorizationTest {
         startJobError = "{\"message\":\"Invalid unique identifier provided. This client is configured for 'GTIN'.\"}";
         ResponseStatusException rejected = assertThrows(ResponseStatusException.class,
                 () -> vertex.startRecommendation("DEMO", null, "DS001", "Dextrose Tabs", "", ""));
-        assertEquals(HttpStatus.BAD_REQUEST, rejected.getStatus());
+        assertEquals(HttpStatus.BAD_REQUEST, rejected.getStatusCode());
         assertTrue(rejected.getReason().contains("Vertex rejected the submitted SKU identifier."));
         assertTrue(rejected.getReason().contains("The connected Smart Categorization account requires GTIN."));
     }
@@ -197,7 +197,7 @@ public class VertexProductCategorizationTest {
             publish(true, "Sold as a dietary supplement");
             fail("Expected transient mapping error");
         } catch (ResponseStatusException error) {
-            assertEquals(HttpStatus.BAD_GATEWAY, error.getStatus());
+            assertEquals(HttpStatus.BAD_GATEWAY, error.getStatusCode());
         }
         assertEquals(2, driverRequests.size());
         assertEquals("DS001", driverRequests.get(0).path("code").asText());
@@ -279,7 +279,7 @@ public class VertexProductCategorizationTest {
         ((com.fasterxml.jackson.databind.node.ObjectNode) mappings.get(0).path("mappedEntities"))
                 .put("taxpayerId", NEW_CATEGORY);
         ResponseStatusException error = assertThrows(ResponseStatusException.class, () -> publish(true, ""));
-        assertEquals(HttpStatus.CONFLICT, error.getStatus());
+        assertEquals(HttpStatus.CONFLICT, error.getStatusCode());
         assertEquals(1, mappingAttempts);
         assertEquals(1, driverRequests.size());
         assertTrue(deletedMappings.isEmpty());
@@ -298,7 +298,7 @@ public class VertexProductCategorizationTest {
     public void rejectsATaxpayerFromAnotherPartitionBeforeWritingAnyDriversOrMappings() {
         taxpayerStatus = 400;
         ResponseStatusException error = assertThrows(ResponseStatusException.class, () -> publish(true, ""));
-        assertEquals(HttpStatus.CONFLICT, error.getStatus());
+        assertEquals(HttpStatus.CONFLICT, error.getStatusCode());
         assertTrue(error.getReason().contains("unavailable in this O Series partition"));
         assertTrue(driverRequests.isEmpty());
         assertEquals(0, mappingAttempts);

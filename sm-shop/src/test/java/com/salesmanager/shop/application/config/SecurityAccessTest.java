@@ -2,12 +2,19 @@ package com.salesmanager.shop.application.config;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
+import com.salesmanager.core.business.services.search.SearchService;
 import com.salesmanager.shop.application.ShopApplication;
 import com.salesmanager.shop.model.customer.PersistableCustomer;
 import com.salesmanager.shop.model.customer.address.Address;
 import com.salesmanager.shop.store.security.AuthenticationRequest;
 import com.salesmanager.shop.store.security.AuthenticationResponse;
+import java.net.CookieManager;
+import java.net.URI;
+import java.net.http.HttpClient;
+import java.net.http.HttpRequest;
+import java.net.http.HttpResponse;
 import java.util.List;
+import java.util.Map;
 import java.util.UUID;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -19,10 +26,10 @@ import org.springframework.http.HttpMethod;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
-import org.springframework.util.LinkedMultiValueMap;
-import org.springframework.util.MultiValueMap;
+import org.springframework.test.context.bean.override.mockito.MockitoBean;
 
 @SpringBootTest(classes = ShopApplication.class, webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT)
+@MockitoBean(name = "productSearchService", types = SearchService.class, enforceOverride = true)
 class SecurityAccessTest {
 
     private static final String ADMIN_USER = "admin@shopizer.com";
@@ -48,30 +55,30 @@ class SecurityAccessTest {
     }
 
     @Test
-    void adminRedirectsBrowsersToLoginAndAcceptsTheAuthenticatedSession() {
-        HttpHeaders browser = new HttpHeaders();
-        browser.setAccept(List.of(MediaType.TEXT_HTML));
-        ResponseEntity<String> anonymous = http.exchange("/admin/home.html", HttpMethod.GET,
-                new HttpEntity<>(browser), String.class);
-        assertThat(anonymous.getStatusCode()).isEqualTo(HttpStatus.FOUND);
-        assertThat(anonymous.getHeaders().getLocation()).hasPath("/admin/logon.html");
+    void adminRedirectsBrowsersToLoginAndAcceptsTheAuthenticatedSession() throws Exception {
+        CookieManager cookies = new CookieManager();
+        HttpClient browser = HttpClient.newBuilder().cookieHandler(cookies)
+                .followRedirects(HttpClient.Redirect.NEVER).build();
+        URI root = URI.create(http.getRootUri());
+        HttpRequest home = HttpRequest.newBuilder(root.resolve("/admin/home.html"))
+                .header("Accept", "text/html").build();
+        HttpResponse<String> anonymous = browser.send(home, HttpResponse.BodyHandlers.ofString());
+        assertThat(anonymous.statusCode()).isEqualTo(HttpStatus.FOUND.value());
+        assertThat(URI.create(anonymous.headers().firstValue("Location").orElseThrow())).hasPath("/admin/logon.html");
         assertThat(http.getForEntity("/admin/logon.html", String.class).getStatusCode()).isEqualTo(HttpStatus.OK);
 
-        MultiValueMap<String, String> credentials = new LinkedMultiValueMap<>();
-        credentials.add("username", ADMIN_USER);
-        credentials.add("password", ADMIN_PASSWORD);
-        ResponseEntity<String> login = http.postForEntity("/admin/performUserLogin", credentials, String.class);
-        assertThat(login.getStatusCode()).isEqualTo(HttpStatus.FOUND);
-        assertThat(login.getHeaders().getLocation()).hasPath("/admin/home.html");
+        HttpRequest loginRequest = HttpRequest.newBuilder(root.resolve("/admin/performUserLogin"))
+                .header("Content-Type", "application/x-www-form-urlencoded")
+                .POST(HttpRequest.BodyPublishers.ofString("username=" + ADMIN_USER + "&password=" + ADMIN_PASSWORD))
+                .build();
+        HttpResponse<String> login = browser.send(loginRequest, HttpResponse.BodyHandlers.ofString());
+        assertThat(login.statusCode()).isEqualTo(HttpStatus.FOUND.value());
+        assertThat(URI.create(login.headers().firstValue("Location").orElseThrow())).hasPath("/admin/home.html");
+        assertThat(cookies.getCookieStore().getCookies()).anyMatch(cookie -> "JSESSIONID".equals(cookie.getName()));
 
-        String sessionCookie = login.getHeaders().getOrEmpty(HttpHeaders.SET_COOKIE).stream()
-                .filter(cookie -> cookie.startsWith("JSESSIONID="))
-                .findFirst().orElseThrow().split(";", 2)[0];
-        browser.set(HttpHeaders.COOKIE, sessionCookie);
-        ResponseEntity<String> dashboard = http.exchange("/admin/home.html", HttpMethod.GET,
-                new HttpEntity<>(browser), String.class);
-        assertThat(dashboard.getStatusCode()).isEqualTo(HttpStatus.OK);
-        assertThat(dashboard.getBody()).contains("admin-navigation");
+        HttpResponse<String> dashboard = browser.send(home, HttpResponse.BodyHandlers.ofString());
+        assertThat(dashboard.statusCode()).isEqualTo(HttpStatus.OK.value());
+        assertThat(dashboard.body()).contains("admin-navigation");
     }
 
     @Test
@@ -97,6 +104,9 @@ class SecurityAccessTest {
     void customerApiAllowsRegistrationAndLoginAndProtectsCustomerData() {
         assertChallenge(CUSTOMER_PROFILE, "api-customer-realm");
         assertPreflight(CUSTOMER_PROFILE);
+        ResponseEntity<String> invalid = http.postForEntity("/api/v1/customer/register", Map.of(), String.class);
+        assertThat(invalid.getStatusCode()).isEqualTo(HttpStatus.BAD_REQUEST);
+        assertThat(invalid.getBody()).contains("Email address is required");
 
         String customer = registerCustomer();
         String token = login("/api/v1/customer/login", customer, CUSTOMER_PASSWORD);
