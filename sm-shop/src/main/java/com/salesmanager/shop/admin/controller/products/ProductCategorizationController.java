@@ -200,6 +200,15 @@ public class ProductCategorizationController {
                 required(input, "query", "category name or code", 256));
     }
 
+    @PostMapping(value = "/evaluate-conditions.html", consumes = MediaType.APPLICATION_JSON_VALUE,
+            headers = "X-Requested-With=XMLHttpRequest")
+    public JsonNode evaluateConditions(@RequestBody JsonNode input, HttpServletRequest request) throws Exception {
+        MerchantStore store = store(request);
+        return vertex.evaluateConditions(store.getCode(), recommendationSettings(store),
+                input.path("sku").asText("").strip(), required(input, "title", "product name", 128),
+                input.path("description").asText("").strip(), input.path("identifier").asText("").strip());
+    }
+
     @PostMapping(value = "/publish.html", consumes = MediaType.APPLICATION_JSON_VALUE,
             headers = "X-Requested-With=XMLHttpRequest")
     public JsonNode publish(@RequestBody JsonNode input, HttpServletRequest request) throws Exception {

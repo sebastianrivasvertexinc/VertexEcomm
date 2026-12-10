@@ -15,6 +15,7 @@ import jakarta.validation.Valid;
 import org.apache.commons.lang3.StringUtils;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.beans.BeanUtils;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
@@ -33,6 +34,7 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestMethod;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.ResponseBody;
+import org.springframework.web.servlet.mvc.support.RedirectAttributes;
 
 import com.salesmanager.core.business.exception.ServiceException;
 import com.salesmanager.core.business.services.customer.CustomerService;
@@ -44,6 +46,7 @@ import com.salesmanager.core.business.services.order.OrderService;
 import com.salesmanager.core.business.services.reference.country.CountryService;
 import com.salesmanager.core.business.services.reference.language.LanguageService;
 import com.salesmanager.core.business.services.reference.zone.ZoneService;
+import com.salesmanager.core.business.services.tax.taxAreaLookup.PostalAddress;
 import com.salesmanager.core.business.utils.ajax.AjaxResponse;
 import com.salesmanager.core.model.customer.Customer;
 import com.salesmanager.core.model.customer.attribute.CustomerAttribute;
@@ -51,6 +54,7 @@ import com.salesmanager.core.model.customer.attribute.CustomerOptionType;
 import com.salesmanager.core.model.merchant.MerchantStore;
 import com.salesmanager.core.model.reference.country.Country;
 import com.salesmanager.core.model.reference.language.Language;
+import com.salesmanager.core.model.reference.zone.Zone;
 import com.salesmanager.shop.constants.Constants;
 import com.salesmanager.shop.model.customer.CustomerEntity;
 import com.salesmanager.shop.model.customer.CustomerPassword;
@@ -253,7 +257,7 @@ public class CustomerAccountController extends AbstractController {
 		
 		customer.setPassword(encodedPassword);
 		
-		customerService.saveOrUpdate(customer);
+		customerService.update(customer);
 		
 		emailTemplatesUtils.changePasswordNotificationEmail(customer, store, LocaleUtils.getLocale(customer.getDefaultLanguage()), request.getContextPath());
 		
@@ -475,10 +479,11 @@ public class CustomerAccountController extends AbstractController {
     
     
 	@PreAuthorize("hasRole('AUTH_CUSTOMER')")
-    @RequestMapping(value="/updateAddress.html", method={RequestMethod.GET,RequestMethod.POST})
+    @RequestMapping(value="/updateAddress.html", method=RequestMethod.POST)
     public String updateCustomerAddress(@Valid
                                         @ModelAttribute("address") Address address,BindingResult bindingResult,final Model model, final HttpServletRequest request,
-                              @RequestParam(value = "billingAddress", required = false) Boolean billingAddress) throws Exception {
+                              @RequestParam(defaultValue = "false") boolean confirmed,
+                              RedirectAttributes redirectAttributes) throws Exception {
        
         MerchantStore store = getSessionAttribute(Constants.MERCHANT_STORE, request);
         
@@ -508,15 +513,70 @@ public class CustomerAccountController extends AbstractController {
         
 
         Language language = getSessionAttribute(Constants.LANGUAGE, request);
-        customerFacade.updateAddress( customer.getId(), store, address, language);
+        if (!confirmed && "US".equals(address.getCountry())
+                && addAddressSuggestion(model, store, language, address)) {
+            return template.toString();
+        }
+
+        customerFacade.saveReviewedAddress(customer.getId(), store, address, language);
         
         Customer c = customerService.getById(customer.getId());
 		super.setSessionAttribute(Constants.CUSTOMER, c, request);
         
-        model.addAttribute("success", "success");
-        
-        return template.toString();
+        String savedAddress = address.isBillingAddress() ? "billing-address" : "shipping-address";
+        redirectAttributes.addFlashAttribute("savedAddress", savedAddress);
+        return "redirect:" + BILLING_SECTION + "#" + savedAddress;
 
+    }
+
+    private boolean addAddressSuggestion(Model model, MerchantStore store, Language language, Address original)
+            throws ServiceException {
+        Country country = countryService.getCountriesMap(language).get(original.getCountry());
+        if (country == null) {
+            return false;
+        }
+
+        PostalAddress entered = new PostalAddress();
+        entered.setStreetAddress1(original.getAddress());
+        entered.setCity(original.getCity());
+        entered.setMainDivision(StringUtils.defaultIfBlank(original.getZone(), original.getStateProvince()));
+        entered.setPostalCode(original.getPostalCode());
+        entered.setCountry(country.getName());
+        PostalAddress suggestion = customerService.suggestAddress(store, entered);
+        if (suggestion == null || StringUtils.isAnyBlank(suggestion.getStreetAddress1(), suggestion.getCity(),
+                suggestion.getMainDivision(), suggestion.getPostalCode())) {
+            return false;
+        }
+
+        List<Zone> zones = zoneService.getZones(country, language);
+        Zone enteredZone = findAddressZone(zones, entered.getMainDivision());
+        Zone suggestedZone = findAddressZone(zones, suggestion.getMainDivision());
+        Address suggestedAddress = new Address();
+        BeanUtils.copyProperties(original, suggestedAddress);
+        suggestedAddress.setAddress(suggestion.getStreetAddress1());
+        suggestedAddress.setCity(suggestion.getCity());
+        suggestedAddress.setPostalCode(suggestion.getPostalCode());
+        suggestedAddress.setZone(suggestedZone == null ? null : suggestedZone.getCode());
+        suggestedAddress.setStateProvince(suggestion.getMainDivision());
+
+        model.addAttribute("suggestedAddress", suggestedAddress);
+        model.addAttribute("originalAddressRegion", enteredZone == null ? entered.getMainDivision()
+                : StringUtils.defaultIfBlank(enteredZone.getName(), enteredZone.getCode()));
+        model.addAttribute("suggestedAddressRegion", suggestedZone == null ? suggestion.getMainDivision()
+                : StringUtils.defaultIfBlank(suggestedZone.getName(), suggestedZone.getCode()));
+        model.addAttribute("reviewAddressCountry", country.getName());
+        return true;
+    }
+
+    private Zone findAddressZone(List<Zone> zones, String region) {
+        if (zones != null && StringUtils.isNotBlank(region)) {
+            for (Zone zone : zones) {
+                if (region.equalsIgnoreCase(zone.getCode()) || region.equalsIgnoreCase(zone.getName())) {
+                    return zone;
+                }
+            }
+        }
+        return null;
     }
     
     

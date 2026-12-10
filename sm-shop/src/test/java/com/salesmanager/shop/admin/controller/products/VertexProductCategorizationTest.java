@@ -98,7 +98,22 @@ public class VertexProductCategorizationTest {
         JsonNode choices = vertex.findCategories("DEMO", null, result.path("category").asText());
         assertEquals(1, choices.size());
         assertEquals(CATEGORY, choices.get(0).path("id").asText());
+        assertEquals("Sold as a dietary supplement", choices.get(0).at("/qualifyingConditions/0").asText());
         assertTrue(driverRequests.isEmpty());
+        assertEquals(0, mappingAttempts);
+    }
+
+    @Test
+    public void requestsQualifyingConditionEvaluationWithoutCreatingAnotherJob() {
+        environment.setProperty("VERTEX_SMART_CATEGORIZATION_IDENTIFIER_TYPE", "GTIN");
+        JsonNode result = vertex.evaluateConditions("DEMO", null, "CB100", "Carbonated Soft Drink", "", "49000028904");
+        JsonNode request = categorizationRequests.getFirst();
+
+        assertTrue(request.path("enableQC").asBoolean());
+        assertEquals("GTIN", request.path("uniqueIdentifierType").asText());
+        assertEquals("49000028904", request.at("/products/0/productUniqueId").asText());
+        assertEquals("Carbonated Soft Drinks", result.path("category").asText());
+        assertEquals("Condition returned by Vertex", result.at("/qualifyingConditions/0").asText());
         assertEquals(0, mappingAttempts);
     }
 
@@ -415,19 +430,26 @@ public class VertexProductCategorizationTest {
             categorizationRequests.add(json.readTree(body(request)));
             return response(startJobCode, startJobCode == 200 ? "{\"id\":\"" + JOB + "\"}" : startJobError);
         }
+        if (path.endsWith("/categorize/sync")) {
+            assertTrue(post);
+            categorizationRequests.add(json.readTree(body(request)));
+            return response(200, "[{\"Category\":\"Carbonated Soft Drinks\","
+                    + "\"qualifyingConditions\":[{\"label\":\"Condition returned by Vertex\"}]}]");
+        }
         if (path.endsWith("/categorize/status/" + JOB)) {
             assertEquals("GET", request.method());
             assertEquals("Bearer fixture", request.headers().firstValue("Authorization").orElse(""));
             return response(jobStatusCode, jobStatus);
         }
-        String category = json.createObjectNode().put("id", CATEGORY).put("name", "Children's supplements").toString();
+        var category = json.createObjectNode().put("id", CATEGORY).put("name", "Children's supplements");
+        category.putArray("qualifyingConditions").add("Sold as a dietary supplement");
         if (path.endsWith("/taxability-categories")) {
             lastCategoryUrl = request.uri().getScheme() + "://" + request.uri().getHost() + path;
             assertTrue(request.uri().getQuery().contains("eq 'Children''s supplements'"));
             return response(200, "{\"categories\":[" + category + "]}");
         }
         if (path.endsWith("/taxability-categories/" + CATEGORY)) {
-            return response(200, category);
+            return response(200, category.toString());
         }
         if (path.endsWith("/taxability-categories/" + NEW_CATEGORY)) {
             return response(200, json.createObjectNode().put("id", NEW_CATEGORY).put("name", "Dietary Supplements").toString());

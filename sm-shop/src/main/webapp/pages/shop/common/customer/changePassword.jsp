@@ -11,6 +11,7 @@ response.setDateHeader ("Expires", -1);
 <%@ taglib uri="http://www.springframework.org/tags/form" prefix="form" %>
 <%@ taglib uri="/WEB-INF/shopizer-tags.tld" prefix="sm" %> 
  
+<%@ taglib prefix="account" tagdir="/WEB-INF/tags" %>
 <%@page contentType="text/html"%>
 <%@page pageEncoding="UTF-8"%>
 
@@ -78,17 +79,11 @@ function resetGlobalErrors() {
 
 </script>
 
-	<div id="main-content" class="container clearfix row-fluid">
-			<div class="span12 col-md-12 no-padding common-row">
-			
-			<div class="span8 col-md-8 no-padding">
-				<div class="checkout-box">
-					<span class="box-title">
-						<p class="p-title">
-							<s:message code="label.generic.changepassword" text="Change password"/>
-						</p>
-					</span>
-				<div id="store.success" class="alert alert-success" style="<c:choose><c:when test="${success!=null}">display:block;</c:when><c:otherwise>display:none;</c:otherwise></c:choose>"><s:message code="message.success" text="Request successfull"/></div>
+	<div id="main-content" class="container clearfix customer-hub customer-hub-subpage">
+    <s:message code="label.generic.changepassword" text="Change password" var="accountPageTitle" />
+    <account:customerHubHeader title="${accountPageTitle}" section="password" />
+    <section class="customer-hub-panel customer-hub-form customer-hub-password">
+        <div id="store.success" class="alert alert-success" style="<c:choose><c:when test="${success!=null}">display:block;</c:when><c:otherwise>display:none;</c:otherwise></c:choose>"><s:message code="message.success" text="Request successfull"/></div>
 				<c:url var="changePassword" value="/shop/customer/changePassword.html"/>
 				<div id="formError"  class="alert alert-warning" style="display:none;"></div>
 				<form:form method="post" action="${changePassword}" id="changePasswordForm" modelAttribute="password">
@@ -97,7 +92,7 @@ function resetGlobalErrors() {
 							<label class="required control-label" for="currentPassword"><s:message code="label.customer.currentpassword" text="Current password"/></label>
 							<div class="controls">
 							   <s:message code="currentpassword.not.empty" text="Current password is required " var="msgCurrentPassword"/>
-							   <form:password path="currentPassword" cssClass="span3 input-large required form-control form-control-md" id="currentPassword" title="${msgCurrentPassword}"/>
+							   <form:password path="currentPassword" cssClass="span3 input-large required form-control form-control-md" id="currentPassword" autocomplete="current-password" title="${msgCurrentPassword}"/>
 							   <form:errors path="currentPassword" cssClass="error" />
 								
 							</div>
@@ -106,16 +101,16 @@ function resetGlobalErrors() {
 							<label class="required control-label" for="password"><s:message code="label.customer.newpassword" text="New password"/></label>
 							<div class="controls">
 							   <s:message code="newpassword.not.empty" text="New password is required" var="msgPassword"/>
-							   <form:password path="password" cssClass="span3 required password form-control form-control-md" id="password" title="${msgPassword}"/>
+							   <form:password path="password" cssClass="span3 required password form-control form-control-md" id="password" autocomplete="new-password" title="${msgPassword}"/>
 							   <form:errors path="currentPassword" cssClass="error" />
 								
 							</div>
 						 </div>
 						 <div class="control-group form-group">
-							<label class="required control-label" for="repeatPassword"><s:message code="label.customer.repeatpassword" text="Repeat password"/></label>
+							<label class="required control-label" for="checkPassword"><s:message code="label.customer.repeatpassword" text="Repeat password"/></label>
 							<div class="controls">
 							   <s:message code="label.customer.repeatpassword" text="Current password is required" var="msgRepeatPassword"/>
-							   <form:password path="checkPassword" cssClass="span3 required checkPassword form-control form-control-md" id="checkPassword" title="${msgRepeatPassword}"/>
+							   <form:password path="checkPassword" cssClass="span3 required checkPassword form-control form-control-md" id="checkPassword" autocomplete="new-password" title="${msgRepeatPassword}"/>
 							   <form:errors path="currentPassword" cssClass="error" />
 								
 							</div>
@@ -127,15 +122,5 @@ function resetGlobalErrors() {
 						
 						
 				</form:form>
-
-
-			</div>
-			</div>
-			<div class="span4 col-md-4">
-			 	<jsp:include page="/pages/shop/common/customer/customerProfileMenu.jsp" />
-			 	<jsp:include page="/pages/shop/common/customer/customerOrdersMenu.jsp" />
-			 </div>
-			</div>
-			<!--close .span12-->
-	</div>
-	<!--close .container "main-content" -->
+    </section>
+</div>

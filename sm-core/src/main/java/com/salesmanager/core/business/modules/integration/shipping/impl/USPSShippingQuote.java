@@ -56,6 +56,12 @@ public class USPSShippingQuote implements ShippingQuoteModule {
 	
 	private static final Logger LOGGER = LoggerFactory.getLogger(USPSShippingQuote.class);
 
+	// The domestic Web Tools rate request uses five-digit origin and destination ZIP codes.
+	static String rateZipCode(String postalCode) {
+		String zip = DataUtils.trimPostalCode(postalCode);
+		return zip.matches("[0-9]{9}") ? zip.substring(0, 5) : zip;
+	}
+
 	
 	@Inject
 	private ProductPriceUtils productPriceUtils;
@@ -343,12 +349,10 @@ public class USPSShippingQuote implements ShippingQuoteModule {
 				xmldatabuffer.append("ALL");
 				xmldatabuffer.append("</Service>");
 				xmldatabuffer.append("<ZipOrigination>");
-				xmldatabuffer.append(DataUtils
-						.trimPostalCode(store.getStorepostalcode()));
+				xmldatabuffer.append(rateZipCode(store.getStorepostalcode()));
 				xmldatabuffer.append("</ZipOrigination>");
 				xmldatabuffer.append("<ZipDestination>");
-				xmldatabuffer.append(DataUtils
-						.trimPostalCode(delivery.getPostalCode()));
+				xmldatabuffer.append(rateZipCode(delivery.getPostalCode()));
 				xmldatabuffer.append("</ZipDestination>");
 				xmldatabuffer.append("<Pounds>");
 				xmldatabuffer.append(pounds);

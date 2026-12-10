@@ -17,7 +17,11 @@
     var savedTitle = titleInput.value.trim();
     var recommendation;
     var recommendedProduct;
-    var busy = false;
+    var conditionEvaluation;
+    var categoryReview = 0;
+    var loadingConditions = false;
+    var reviewedProduct;
+    var pendingAction;
     var identifierType;
     var loadingIdentifierType = false;
     var pendingJob;
@@ -38,7 +42,6 @@
     function status(message, state) {
         fields.status.hidden = !message;
         fields.statusText.textContent = message;
-        fields.spinner.hidden = state !== 'pending';
         if (state === 'pending') fields.status.className = 'alert alert-info';
         else if (state === 'error') fields.status.className = 'alert alert-danger';
         else if (state === 'success') fields.status.className = 'alert alert-success';
@@ -47,6 +50,7 @@
     }
 
     function refreshControls() {
+        var busy = !!pendingAction;
         var sku = skuInput.value.trim();
         var title = titleInput.value.trim();
         var saved = Number(productId) > 0 && sku === savedSku && title === savedTitle;
@@ -67,25 +71,24 @@
         fields.search.disabled = busy;
         fields.query.disabled = busy;
         fields.category.disabled = busy;
-        fields.publish.disabled = busy || !saved || !categorySelected;
+        fields.identifierSpinner.hidden = !loadingIdentifierType;
+        fields.recommendSpinner.hidden = pendingAction !== 'recommend';
+        fields.searchSpinner.hidden = pendingAction !== 'categories';
+        fields.publishSpinner.hidden = pendingAction !== 'publish';
+        fields.conditionSpinner.hidden = !loadingConditions;
+        fields.publish.disabled = busy || loadingConditions || !saved || !categorySelected;
     }
 
-    function reviewCategory() {
-        var selected = fields.category.selectedOptions[0];
-        var description = selected && selected.dataset.description;
-        fields.categoryDescriptionText.textContent = description || '';
-        fields.categoryDescription.open = false;
-        fields.categoryDescription.hidden = !description;
-        fields.review.hidden = !fields.category.value;
-        fields.notes.value = '';
+    function matchesCategory(selected, name) {
+        return !!(selected && selected.dataset.name && name)
+            && selected.dataset.name.trim().toLowerCase() === name.trim().toLowerCase();
+    }
+
+    function renderConditions(conditions) {
         fields.conditions.textContent = '';
-        var recommendationMatches = recommendation && selected && selected.dataset.name
-            && selected.dataset.name.toLowerCase() === recommendation.category.toLowerCase()
-            && recommendedProduct === JSON.stringify(productInput());
-        var conditions = recommendationMatches ? recommendation.qualifyingConditions : [];
         fields.conditionSummary.textContent = conditions.length
             ? 'Select the conditions that apply to this product.'
-            : 'Vertex returned no qualifying conditions for this category.';
+            : 'Condition details are unavailable for this selection. Review Vertex Tax Content and add any applicable notes below.';
         conditions.forEach(function (condition) {
             var label = document.createElement('label');
             var checkbox = document.createElement('input');
@@ -95,7 +98,52 @@
             label.append(checkbox, document.createTextNode(condition));
             fields.conditions.appendChild(label);
         });
+    }
+
+    async function reviewCategory() {
+        var review = ++categoryReview;
+        var selected = fields.category.selectedOptions[0];
+        var description = selected && selected.dataset.description;
+        fields.categoryDescriptionText.textContent = description || '';
+        fields.categoryDescription.open = false;
+        fields.categoryDescription.hidden = !description;
+        fields.review.hidden = !fields.category.value;
+        fields.notes.value = '';
+        var product = fields.category.value ? productInput() : null;
+        reviewedProduct = product && JSON.stringify(product);
+        var recommendationMatches = recommendation && matchesCategory(selected, recommendation.category)
+            && recommendedProduct === reviewedProduct;
+        var conditions = (selected && selected.qualifyingConditions) || [];
+        if (recommendationMatches) {
+            conditions = Array.from(new Set(conditions.concat(recommendation.qualifyingConditions || [])));
+        }
+        loadingConditions = !conditions.length && !!recommendationMatches;
+        if (loadingConditions) {
+            fields.conditions.textContent = '';
+            fields.conditionSummary.textContent = 'Checking qualifying conditions with Vertex…';
+        } else {
+            renderConditions(conditions);
+        }
         refreshControls();
+        if (!loadingConditions) return;
+
+        var evaluation = conditionEvaluation || (conditionEvaluation = send('evaluate-conditions', product));
+        try {
+            var result = await evaluation;
+            if (review !== categoryReview) return;
+            renderConditions(reviewedProduct === JSON.stringify(productInput())
+                && matchesCategory(selected, result.category) ? result.qualifyingConditions || [] : []);
+        } catch (error) {
+            if (conditionEvaluation === evaluation) conditionEvaluation = null;
+            if (review === categoryReview) {
+                fields.conditionSummary.textContent = 'Vertex could not evaluate qualifying conditions. Review Vertex Tax Content and add any applicable notes below.';
+            }
+        } finally {
+            if (review === categoryReview) {
+                loadingConditions = false;
+                refreshControls();
+            }
+        }
     }
 
     async function send(action, data, query) {
@@ -123,8 +171,8 @@
     }
 
     async function request(action, data, loading, handleResult) {
-        if (busy) return;
-        busy = true;
+        if (pendingAction) return;
+        pendingAction = action;
         refreshControls();
         status(loading, 'pending');
         try {
@@ -132,7 +180,7 @@
         } catch (error) {
             status(error.message, 'error');
         } finally {
-            busy = false;
+            pendingAction = null;
             refreshControls();
         }
     }
@@ -176,6 +224,7 @@
     function showRecommendation(result, product) {
         recommendation = result;
         recommendedProduct = product;
+        conditionEvaluation = null;
         fields.recommendation.hidden = false;
         var details = [];
         if (result.jobId) details.push('Vertex job ID: ' + result.jobId);
@@ -236,7 +285,7 @@
                     ? JSON.stringify(product) : null;
                 showRecommendation(restored, snapshot);
             }
-            if (saved.pendingJob && !pendingJob && !busy) {
+            if (saved.pendingJob && !pendingJob && !pendingAction) {
                 var job = saved.pendingJob;
                 if (identifierType === job.identifierType && identifierType !== 'SKU') {
                     fields.identifier.value = job.identifier;
@@ -286,6 +335,7 @@
         if (!fields.enabled.checked || identifierType || loadingIdentifierType) return;
         loadingIdentifierType = true;
         fields.identifierStatus.textContent = 'Checking the store’s identifier type…';
+        refreshControls();
         try {
             var identifierSettings = await send('identifier');
             identifierType = identifierSettings.type;
@@ -314,7 +364,7 @@
     }
 
     fields.recommend.addEventListener('click', function () {
-        if (busy || pendingJob || !identifierType) return;
+        if (pendingAction || pendingJob || !identifierType) return;
         var product = productInput();
         if (identifierType !== 'SKU' && !product.identifier) {
             status('Enter the product ' + identifierType + ' to get a recommendation.', 'error');
@@ -323,6 +373,7 @@
         }
         recommendation = null;
         recommendedProduct = null;
+        conditionEvaluation = null;
         fields.jobId.value = '';
         fields.recommendation.hidden = true;
         fields.recommendationDetails.hidden = true;
@@ -342,6 +393,7 @@
                 var option = new Option(label, result.id);
                 option.dataset.name = result.name;
                 option.dataset.description = result.description || '';
+                option.qualifyingConditions = result.qualifyingConditions;
                 fields.category.add(option);
             });
             fields.results.hidden = results.length === 0;
@@ -367,7 +419,7 @@
     fields.driverMode.addEventListener('change', refreshControls);
     fields.publish.addEventListener('click', function () {
         var product = productInput();
-        if (recommendedProduct && recommendedProduct !== JSON.stringify(product)
+        if (reviewedProduct !== JSON.stringify(product)
             && fields.conditions.childElementCount) {
             reviewCategory();
             status('Product details changed. Review the qualifying conditions again before publishing.', 'error');
