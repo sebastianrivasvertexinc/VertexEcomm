@@ -29,4 +29,5 @@ public class LineItem{
   //  public double totalTax;
     public String transactionType;
     public BigDecimal unitPrice;
+    public Quantity volume;
 }

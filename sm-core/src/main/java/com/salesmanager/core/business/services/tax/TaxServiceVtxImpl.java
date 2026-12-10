@@ -5,6 +5,7 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 import com.fasterxml.jackson.databind.node.ObjectNode;
 import com.google.gson.Gson;
 import com.salesmanager.core.business.exception.ServiceException;
+import com.salesmanager.core.business.services.catalog.product.ProductService;
 import com.salesmanager.core.business.services.system.MerchantConfigurationService;
 import com.salesmanager.core.business.services.tax.taxamo.*;
 import com.salesmanager.core.business.services.tax.vertex.*;
@@ -54,6 +55,9 @@ public class  TaxServiceVtxImpl
 	
 	@Inject
 	private TaxClassService taxClassService;
+
+	@Inject
+	private ProductService productService;
 	
 	@Override
 	public TaxConfiguration getTaxConfiguration(MerchantStore store) throws ServiceException {
@@ -187,6 +191,7 @@ public class  TaxServiceVtxImpl
 				itVtx.unitPrice=it.getItemPrice();
 				itVtx.quantity=new Quantity();
 				itVtx.quantity.value=it.getQuantity();
+				itVtx.volume = toUnitVolume(it.getProduct());
 				itVtx.product=new Product();
 
 				// to Resolve issue of Hibernate / DB2 data not being sorted with languages, test store language then apply
@@ -327,8 +332,10 @@ public class  TaxServiceVtxImpl
 				itVtx.quantity=new Quantity();
 				itVtx.quantity.value=it.getProductQuantity();
 				itVtx.product=new Product();
-				if (it.getSku()!=null)
+				if (it.getSku()!=null) {
 					itVtx.product.value= it.getSku();
+					itVtx.volume = toUnitVolume(productService.getByCode(it.getSku(), store));
+				}
 				if (it.getProductName()!=null)
 					itVtx.product.productClass=it.getProductName();
 				itemsVtx.add(itVtx);
@@ -431,6 +438,18 @@ public class  TaxServiceVtxImpl
 			return null;
 		}
 		return taxamoResponse.getTransaction().getAdditional_currencies().invoice;
+	}
+
+	private Quantity toUnitVolume(com.salesmanager.core.model.catalog.product.Product product) {
+		// The catalog Weight field supplies the per-unit fluid ounces for O Series.
+		BigDecimal ounces = product == null ? null : product.getProductWeight();
+		if (ounces == null || ounces.signum() <= 0) {
+			return null;
+		}
+		Quantity volume = new Quantity();
+		volume.unitOfMeasure = "FO";
+		volume.value = ounces.doubleValue();
+		return volume;
 	}
 
 	private String taxDocumentDate(LocalDate override) {
