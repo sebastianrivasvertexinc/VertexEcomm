@@ -3,9 +3,10 @@
 <%@ page session="false" %>
 <c:url var="categorizationUrl" value="/admin/products/smart-categorization" />
 <c:url var="categorizationScript" value="/resources/js/product-smart-categorization.js">
-    <c:param name="v" value="13" />
+    <c:param name="v" value="22" />
 </c:url>
 <section class="smart-categorization" id="smart-categorization" data-url="${categorizationUrl}"
+         data-store-id="<c:out value='${requestScope.ADMIN_STORE.id}'/>"
          aria-labelledby="smart-categorization-title">
     <div class="smart-categorization-header">
         <div>
@@ -64,48 +65,43 @@
                 <div data-smart="results" hidden>
                     <label class="form-label" for="smart-category-select">Taxability Category</label>
                     <select class="form-select" id="smart-category-select" data-smart="category"></select>
+                    <div class="smart-hierarchy-actions">
+                        <button type="button" class="btn btn-outline-secondary btn-sm" data-smart="refreshHierarchy">Check for updates</button>
+                        <span class="form-text" data-smart="hierarchyProgress" role="status"></span>
+                    </div>
                     <details class="smart-categorization-details" data-smart="categoryDescription" hidden>
                         <summary>Category Description</summary>
                         <p data-smart="categoryDescriptionText"></p>
+                    </details>
+                    <details class="smart-categorization-details" data-smart="categoryHierarchy" hidden>
+                        <summary>Browse category hierarchy</summary>
+                        <p data-smart="hierarchyStatus" role="status"></p>
+                        <button type="button" class="btn btn-outline-secondary btn-sm" data-smart="hierarchyParent" hidden>Browse parent branch</button>
+                        <div class="smart-category-tree" data-smart="hierarchyTree"></div>
                     </details>
                 </div>
             </section>
         </div>
         <div class="smart-categorization-review" data-smart="review" hidden>
-            <div class="smart-categorization-grid">
-                <section class="smart-categorization-card" aria-labelledby="smart-driver-heading">
-                    <h5 id="smart-driver-heading">Taxability drivers</h5>
-                    <label class="form-label" for="smart-driver-mode">Map the selected category using</label>
-                    <select class="form-select" id="smart-driver-mode" data-smart="driverMode" aria-describedby="smart-driver-help">
-                        <option value="sku">SKU only</option>
-                        <option value="sku-and-name" data-smart="nameDriverOption">SKU and product name</option>
-                    </select>
-                    <dl class="smart-categorization-drivers">
-                        <div>
-                            <dt>Product driver</dt>
-                            <dd data-smart="sku"></dd>
-                        </div>
-                        <div data-smart="nameDriver" hidden>
-                            <dt>Product Class driver</dt>
-                            <dd data-smart="title"></dd>
-                        </div>
-                    </dl>
-                    <p id="smart-driver-help" class="form-text" data-smart="classDescription"></p>
-                </section>
-                <section class="smart-categorization-card" aria-labelledby="smart-conditions-heading">
-                    <h5 id="smart-conditions-heading">Qualifying conditions</h5>
-                    <p role="status">
-                        <span class="spinner-border spinner-border-sm align-middle me-2" data-smart="conditionSpinner" aria-hidden="true" hidden></span>
-                        <span data-smart="conditionSummary"></span>
-                    </p>
-                    <div class="smart-categorization-conditions" data-smart="conditions"></div>
-                    <details class="smart-categorization-details">
-                        <summary>Add qualifying notes</summary>
-                        <label class="visually-hidden" for="smart-condition-notes">Additional qualifying conditions</label>
-                        <textarea class="form-control" id="smart-condition-notes" data-smart="notes" rows="3" maxlength="400"></textarea>
-                    </details>
-                </section>
-            </div>
+            <section class="smart-categorization-card" aria-labelledby="smart-driver-heading">
+                <h5 id="smart-driver-heading">Taxability drivers</h5>
+                <label class="form-label" for="smart-driver-mode">Map the selected category using</label>
+                <select class="form-select" id="smart-driver-mode" data-smart="driverMode" aria-describedby="smart-driver-help">
+                    <option value="sku">SKU only</option>
+                    <option value="sku-and-name" data-smart="nameDriverOption">SKU and product name</option>
+                </select>
+                <dl class="smart-categorization-drivers">
+                    <div>
+                        <dt>Product driver</dt>
+                        <dd data-smart="sku"></dd>
+                    </div>
+                    <div data-smart="nameDriver" hidden>
+                        <dt>Product Class driver</dt>
+                        <dd data-smart="title"></dd>
+                    </div>
+                </dl>
+                <p id="smart-driver-help" class="form-text" data-smart="classDescription"></p>
+            </section>
             <div class="smart-categorization-actions">
                 <p data-smart="saveFirst" hidden>Save the product before publishing to O Series.</p>
                 <button type="button" class="btn btn-primary" data-smart="publish">

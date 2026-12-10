@@ -30,4 +30,5 @@ public class LineItem{
     public String transactionType;
     public BigDecimal unitPrice;
     public Quantity volume;
+    public Quantity weight;
 }

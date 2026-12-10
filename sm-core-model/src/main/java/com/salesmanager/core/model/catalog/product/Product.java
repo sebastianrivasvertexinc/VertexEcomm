@@ -10,6 +10,8 @@ import jakarta.persistence.Column;
 import jakarta.persistence.Embedded;
 import jakarta.persistence.Entity;
 import jakarta.persistence.EntityListeners;
+import jakarta.persistence.EnumType;
+import jakarta.persistence.Enumerated;
 import jakarta.persistence.FetchType;
 import jakarta.persistence.GeneratedValue;
 import jakarta.persistence.GenerationType;
@@ -55,6 +57,11 @@ import com.salesmanager.core.model.tax.taxclass.TaxClass;
 @UniqueConstraint(columnNames = {"MERCHANT_ID", "SKU"}))
 public class Product extends SalesManagerEntity<Long, Product> implements Auditable {
 	private static final long serialVersionUID = 1L;
+
+	public enum TaxMeasurementUnit {
+		FLUID_OUNCES,
+		POUNDS
+	}
 
 	@Id
 	@Column(name = "PRODUCT_ID", unique=true, nullable=false)
@@ -151,6 +158,10 @@ public class Product extends SalesManagerEntity<Long, Product> implements Audita
 
 	@Column(name = "PRODUCT_WEIGHT")
 	private BigDecimal productWeight;
+
+	@Enumerated(EnumType.STRING)
+	@Column(name = "TAX_MEASUREMENT_UNIT", length = 16)
+	private TaxMeasurementUnit taxMeasurementUnit;
 
 	@Column(name = "REVIEW_AVG")
 	private BigDecimal productReviewAvg;
@@ -287,6 +298,14 @@ public class Product extends SalesManagerEntity<Long, Product> implements Audita
 
 	public void setProductWeight(BigDecimal productWeight) {
 		this.productWeight = productWeight;
+	}
+
+	public TaxMeasurementUnit getTaxMeasurementUnit() {
+		return taxMeasurementUnit == null ? TaxMeasurementUnit.FLUID_OUNCES : taxMeasurementUnit;
+	}
+
+	public void setTaxMeasurementUnit(TaxMeasurementUnit taxMeasurementUnit) {
+		this.taxMeasurementUnit = taxMeasurementUnit;
 	}
 
 	public BigDecimal getProductReviewAvg() {

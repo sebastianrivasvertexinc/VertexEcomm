@@ -47,6 +47,7 @@ public class VertexProductCategorization {
     private static final String CATEGORIES = "/taxability-categories";
     private static final String MAPPINGS = "/taxability-mappings";
     private static final String TAXPAYERS = "/taxpayers";
+    private static final int CATEGORY_PAGE_SIZE = 500;
 
     private final Environment settings;
     private final ObjectMapper json = new ObjectMapper();
@@ -96,13 +97,6 @@ public class VertexProductCategorization {
             throw upstream("Vertex did not return a valid Smart Categorization job ID.");
         }
         return json.createObjectNode().put("jobId", jobId);
-    }
-
-    ObjectNode evaluateConditions(String storeCode, TaxConfiguration storeSettings, String sku, String title,
-                                  String description, String productIdentifier) {
-        ObjectNode body = recommendationInput(storeCode, storeSettings, sku, title, description, productIdentifier)
-                .put("enableQC", true);
-        return recommendationResult(smartRequest(storeCode, storeSettings, "/categorize/sync", body));
     }
 
     private ObjectNode recommendationInput(String storeCode, TaxConfiguration storeSettings, String sku, String title,
@@ -210,14 +204,58 @@ public class VertexProductCategorization {
             for (JsonNode category : list(CATEGORIES, eq(field, query), "categories", connection)) {
                 String id = identifier(category);
                 if (active(category, LocalDate.now().toString()) && seen.add(id)) {
-                    choices.addObject().put("id", id).put("name", category.path("name").asText())
-                            .put("code", category.path("code").asText())
-                            .put("description", category.path("description").asText(""))
-                            .set("qualifyingConditions", qualifyingConditions(category));
+                    choices.add(categoryChoice(category, id));
                 }
             }
         }
         return choices;
+    }
+
+    ObjectNode categoryHierarchy(String storeCode, TaxConfiguration storeSettings, String categoryId, boolean includeParent) {
+        OseriesConnection connection = configConnection(storeCode, storeSettings, false);
+        String today = LocalDate.now().toString();
+        JsonNode category = config(CATEGORIES + "/" + categoryId, null, null, connection);
+        if (!categoryId.equalsIgnoreCase(identifier(category)) || !active(category, today)) {
+            throw new ResponseStatusException(HttpStatus.CONFLICT, "The selected taxability category is no longer active.");
+        }
+
+        String parentId = category.path("parentCategoryId").asText();
+        String rootId = includeParent && isUuid(parentId) ? parentId : categoryId;
+        ObjectNode hierarchy = json.createObjectNode().put("rootId", rootId).put("parentCategoryId", parentId);
+        ArrayNode choices = hierarchy.putArray("categories");
+        Set<String> seen = new HashSet<>();
+        int skip = 0;
+        boolean truncated;
+        do {
+            String path = CATEGORIES + "/" + rootId + "/hierarchy?%24top=" + CATEGORY_PAGE_SIZE + "&%24skip=" + skip;
+            JsonNode response = config(path, null, null, connection);
+            JsonNode items = configurationItems(response, "categories");
+            int previousSize = seen.size();
+            for (JsonNode entry : items) {
+                String id = identifier(entry);
+                boolean newEntry = seen.add(id.toLowerCase(Locale.ROOT));
+                if (newEntry && active(entry, today)) {
+                    choices.add(categoryChoice(entry, id));
+                }
+            }
+            truncated = response.path("truncated").asBoolean();
+            if (truncated && seen.size() == previousSize) {
+                throw upstream("O Series did not return the rest of this category branch. Try checking for updates again.");
+            }
+            skip += items.size();
+        } while (truncated);
+        if (seen.add(categoryId.toLowerCase(Locale.ROOT))) {
+            choices.add(categoryChoice(category, identifier(category)));
+        }
+        return hierarchy;
+    }
+
+    private ObjectNode categoryChoice(JsonNode category, String id) {
+        return json.createObjectNode().put("id", id).put("name", category.path("name").asText())
+                .put("code", category.path("code").asText())
+                .put("parentCategoryId", category.path("parentCategoryId").asText(""))
+                .put("description", category.path("description").asText(""))
+                .set("qualifyingConditions", qualifyingConditions(category));
     }
 
     public ObjectNode findTaxpayers(String storeCode, TaxConfiguration storeSettings, String query) {

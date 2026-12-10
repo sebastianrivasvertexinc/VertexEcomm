@@ -42,7 +42,9 @@
 								    autoFetchData:true,
 								    showAllRecords:true,
 								    animateTileChange:true,
+								    <c:if test="${imagePicker}">
 								    recordClick:"selectImage(record.name)",
+								    </c:if>
 								    fields: [
 										{name:"id", cellStyle: "name"},
 								        {name:"picture", type:"image", imageWidth:150},
@@ -180,4 +182,3 @@ mountAdminGrid(pageLayout);
 			      			     
 			 </script>
 </div>
-	      			     

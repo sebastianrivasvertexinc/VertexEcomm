@@ -9,6 +9,7 @@ import com.salesmanager.core.business.services.catalog.product.ProductService;
 import com.salesmanager.core.business.services.system.MerchantConfigurationService;
 import com.salesmanager.core.business.services.tax.taxamo.*;
 import com.salesmanager.core.business.services.tax.vertex.*;
+import com.salesmanager.core.model.catalog.product.Product.TaxMeasurementUnit;
 import com.salesmanager.core.model.catalog.product.description.ProductDescription;
 import com.salesmanager.core.model.common.Billing;
 import com.salesmanager.core.model.customer.Customer;
@@ -42,11 +43,13 @@ public class  TaxServiceVtxImpl
 	
 	private final static String TAX_CONFIGURATION = "TAX_CONFIG";
 	private final static String DEFAULT_TAX_CLASS = "DEFAULT";
+	private static final BigDecimal KILOGRAMS_PER_POUND = new BigDecimal("0.45359237");
 
 	private final OkHttpClient client = new OkHttpClient();
 	private final ObjectMapper mapper = new ObjectMapper();
 	private final Gson gson = new Gson();
 	private final ThreadLocal<List<String>> restCalls = ThreadLocal.withInitial(ArrayList::new);
+
 	@Inject
 	private MerchantConfigurationService merchantConfigurationService;
 	
@@ -191,7 +194,8 @@ public class  TaxServiceVtxImpl
 				itVtx.unitPrice=it.getItemPrice();
 				itVtx.quantity=new Quantity();
 				itVtx.quantity.value=it.getQuantity();
-				itVtx.volume = toUnitVolume(it.getProduct());
+				setProductMeasurement(itVtx, it.getProduct());
+
 				itVtx.product=new Product();
 
 				// to Resolve issue of Hibernate / DB2 data not being sorted with languages, test store language then apply
@@ -334,7 +338,9 @@ public class  TaxServiceVtxImpl
 				itVtx.product=new Product();
 				if (it.getSku()!=null) {
 					itVtx.product.value= it.getSku();
-					itVtx.volume = toUnitVolume(productService.getByCode(it.getSku(), store));
+					var product = productService.getByCode(it.getSku(), store);
+					setProductMeasurement(itVtx, product);
+
 				}
 				if (it.getProductName()!=null)
 					itVtx.product.productClass=it.getProductName();
@@ -440,16 +446,22 @@ public class  TaxServiceVtxImpl
 		return taxamoResponse.getTransaction().getAdditional_currencies().invoice;
 	}
 
-	private Quantity toUnitVolume(com.salesmanager.core.model.catalog.product.Product product) {
-		// The catalog Weight field supplies the per-unit fluid ounces for O Series.
-		BigDecimal ounces = product == null ? null : product.getProductWeight();
-		if (ounces == null || ounces.signum() <= 0) {
-			return null;
+	private void setProductMeasurement(LineItem line, com.salesmanager.core.model.catalog.product.Product product) {
+		BigDecimal value = product == null ? null : product.getProductWeight();
+		if (value == null || value.signum() <= 0) {
+			return;
 		}
-		Quantity volume = new Quantity();
-		volume.unitOfMeasure = "FO";
-		volume.value = ounces.doubleValue();
-		return volume;
+
+		Quantity measurement = new Quantity();
+		if (product.getTaxMeasurementUnit() == TaxMeasurementUnit.POUNDS) {
+			measurement.unitOfMeasure = "KG";
+			measurement.value = value.multiply(KILOGRAMS_PER_POUND).doubleValue();
+			line.weight = measurement;
+		} else {
+			measurement.unitOfMeasure = "FO";
+			measurement.value = value.doubleValue();
+			line.volume = measurement;
+		}
 	}
 
 	private String taxDocumentDate(LocalDate override) {

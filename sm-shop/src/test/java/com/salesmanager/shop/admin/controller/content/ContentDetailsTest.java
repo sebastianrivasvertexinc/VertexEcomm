@@ -1,0 +1,158 @@
+package com.salesmanager.shop.admin.controller.content;
+
+import com.salesmanager.core.business.services.catalog.product.relationship.ProductRelationshipService;
+import com.salesmanager.core.business.services.content.ContentService;
+import com.salesmanager.core.model.content.Content;
+import com.salesmanager.core.model.content.ContentDescription;
+import com.salesmanager.core.model.content.ContentPosition;
+import com.salesmanager.core.model.content.ContentType;
+import com.salesmanager.core.model.merchant.MerchantStore;
+import com.salesmanager.core.model.reference.language.Language;
+import com.salesmanager.shop.admin.controller.ControllerConstants;
+import com.salesmanager.shop.admin.model.web.Menu;
+import com.salesmanager.shop.constants.Constants;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
+import org.springframework.test.util.ReflectionTestUtils;
+import org.springframework.mock.web.MockHttpServletRequest;
+import org.springframework.mock.web.MockHttpServletResponse;
+import org.springframework.mock.web.MockPageContext;
+import org.springframework.mock.web.MockServletContext;
+import org.springframework.test.web.servlet.MockMvc;
+import org.springframework.test.web.servlet.setup.MockMvcBuilders;
+import org.springframework.web.context.support.StaticWebApplicationContext;
+import org.springframework.web.servlet.DispatcherServlet;
+import org.springframework.web.servlet.tags.form.OptionsTag;
+import org.springframework.web.servlet.tags.form.SelectTag;
+
+import java.util.List;
+import java.util.Map;
+
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.when;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.model;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.redirectedUrl;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.view;
+
+class ContentDetailsTest {
+    private final ContentService contentService = mock(ContentService.class);
+    private final MerchantStore store = new MerchantStore();
+    private final Language english = new Language("en");
+    private final Map<String, Menu> menus = Map.of("content", new Menu());
+    private MockMvc mvc;
+
+    @BeforeEach
+    void setUp() {
+        store.setId(1);
+        store.setLanguages(List.of(english));
+        ContentPagesController pages = new ContentPagesController();
+        ContentBoxesController boxes = new ContentBoxesController();
+        ReflectionTestUtils.setField(pages, "contentService", contentService);
+        ReflectionTestUtils.setField(pages, "productRelationshipService", mock(ProductRelationshipService.class));
+        ReflectionTestUtils.setField(boxes, "contentService", contentService);
+        mvc = MockMvcBuilders.standaloneSetup(pages, boxes).build();
+    }
+
+    @ParameterizedTest
+    @CsvSource({"pages,PAGE", "boxes,BOX"})
+    void opensBannerDetailsWithItsSavedHtml(String route, ContentType type) throws Exception {
+        Content banner = banner(type);
+        when(contentService.getById(banner.getId())).thenReturn(banner);
+
+        mvc.perform(get("/admin/content/" + route + "/details.html").param("id", "7")
+                        .requestAttr("MENUMAP", menus).requestAttr(Constants.ADMIN_STORE, store))
+                .andExpect(status().isOk())
+                .andExpect(view().name(ControllerConstants.Tiles.Content.contentPagesDetails))
+                .andExpect(model().attribute("content", banner))
+                .andExpect(result -> {
+                    Content content = (Content) result.getModelAndView().getModel().get("content");
+                    assertEquals("<p>Store banner</p>", content.getDescriptions().get(0).getDescription());
+                });
+    }
+
+    @Test
+    void rendersBothBoxPositionsWithTheSavedPositionSelected() throws Exception {
+        Content box = banner(ContentType.BOX);
+        box.setId(2L);
+        box.setContentPosition(ContentPosition.RIGHT);
+        when(contentService.getById(2L)).thenReturn(box);
+        Map<String, Object> model = mvc.perform(get("/admin/content/boxes/details.html").param("id", "2")
+                        .requestAttr("MENUMAP", menus).requestAttr(Constants.ADMIN_STORE, store))
+                .andExpect(status().isOk())
+                .andReturn().getModelAndView().getModel();
+
+        MockServletContext servletContext = new MockServletContext();
+        MockHttpServletRequest request = new MockHttpServletRequest(servletContext);
+        MockHttpServletResponse response = new MockHttpServletResponse();
+        try (StaticWebApplicationContext context = new StaticWebApplicationContext()) {
+            context.setServletContext(servletContext);
+            context.refresh();
+            request.setAttribute(DispatcherServlet.WEB_APPLICATION_CONTEXT_ATTRIBUTE, context);
+            request.setAttribute("content", model.get("content"));
+            MockPageContext pageContext = new MockPageContext(servletContext, request, response);
+
+            SelectTag select = new SelectTag();
+            select.setPageContext(pageContext);
+            select.setPath("content.contentPosition");
+            OptionsTag options = new OptionsTag();
+            options.setPageContext(pageContext);
+            options.setParent(select);
+            options.setItems(model.get("boxPositions"));
+
+            select.doStartTag();
+            options.doStartTag();
+            options.doEndTag();
+            select.doEndTag();
+            select.doFinally();
+        }
+
+        String html = response.getContentAsString();
+        assertTrue(html.contains("<option value=\"LEFT\">LEFT</option>"), html);
+        assertTrue(html.contains("<option value=\"RIGHT\" selected=\"selected\">RIGHT</option>"), html);
+    }
+
+    @ParameterizedTest
+    @CsvSource({"pages,BOX", "boxes,PAGE"})
+    void redirectsMissingAndWrongTypeContentToTheExistingList(String route, ContentType wrongType) throws Exception {
+        when(contentService.getById(7L)).thenReturn(banner(wrongType));
+        for (String id : List.of("7", "8")) {
+            mvc.perform(get("/admin/content/" + route + "/details.html").param("id", id)
+                            .requestAttr("MENUMAP", menus).requestAttr(Constants.ADMIN_STORE, store))
+                    .andExpect(status().is3xxRedirection())
+                    .andExpect(redirectedUrl("/admin/content/" + route + "/list.html"));
+        }
+    }
+
+    @ParameterizedTest
+    @CsvSource({"7,0", "8,9998"})
+    void checksWhetherAnExistingBannerCodeBelongsToTheRecordBeingEdited(String id, int expectedStatus)
+            throws Exception {
+        when(contentService.getByCode("bannerImage", store)).thenReturn(banner(ContentType.PAGE));
+
+        mvc.perform(post("/admin/content/checkContentCode.html").param("id", id).param("code", "bannerImage")
+                        .requestAttr(Constants.ADMIN_STORE, store))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.response.status").value(expectedStatus));
+    }
+
+    private Content banner(ContentType type) {
+        Content content = new Content();
+        content.setId(7L);
+        content.setCode("bannerImage");
+        content.setContentType(type);
+        content.setMerchantStore(store);
+        ContentDescription description = new ContentDescription();
+        description.setLanguage(english);
+        description.setDescription("<p>Store banner</p>");
+        content.setDescriptions(List.of(description));
+        return content;
+    }
+}

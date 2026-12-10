@@ -410,6 +410,7 @@ public class ProductController {
 			newProduct.setProductHeight(product.getProduct().getProductHeight());
 			newProduct.setProductLength(product.getProduct().getProductLength());
 			newProduct.setProductWeight(product.getProduct().getProductWeight());
+			newProduct.setTaxMeasurementUnit(product.getProduct().getTaxMeasurementUnit());
 			newProduct.setProductWidth(product.getProduct().getProductWidth());
 			newProduct.setProductVirtual(product.getProduct().isProductVirtual());
 			newProduct.setProductShipeable(product.getProduct().isProductShipeable());
@@ -770,6 +771,7 @@ public class ProductController {
 		newProduct.setProductLength(dbProduct.getProductLength());
 		newProduct.setProductOrdered(dbProduct.getProductOrdered());
 		newProduct.setProductWeight(dbProduct.getProductWeight());
+		newProduct.setTaxMeasurementUnit(dbProduct.getTaxMeasurementUnit());
 		newProduct.setProductWidth(dbProduct.getProductWidth());
 		newProduct.setSortOrder(dbProduct.getSortOrder());
 		newProduct.setTaxClass(dbProduct.getTaxClass());

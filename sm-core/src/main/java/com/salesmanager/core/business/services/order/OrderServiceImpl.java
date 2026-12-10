@@ -935,20 +935,14 @@ OrderProductDownloadRepository orderProductDownloadRepository) {
             tLine.setDescription(itemProduct.product.productClass+"("+itemProduct.product.value+")");
             tLine.setQuantity( itemProduct.quantity.value);
             tLine.setAmount((itemProduct.extendedPrice).multiply(new BigDecimal(itemProduct.quantity.value)));
-            double rate=0;
-
-            // DJR - made modification 4/28/26 - instead of getting the nominal rate and using this, calculating rate based on tax amounts collected
-            // May have to change back if errors found.
-
-
-            for (VtxTaxItem tax :itemProduct.getTaxes()){
-                // previous calc = tax.getNominalrate();
-                rate+=tax.getTaxAmount();
+            double taxRate = 0;
+            if (itemProduct.extendedPrice.signum() != 0) {
+                double taxAmount = CollectionUtils.emptyIfNull(itemProduct.getTaxes()).stream()
+                        .mapToDouble(VtxTaxItem::getTaxAmount)
+                        .sum();
+                taxRate = taxAmount / itemProduct.extendedPrice.doubleValue() * 100;
             }
-
-            rate = rate / (itemProduct.extendedPrice.doubleValue());
-
-            tLine.setTax_rate(rate*100);
+            tLine.setTax_rate(taxRate);
             tLine.setInformative("true");//TODO
             tLine.setCustom_id(cont.toString());//TODO
             transaction_lines.add(tLine);

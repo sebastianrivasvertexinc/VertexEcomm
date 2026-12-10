@@ -4,6 +4,7 @@ import com.salesmanager.core.business.services.content.ContentService;
 import com.salesmanager.core.business.services.reference.language.LanguageService;
 import com.salesmanager.core.model.content.Content;
 import com.salesmanager.core.model.content.ContentDescription;
+import com.salesmanager.core.model.content.ContentPosition;
 import com.salesmanager.core.model.content.ContentType;
 import com.salesmanager.core.model.merchant.MerchantStore;
 import com.salesmanager.core.model.reference.language.Language;
@@ -38,16 +39,10 @@ public class ContentBoxesController {
 	@Inject
 	LanguageService languageService;
 	
-	@ModelAttribute("boxPositions") 
-    public Set<Map.Entry<String, String>> boxPositions() { 
-        final Map<String, String> map = new HashMap<String, String>(); 
-
-        map.put("LEFT", "LEFT");
-        map.put("RIGHT", "RIGHT");
-
-
-        return (map.entrySet()); 
-    } 
+	@ModelAttribute("boxPositions")
+	public ContentPosition[] boxPositions() {
+		return ContentPosition.values();
+	}
 
 
 	
@@ -85,12 +80,6 @@ public class ContentBoxesController {
 			content.getDescriptions().add(description);
 		}
 		
-		//add positions
-		List<String> positions = new ArrayList<String>();
-		positions.add("LEFT");
-		positions.add("RIGHT");
-		
-		model.addAttribute("positions",positions);
 		model.addAttribute("content",content);
 		
 
@@ -108,25 +97,19 @@ public class ContentBoxesController {
 		Content content = contentService.getById(id);
 		
 
-		List<String> positions = new ArrayList<String>();
-		positions.add("LEFT");
-		positions.add("RIGHT");
-		
-		model.addAttribute("positions",positions);
-		
 		if(content==null) {
 			LOGGER.error("Content entity null for id " + id);
-			return "redirect:/admin/content/boxes/listContent.html";
+			return "redirect:/admin/content/boxes/list.html";
 		}
 		
 		if(content.getMerchantStore().getId().intValue()!=store.getId().intValue()) {
 			LOGGER.error("Content id " + id + " does not belong to merchant " + store.getId());
-			return "redirect:/admin/content/boxes/listContent.html";
+			return "redirect:/admin/content/boxes/list.html";
 		}
 		
-		if(!content.getContentType().name().equals(ContentType.BOX.name())) {
-			LOGGER.error("This controller does not handle content type " + content.getContentType().name());
-			return "redirect:/admin/content/boxes/listContent.html";
+		if (content.getContentType() != ContentType.BOX) {
+			LOGGER.error("This controller does not handle content type {}", content.getContentType());
+			return "redirect:/admin/content/boxes/list.html";
 		}
 		
 		List<Language> languages = store.getLanguages();
@@ -160,12 +143,6 @@ public class ContentBoxesController {
 		setMenu(model,request);
 		
 		MerchantStore store = (MerchantStore)request.getAttribute(Constants.ADMIN_STORE);
-		
-		List<String> positions = new ArrayList<String>();
-		positions.add("LEFT");
-		positions.add("RIGHT");
-		
-		model.addAttribute("positions",positions);
 		
 		if (result.hasErrors()) {
 			return ControllerConstants.Tiles.Content.contentPagesDetails;

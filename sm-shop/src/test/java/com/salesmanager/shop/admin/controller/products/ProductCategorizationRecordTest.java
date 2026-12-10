@@ -21,6 +21,7 @@ import java.util.Set;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNull;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
 
@@ -71,10 +72,10 @@ class ProductCategorizationRecordTest {
         assertEquals("Condition", saved.at("/recommendation/qualifyingConditions/0").asText());
         product.getDescriptions().forEach(description -> assertEquals("Previous category", description.getMetatagDescription()));
 
-        when(vertex.publish("DEMO", null, CATEGORY_ID, "DS001", "Dextrose Tabs", true, "Condition"))
+        when(vertex.publish("DEMO", null, CATEGORY_ID, "DS001", "Dextrose Tabs", true, ""))
                 .thenReturn(json.createObjectNode().put("category", "Confirmed category").put("mappingId", "fixture-mapping"));
         JsonNode result = controller.publish(input(12).put("categoryId", CATEGORY_ID)
-                .put("qualifyingConditions", "Condition").put("includeProductClass", true), request);
+                .put("includeProductClass", true), request);
         assertEquals("Confirmed category", result.at("/confirmation/category").asText());
         assertEquals("Dextrose Tabs", result.at("/confirmation/productClassCode").asText());
         product.getDescriptions().forEach(description -> assertEquals("Confirmed category", description.getMetatagDescription()));
