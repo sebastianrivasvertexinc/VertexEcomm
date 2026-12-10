@@ -64,11 +64,11 @@ Set `JAVA_HOME` to a Java 25 JDK and build with `./mvnw package` or `mvnw.cmd pa
 
 On Windows, you can put the absolute path to your Java 25 JDK in `.mvn/java-home` and run `./mvnw.cmd package` from PowerShell. The wrapper uses that JDK for this checkout, and Git ignores the local file.
 
-The checked-in demo database uses the H2 1.4 PageStore format. Create a copy in a separate working directory, then export it with H2 1.4.200 and import into a fresh H2 2.3.232 database. These commands use the demo database credentials and assume both JARs and the copy are in that directory.
+The checked-in demo database uses the H2 1.4 PageStore format. Create a copy in a separate working directory, then export it with H2 1.4.200 and import into a fresh H2 2.5.252 database. These commands use the demo database credentials and assume both JARs and the copy are in that directory.
 
 ```sh
 java -cp h2-1.4.200.jar org.h2.tools.Script -url "jdbc:h2:file:./SALESMANAGER;IFEXISTS=TRUE;MV_STORE=FALSE" -user test -password password -script demo-export.sql
-java -cp h2-2.3.232.jar org.h2.tools.RunScript -url "jdbc:h2:file:./SALESMANAGER;MODE=LEGACY;NON_KEYWORDS=VALUE" -user test -password password -script demo-export.sql -options FROM_1X
+java -cp h2-2.5.252.jar org.h2.tools.RunScript -url "jdbc:h2:file:./SALESMANAGER;MODE=LEGACY;NON_KEYWORDS=VALUE" -user test -password password -script demo-export.sql -options FROM_1X
 ```
 
 For IntelliJ's `sm-shop` Maven `spring-boot:run` configurations, copy the resulting `SALESMANAGER.mv.db` into `sm-shop/` before starting the application. Use the converted file alongside the original `SALESMANAGER.h2.db`. A Maven `clean install` builds the WAR and runs the tests, but does not convert the local database.
