@@ -198,7 +198,7 @@
             fields.recommendation.textContent = 'Suggested category: ' + result.category
                 + (confidence ? ' (' + confidence + ' confidence)' : '');
         } else {
-            fields.recommendation.textContent = 'Vertex returned no category recommendation. Enter an O Series category name or code to continue.';
+            fields.recommendation.textContent = 'Vertex returned no category recommendation. Enter a category name or code under Vertex Tax Rules to continue.';
         }
     }
 
@@ -289,10 +289,10 @@
         try {
             var identifierSettings = await send('identifier');
             identifierType = identifierSettings.type;
-            fields.identifierStatus.textContent = 'Identifier sent to Vertex: ' + identifierType
+            fields.identifierStatus.textContent = 'Identifier Sent to Vertex: ' + identifierType
                 + (identifierSettings.serverManaged ? ' (set on the server)' : '')
                 + (identifierType === 'SKU' ? '. The product SKU will be used.' : '.');
-            fields.identifierLabel.textContent = identifierType === 'GTIN' ? 'Product GTIN (barcode number)'
+            fields.identifierLabel.textContent = identifierType === 'GTIN' ? 'Product GTIN (Barcode Number)'
                 : 'Product ' + identifierType;
             fields.identifierField.hidden = identifierType === 'SKU';
         } catch (error) {
