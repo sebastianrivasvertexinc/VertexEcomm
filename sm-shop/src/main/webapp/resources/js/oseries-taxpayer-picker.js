@@ -6,6 +6,7 @@
 
     var query = settings.querySelector('#oseries-taxpayer-query');
     var find = settings.querySelector('#oseries-find-taxpayers');
+    var spinner = settings.querySelector('#oseries-taxpayer-spinner');
     var results = settings.querySelector('#oseries-taxpayer-results');
     var choice = settings.querySelector('#oseries-taxpayer-choice');
     var taxpayerId = settings.querySelector('#oseriesTaxpayerId');
@@ -13,6 +14,7 @@
 
     find.addEventListener('click', async function () {
         find.disabled = true;
+        spinner.hidden = false;
         results.hidden = true;
         status.textContent = 'Looking up taxpayers in O Series…';
         try {
@@ -39,6 +41,7 @@
         } catch (error) {
             status.textContent = error.message;
         } finally {
+            spinner.hidden = true;
             find.disabled = false;
         }
     });

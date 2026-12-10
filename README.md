@@ -58,6 +58,23 @@ Turn on **Use Smart Categorization** and select **Get recommendation**. The prod
 
 The storefront themes and admin share the locally hosted Bootstrap 5.3.9 stylesheet and JavaScript bundle. Use the Bootstrap 5 component classes and `data-bs-*` attributes in JSPs. `shopizer-bootstrap.css` supplies layout and form styles for older Shopizer markup used by the themes.
 
+## Java 25 and the demo database
+
+Set `JAVA_HOME` to a Java 25 JDK and build with `./mvnw package` or `mvnw.cmd package` from the repository root. The Docker image runs the WAR on Tomcat 10.1.62 with Eclipse Temurin 25.0.5.1+2. In IntelliJ, set the project SDK and Maven runner JRE to Java 25. The API reference is available at `/swagger-ui.html` and `/v3/api-docs`.
+
+On Windows, you can put the absolute path to your Java 25 JDK in `.mvn/java-home` and run `./mvnw.cmd package` from PowerShell. The wrapper uses that JDK for this checkout, and Git ignores the local file.
+
+The checked-in demo database uses the H2 1.4 PageStore format. Create a copy in a separate working directory, then export it with H2 1.4.200 and import into a fresh H2 2.5.252 database. These commands use the demo database credentials and assume both JARs and the copy are in that directory.
+
+```sh
+java -cp h2-1.4.200.jar org.h2.tools.Script -url "jdbc:h2:file:./SALESMANAGER;IFEXISTS=TRUE;MV_STORE=FALSE" -user test -password password -script demo-export.sql
+java -cp h2-2.5.252.jar org.h2.tools.RunScript -url "jdbc:h2:file:./SALESMANAGER;MODE=LEGACY;NON_KEYWORDS=VALUE" -user test -password password -script demo-export.sql -options FROM_1X
+```
+
+For IntelliJ's `sm-shop` Maven `spring-boot:run` configurations, copy the resulting `SALESMANAGER.mv.db` into `sm-shop/` before starting the application. Use the converted file alongside the original `SALESMANAGER.h2.db`. A Maven `clean install` builds the WAR and runs the tests, but does not convert the local database.
+
+Run the WAR from the directory containing the resulting `SALESMANAGER.mv.db`. For the Docker image built from `sm-shop/Dockerfile`, mount a writable copy at `/usr/local/tomcat/SALESMANAGER.mv.db`. Keep database exports outside version control because they contain store data and configuration.
+
 ## Contributing
 
 Contributions are always welcome😁!
@@ -89,10 +106,10 @@ Increase heap space to 1024 m
 If you are using Tomcat, edit catalina.bat for windows users or catalina.sh for linux / Mac users
 
 	in Windows
-	set JAVA_OPTS="-Xms1024m -Xmx1024m -XX:MaxPermSize=256m" 
+	set JAVA_OPTS="-Xms1024m -Xmx1024m"
 	
 	in Linux / Mac
-	export JAVA_OPTS="-Xms1024m -Xmx1024m -XX:MaxPermSize=256m" 
+	export JAVA_OPTS="-Xms1024m -Xmx1024m"
 
 Run the application from Spring boot 
 -------------------
@@ -248,10 +265,10 @@ Augmenter l'espace du tas à 1024 m （Heap space)
 Si vous utilisez Tomcat, modifiez catalina.bat pour les utilisateurs Windows ou catalina.sh pour les utilisateurs Linux / Mac
 
 	sous Windows
-	set JAVA_OPTS="-Xms1024m -Xmx1024m -XX:MaxPermSize=256m" 
+	set JAVA_OPTS="-Xms1024m -Xmx1024m"
 	
 	sous Linux / Mac
-	export JAVA_OPTS="-Xms1024m -Xmx1024m -XX:MaxPermSize=256m" 
+	export JAVA_OPTS="-Xms1024m -Xmx1024m"
 
 Exécutez l'application à partir de Spring Boot
 -------------------
@@ -358,10 +375,10 @@ $ git clone https://github.com/sebastianrivasvertexinc/VertexEcomm.git
 如果您使用 Tomcat，请为 windows 用户编辑 catalina.bat 或为 linux / Mac 用户编辑 catalina.sh
 
 在 Windows 中
-设置 JAVA_OPTS="-Xms1024m -Xmx1024m -XX:MaxPermSize=256m"
+设置 JAVA_OPTS="-Xms1024m -Xmx1024m"
 
 在 Linux / Mac 中
-导出 JAVA_OPTS="-Xms1024m -Xmx1024m -XX:MaxPermSize=256m"
+导出 JAVA_OPTS="-Xms1024m -Xmx1024m"
 
 从 Spring Boot 运行应用程序
 -------------------

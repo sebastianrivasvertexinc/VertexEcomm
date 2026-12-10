@@ -25,8 +25,8 @@ import org.springframework.web.bind.annotation.RestController;
 import org.springframework.web.server.ResponseStatusException;
 import org.springframework.web.util.WebUtils;
 
-import javax.servlet.http.HttpServletRequest;
-import javax.servlet.http.HttpSession;
+import jakarta.servlet.http.HttpServletRequest;
+import jakarta.servlet.http.HttpSession;
 import java.io.Serializable;
 import java.time.Instant;
 import java.util.Comparator;
@@ -200,6 +200,15 @@ public class ProductCategorizationController {
                 required(input, "query", "category name or code", 256));
     }
 
+    @PostMapping(value = "/evaluate-conditions.html", consumes = MediaType.APPLICATION_JSON_VALUE,
+            headers = "X-Requested-With=XMLHttpRequest")
+    public JsonNode evaluateConditions(@RequestBody JsonNode input, HttpServletRequest request) throws Exception {
+        MerchantStore store = store(request);
+        return vertex.evaluateConditions(store.getCode(), recommendationSettings(store),
+                input.path("sku").asText("").strip(), required(input, "title", "product name", 128),
+                input.path("description").asText("").strip(), input.path("identifier").asText("").strip());
+    }
+
     @PostMapping(value = "/publish.html", consumes = MediaType.APPLICATION_JSON_VALUE,
             headers = "X-Requested-With=XMLHttpRequest")
     public JsonNode publish(@RequestBody JsonNode input, HttpServletRequest request) throws Exception {
@@ -276,7 +285,7 @@ public class ProductCategorizationController {
 
     @ExceptionHandler(ResponseStatusException.class)
     public ResponseEntity<Map<String, String>> vertexError(ResponseStatusException error) {
-        return ResponseEntity.status(error.getStatus()).body(Map.of("message", error.getReason()));
+        return ResponseEntity.status(error.getStatusCode()).body(Map.of("message", error.getReason()));
     }
 
     private MerchantStore store(HttpServletRequest request) {

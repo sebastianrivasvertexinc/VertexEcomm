@@ -98,7 +98,22 @@ public class VertexProductCategorizationTest {
         JsonNode choices = vertex.findCategories("DEMO", null, result.path("category").asText());
         assertEquals(1, choices.size());
         assertEquals(CATEGORY, choices.get(0).path("id").asText());
+        assertEquals("Sold as a dietary supplement", choices.get(0).at("/qualifyingConditions/0").asText());
         assertTrue(driverRequests.isEmpty());
+        assertEquals(0, mappingAttempts);
+    }
+
+    @Test
+    public void requestsQualifyingConditionEvaluationWithoutCreatingAnotherJob() {
+        environment.setProperty("VERTEX_SMART_CATEGORIZATION_IDENTIFIER_TYPE", "GTIN");
+        JsonNode result = vertex.evaluateConditions("DEMO", null, "CB100", "Carbonated Soft Drink", "", "49000028904");
+        JsonNode request = categorizationRequests.getFirst();
+
+        assertTrue(request.path("enableQC").asBoolean());
+        assertEquals("GTIN", request.path("uniqueIdentifierType").asText());
+        assertEquals("49000028904", request.at("/products/0/productUniqueId").asText());
+        assertEquals("Carbonated Soft Drinks", result.path("category").asText());
+        assertEquals("Condition returned by Vertex", result.at("/qualifyingConditions/0").asText());
         assertEquals(0, mappingAttempts);
     }
 
@@ -121,7 +136,7 @@ public class VertexProductCategorizationTest {
     public void pointsAnUnconfiguredStoreToTaxConfiguration() {
         ResponseStatusException error = assertThrows(ResponseStatusException.class,
                 () -> vertex.startRecommendation("OTHER", new TaxConfiguration(), "DS001", "Dextrose Tabs", "", ""));
-        assertEquals(HttpStatus.SERVICE_UNAVAILABLE, error.getStatus());
+        assertEquals(HttpStatus.SERVICE_UNAVAILABLE, error.getStatusCode());
         assertTrue(error.getReason().contains("Tax Configuration"));
         assertTrue(tokenRequests.isEmpty());
     }
@@ -148,12 +163,12 @@ public class VertexProductCategorizationTest {
         startJobCode = 400;
         ResponseStatusException rejected = assertThrows(ResponseStatusException.class,
                 () -> vertex.startRecommendation("DEMO", null, "DS001", "Dextrose Tabs", "", ""));
-        assertEquals(HttpStatus.BAD_REQUEST, rejected.getStatus());
+        assertEquals(HttpStatus.BAD_REQUEST, rejected.getStatusCode());
         assertTrue(rejected.getReason().contains("identifier type in Connection settings"));
         jobStatusCode = 404;
         ResponseStatusException missing = assertThrows(ResponseStatusException.class,
                 () -> vertex.recommendationStatus("DEMO", null, JOB));
-        assertEquals(HttpStatus.NOT_FOUND, missing.getStatus());
+        assertEquals(HttpStatus.NOT_FOUND, missing.getStatusCode());
     }
 
     @Test
@@ -162,7 +177,7 @@ public class VertexProductCategorizationTest {
         startJobError = "{\"message\":\"Invalid unique identifier provided. This client is configured for 'GTIN'.\"}";
         ResponseStatusException rejected = assertThrows(ResponseStatusException.class,
                 () -> vertex.startRecommendation("DEMO", null, "DS001", "Dextrose Tabs", "", ""));
-        assertEquals(HttpStatus.BAD_REQUEST, rejected.getStatus());
+        assertEquals(HttpStatus.BAD_REQUEST, rejected.getStatusCode());
         assertTrue(rejected.getReason().contains("Vertex rejected the submitted SKU identifier."));
         assertTrue(rejected.getReason().contains("The connected Smart Categorization account requires GTIN."));
     }
@@ -197,7 +212,7 @@ public class VertexProductCategorizationTest {
             publish(true, "Sold as a dietary supplement");
             fail("Expected transient mapping error");
         } catch (ResponseStatusException error) {
-            assertEquals(HttpStatus.BAD_GATEWAY, error.getStatus());
+            assertEquals(HttpStatus.BAD_GATEWAY, error.getStatusCode());
         }
         assertEquals(2, driverRequests.size());
         assertEquals("DS001", driverRequests.get(0).path("code").asText());
@@ -279,7 +294,7 @@ public class VertexProductCategorizationTest {
         ((com.fasterxml.jackson.databind.node.ObjectNode) mappings.get(0).path("mappedEntities"))
                 .put("taxpayerId", NEW_CATEGORY);
         ResponseStatusException error = assertThrows(ResponseStatusException.class, () -> publish(true, ""));
-        assertEquals(HttpStatus.CONFLICT, error.getStatus());
+        assertEquals(HttpStatus.CONFLICT, error.getStatusCode());
         assertEquals(1, mappingAttempts);
         assertEquals(1, driverRequests.size());
         assertTrue(deletedMappings.isEmpty());
@@ -298,7 +313,7 @@ public class VertexProductCategorizationTest {
     public void rejectsATaxpayerFromAnotherPartitionBeforeWritingAnyDriversOrMappings() {
         taxpayerStatus = 400;
         ResponseStatusException error = assertThrows(ResponseStatusException.class, () -> publish(true, ""));
-        assertEquals(HttpStatus.CONFLICT, error.getStatus());
+        assertEquals(HttpStatus.CONFLICT, error.getStatusCode());
         assertTrue(error.getReason().contains("unavailable in this O Series partition"));
         assertTrue(driverRequests.isEmpty());
         assertEquals(0, mappingAttempts);
@@ -415,19 +430,26 @@ public class VertexProductCategorizationTest {
             categorizationRequests.add(json.readTree(body(request)));
             return response(startJobCode, startJobCode == 200 ? "{\"id\":\"" + JOB + "\"}" : startJobError);
         }
+        if (path.endsWith("/categorize/sync")) {
+            assertTrue(post);
+            categorizationRequests.add(json.readTree(body(request)));
+            return response(200, "[{\"Category\":\"Carbonated Soft Drinks\","
+                    + "\"qualifyingConditions\":[{\"label\":\"Condition returned by Vertex\"}]}]");
+        }
         if (path.endsWith("/categorize/status/" + JOB)) {
             assertEquals("GET", request.method());
             assertEquals("Bearer fixture", request.headers().firstValue("Authorization").orElse(""));
             return response(jobStatusCode, jobStatus);
         }
-        String category = json.createObjectNode().put("id", CATEGORY).put("name", "Children's supplements").toString();
+        var category = json.createObjectNode().put("id", CATEGORY).put("name", "Children's supplements");
+        category.putArray("qualifyingConditions").add("Sold as a dietary supplement");
         if (path.endsWith("/taxability-categories")) {
             lastCategoryUrl = request.uri().getScheme() + "://" + request.uri().getHost() + path;
             assertTrue(request.uri().getQuery().contains("eq 'Children''s supplements'"));
             return response(200, "{\"categories\":[" + category + "]}");
         }
         if (path.endsWith("/taxability-categories/" + CATEGORY)) {
-            return response(200, category);
+            return response(200, category.toString());
         }
         if (path.endsWith("/taxability-categories/" + NEW_CATEGORY)) {
             return response(200, json.createObjectNode().put("id", NEW_CATEGORY).put("name", "Dietary Supplements").toString());

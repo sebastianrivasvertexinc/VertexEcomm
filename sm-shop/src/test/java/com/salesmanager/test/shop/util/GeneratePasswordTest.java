@@ -2,8 +2,8 @@ package com.salesmanager.test.shop.util;
 
 import com.salesmanager.shop.admin.model.userpassword.UserReset;
 import org.junit.Assert;
-import javax.inject.Inject;
-import javax.inject.Named;
+import jakarta.inject.Inject;
+import jakarta.inject.Named;
 import org.junit.Test;
 import org.junit.runner.RunWith;
 import org.slf4j.Logger;

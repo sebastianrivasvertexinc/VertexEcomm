@@ -5,8 +5,8 @@ response.setHeader("Pragma","no-cache");
 response.setDateHeader ("Expires", -1);
 %>
 
-<%@ taglib uri="http://java.sun.com/jsp/jstl/core" prefix="c" %>
-<%@ taglib uri="http://java.sun.com/jsp/jstl/functions" prefix="fn" %>
+<%@ taglib uri="jakarta.tags.core" prefix="c" %>
+<%@ taglib uri="jakarta.tags.functions" prefix="fn" %>
 <%@ taglib uri="http://www.springframework.org/tags" prefix="s" %>
 <%@ taglib uri="http://www.springframework.org/tags/form" prefix="form" %>
 <%@ taglib uri="http://www.springframework.org/security/tags" prefix="sec" %>
@@ -591,6 +591,7 @@ function shippingQuotes(){
 			} 
 			$('#summaryRows').append(subTotalsRendered);
 			$('#totalRow').html(totalRendred);
+			$('#checkoutTaxNotes').val(response.taxNotes || '');
 			formValid = isFormValid();
 			
 			//if(formValid && response.shippingSummary!=null) {
@@ -810,6 +811,7 @@ function calculateTotal(){
 			//console.log(rendered);
 			$('#summaryRows').append(subTotalsRendered);
 			$('#totalRow').html(totalRendred);
+			$('#checkoutTaxNotes').val(response.taxNotes || '');
 			formValid = isFormValid();
 			validateConfirmShipping(response);
 	  },
@@ -1320,6 +1322,7 @@ $(document).ready(function() {
 									</div>
 									<!-- end confirm shipping box -->
 									<br/>
+									<%@ include file="/WEB-INF/jspf/shop/taxDetails.jspf" %>
 														
 									
 									<c:if test="${fn:length(paymentMethods)>0}">

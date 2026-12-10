@@ -67,10 +67,15 @@ function fillInAddress() {
     var country = '';
     var zone = '';
     var postal = '';
+    var postalSuffix = '';
     var longProvinceName = '';
     if(place.address_components!=null) {
         for (var i = 0; i < place.address_components.length; i++) {
           var addressType = place.address_components[i].types[0];
+          if (addressType === 'postal_code_suffix') {
+            postalSuffix = place.address_components[i].short_name;
+            continue;
+          }
           if (addressType == 'administrative_area_level_1') {
         	  var newVal = place.address_components[i]['long_name'];
         	  longProvinceName = newVal;
@@ -117,6 +122,9 @@ function fillInAddress() {
     getZones('#billingStateList','#billingStateProvince',country,zone,longProvinceName,getLanguageCode(),null);
 
     if(postal != '') {
+        if (country === 'US' && /^[0-9]{5}$/.test(postal) && /^[0-9]{4}$/.test(postalSuffix)) {
+            postal += '-' + postalSuffix;
+        }
     	 //new quote
     	document.getElementById('billingPostalCode').value = postal;
     	if (typeof shippingQuote === "function") {

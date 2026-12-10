@@ -90,6 +90,23 @@ public class VertexProductCategorization {
 
     ObjectNode startRecommendation(String storeCode, TaxConfiguration storeSettings, String sku, String title,
                                    String description, String productIdentifier) {
+        ObjectNode body = recommendationInput(storeCode, storeSettings, sku, title, description, productIdentifier);
+        String jobId = smartRequest(storeCode, storeSettings, "/categorize/persist", body).path("id").asText();
+        if (!isUuid(jobId)) {
+            throw upstream("Vertex did not return a valid Smart Categorization job ID.");
+        }
+        return json.createObjectNode().put("jobId", jobId);
+    }
+
+    ObjectNode evaluateConditions(String storeCode, TaxConfiguration storeSettings, String sku, String title,
+                                  String description, String productIdentifier) {
+        ObjectNode body = recommendationInput(storeCode, storeSettings, sku, title, description, productIdentifier)
+                .put("enableQC", true);
+        return recommendationResult(smartRequest(storeCode, storeSettings, "/categorize/sync", body));
+    }
+
+    private ObjectNode recommendationInput(String storeCode, TaxConfiguration storeSettings, String sku, String title,
+                                           String description, String productIdentifier) {
         String type = recommendationIdentifierType(storeCode, storeSettings);
         boolean usesSku = "SKU".equals(type);
         String identifier = usesSku ? sku : productIdentifier;
@@ -107,11 +124,7 @@ public class VertexProductCategorization {
         if (!usesSku && !sku.isEmpty() && sku.length() <= 20) {
             product.putObject("identifiers").put("SKU", sku);
         }
-        String jobId = smartRequest(storeCode, storeSettings, "/categorize/persist", body).path("id").asText();
-        if (!isUuid(jobId)) {
-            throw upstream("Vertex did not return a valid Smart Categorization job ID.");
-        }
-        return json.createObjectNode().put("jobId", jobId);
+        return body;
     }
 
     ObjectNode recommendationStatus(String storeCode, TaxConfiguration storeSettings, String jobId) {
@@ -128,15 +141,14 @@ public class VertexProductCategorization {
             case "DONE":
             case "COMPLETED":
             case "SUCCEEDED":
-                return recommendationResult(response);
+                return recommendationResult(response.path("result"));
             default:
-                return response.hasNonNull("endTime") ? recommendationResult(response)
+                return response.hasNonNull("endTime") ? recommendationResult(response.path("result"))
                         : json.createObjectNode().put("state", "pending");
         }
     }
 
-    private ObjectNode recommendationResult(JsonNode response) {
-        JsonNode items = response.path("result");
+    private ObjectNode recommendationResult(JsonNode items) {
         if (items.isTextual() && items.asText().stripLeading().startsWith("[")) {
             try {
                 items = json.readTree(items.asText());
@@ -150,16 +162,6 @@ public class VertexProductCategorization {
         }
         JsonNode item = items.get(0);
         String category = firstText(item, "Category", "category");
-        Set<String> conditions = new LinkedHashSet<>();
-        // Vertex's public example omits condition details. Preserve them when the tenant returns them.
-        for (String key : new String[] {"qualifying_conditions", "qualifyingConditions", "Qualifying Conditions"}) {
-            JsonNode values = item.get(key);
-            if (values != null && values.isArray()) {
-                values.forEach(value -> addCondition(conditions, value));
-            } else if (values != null) {
-                addCondition(conditions, values);
-            }
-        }
         ObjectNode result = json.createObjectNode().put("state", "complete").put("category", category)
                 .put("confidence", firstText(item, "confidence", "Confidence"))
                 .put("categoryId", firstText(item, "category_id", "categoryId"))
@@ -167,9 +169,23 @@ public class VertexProductCategorization {
         if (item.path("used_existing_mapping").isBoolean()) {
             result.put("usedExistingMapping", item.path("used_existing_mapping").asBoolean());
         }
-        ArrayNode labels = result.putArray("qualifyingConditions");
-        conditions.forEach(labels::add);
+        result.set("qualifyingConditions", qualifyingConditions(item));
         return result;
+    }
+
+    private ArrayNode qualifyingConditions(JsonNode item) {
+        Set<String> conditions = new LinkedHashSet<>();
+        for (String key : new String[] {"qualifying_conditions", "qualifyingConditions", "Qualifying Conditions"}) {
+            JsonNode values = item.path(key);
+            if (values.isArray()) {
+                values.forEach(value -> addCondition(conditions, value));
+            } else if (values.isTextual() || values.isObject()) {
+                addCondition(conditions, values);
+            }
+        }
+        ArrayNode labels = json.createArrayNode();
+        conditions.forEach(labels::add);
+        return labels;
     }
 
     private JsonNode smartRequest(String storeCode, TaxConfiguration storeSettings, String path, ObjectNode body) {
@@ -196,7 +212,8 @@ public class VertexProductCategorization {
                 if (active(category, LocalDate.now().toString()) && seen.add(id)) {
                     choices.addObject().put("id", id).put("name", category.path("name").asText())
                             .put("code", category.path("code").asText())
-                            .put("description", category.path("description").asText(""));
+                            .put("description", category.path("description").asText(""))
+                            .set("qualifyingConditions", qualifyingConditions(category));
                 }
             }
         }
@@ -379,7 +396,7 @@ public class VertexProductCategorization {
             send(HttpRequest.newBuilder(uri(connection.base + MAPPINGS + "/" + supersededId))
                     .header("Authorization", "Bearer " + connection.token).DELETE(), "O Series");
         } catch (ResponseStatusException failure) {
-            throw new ResponseStatusException(failure.getStatus(),
+            throw new ResponseStatusException(failure.getStatusCode(),
                     "O Series could not confirm removal of the superseded mapping. Retry the same selection or review the SKU in O Series.",
                     failure);
         }
@@ -399,7 +416,7 @@ public class VertexProductCategorization {
             }
             return createdId;
         } catch (ResponseStatusException failure) {
-            throw new ResponseStatusException(failure.getStatus(),
+            throw new ResponseStatusException(failure.getStatusCode(),
                     message + " The prior mapping is still in place. Retry or review the SKU in O Series.", failure);
         }
     }
@@ -555,7 +572,7 @@ public class VertexProductCategorization {
         try {
             taxpayer = config(TAXPAYERS + "/" + connection.taxpayer, null, null, connection);
         } catch (ResponseStatusException failure) {
-            if (failure.getStatus() == HttpStatus.NOT_FOUND || failure.getStatus() == HttpStatus.BAD_REQUEST) {
+            if (failure.getStatusCode() == HttpStatus.NOT_FOUND || failure.getStatusCode() == HttpStatus.BAD_REQUEST) {
                 throw new ResponseStatusException(HttpStatus.CONFLICT,
                         "The saved taxpayer is unavailable in this O Series partition. Open O Series connection settings, "
                                 + "use Find taxpayers, and save a taxpayer from the list.", failure);

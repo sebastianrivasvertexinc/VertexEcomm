@@ -1,4 +1,4 @@
-<%@ taglib uri="http://java.sun.com/jsp/jstl/core" prefix="c" %>
+<%@ taglib uri="jakarta.tags.core" prefix="c" %>
 <%@ taglib uri="http://www.springframework.org/tags" prefix="s" %>
 <%@ taglib uri="http://www.springframework.org/tags/form" prefix="form" %>
 <%@ page session="false" %>
@@ -153,7 +153,9 @@
                 <div class="d-flex flex-wrap gap-2">
                     <input class="form-control flex-grow-1 w-auto" type="search" id="oseries-taxpayer-query" maxlength="128"
                            value="<c:out value='${oseriesSellerCode}' />">
-                    <button type="button" class="btn btn-outline-secondary" id="oseries-find-taxpayers">Find taxpayers</button>
+                    <button type="button" class="btn btn-outline-secondary" id="oseries-find-taxpayers">
+                        <span class="spinner-border spinner-border-sm align-middle me-2" id="oseries-taxpayer-spinner" aria-hidden="true" hidden></span>Find taxpayers
+                    </button>
                 </div>
                 <div class="form-text">Uses the saved connection. Clear the search to browse active taxpayers.</div>
                 <div class="mt-2" id="oseries-taxpayer-results" hidden>
@@ -169,4 +171,7 @@
         <button type="submit" class="btn btn-success"><s:message code="button.label.submit" text="Save" /></button>
     </div>
 </form:form>
-<script defer src="<c:url value="/resources/js/oseries-taxpayer-picker.js" />"></script>
+<c:url var="oseriesTaxpayerScript" value="/resources/js/oseries-taxpayer-picker.js">
+    <c:param name="v" value="2" />
+</c:url>
+<script defer src="${oseriesTaxpayerScript}"></script>

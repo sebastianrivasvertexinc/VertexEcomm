@@ -3,7 +3,7 @@ package com.salesmanager.shop.admin.model.catalog;
 import java.io.Serializable;
 import java.util.ArrayList;
 import java.util.List;
-import javax.validation.Valid;
+import jakarta.validation.Valid;
 import com.salesmanager.core.model.catalog.category.CategoryDescription;
 
 /**

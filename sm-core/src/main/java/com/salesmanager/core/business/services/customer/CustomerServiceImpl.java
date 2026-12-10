@@ -5,7 +5,7 @@ import java.net.URI;
 import java.time.LocalDate;
 import java.util.*;
 
-import javax.inject.Inject;
+import jakarta.inject.Inject;
 
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
@@ -121,6 +121,28 @@ public class CustomerServiceImpl extends SalesManagerEntityServiceImpl<Long, Cus
 	private final ObjectMapper addressMapper = new ObjectMapper();
 	private final Gson addressGson = new Gson();
 
+	private record AddressLookup(String url, String token) {}
+
+	@Override
+	public PostalAddress suggestAddress(MerchantStore store, PostalAddress address) {
+		AddressLookup lookup = connectAddressLookup(store);
+		return lookup == null ? null : lookupAddress(lookup, address);
+	}
+
+	private AddressLookup connectAddressLookup(MerchantStore store) {
+		try {
+			TaxConfiguration config = taxServiceVtx.getTaxConfiguration(store);
+			if (config != null && StringUtils.isNoneBlank(config.getTaxCalcURL(), config.getTaxAuthURL(),
+					config.getTaxCalcClientId(), config.getTaxCalcClientSecret())) {
+				String url = URI.create(config.getTaxCalcURL()).resolve("address-lookup").toString();
+				return new AddressLookup(url, getAuthentication(config));
+			}
+		} catch (ServiceException | IOException | IllegalArgumentException e) {
+			LOGGER.warn("Vertex address cleansing is unavailable for the merchant");
+		}
+		return null;
+	}
+
 	private Customer cleanseAddress(Customer customer) {
 		Billing billing = customer.getBilling();
 		Delivery delivery = customer.getDelivery();
@@ -132,22 +154,14 @@ public class CustomerServiceImpl extends SalesManagerEntityServiceImpl<Long, Cus
 			return customer;
 		}
 
-		try {
-			TaxConfiguration config = taxServiceVtx.getTaxConfiguration(customer.getMerchantStore());
-			if (config == null || StringUtils.isAnyBlank(config.getTaxCalcURL(), config.getTaxAuthURL(),
-					config.getTaxCalcClientId(), config.getTaxCalcClientSecret())) {
-				return customer;
-			}
-			String addressUrl = URI.create(config.getTaxCalcURL()).resolve("address-lookup").toString();
-			String token = getAuthentication(config);
+		AddressLookup lookup = connectAddressLookup(customer.getMerchantStore());
+		if (lookup != null) {
 			if (usBilling) {
-				customer.setBilling(cleanseBillingAddress(billing, addressUrl, token));
+				customer.setBilling(cleanseBillingAddress(billing, lookup));
 			}
 			if (usDelivery) {
-				customer.setDelivery(cleanseDeliveryAddress(delivery, addressUrl, token));
+				customer.setDelivery(cleanseDeliveryAddress(delivery, lookup));
 			}
-		} catch (ServiceException | IOException | IllegalArgumentException e) {
-			LOGGER.warn("Vertex address cleansing is unavailable for the merchant");
 		}
 		return customer;
 	}
@@ -194,9 +208,9 @@ public class CustomerServiceImpl extends SalesManagerEntityServiceImpl<Long, Cus
 			return token;
 		}
 	}
-	private Billing cleanseBillingAddress(Billing billing, String addressUrl, String token) {
+	private Billing cleanseBillingAddress(Billing billing, AddressLookup lookup) {
 		String state = billing.getZone() == null ? billing.getState() : billing.getZone().getCode();
-		PostalAddress address = lookupAddress(addressUrl, token, billing.getAddress(), billing.getCity(),
+		PostalAddress address = lookupAddress(lookup, billing.getAddress(), billing.getCity(),
 				state, billing.getPostalCode(), billing.getCountry().getName());
 		if (address != null) {
 			billing.setAddress(address.getStreetAddress1());
@@ -207,9 +221,9 @@ public class CustomerServiceImpl extends SalesManagerEntityServiceImpl<Long, Cus
 		return billing;
 	}
 
-	private Delivery cleanseDeliveryAddress(Delivery delivery, String addressUrl, String token) {
+	private Delivery cleanseDeliveryAddress(Delivery delivery, AddressLookup lookup) {
 		String state = delivery.getZone() == null ? delivery.getState() : delivery.getZone().getCode();
-		PostalAddress address = lookupAddress(addressUrl, token, delivery.getAddress(), delivery.getCity(),
+		PostalAddress address = lookupAddress(lookup, delivery.getAddress(), delivery.getCity(),
 				state, delivery.getPostalCode(), delivery.getCountry().getName());
 		if (address != null) {
 			delivery.setAddress(address.getStreetAddress1());
@@ -220,7 +234,7 @@ public class CustomerServiceImpl extends SalesManagerEntityServiceImpl<Long, Cus
 		return delivery;
 	}
 
-	private PostalAddress lookupAddress(String addressUrl, String token, String street, String city,
+	private PostalAddress lookupAddress(AddressLookup lookup, String street, String city,
 			String state, String postalCode, String country) {
 		PostalAddress address = new PostalAddress();
 		address.setStreetAddress1(street);
@@ -228,11 +242,15 @@ public class CustomerServiceImpl extends SalesManagerEntityServiceImpl<Long, Cus
 		address.setMainDivision(state);
 		address.setPostalCode(postalCode);
 		address.setCountry(country);
+		return lookupAddress(lookup, address);
+	}
+
+	private PostalAddress lookupAddress(AddressLookup connection, PostalAddress address) {
 		AddressCleansingReq request = new AddressCleansingReq();
 		request.setPostalAddress(address);
 		request.setAsOfDate(LocalDate.now().toString());
 		try {
-			AddressCleansingResp result = doAddressCleansing(request, token, addressUrl);
+			AddressCleansingResp result = doAddressCleansing(request, connection.token(), connection.url());
 			if (result != null && result.getData() != null && result.getData().lookupResults != null) {
 				for (AddressResp lookup : result.getData().lookupResults) {
 					if (lookup != null && lookup.getPostalAddresses() != null) {

@@ -24,10 +24,10 @@ import org.springframework.web.bind.annotation.RequestMethod;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.server.ResponseStatusException;
 
-import javax.inject.Inject;
-import javax.servlet.http.HttpServletRequest;
-import javax.servlet.http.HttpServletResponse;
-import javax.validation.Valid;
+import jakarta.inject.Inject;
+import jakarta.servlet.http.HttpServletRequest;
+import jakarta.servlet.http.HttpServletResponse;
+import jakarta.validation.Valid;
 import java.net.URI;
 import java.util.HashMap;
 import java.util.Locale;
@@ -60,7 +60,7 @@ public class TaxConfigurationController {
 			JsonNode response = vertex.findTaxpayers(store.getCode(), taxService.getTaxConfiguration(store), query);
 			return ResponseEntity.ok().cacheControl(CacheControl.noStore()).body(response);
 		} catch (ResponseStatusException error) {
-			return ResponseEntity.status(error.getStatus()).body(Map.of("message", error.getReason()));
+			return ResponseEntity.status(error.getStatusCode()).body(Map.of("message", error.getReason()));
 		}
 	}
 	

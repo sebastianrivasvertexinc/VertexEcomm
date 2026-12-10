@@ -1,9 +1,9 @@
-<%@ taglib uri="http://java.sun.com/jsp/jstl/core" prefix="c" %>
+<%@ taglib uri="jakarta.tags.core" prefix="c" %>
 <%@ taglib uri="http://www.springframework.org/security/tags" prefix="sec" %>
 <%@ page session="false" %>
 <c:url var="categorizationUrl" value="/admin/products/smart-categorization" />
 <c:url var="categorizationScript" value="/resources/js/product-smart-categorization.js">
-    <c:param name="v" value="9" />
+    <c:param name="v" value="13" />
 </c:url>
 <section class="smart-categorization" id="smart-categorization" data-url="${categorizationUrl}"
          aria-labelledby="smart-categorization-title">
@@ -26,39 +26,46 @@
         <input type="hidden" name="smartCategorizationJobId" data-smart="jobId" value="<c:out value='${param.smartCategorizationJobId}' />">
         <div class="smart-categorization-grid">
             <section class="smart-categorization-card" aria-labelledby="smart-recommendation-heading">
-                <h5 id="smart-recommendation-heading">Vertex recommendation</h5>
-                <p data-smart="identifierStatus" role="status"></p>
+                <h5 id="smart-recommendation-heading">Vertex Recommendation</h5>
+                <p role="status">
+                    <span class="spinner-border spinner-border-sm align-middle me-2" data-smart="identifierSpinner" aria-hidden="true" hidden></span>
+                    <span data-smart="identifierStatus"></span>
+                </p>
                 <div class="smart-categorization-controls">
                     <div data-smart="identifierField" hidden>
-                        <label class="form-label" for="smart-product-identifier" data-smart="identifierLabel">Smart Categorization identifier</label>
+                        <label class="form-label" for="smart-product-identifier" data-smart="identifierLabel">Smart Categorization Identifier</label>
                         <input class="form-control" type="text" id="smart-product-identifier" maxlength="20"
                                data-smart="identifier" autocomplete="off">
                     </div>
-                    <button type="button" class="btn btn-outline-secondary" data-smart="recommend" disabled>Get recommendation</button>
+                    <button type="button" class="btn btn-outline-secondary" data-smart="recommend" disabled>
+                        <span class="spinner-border spinner-border-sm align-middle me-2" data-smart="recommendSpinner" aria-hidden="true" hidden></span>Get Recommendation
+                    </button>
                 </div>
                 <p class="smart-categorization-suggestion" data-smart="recommendation" role="status" hidden></p>
                 <details class="smart-categorization-details" data-smart="recommendationDetails" hidden>
-                    <summary>Recommendation details</summary>
+                    <summary>Recommendation Details</summary>
                     <p data-smart="recommendationDetailText"></p>
                 </details>
                 <div class="alert alert-info" data-smart="jobStatus" hidden>
                     <span class="spinner-border spinner-border-sm" data-smart="jobSpinner" aria-hidden="true" hidden></span>
                     <span data-smart="jobMessage" role="status"></span>
-                    <button type="button" class="btn btn-outline-secondary btn-sm ms-2" data-smart="checkStatus" hidden>Check status</button>
+                    <button type="button" class="btn btn-outline-secondary btn-sm ms-2" data-smart="checkStatus" hidden>Check Status</button>
                 </div>
             </section>
             <section class="smart-categorization-card" aria-labelledby="smart-category-heading">
-                <h5 id="smart-category-heading">O Series category</h5>
-                <label class="form-label" for="smart-category-search">Category name or code</label>
+                <h5 id="smart-category-heading">Vertex Tax Rules</h5>
+                <label class="form-label" for="smart-category-search">Category Name or Code</label>
                 <div class="smart-categorization-controls">
                     <input class="form-control" type="search" id="smart-category-search" maxlength="256" data-smart="query">
-                    <button type="button" class="btn btn-outline-secondary" data-smart="search">Find category</button>
+                    <button type="button" class="btn btn-outline-secondary" data-smart="search">
+                        <span class="spinner-border spinner-border-sm align-middle me-2" data-smart="searchSpinner" aria-hidden="true" hidden></span>Find Category
+                    </button>
                 </div>
                 <div data-smart="results" hidden>
-                    <label class="form-label" for="smart-category-select">Taxability category</label>
+                    <label class="form-label" for="smart-category-select">Taxability Category</label>
                     <select class="form-select" id="smart-category-select" data-smart="category"></select>
                     <details class="smart-categorization-details" data-smart="categoryDescription" hidden>
-                        <summary>Category description</summary>
+                        <summary>Category Description</summary>
                         <p data-smart="categoryDescriptionText"></p>
                     </details>
                 </div>
@@ -87,7 +94,10 @@
                 </section>
                 <section class="smart-categorization-card" aria-labelledby="smart-conditions-heading">
                     <h5 id="smart-conditions-heading">Qualifying conditions</h5>
-                    <p data-smart="conditionSummary"></p>
+                    <p role="status">
+                        <span class="spinner-border spinner-border-sm align-middle me-2" data-smart="conditionSpinner" aria-hidden="true" hidden></span>
+                        <span data-smart="conditionSummary"></span>
+                    </p>
                     <div class="smart-categorization-conditions" data-smart="conditions"></div>
                     <details class="smart-categorization-details">
                         <summary>Add qualifying notes</summary>
@@ -98,7 +108,9 @@
             </div>
             <div class="smart-categorization-actions">
                 <p data-smart="saveFirst" hidden>Save the product before publishing to O Series.</p>
-                <button type="button" class="btn btn-primary" data-smart="publish">Confirm and publish to O Series</button>
+                <button type="button" class="btn btn-primary" data-smart="publish">
+                    <span class="spinner-border spinner-border-sm align-middle me-2" data-smart="publishSpinner" aria-hidden="true" hidden></span>Confirm and publish to O Series
+                </button>
             </div>
         </div>
         <div class="smart-categorization-confirmation" data-smart="confirmation" role="status" hidden>
@@ -106,7 +118,6 @@
             <div data-smart="confirmationDetails"></div>
         </div>
         <div class="alert" data-smart="status" role="status" aria-live="polite" hidden>
-            <span class="spinner-border spinner-border-sm" data-smart="spinner" aria-hidden="true" hidden></span>
             <span data-smart="statusText"></span>
         </div>
     </div>
