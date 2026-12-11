@@ -10,6 +10,7 @@ import org.springframework.http.HttpMethod;
 import org.springframework.security.authentication.AuthenticationManager;
 import org.springframework.security.authentication.ProviderManager;
 import org.springframework.security.authentication.dao.DaoAuthenticationProvider;
+import org.springframework.security.config.ObjectPostProcessor;
 import org.springframework.security.config.annotation.web.builders.HttpSecurity;
 import org.springframework.security.config.annotation.web.configuration.EnableWebSecurity;
 import org.springframework.security.config.annotation.web.configuration.WebSecurityCustomizer;
@@ -17,9 +18,10 @@ import org.springframework.security.core.userdetails.UserDetailsService;
 import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.security.web.SecurityFilterChain;
+import org.springframework.security.web.access.intercept.AuthorizationFilter;
 import org.springframework.security.web.authentication.www.BasicAuthenticationEntryPoint;
 import org.springframework.security.web.authentication.www.BasicAuthenticationFilter;
-import org.springframework.security.web.util.matcher.AntPathRequestMatcher;
+import org.springframework.security.web.servlet.util.matcher.PathPatternRequestMatcher;
 import org.springframework.security.web.util.matcher.RequestMatcher;
 
 import com.salesmanager.shop.admin.security.UserAuthenticationSuccessHandler;
@@ -34,6 +36,19 @@ import com.salesmanager.shop.store.security.services.CredentialsServiceImpl;
 @Configuration
 @EnableWebSecurity
 public class MultipleEntryPointsSecurityConfig {
+
+    private static final PathPatternRequestMatcher.Builder PATHS = PathPatternRequestMatcher.withDefaults();
+
+    private static final ObjectPostProcessor<AuthorizationFilter> DISPATCH_AUTHORIZATION =
+            new ObjectPostProcessor<AuthorizationFilter>() {
+                @Override
+                public <T extends AuthorizationFilter> T postProcess(T filter) {
+                    filter.setObserveOncePerRequest(true);
+                    filter.setFilterErrorDispatch(false);
+                    filter.setFilterAsyncDispatch(false);
+                    return filter;
+                }
+            };
 
     private static final String API_VERSION = "/api/v*";
     private static final String PRIVATE_API = API_VERSION + "/private";
@@ -108,12 +123,12 @@ public class MultipleEntryPointsSecurityConfig {
     @Order(1)
     public SecurityFilterChain storefrontSecurity(HttpSecurity http,
             @Qualifier("customerAuthenticationManager") AuthenticationManager manager) throws Exception {
-        http.securityMatcher(new AntPathRequestMatcher("/shop/**"))
+        http.securityMatcher(PATHS.matcher("/shop/**"))
                 .authenticationManager(manager)
                 .securityContext(context -> context.requireExplicitSave(false))
                 .csrf(csrf -> csrf.disable())
                 // Protected customer operations enforce their roles through method security.
-                .authorizeHttpRequests(auth -> auth.shouldFilterAllDispatcherTypes(false).anyRequest().permitAll())
+                .authorizeHttpRequests(auth -> auth.withObjectPostProcessor(DISPATCH_AUTHORIZATION).anyRequest().permitAll())
                 .httpBasic(basic -> basic.authenticationEntryPoint(basicEntryPoint("shop-realm")))
                 .logout(logout -> logout.logoutUrl("/shop/customer/logout")
                         .logoutSuccessUrl("/shop/").invalidateHttpSession(false).deleteCookies("JSESSIONID"))
@@ -126,11 +141,11 @@ public class MultipleEntryPointsSecurityConfig {
     public SecurityFilterChain servicesSecurity(HttpSecurity http,
             @Qualifier("adminAuthenticationManager") AuthenticationManager manager,
             ServicesAuthenticationSuccessHandler successHandler) throws Exception {
-        http.securityMatcher(new AntPathRequestMatcher("/services/**"))
+        http.securityMatcher(PATHS.matcher("/services/**"))
                 .authenticationManager(manager)
                 .securityContext(context -> context.requireExplicitSave(false))
                 .csrf(csrf -> csrf.disable())
-                .authorizeHttpRequests(auth -> auth.shouldFilterAllDispatcherTypes(false)
+                .authorizeHttpRequests(auth -> auth.withObjectPostProcessor(DISPATCH_AUTHORIZATION)
                         .requestMatchers(paths("/services/public/**")).permitAll()
                         .requestMatchers(paths("/services/private/**")).hasRole("AUTH")
                         .anyRequest().authenticated())
@@ -144,11 +159,11 @@ public class MultipleEntryPointsSecurityConfig {
     public SecurityFilterChain adminSecurity(HttpSecurity http,
             @Qualifier("adminAuthenticationManager") AuthenticationManager manager,
             UserAuthenticationSuccessHandler successHandler) throws Exception {
-        http.securityMatcher(new AntPathRequestMatcher("/admin/**"))
+        http.securityMatcher(PATHS.matcher("/admin/**"))
                 .authenticationManager(manager)
                 .securityContext(context -> context.requireExplicitSave(false))
                 .csrf(csrf -> csrf.disable())
-                .authorizeHttpRequests(auth -> auth.shouldFilterAllDispatcherTypes(false)
+                .authorizeHttpRequests(auth -> auth.withObjectPostProcessor(DISPATCH_AUTHORIZATION)
                         .requestMatchers(paths("/admin/logon*", "/admin/resources/**", "/admin/layout/**",
                                 "/admin/denied*", "/admin/unauthorized*", "/admin/users/resetPassword*")).permitAll()
                         .anyRequest().hasRole("AUTH"))
@@ -167,13 +182,13 @@ public class MultipleEntryPointsSecurityConfig {
     public SecurityFilterChain privateApiSecurity(HttpSecurity http,
             @Qualifier("jwtAdminAuthenticationManager") AuthenticationManager manager,
             AuthenticationTokenFilter tokenFilter) throws Exception {
-        http.securityMatcher(new AntPathRequestMatcher(PRIVATE_API + "/**"))
+        http.securityMatcher(PATHS.matcher(PRIVATE_API + "/**"))
                 .authenticationManager(manager)
                 .securityContext(context -> context.requireExplicitSave(false))
                 .csrf(csrf -> csrf.disable())
-                .authorizeHttpRequests(auth -> auth.shouldFilterAllDispatcherTypes(false)
+                .authorizeHttpRequests(auth -> auth.withObjectPostProcessor(DISPATCH_AUTHORIZATION)
                         .requestMatchers(paths(PRIVATE_API + "/login*", PRIVATE_API + "/refresh")).permitAll()
-                        .requestMatchers(new AntPathRequestMatcher(PRIVATE_API + "/**", HttpMethod.OPTIONS.name()))
+                        .requestMatchers(PATHS.matcher(HttpMethod.OPTIONS, PRIVATE_API + "/**"))
                         .permitAll()
                         .anyRequest().hasRole("AUTH"))
                 .httpBasic(basic -> basic.authenticationEntryPoint(basicEntryPoint("api-admin-realm")))
@@ -186,14 +201,14 @@ public class MultipleEntryPointsSecurityConfig {
     public SecurityFilterChain customerApiSecurity(HttpSecurity http,
             @Qualifier("jwtCustomerAuthenticationManager") AuthenticationManager manager,
             AuthenticationTokenFilter tokenFilter) throws Exception {
-        http.securityMatcher(new AntPathRequestMatcher(CUSTOMER_API + "/**"))
+        http.securityMatcher(PATHS.matcher(CUSTOMER_API + "/**"))
                 .authenticationManager(manager)
                 .securityContext(context -> context.requireExplicitSave(false))
                 .csrf(csrf -> csrf.disable())
-                .authorizeHttpRequests(auth -> auth.shouldFilterAllDispatcherTypes(false)
+                .authorizeHttpRequests(auth -> auth.withObjectPostProcessor(DISPATCH_AUTHORIZATION)
                         .requestMatchers(paths(CUSTOMER_API + "/refresh", CUSTOMER_API + "/login",
                                 CUSTOMER_API + "/register")).permitAll()
-                        .requestMatchers(new AntPathRequestMatcher(CUSTOMER_API + "/**", HttpMethod.OPTIONS.name()))
+                        .requestMatchers(PATHS.matcher(HttpMethod.OPTIONS, CUSTOMER_API + "/**"))
                         .permitAll()
                         .anyRequest().hasRole("AUTH_CUSTOMER"))
                 .httpBasic(basic -> basic.authenticationEntryPoint(basicEntryPoint("api-customer-realm")))
@@ -202,8 +217,7 @@ public class MultipleEntryPointsSecurityConfig {
     }
 
     private static DaoAuthenticationProvider passwordProvider(UserDetailsService users, PasswordEncoder encoder) {
-        DaoAuthenticationProvider provider = new DaoAuthenticationProvider();
-        provider.setUserDetailsService(users);
+        DaoAuthenticationProvider provider = new DaoAuthenticationProvider(users);
         provider.setPasswordEncoder(encoder);
         return provider;
     }
@@ -215,6 +229,6 @@ public class MultipleEntryPointsSecurityConfig {
     }
 
     private static RequestMatcher[] paths(String... patterns) {
-        return Arrays.stream(patterns).map(AntPathRequestMatcher::new).toArray(RequestMatcher[]::new);
+        return Arrays.stream(patterns).map(PATHS::matcher).toArray(RequestMatcher[]::new);
     }
 }

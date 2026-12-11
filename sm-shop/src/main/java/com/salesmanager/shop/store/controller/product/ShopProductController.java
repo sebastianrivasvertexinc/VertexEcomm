@@ -148,6 +148,7 @@ public class ShopProductController {
 		Product product = productService.getBySeUrl(store, friendlyUrl, locale);
 				
 		if(product==null) {
+			response.setStatus(HttpServletResponse.SC_NOT_FOUND);
 			return PageBuilderUtils.build404(store);
 		}
 		

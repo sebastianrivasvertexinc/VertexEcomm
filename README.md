@@ -60,7 +60,7 @@ The storefront themes and admin share the locally hosted Bootstrap 5.3.9 stylesh
 
 ## Java 25 and the demo database
 
-Set `JAVA_HOME` to a Java 25 JDK and build with `./mvnw package` or `mvnw.cmd package` from the repository root. The Docker image runs the WAR on Tomcat 10.1.62 with Eclipse Temurin 25.0.5.1+2. In IntelliJ, set the project SDK and Maven runner JRE to Java 25. The API reference is available at `/swagger-ui.html` and `/v3/api-docs`.
+Set `JAVA_HOME` to a Java 25 JDK and build with `./mvnw package` or `mvnw.cmd package` from the repository root. The Docker image runs the WAR on Tomcat 11.0.27 with Eclipse Temurin 25. Deploy the WAR to a Servlet 6.1 container such as Tomcat 11. In IntelliJ, set the project SDK and Maven runner JRE to Java 25. The API reference is available at `/swagger-ui.html` and `/v3/api-docs`.
 
 On Windows, you can put the absolute path to your Java 25 JDK in `.mvn/java-home` and run `./mvnw.cmd package` from PowerShell. The wrapper uses that JDK for this checkout, and Git ignores the local file.
 

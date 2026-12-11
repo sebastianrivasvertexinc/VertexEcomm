@@ -2,6 +2,8 @@ package com.salesmanager.shop.application.config;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
+import com.fasterxml.jackson.databind.JsonNode;
+import com.fasterxml.jackson.databind.ObjectMapper;
 import com.salesmanager.core.business.services.search.SearchService;
 import com.salesmanager.shop.application.ShopApplication;
 import com.salesmanager.shop.model.customer.PersistableCustomer;
@@ -19,7 +21,8 @@ import java.util.UUID;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
-import org.springframework.boot.test.web.client.TestRestTemplate;
+import org.springframework.boot.resttestclient.TestRestTemplate;
+import org.springframework.boot.resttestclient.autoconfigure.AutoConfigureTestRestTemplate;
 import org.springframework.http.HttpEntity;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpMethod;
@@ -28,6 +31,7 @@ import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 
+@AutoConfigureTestRestTemplate
 @SpringBootTest(classes = ShopApplication.class, webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT)
 @MockitoBean(name = "productSearchService", types = SearchService.class, enforceOverride = true)
 class SecurityAccessTest {
@@ -42,6 +46,77 @@ class SecurityAccessTest {
     private TestRestTemplate http;
 
     @Test
+    void openApiEndpointReturnsAJsonDocument() throws Exception {
+        ResponseEntity<String> response = http.getForEntity("/v3/api-docs", String.class);
+        assertThat(response.getStatusCode()).isEqualTo(HttpStatus.OK);
+        JsonNode document = new ObjectMapper().readTree(response.getBody());
+        assertThat(document.path("openapi").asText()).startsWith("3.");
+        assertThat(document.path("paths").isEmpty()).isFalse();
+    }
+
+    @Test
+    void storefrontListsAndRendersConfiguredCategories() throws Exception {
+        String prefix = "menu-" + UUID.randomUUID();
+        HttpHeaders headers = new HttpHeaders();
+        headers.setBearerAuth(login("/api/v1/private/login", ADMIN_USER, ADMIN_PASSWORD));
+        for (int position = 1; position <= 2; position++) {
+            String code = prefix + "-" + position;
+            Map<String, Object> category = Map.of("code", code, "visible", true, "sortOrder", position,
+                    "descriptions", List.of(Map.of("language", "en", "name", code, "friendlyUrl", code)));
+            ResponseEntity<String> created = http.postForEntity("/api/v1/private/category",
+                    new HttpEntity<>(category, headers), String.class);
+            assertThat(created.getStatusCode()).isEqualTo(HttpStatus.CREATED);
+        }
+
+        ResponseEntity<String> response = http.getForEntity(
+                "/api/v1/category?name={name}&count=1&page=1", String.class, prefix);
+        assertThat(response.getStatusCode()).isEqualTo(HttpStatus.OK);
+        JsonNode result = new ObjectMapper().readTree(response.getBody());
+        assertThat(result.path("recordsTotal").asInt()).isEqualTo(2);
+        assertThat(result.path("categories").size()).isEqualTo(1);
+        assertThat(result.path("categories").path(0).path("code").asText()).isEqualTo(prefix + "-2");
+        assertThat(http.getForEntity("/shop/", String.class).getBody())
+                .contains("/shop/category/" + prefix + "-1.html", "/shop/category/" + prefix + "-2.html");
+        assertThat(http.getForEntity("/shop/category/" + prefix + "-1.html", String.class).getStatusCode())
+                .isEqualTo(HttpStatus.OK);
+    }
+
+    @Test
+    void registrationLinksToTheSignInPageAndUnknownCatalogPagesReturnNotFound() {
+        ResponseEntity<String> registration = http.getForEntity("/shop/customer/registration.html", String.class);
+        assertThat(registration.getStatusCode()).isEqualTo(HttpStatus.OK);
+        assertThat(registration.getBody())
+                .contains("class=\"btn customer-signin-register\" href=\"/shop/customer/customLogon.html\"");
+        for (String path : List.of("/shop/category/missing-category.html", "/shop/product/missing-product.html",
+                "/api/v1/products/slug/missing-product")) {
+            assertThat(http.getForEntity(path, String.class).getStatusCode()).as(path)
+                    .isEqualTo(HttpStatus.NOT_FOUND);
+        }
+    }
+
+    @Test
+    void firstVisitCanLoadStylesAndDropdownScripts() {
+        ResponseEntity<String> storefront = new TestRestTemplate().getForEntity(http.getRootUri() + "/shop", String.class);
+        assertThat(storefront.getStatusCode()).isEqualTo(HttpStatus.OK);
+        assertThat(storefront.getBody())
+                .contains("/resources/css/bootstrap-5.3.9.min.css", "/resources/js/bootstrap/bootstrap-5.3.9.bundle.min.js")
+                .doesNotContain(";jsessionid=");
+        assertThat(http.getForEntity("/resources/js/bootstrap/bootstrap-5.3.9.bundle.min.js", String.class)
+                .getStatusCode()).isEqualTo(HttpStatus.OK);
+    }
+
+    @Test
+    void adminNavigationTargetsExistingPages() {
+        TestRestTemplate admin = http.withBasicAuth(ADMIN_USER, ADMIN_PASSWORD);
+        for (String path : List.of("/admin/store/storeCreate.html", "/admin/store/storeBranding.html",
+                "/admin/users/displayUser.html", "/admin/users/password.html", "/admin/users/list.html",
+                "/admin/users/createUser.html", "/admin/options/options.html", "/admin/options/createOption.html",
+                "/admin/options/optionvalues.html", "/admin/products/groups/list.html")) {
+            assertThat(admin.getForEntity(path, String.class).getStatusCode()).as(path).isEqualTo(HttpStatus.OK);
+        }
+    }
+
+    @Test
     void storefrontAllowsBrowsingAndProtectsTheCustomerDashboard() {
         assertThat(http.getForEntity("/shop/", String.class).getStatusCode()).isEqualTo(HttpStatus.OK);
         assertThat(http.getForEntity("/shop/customer/customLogon.html", String.class).getStatusCode())
@@ -52,6 +127,10 @@ class SecurityAccessTest {
         ResponseEntity<String> dashboard = http.withBasicAuth(customer, CUSTOMER_PASSWORD)
                 .getForEntity("/shop/customer/dashboard.html", String.class);
         assertThat(dashboard.getStatusCode()).isEqualTo(HttpStatus.OK);
+        ResponseEntity<String> address = http.withBasicAuth(customer, CUSTOMER_PASSWORD)
+                .getForEntity("/shop/customer/editAddress.html", String.class);
+        assertThat(address.getStatusCode()).isEqualTo(HttpStatus.OK);
+        assertThat(address.getBody()).contains("name=\"billingAddress\" value=\"true\"");
     }
 
     @Test

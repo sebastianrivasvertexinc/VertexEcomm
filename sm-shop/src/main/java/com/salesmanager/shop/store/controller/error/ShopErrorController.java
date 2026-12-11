@@ -3,7 +3,6 @@ package com.salesmanager.shop.store.controller.error;
 import jakarta.ws.rs.Produces;
 import jakarta.ws.rs.core.MediaType;
 
-import org.apache.commons.lang3.exception.ExceptionUtils;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.http.HttpStatus;
@@ -37,8 +36,6 @@ public class ShopErrorController {
 		LOGGER.error("Error page controller",ex);
 
 		ModelAndView model = new ModelAndView("error/generic_error");
-		model.addObject("stackError", ExceptionUtils.getStackTrace(ex));
-		model.addObject("errMsg", ex.getMessage());
 		return model;
  
 	}
@@ -56,8 +53,6 @@ public class ShopErrorController {
 
 			
 		model = new ModelAndView("error/generic_error");
-		model.addObject("stackError", ExceptionUtils.getStackTrace(ex));
-		model.addObject("errMsg", ex.getMessage());
 
 		
 		

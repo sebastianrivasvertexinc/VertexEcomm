@@ -1,4 +1,4 @@
-FROM tomcat:10.1.62-jdk25-temurin@sha256:0ee1381252a2eb738113af8b4e259ea2c6f9a7f7e505ef1eee8442333294e260
+FROM tomcat:11.0.27-jdk25-temurin@sha256:801c473ea864cab344fcaadf22789a620acaeecd9daa85e706e06a97ebc37b94
 
 RUN rm -rf /usr/local/tomcat/webapps/*
 RUN mkdir -p /usr/local/tomcat/files

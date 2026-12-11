@@ -13,7 +13,7 @@
 <script src="<c:url value="/resources/js/address.js"/>"></script>
 <script defer src="<c:url value="/resources/js/customer-registration.js"/>"></script>
 <c:url var="registerUrl" value="/shop/customer/register.html"/>
-<c:url var="signInUrl" value="/shop/customer/logon.html"/>
+<c:url var="signInUrl" value="/shop/customer/customLogon.html"/>
 <c:set var="storeTemplate" value="${requestScope.MERCHANT_STORE.storeTemplate}"/>
 <c:set var="emailAccount" value="${storeTemplate eq 'generic' or storeTemplate eq 'december'}"/>
 <s:message var="passwordMismatch" code="message.password.checkpassword.identical" text="Passwords must match." htmlEscape="true"/>

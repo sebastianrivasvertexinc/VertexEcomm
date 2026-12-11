@@ -43,7 +43,13 @@ response.setDateHeader ("Expires", -1);
 			</tr>
 			<tr>
 				<td colspan="2">
-					<srong><c:out value="${stackError}"/></srong>
+					<c:if test="${checkoutUnavailable}">
+						<p><s:message code="message.checkout.total.unavailable"
+							text="We couldn't calculate your order total. Please try again from your cart."/></p>
+						<a class="btn btn-primary" href="<c:url value='/shop/cart/shoppingCart.html'/>">
+							<s:message code="label.checkout.back.to.cart" text="Back to cart"/>
+						</a>
+					</c:if>
 				</td>
 			</tr>
 		</table>
