@@ -56,6 +56,15 @@
 }
 .december-storefront .middleBar h1 { margin: 0; font-size: 32px; }
 .december-storefront .middleBar .store-name { color: var(--store-ink); }
+.december-storefront .middleBar .logoImage {
+    display: block;
+    width: auto;
+    height: clamp(82px, 9vw, 104px);
+    max-width: min(240px, 100%);
+    max-height: none;
+    object-fit: contain;
+    object-position: left center;
+}
 .december-storefront .middleBar .form-control,
 .december-storefront .middleBar .searchButton { height: 44px; }
 .december-storefront .middleBar #searchField { padding: 0 12px; background: var(--store-surface); }

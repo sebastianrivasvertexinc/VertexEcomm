@@ -286,33 +286,23 @@ $(document).ready(function() {
     <div class="container">
   <div class="row display-table">
     <div class="col-sm-5 vertical-align text-left">
-      <a href="javascript:void(0);"> 
-      			    <!-- logo -->
-      				<c:choose>
-									<c:when test="${requestScope.CONTENT['logo']!=null}">
-										<!-- A content logo exist -->
-										<sm:pageContent contentCode="logo"/>
-									</c:when>
-									<c:otherwise>
-										<c:choose>
-						                		<c:when test="${not empty requestScope.MERCHANT_STORE.storeLogo}">
-						                			<!--  use merchant store logo -->
-						                			<a class="grey store-name" href="<c:url value="/shop/"/>">
-						                			<img class="logoImage" style="max-width:140px;" src="<sm:storeLogo/>"/>
-						                			</a>
-						                		</c:when>
-						                		<c:otherwise>
-						                			<!-- Use store name -->
-						                			<h1>
-						                			<a class="grey store-name" href="<c:url value="/shop/"/>">
-						                				<c:out value="${requestScope.MERCHANT_STORE.storename}"/>
-						                			</a>  
-						                			</h1>
-						                		</c:otherwise>
-						                </c:choose>
-									</c:otherwise>
-					</c:choose>
-      </a>
+      <c:choose>
+        <c:when test="${requestScope.CONTENT['logo'] != null}">
+          <sm:pageContent contentCode="logo"/>
+        </c:when>
+        <c:when test="${not empty requestScope.MERCHANT_STORE.storeLogo}">
+          <a class="grey store-name" href="<c:url value='/shop/'/>">
+            <img class="logoImage" src="<sm:storeLogo/>" alt="<c:out value='${requestScope.MERCHANT_STORE.storename}'/>"/>
+          </a>
+        </c:when>
+        <c:otherwise>
+          <h1>
+            <a class="grey store-name" href="<c:url value='/shop/'/>">
+              <c:out value="${requestScope.MERCHANT_STORE.storename}"/>
+            </a>
+          </h1>
+        </c:otherwise>
+      </c:choose>
     </div>
     <!-- end col -->
     <div class="col-sm-7 vertical-align text-center">
