@@ -40,6 +40,7 @@
 		<java.version>25</java.version>
 		<gson.version>2.15.0</gson.version>
 		<h2.version>2.5.252</h2.version>
+		<hibernate.version>7.2.26.Final</hibernate.version>
 		<!-- eclipse stuff -->
 		<m2eclipse.wtp.contextRoot>/</m2eclipse.wtp.contextRoot>
 
@@ -48,6 +49,7 @@
 		<shopizer-canadapost.version>2.15.0</shopizer-canadapost.version>
 
 		<elasticsearch-client.version>8.19.26</elasticsearch-client.version>
+		<aws-java-sdk.version>1.12.261</aws-java-sdk.version>
 		<guava.version>27.1-jre</guava.version>
 		<commons-codec.version>1.23.0</commons-codec.version>
 		<commons-lang.version>3.5</commons-lang.version>
@@ -280,14 +282,14 @@
 			<dependency>
 				<groupId>com.amazonaws</groupId>
 				<artifactId>aws-java-sdk-s3</artifactId>
-				<version>1.11.640</version>
+				<version>${aws-java-sdk.version}</version>
 			</dependency>
 
 			<!-- https://mvnrepository.com/artifact/com.amazonaws/aws-java-sdk-ses -->
 			<dependency>
 				<groupId>com.amazonaws</groupId>
 				<artifactId>aws-java-sdk-ses</artifactId>
-				<version>1.11.640</version>
+				<version>${aws-java-sdk.version}</version>
 			</dependency>
 
 			<!-- google cloud storage -->
