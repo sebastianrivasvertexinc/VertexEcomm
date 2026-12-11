@@ -49,22 +49,25 @@
 		<shopizer-canadapost.version>2.15.0</shopizer-canadapost.version>
 
 		<elasticsearch-client.version>8.19.26</elasticsearch-client.version>
-		<aws-java-sdk.version>1.12.261</aws-java-sdk.version>
+		<aws-java-sdk.version>1.12.797</aws-java-sdk.version>
 		<guava.version>33.8.0-android</guava.version>
 		<commons-codec.version>1.23.0</commons-codec.version>
-		<commons-lang.version>3.5</commons-lang.version>
-		<commons-io.version>2.7</commons-io.version>
-		<commons-collections4.version>4.1</commons-collections4.version>
+		<commons-lang.version>3.18.0</commons-lang.version>
+		<commons-io.version>2.18.0</commons-io.version>
+		<commons-collections4.version>4.4</commons-collections4.version>
 		<commons-validator.version>1.5.1</commons-validator.version>
 		<org.mapstruct.version>1.6.3</org.mapstruct.version>
 
 		<org.apache.httpcomponent.version>4.5.2</org.apache.httpcomponent.version>
+		<httpclient5.version>5.6.5</httpclient5.version>
+		<httpcore5.version>5.4.4</httpcore5.version>
+		<tomcat.version>11.0.30</tomcat.version>
 		<infinispan.version>14.0.25.Final</infinispan.version>
 		<oracle.version>18.3.0.0</oracle.version>
 		<postgresql.version>42.2.18</postgresql.version>
 		<simple-json-version>1.1.1</simple-json-version>
 		<geoip2.version>2.7.0</geoip2.version>
-		<drools.version>7.74.1.Final</drools.version>
+		<drools.version>10.2.0</drools.version>
 		<google-client-maps-services-version>0.1.6</google-client-maps-services-version>
 		<jwt.version>0.8.0</jwt.version>
 
@@ -186,15 +189,9 @@
 			</dependency>
 
 			<dependency>
-				<groupId>org.kie</groupId>
-				<artifactId>kie-ci</artifactId>
+				<groupId>org.drools</groupId>
+				<artifactId>drools-engine-classic</artifactId>
 				<version>${drools.version}</version>
-				<exclusions>
-					<exclusion>
-						<groupId>com.google.guava</groupId>
-						<artifactId>guava</artifactId>
-					</exclusion>
-				</exclusions>
 			</dependency>
 			<dependency>
 				<groupId>org.drools</groupId>
@@ -202,19 +199,35 @@
 				<version>${drools.version}</version>
 			</dependency>
 			<dependency>
-				<groupId>org.drools</groupId>
-				<artifactId>drools-core</artifactId>
-				<version>${drools.version}</version>
-			</dependency>
-			<dependency>
-				<groupId>org.drools</groupId>
-				<artifactId>drools-compiler</artifactId>
-				<version>${drools.version}</version>
-			</dependency>
-			<dependency>
 				<groupId>org.codehaus.plexus</groupId>
 				<artifactId>plexus-utils</artifactId>
 				<version>3.6.1</version>
+			</dependency>
+			<dependency>
+				<groupId>org.jsoup</groupId>
+				<artifactId>jsoup</artifactId>
+				<version>1.23.2</version>
+			</dependency>
+			<dependency>
+				<groupId>com.google.protobuf</groupId>
+				<artifactId>protobuf-java</artifactId>
+				<version>3.25.9</version>
+			</dependency>
+			<dependency>
+				<groupId>com.squareup.okio</groupId>
+				<artifactId>okio</artifactId>
+				<version>1.17.6</version>
+			</dependency>
+			<dependency>
+				<groupId>commons-beanutils</groupId>
+				<artifactId>commons-beanutils</artifactId>
+				<version>1.11.0</version>
+			</dependency>
+			<!-- Upgrade the Batik modules pulled in by AntiSamy for CVE-2026-44929. -->
+			<dependency>
+				<groupId>org.apache.xmlgraphics</groupId>
+				<artifactId>batik-css</artifactId>
+				<version>1.20</version>
 			</dependency>
 			<dependency>
 				<groupId>com.thoughtworks.xstream</groupId>
@@ -225,12 +238,6 @@
 				<groupId>org.mvel</groupId>
 				<artifactId>mvel2</artifactId>
 				<version>2.6.0.Final</version>
-			</dependency>
-			<!--spring integration -->
-			<dependency>
-				<groupId>org.kie</groupId>
-				<artifactId>kie-spring</artifactId>
-				<version>${drools.version}</version>
 			</dependency>
 			<!-- end rules engine -->
 

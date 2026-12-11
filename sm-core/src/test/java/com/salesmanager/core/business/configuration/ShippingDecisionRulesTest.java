@@ -13,6 +13,15 @@ import org.kie.internal.io.ResourceFactory;
 
 class ShippingDecisionRulesTest {
 
+    @Test
+    void compilesBundledShippingDecisionTable() {
+        String drl = new DroolsBeanFactory()
+                .getDrlFromExcel("/rules/manufacturer-shipping-ordertotal-rules.xls");
+
+        assertTrue(drl.contains("rule "));
+        assertTrue(drl.contains("then"));
+    }
+
     @ParameterizedTest
     @ValueSource(strings = {"PriceByDistance.drl", "PromoCoupon.drl"})
     void compilesTheOtherCheckoutRules(String rulesFile) {
