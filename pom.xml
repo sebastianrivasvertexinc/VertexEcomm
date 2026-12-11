@@ -291,6 +291,20 @@
 			</dependency>
 
 
+			<dependency>
+				<groupId>com.google.oauth-client</groupId>
+				<artifactId>google-oauth-client</artifactId>
+				<version>1.33.3</version>
+			</dependency>
+			<!-- Use the Google HTTP Client versions declared by Google OAuth Client 1.33.3. -->
+			<dependency>
+				<groupId>com.google.http-client</groupId>
+				<artifactId>google-http-client-bom</artifactId>
+				<version>1.41.7</version>
+				<type>pom</type>
+				<scope>import</scope>
+			</dependency>
+
 			<!-- Payment dependencies -->
 
 			<!-- Paypal -->
