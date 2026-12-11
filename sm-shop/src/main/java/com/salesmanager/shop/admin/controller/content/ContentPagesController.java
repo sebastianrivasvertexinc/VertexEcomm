@@ -26,6 +26,8 @@ import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.stereotype.Controller;
 import org.springframework.ui.Model;
 import org.springframework.validation.BindingResult;
+import org.springframework.web.bind.WebDataBinder;
+import org.springframework.web.bind.annotation.InitBinder;
 import org.springframework.web.bind.annotation.*;
 
 import jakarta.inject.Inject;
@@ -254,6 +256,11 @@ public class ContentPagesController {
 	}
 	
 	
+	@InitBinder("content")
+	void bindContent(WebDataBinder binder) {
+		binder.setDisallowedFields("contentType");
+	}
+
 	@PreAuthorize("hasRole('CONTENT')")
 	@RequestMapping(value="/admin/content/pages/save.html", method=RequestMethod.POST)
 	public String saveContent(@Valid @ModelAttribute Content content, BindingResult result, Model model, HttpServletRequest request, HttpServletResponse response) throws Exception {

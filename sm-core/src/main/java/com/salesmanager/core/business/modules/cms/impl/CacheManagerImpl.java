@@ -1,100 +1,39 @@
 package com.salesmanager.core.business.modules.cms.impl;
 
+import java.nio.file.Files;
+import java.nio.file.Path;
 import java.security.PrivilegedAction;
-import javax.security.auth.Subject;
 
 import org.infinispan.Cache;
-import org.infinispan.configuration.cache.Configuration;
-import org.infinispan.configuration.cache.ConfigurationBuilder;
 import org.infinispan.manager.EmbeddedCacheManager;
-import org.infinispan.security.Security;
-import org.infinispan.tree.TreeCache;
-import org.infinispan.tree.TreeCacheFactory;
-import org.slf4j.Logger;
-import org.slf4j.LoggerFactory;
 
 public abstract class CacheManagerImpl implements CacheManager {
 
-  private static final Logger LOGGER = LoggerFactory.getLogger(CacheManagerImpl.class);
+  protected String location;
+  private CmsAssetCache assetCache;
 
-  //private static final String LOCATION_PROPERTIES = "location";
-
-  protected String location = null;
-
-  @SuppressWarnings("rawtypes")
-  private TreeCache treeCache = null;
-
-  @SuppressWarnings("unchecked")
   protected void init(String namedCache, String locationFolder) {
-
-
-    try {
-
-      this.location = locationFolder;
-      // manager = new DefaultCacheManager(repositoryFileName);
-
-      EmbeddedCacheManager manager = VendorCacheManager.getInstance().getManager();
-
-      if (manager == null) {
-        LOGGER.error("CacheManager is null");
-        return;
-      }
-      
-      TreeCacheFactory f = null;
-      
-      
-/*      @SuppressWarnings("rawtypes")
-      Cache c = manager.getManager().getCache(namedCache);
-      
-      if(c != null) {
-    	  f = new TreeCacheFactory();
-    	  treeCache = f.createTreeCache(c);
-    	  //this.treeCache = (TreeCache)c;
-    	  return;
-      }*/
-      
-      
-      Configuration config = new ConfigurationBuilder()
-    		   .persistence().passivation(false)
-    		   .addSingleFileStore()
-    		   .segmented(false)
-    		   .location(location).async().enable()
-    		   .preload(false).shared(false)
-    		   .invocationBatching().enable()
-    		   .build();
-      
-      manager.defineConfiguration(namedCache, config);
-
-      final Cache<String, String> cache = Security.doAs(Subject.current(),
-          (PrivilegedAction<Cache<String, String>>) () -> manager.getCache(namedCache));
-      
-      f = new TreeCacheFactory();
-      treeCache = f.createTreeCache(cache);
-      cache.start();
-
-      LOGGER.debug("CMS started");
-
-
-
-    } catch (Exception e) {
-      LOGGER.error("Error while instantiating CmsImageFileManager", e);
-    } finally {
-
+    location = locationFolder;
+    Path previousStore = Path.of(location).resolve(namedCache + ".dat");
+    Path storeDirectory = previousStore.getParent().resolve("infinispan14");
+    if (Files.exists(previousStore) && !Files.exists(storeDirectory.resolve(previousStore.getFileName()))) {
+      throw new IllegalStateException("Migrate the legacy CMS cache before starting: " + previousStore
+          + " (see CMS cache upgrade in README.md)");
     }
-
-
-
+    EmbeddedCacheManager manager = getManager();
+    manager.defineConfiguration(namedCache, CmsAssetCache.configuration(storeDirectory.toString()));
+    Cache<String, byte[]> cache = VendorCacheManager.withSubject(
+        (PrivilegedAction<Cache<String, byte[]>>) () -> manager.getCache(namedCache));
+    assetCache = new CmsAssetCache(cache);
   }
 
+  @Override
   public EmbeddedCacheManager getManager() {
     return VendorCacheManager.getInstance().getManager();
   }
 
-  @SuppressWarnings("rawtypes")
-  public TreeCache getTreeCache() {
-    return treeCache;
+  @Override
+  public CmsAssetCache getAssetCache() {
+    return assetCache;
   }
-
-
-
 }

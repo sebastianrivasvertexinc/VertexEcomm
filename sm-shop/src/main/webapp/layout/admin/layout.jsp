@@ -49,7 +49,9 @@ response.setDateHeader ("Expires", -1);
  	
  	</head>
  
- <body class="vertex-admin sm">
+ <body class="vertex-admin sm" data-upload-file-bytes="${requestScope.adminUploadFileBytes}"
+       data-image-upload-file-bytes="<c:out value='${requestScope.adminImageUploadBytes}'/>"
+       data-upload-request-bytes="${requestScope.adminUploadRequestBytes}">
     <%@ include file="/WEB-INF/jspf/admin/header.jspf" %>
 
     <div class="admin-shell">
@@ -69,6 +71,7 @@ response.setDateHeader ("Expires", -1);
     
     
     <script src="<c:url value="/resources/js/bootstrap/bootstrap-typeahead.js" />"></script>
+    <script src="<c:url value="/resources/js/admin-uploads.js" />"></script>
      
 
     
