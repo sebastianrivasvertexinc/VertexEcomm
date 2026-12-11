@@ -182,13 +182,6 @@
 
 
 
-			<!-- Google Map API -->
-			<dependency>
-				<groupId>com.google.maps</groupId>
-				<artifactId>google-maps-services</artifactId>
-				<version>${google-client-maps-services-version}</version>
-			</dependency>
-
 			<dependency>
 				<groupId>org.drools</groupId>
 				<artifactId>drools-engine-classic</artifactId>
@@ -213,11 +206,6 @@
 				<groupId>com.google.protobuf</groupId>
 				<artifactId>protobuf-java</artifactId>
 				<version>3.25.9</version>
-			</dependency>
-			<dependency>
-				<groupId>com.squareup.okhttp</groupId>
-				<artifactId>okhttp</artifactId>
-				<version>2.7.5</version>
 			</dependency>
 			<dependency>
 				<groupId>com.squareup.okio</groupId>

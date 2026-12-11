@@ -145,6 +145,17 @@ class SecurityAccessTest {
     }
 
     @Test
+    void swaggerUiServesItsJavaScriptBundle() {
+        ResponseEntity<String> page = http.getForEntity("/swagger-ui/index.html", String.class);
+        assertThat(page.getStatusCode()).isEqualTo(HttpStatus.OK);
+        assertThat(page.getBody()).contains("swagger-ui-bundle.js");
+
+        ResponseEntity<String> bundle = http.getForEntity("/swagger-ui/swagger-ui-bundle.js", String.class);
+        assertThat(bundle.getStatusCode()).isEqualTo(HttpStatus.OK);
+        assertThat(bundle.getBody()).contains("SwaggerUIBundle");
+    }
+
+    @Test
     void storefrontListsAndRendersConfiguredCategories() throws Exception {
         String prefix = "menu-" + UUID.randomUUID();
         HttpHeaders headers = new HttpHeaders();

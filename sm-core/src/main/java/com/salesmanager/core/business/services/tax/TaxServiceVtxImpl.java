@@ -26,7 +26,15 @@ import com.salesmanager.core.model.shipping.ShippingSummary;
 import com.salesmanager.core.model.shoppingcart.ShoppingCartItem;
 import com.salesmanager.core.model.system.MerchantConfiguration;
 import com.salesmanager.core.model.tax.TaxConfiguration;
-import com.squareup.okhttp.*;
+import com.salesmanager.core.business.services.common.IntegrationHttpClient;
+import org.apache.hc.client5.http.classic.methods.HttpGet;
+import org.apache.hc.client5.http.classic.methods.HttpPost;
+import org.apache.hc.client5.http.entity.UrlEncodedFormEntity;
+import org.apache.hc.core5.http.ContentType;
+import org.apache.hc.core5.http.ParseException;
+import org.apache.hc.core5.http.io.entity.EntityUtils;
+import org.apache.hc.core5.http.io.entity.StringEntity;
+import org.apache.hc.core5.http.message.BasicNameValuePair;
 import org.apache.commons.lang3.StringUtils;
 import org.springframework.stereotype.Service;
 
@@ -34,6 +42,7 @@ import jakarta.inject.Inject;
 import java.io.IOException;
 import java.math.BigDecimal;
 import java.net.URLEncoder;
+import java.nio.charset.StandardCharsets;
 import java.time.LocalDate;
 import java.util.*;
 
@@ -45,7 +54,6 @@ public class  TaxServiceVtxImpl
 	private final static String DEFAULT_TAX_CLASS = "DEFAULT";
 	private static final BigDecimal KILOGRAMS_PER_POUND = new BigDecimal("0.45359237");
 
-	private final OkHttpClient client = new OkHttpClient();
 	private final ObjectMapper mapper = new ObjectMapper();
 	private final Gson gson = new Gson();
 	private final ThreadLocal<List<String>> restCalls = ThreadLocal.withInitial(ArrayList::new);
@@ -392,7 +400,6 @@ public class  TaxServiceVtxImpl
 
 		// Don't want to throw exception back since we're overriding createInvoice, so ignore exception
 		TaxamoRequest taxamoRequest=new TaxamoRequest();
-		MediaType mediaType = MediaType.parse("application/json");
 
 		taxamoRequest.setPrivate_token(taxConfiguration.getTaxamoAuthToken());
 		TransactionRequest trans =new TransactionRequest();
@@ -417,33 +424,28 @@ public class  TaxServiceVtxImpl
 
 		taxamoRequest.setTransaction(trans);
 		String jsonDataReq=gson.toJson(taxamoRequest, TaxamoRequest.class);
-		RequestBody body = RequestBody.create(mediaType, jsonDataReq);
-
-		Request request = new Request.Builder()
-				.url(taxConfiguration.getTaxamoValidationURL() + "/transactions")
-				.method("POST", body)
-				.addHeader("Content-Type", "application/json")
-				.build();
-		Response response = null;
-		String responseBody = "";
+		String endpoint = taxConfiguration.getTaxamoValidationURL() + "/transactions";
+		HttpPost request = new HttpPost(endpoint);
+		request.setEntity(new StringEntity(jsonDataReq, ContentType.APPLICATION_JSON));
 		try {
-			response = client.newCall(request).execute();
-			responseBody = response.body() == null ? "" : response.body().string();
-			recordRestCall("Taxamo currency conversion", "POST", taxConfiguration.getTaxamoValidationURL() + "/transactions", response.code());
-			if (!response.isSuccessful()) {
-				return null;
-			}
+			return IntegrationHttpClient.CLIENT.execute(request, response -> {
+				String responseBody = response.getEntity() == null ? ""
+						: EntityUtils.toString(response.getEntity(), StandardCharsets.UTF_8);
+				recordRestCall("Taxamo currency conversion", "POST", endpoint, response.getCode());
+				if (response.getCode() < 200 || response.getCode() >= 300) {
+					return null;
+				}
+				TaxamoResponse taxamoResponse = gson.fromJson(responseBody, TaxamoResponse.class);
+				if (taxamoResponse == null || taxamoResponse.getTransaction() == null
+						|| taxamoResponse.getTransaction().getAdditional_currencies() == null) {
+					return null;
+				}
+				return taxamoResponse.getTransaction().getAdditional_currencies().invoice;
+			});
 		} catch (IOException e) {
-			recordRestCall("Taxamo currency conversion", "POST", taxConfiguration.getTaxamoValidationURL() + "/transactions", 0);
+			recordRestCall("Taxamo currency conversion", "POST", endpoint, 0);
 			throw new RuntimeException(e);
 		}
-
-		TaxamoResponse taxamoResponse = gson.fromJson(responseBody, TaxamoResponse.class);
-		if (taxamoResponse == null || taxamoResponse.getTransaction() == null
-				|| taxamoResponse.getTransaction().getAdditional_currencies() == null) {
-			return null;
-		}
-		return taxamoResponse.getTransaction().getAdditional_currencies().invoice;
 	}
 
 	private void setProductMeasurement(LineItem line, com.salesmanager.core.model.catalog.product.Product product) {
@@ -494,20 +496,19 @@ public class  TaxServiceVtxImpl
 		int status = 0;
 		try {
 			String encodedNumber = URLEncoder.encode(taxRegistrationNumber, "UTF-8").replace("+", "%20");
-			Request request = new Request.Builder()
-					.url(taxamoValidationURL + "/tax/vat_numbers/" + encodedNumber + "/validate")
-					.get()
-					.addHeader("Content-Type", "application/json")
-					.addHeader("Private-Token", taxamoAuthToken)
-					.build();
-			Response response = client.newCall(request).execute();
-			status = response.code();
-			JsonNode result = response.body() == null ? null : mapper.readTree(response.body().string());
+			HttpGet request = new HttpGet(taxamoValidationURL + "/tax/vat_numbers/" + encodedNumber + "/validate");
+			request.setHeader("Content-Type", "application/json");
+			request.setHeader("Private-Token", taxamoAuthToken);
+			JsonNode result;
+			try (var response = IntegrationHttpClient.CLIENT.executeOpen(null, request, null)) {
+				status = response.getCode();
+				result = response.getEntity() == null ? null : mapper.readTree(response.getEntity().getContent());
+			}
 			ObjectNode details = mapper.createObjectNode();
 			Boolean valid = null;
 			if (result != null) {
 				JsonNode validNumber = result.path("buyer_tax_number_valid");
-				if (response.isSuccessful() && validNumber.isBoolean()) {
+				if (status >= 200 && status < 300 && validNumber.isBoolean()) {
 					valid = validNumber.booleanValue();
 					details.put("buyer_tax_number_valid", valid);
 				}
@@ -548,61 +549,55 @@ public class  TaxServiceVtxImpl
 		if (StringUtils.isAnyBlank(clientId, clientSecret, authUrl)) {
 			throw new IOException("Vertex authentication is not configured");
 		}
-		RequestBody body = new FormEncodingBuilder()
-				.add("client_id", clientId)
-				.add("client_secret", clientSecret)
-				.add("grant_type", "client_credentials")
-				.build();
-		Request request = new Request.Builder()
-				.url(authUrl)
-				.post(body)
-				.build();
-		Response response;
-		try {
-			response = client.newCall(request).execute();
-		} catch (IOException e) {
-			recordRestCall("Vertex authentication", "POST", authUrl, 0);
-			throw e;
-		}
-		recordRestCall("Vertex authentication", "POST", authUrl, response.code());
-		try (ResponseBody responseBody = response.body()) {
-			if (!response.isSuccessful() || responseBody == null) {
-				throw new IOException("Vertex authentication failed with HTTP " + response.code());
+		HttpPost request = new HttpPost(authUrl);
+		request.setEntity(new UrlEncodedFormEntity(List.of(
+				new BasicNameValuePair("client_id", clientId),
+				new BasicNameValuePair("client_secret", clientSecret),
+				new BasicNameValuePair("grant_type", "client_credentials")), StandardCharsets.UTF_8));
+		int status = 0;
+		try (var response = IntegrationHttpClient.CLIENT.executeOpen(null, request, null)) {
+			status = response.getCode();
+			recordRestCall("Vertex authentication", "POST", authUrl, status);
+			if (status < 200 || status >= 300 || response.getEntity() == null) {
+				throw new IOException("Vertex authentication failed with HTTP " + status);
 			}
-			JsonNode payload = mapper.readTree(responseBody.byteStream());
+			JsonNode payload = mapper.readTree(response.getEntity().getContent());
 			String token = payload == null ? "" : payload.path("access_token").asText();
 			if (StringUtils.isBlank(token)) {
 				throw new IOException("Vertex authentication response did not contain an access token");
 			}
 			return token;
+		} catch (IOException e) {
+			if (status == 0) {
+				recordRestCall("Vertex authentication", "POST", authUrl, 0);
+			}
+			throw e;
 		}
 	}
 
 	public VtxTaxCalc doCalculation(VtxTaxCalcReq calcRequest, String accessToken, String calc_url) throws IOException {
-		MediaType mediaType = MediaType.parse("application/json");
 		String jsonDataReq=gson.toJson(calcRequest,VtxTaxCalcReq.class);
-		RequestBody body = RequestBody.create(mediaType, jsonDataReq);
-
-		Request request = new Request.Builder()
-				.url(calc_url )
-				.method("POST", body)
-				.addHeader("Content-Type", "application/json")
-				.addHeader("Authorization", "Bearer "+accessToken)
-				.build();
-		Response response;
+		HttpPost request = new HttpPost(calc_url);
+		request.setEntity(new StringEntity(jsonDataReq, ContentType.APPLICATION_JSON));
+		request.setHeader("Authorization", "Bearer " + accessToken);
+		int status;
 		String responseBody;
-		try {
-			response = client.newCall(request).execute();
-			responseBody = response.body() == null ? "" : response.body().string();
-		} catch (IOException e) {
+		try (var response = IntegrationHttpClient.CLIENT.executeOpen(null, request, null)) {
+			status = response.getCode();
+			responseBody = response.getEntity() == null ? ""
+					: EntityUtils.toString(response.getEntity(), StandardCharsets.UTF_8);
+		} catch (IOException | ParseException e) {
 			recordRestCall("Vertex tax calculation", "POST", calc_url, 0);
-			throw e;
+			if (e instanceof IOException ioException) {
+				throw ioException;
+			}
+			throw new IOException(e);
 		}
-		if (!response.isSuccessful()) {
-			recordRestCall("Vertex tax calculation", "POST", calc_url, response.code());
-			throw new IOException("Vertex tax calculation failed with HTTP " + response.code());
+		if (status < 200 || status >= 300) {
+			recordRestCall("Vertex tax calculation", "POST", calc_url, status);
+			throw new IOException("Vertex tax calculation failed with HTTP " + status);
 		}
-		recordRestCall("Vertex tax calculation", "POST", calc_url, response.code(), jsonDataReq, responseBody);
+		recordRestCall("Vertex tax calculation", "POST", calc_url, status, jsonDataReq, responseBody);
 		return gson.fromJson(responseBody, VtxTaxCalc.class);
 	}
 

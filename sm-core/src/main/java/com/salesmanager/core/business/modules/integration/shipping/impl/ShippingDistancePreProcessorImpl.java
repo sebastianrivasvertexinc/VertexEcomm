@@ -1,24 +1,23 @@
 package com.salesmanager.core.business.modules.integration.shipping.impl;
 
+import java.io.IOException;
 import java.math.BigDecimal;
+import java.net.URISyntaxException;
 import java.util.List;
 import java.util.Locale;
 
 import org.apache.commons.lang3.StringUtils;
 import org.apache.commons.lang3.Validate;
+import org.apache.hc.client5.http.classic.methods.HttpGet;
+import org.apache.hc.core5.net.URIBuilder;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Component;
 
-import com.google.maps.DistanceMatrixApi;
-import com.google.maps.GeoApiContext;
-import com.google.maps.GeocodingApi;
-import com.google.maps.model.Distance;
-import com.google.maps.model.DistanceMatrix;
-import com.google.maps.model.DistanceMatrixRow;
-import com.google.maps.model.GeocodingResult;
-import com.google.maps.model.LatLng;
+import com.fasterxml.jackson.databind.JsonNode;
+import com.fasterxml.jackson.databind.ObjectMapper;
+import com.salesmanager.core.business.services.common.IntegrationHttpClient;
 import com.salesmanager.core.model.common.Delivery;
 import com.salesmanager.core.model.merchant.MerchantStore;
 import com.salesmanager.core.model.shipping.PackageDetails;
@@ -51,8 +50,7 @@ import com.salesmanager.core.modules.integration.shipping.model.ShippingQuotePre
  * Copy API key
  * https://console.developers.google.com
  * 
- * https://developers.google.com/maps/documentation/webservices/client-library
- * https://github.com/googlemaps/google-maps-services-java/tree/master/src/test/java/com/google/maps
+ * https://developers.google.com/maps/documentation/distance-matrix
  * 
  * @author carlsamson
  *
@@ -61,6 +59,8 @@ import com.salesmanager.core.modules.integration.shipping.model.ShippingQuotePre
 public class ShippingDistancePreProcessorImpl implements ShippingQuotePrePostProcessModule {
 	
 	private static final Logger LOGGER = LoggerFactory.getLogger(ShippingDistancePreProcessorImpl.class);
+	private static final String MAPS_API = "https://maps.googleapis.com/maps/api/";
+	private final ObjectMapper mapper = new ObjectMapper();
 	
 	private final static String BLANK = " ";
 	
@@ -126,8 +126,6 @@ public class ShippingDistancePreProcessorImpl implements ShippingQuotePrePostPro
 		
 		Validate.notNull(apiKey, "Requires the configuration of google apiKey");
 		
-		GeoApiContext context = new GeoApiContext().setApiKey(apiKey);
-		
 		//build origin address
 		StringBuilder originAddress = new StringBuilder();
 		
@@ -163,43 +161,62 @@ public class ShippingDistancePreProcessorImpl implements ShippingQuotePrePostPro
 		
 		
 		try {
-			GeocodingResult[] originAdressResult =  GeocodingApi.geocode(context,
-					originAddress.toString()).await();
+			Coordinates originCoordinates = geocode(originAddress.toString());
+			Coordinates destinationCoordinates = geocode(destinationAddress.toString());
+			if (originCoordinates == null || destinationCoordinates == null) {
+				return;
+			}
 
-			GeocodingResult[] destinationAdressResult =  GeocodingApi.geocode(context,
-					destinationAddress.toString()).await();
+			delivery.setLatitude(Double.toString(destinationCoordinates.latitude()));
+			delivery.setLongitude(Double.toString(destinationCoordinates.longitude()));
 
-			if(originAdressResult.length>0 && destinationAdressResult.length>0) {
-				LatLng originLatLng = originAdressResult[0].geometry.location;
-				LatLng destinationLatLng = destinationAdressResult[0].geometry.location;
-				
-				delivery.setLatitude(String.valueOf(destinationLatLng.lat));
-				delivery.setLongitude(String.valueOf(destinationLatLng.lng));
-				
-				//keep latlng for further usage in order to display the map
-	
-				
-				DistanceMatrix  distanceRequest = DistanceMatrixApi.newRequest(context)
-		 		.origins(new LatLng(originLatLng.lat, originLatLng.lng))
-		 		
-		 		.destinations(new LatLng(destinationLatLng.lat, destinationLatLng.lng))
-		 				.awaitIgnoreError();
-				
-				
-				if(distanceRequest!=null) {
-					DistanceMatrixRow distanceMax = distanceRequest.rows[0];
-					Distance distance = distanceMax.elements[0].distance;
-					quote.getQuoteInformations().put(Constants.DISTANCE_KEY, 0.001 * distance.inMeters);
-				} else {
-				  LOGGER.error("Expected distance inner google api to return DistanceMatrix, it returned null. API key might not be working for this request");
-				}
-
+			JsonNode result = getMapsResponse(new URIBuilder(MAPS_API + "distancematrix/json")
+					.addParameter("origins", originCoordinates.asQueryValue())
+					.addParameter("destinations", destinationCoordinates.asQueryValue()));
+			JsonNode element = result.path("rows").path(0).path("elements").path(0);
+			JsonNode meters = element.path("distance").path("value");
+			if ("OK".equals(element.path("status").asText()) && meters.isIntegralNumber()) {
+				quote.getQuoteInformations().put(Constants.DISTANCE_KEY, 0.001 * meters.longValue());
 			}
 		
 		} catch (Exception e) {
 			LOGGER.error("Exception while calculating the shipping distance",e);
 		}
 
+	}
+
+	private Coordinates geocode(String address) throws IOException, URISyntaxException {
+		JsonNode result = getMapsResponse(new URIBuilder(MAPS_API + "geocode/json")
+				.addParameter("address", address));
+		JsonNode location = result.path("results").path(0).path("geometry").path("location");
+		JsonNode latitude = location.path("lat");
+		JsonNode longitude = location.path("lng");
+		if (!latitude.isNumber() || !longitude.isNumber()) {
+			return null;
+		}
+		return new Coordinates(latitude.doubleValue(), longitude.doubleValue());
+	}
+
+	private JsonNode getMapsResponse(URIBuilder uri) throws IOException, URISyntaxException {
+		HttpGet request = new HttpGet(uri.addParameter("key", apiKey).build());
+		return IntegrationHttpClient.CLIENT.execute(request, response -> {
+			int status = response.getCode();
+			if (status < 200 || status >= 300 || response.getEntity() == null) {
+				throw new IOException("Google Maps request failed with HTTP " + status);
+			}
+			JsonNode result = mapper.readTree(response.getEntity().getContent());
+			String mapsStatus = result == null ? "" : result.path("status").asText();
+			if (!"OK".equals(mapsStatus) && !"ZERO_RESULTS".equals(mapsStatus)) {
+				throw new IOException("Google Maps request failed with status " + mapsStatus);
+			}
+			return result;
+		});
+	}
+
+	private record Coordinates(double latitude, double longitude) {
+		String asQueryValue() {
+			return latitude + "," + longitude;
+		}
 	}
 
 
