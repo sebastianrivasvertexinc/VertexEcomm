@@ -65,7 +65,7 @@
 	<!-- properties files -->
 	<beans:beans profile="firebase">
 		<beans:bean
-			class="org.springframework.context.support.PropertySourcesPlaceholderConfigurer">
+			class="org.springframework.beans.factory.config.PropertyPlaceholderConfigurer">
 			<beans:property name="ignoreUnresolvablePlaceholders"
 				value="false" />
 			<beans:property name="locations">
@@ -82,7 +82,7 @@
 
 	<beans:beans profile="default">
 		<beans:bean
-			class="org.springframework.context.support.PropertySourcesPlaceholderConfigurer">
+			class="org.springframework.beans.factory.config.PropertyPlaceholderConfigurer">
 			<beans:property name="ignoreUnresolvablePlaceholders"
 				value="false" />
 			<beans:property name="locations">
@@ -99,7 +99,7 @@
 	
 	<beans:beans profile="gcp">
 		<beans:bean
-			class="org.springframework.context.support.PropertySourcesPlaceholderConfigurer">
+			class="org.springframework.beans.factory.config.PropertyPlaceholderConfigurer">
 			<beans:property name="ignoreUnresolvablePlaceholders"
 				value="false" />
 			<beans:property name="locations">
@@ -117,7 +117,7 @@
 	
 	<beans:beans profile="cloud">
 		<beans:bean
-			class="org.springframework.context.support.PropertySourcesPlaceholderConfigurer">
+			class="org.springframework.beans.factory.config.PropertyPlaceholderConfigurer">
 			<beans:property name="ignoreUnresolvablePlaceholders"
 				value="false" />
 			<beans:property name="locations">
@@ -135,7 +135,7 @@
 
 	<beans:beans profile="docker">
 		<beans:bean
-			class="org.springframework.context.support.PropertySourcesPlaceholderConfigurer">
+			class="org.springframework.beans.factory.config.PropertyPlaceholderConfigurer">
 			<beans:property name="ignoreUnresolvablePlaceholders"
 				value="false" />
 			<beans:property name="locations">
@@ -153,7 +153,7 @@
 	
 	<beans:beans profile="mysql">
 		<beans:bean
-			class="org.springframework.context.support.PropertySourcesPlaceholderConfigurer">
+			class="org.springframework.beans.factory.config.PropertyPlaceholderConfigurer">
 			<beans:property name="ignoreUnresolvablePlaceholders"
 				value="false" />
 			<beans:property name="locations">

@@ -1,6 +1,7 @@
 package com.salesmanager.shop.store.controller.order.facade;
 
 import java.math.BigDecimal;
+import java.math.RoundingMode;
 import java.text.DecimalFormat;
 import java.time.Instant;
 import java.time.LocalDate;
@@ -19,7 +20,7 @@ import java.util.Map;
 import java.util.Set;
 import java.util.stream.Collectors;
 
-import jakarta.inject.Inject;
+import javax.inject.Inject;
 
 import com.salesmanager.core.model.order.*;
 import org.apache.commons.collections4.CollectionUtils;
@@ -195,19 +196,33 @@ public class OrderFacadeImpl implements OrderFacade {
 		OrderTotalSummary summary = calculateOrderTotal(store, customer, order, language);
 
 
-		DecimalFormat taxFormat = new DecimalFormat("0.00");
-		StringBuilder taxNotes = new StringBuilder();
-		List<com.salesmanager.core.model.order.OrderTotal> summaryTotals = new ArrayList<>();
-		for (com.salesmanager.core.model.order.OrderTotal total : summary.getTotals()) {
-			if (Constants.OT_TAX_MODULE_CODE.equals(total.getTitle())) {
-				taxNotes.append(total.getOrderTotalCode()).append(" - ")
-						.append(taxFormat.format(total.getValue())).append(System.lineSeparator());
-			} else {
-				summaryTotals.add(total);
+		// Cleaning up UI before sending back to front page
+		StringBuilder taxdetail = new StringBuilder();
+		ArrayList<com.salesmanager.core.model.order.OrderTotal> totals = new ArrayList<>();
+		for(com.salesmanager.core.model.order.OrderTotal items: summary.getTotals())
+		{
+			int i = 0; //iterator for array index
+			if(items.getTitle().toString() == "tax")
+			{
+				//force 2 decimal places
+
+				DecimalFormat df = new DecimalFormat("0.00");
+				Double txformatted = new Double(String.valueOf(items.getValue()));
+				df.format(txformatted);
+
+				taxdetail.append(items.getOrderTotalCode().toString() + " - " +  df.format(txformatted));
+				taxdetail.append(System.lineSeparator());
 			}
+
+			if(items.getTitle().toString() != "tax")
+			{
+				totals.add(items); //adding none tax titled items from list
+			}
+
 		}
-		summary.setTotals(summaryTotals);
-		summary.setTaxNotes(taxNotes.toString());
+
+		summary.setTotals(totals); //getting rid of additional lineitems and summing with Totals
+		order.setComments(taxdetail.toString()); //setting order comments for the UI (overriding the null)
 
 		//Update Object that returns to front page
 		PersistableCustomer updateCustomerInfo = order.getCustomer();
@@ -253,7 +268,6 @@ public class OrderFacadeImpl implements OrderFacade {
 
 		if (order instanceof ShopOrder) {
 			ShopOrder o = (ShopOrder) order;
-			summary.setTaxDateOverride(o.getTaxDateOverride());
 			summary.setProducts(o.getShoppingCartItems());
 
 			if (o.getShippingSummary() != null) {

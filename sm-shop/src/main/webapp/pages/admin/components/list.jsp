@@ -1,11 +1,10 @@
-<%@ taglib uri="jakarta.tags.core" prefix="c" %>
-<%@ taglib uri="jakarta.tags.functions" prefix="fn" %>
+<%@ taglib uri="http://java.sun.com/jsp/jstl/core" prefix="c" %>
+<%@ taglib uri="http://java.sun.com/jsp/jstl/functions" prefix="fn" %>
 <%@ taglib uri="http://www.springframework.org/tags" prefix="s" %>
 <%@ taglib uri="http://www.springframework.org/tags/form" prefix="form" %>
 <%@ page session="false" %>				
 
-			<div id="admin-grid" class="admin-grid" tabindex="0">
-				<script>
+			<script>
 
 								isc.RestDataSource.create({ 
 									ID:"dataSource", 
@@ -123,7 +122,7 @@
 
 isc.HLayout.create({
     ID:"pageLayout",
-    autoDraw: false,
+    width: "700",
     height: "600",
     position:"relative",
     members:[
@@ -138,7 +137,7 @@ isc.HLayout.create({
     ]
 });
 
-mountAdminGrid(pageLayout, 540);
+isc.Page.setEvent("load", "pageLayout.draw()");
 			      			     
 			 </script>
-</div>
+	      			     

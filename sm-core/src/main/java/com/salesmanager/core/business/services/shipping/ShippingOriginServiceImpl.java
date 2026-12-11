@@ -1,6 +1,6 @@
 package com.salesmanager.core.business.services.shipping;
 
-import jakarta.inject.Inject;
+import javax.inject.Inject;
 
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;

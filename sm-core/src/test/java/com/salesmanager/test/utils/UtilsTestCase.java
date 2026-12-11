@@ -6,7 +6,7 @@ import java.text.NumberFormat;
 import java.util.List;
 import java.util.Locale;
 
-import jakarta.inject.Inject;
+import javax.inject.Inject;
 
 import org.junit.Assert;
 import org.junit.Ignore;

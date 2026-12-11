@@ -11,9 +11,9 @@ import java.util.Map;
 import java.util.Set;
 import java.util.TreeMap;
 
-import jakarta.inject.Inject;
-import jakarta.servlet.http.HttpServletRequest;
-import jakarta.servlet.http.HttpServletResponse;
+import javax.inject.Inject;
+import javax.servlet.http.HttpServletRequest;
+import javax.servlet.http.HttpServletResponse;
 
 import com.salesmanager.shop.utils.FilePathUtils;
 import org.apache.commons.collections4.CollectionUtils;
@@ -148,7 +148,6 @@ public class ShopProductController {
 		Product product = productService.getBySeUrl(store, friendlyUrl, locale);
 				
 		if(product==null) {
-			response.setStatus(HttpServletResponse.SC_NOT_FOUND);
 			return PageBuilderUtils.build404(store);
 		}
 		

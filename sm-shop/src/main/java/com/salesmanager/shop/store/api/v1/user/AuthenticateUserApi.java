@@ -1,10 +1,8 @@
 package com.salesmanager.shop.store.api.v1.user;
 
-import io.swagger.v3.oas.annotations.tags.Tag;
-import io.swagger.v3.oas.annotations.tags.Tags;
-import jakarta.inject.Inject;
-import jakarta.servlet.http.HttpServletRequest;
-import jakarta.validation.Valid;
+import javax.inject.Inject;
+import javax.servlet.http.HttpServletRequest;
+import javax.validation.Valid;
 
 import org.apache.http.auth.AuthenticationException;
 import org.slf4j.Logger;
@@ -28,6 +26,9 @@ import com.salesmanager.shop.store.security.AuthenticationResponse;
 import com.salesmanager.shop.store.security.JWTTokenUtil;
 import com.salesmanager.shop.store.security.user.JWTUser;
 
+import io.swagger.annotations.Api;
+import io.swagger.annotations.SwaggerDefinition;
+import io.swagger.annotations.Tag;
 
 /**
  * Authenticates a User (Administration purpose)
@@ -36,8 +37,8 @@ import com.salesmanager.shop.store.security.user.JWTUser;
  */
 @Controller
 @RequestMapping("/api/v1")
-
-@Tags({
+@Api(tags = { "User authentication Api" })
+@SwaggerDefinition(tags = {
 		@Tag(name = "User authentication resource", description = "Login for administrator users") })
 public class AuthenticateUserApi {
 	

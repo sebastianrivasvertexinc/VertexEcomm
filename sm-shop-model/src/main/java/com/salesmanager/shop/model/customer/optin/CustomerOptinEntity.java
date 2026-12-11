@@ -1,7 +1,7 @@
 package com.salesmanager.shop.model.customer.optin;
 
-import jakarta.validation.constraints.NotNull;
-import jakarta.validation.constraints.Email;
+import javax.validation.constraints.NotNull;
+import javax.validation.constraints.Email;
 
 
 public class CustomerOptinEntity extends CustomerOptin {

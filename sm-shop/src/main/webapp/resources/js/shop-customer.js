@@ -66,11 +66,14 @@
 		if(field.is(":hidden")) {
 			return true;
 		}
-		var valid = !emptyString(field.val());
-		if (!field.closest('.customer-hub-form').length) {
-			field.css('background-color', valid ? '#FFF' : '#FFC');
-		}
-		return valid;
+		var value = field.val();
+		if(!emptyString(value)) {
+			field.css('background-color', '#FFF');
+			return true;
+		} else {
+			field.css('background-color', '#FFC');
+			return false;
+		} 
 }
  
  function setCountrySettings(prefix, countryCode) {

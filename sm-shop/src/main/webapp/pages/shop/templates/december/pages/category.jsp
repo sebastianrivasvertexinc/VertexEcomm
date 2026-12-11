@@ -5,8 +5,8 @@ response.setHeader("Pragma","no-cache");
 response.setDateHeader ("Expires", -1);
 %>
 
-<%@ taglib uri="jakarta.tags.core" prefix="c" %>
-<%@ taglib uri="jakarta.tags.functions" prefix="fn" %>
+<%@ taglib uri="http://java.sun.com/jsp/jstl/core" prefix="c" %>
+<%@ taglib uri="http://java.sun.com/jsp/jstl/functions" prefix="fn" %>
 <%@ taglib uri="http://www.springframework.org/tags" prefix="s" %>
 <%@ taglib uri="http://www.springframework.org/tags/form" prefix="form" %>
 <%@ taglib uri="/WEB-INF/shopizer-tags.tld" prefix="sm" %> 
@@ -202,7 +202,7 @@ response.setDateHeader ("Expires", -1);
 
 
 
-<div id="mainContent" class="container catalog-page">
+<div id="mainContent" class="container">
 	
 			  <header class="page-header row">
 			  <c:if test="${category.description.name!=null}">
@@ -223,22 +223,28 @@ response.setDateHeader ("Expires", -1);
 			  </c:if>
 			  
 
-			<div class="bedroom-all-product-area ptb-80">
+			<div class="bedroom-all-product-area ptb-80" style="padding-top:10px;">
 			<div class="container">
-				<div class="catalog-layout">
-					<div class="catalog-results">
+				<div class="row">
+					<div class="col-lg-9 col-md-9 col-sm-9 col-xs-12">
 						<!-- category-products-area-start -->
 						<div class="caregory-products-area">
 							<div class="row">
-								<div class="col-lg-12 col-md-12 col-sm-12 col-12">
+								<div class="col-lg-12 col-md-12 col-sm-12 col-xs-12">
 									<div class="product-option">
-										<div class="sort-by">
-											<label for="filter"><s:message code="label.generic.sortby" text="Sort by" /></label>
-											<select id="filter" class="cust-select">
-												<option value="item-order"><s:message code="label.generic.default" text="Default" /></option>
-												<option value="item-name"><s:message code="label.generic.name" text="Name" /></option>
-												<option value="item-price"><s:message code="label.generic.price" text="Price" /></option>
-											</select>
+										<div class="porduct-option-left floatleft">
+											<div class="sort-by">
+												<label><s:message code="label.generic.sortby" text="Sort by" /></label>
+
+												<select id="filter" class="cust-select">
+													<option value="item-order"><s:message code="label.generic.default" text="Default" /></option>
+													<option value="item-name"><s:message code="label.generic.name" text="Name" /></option>
+													<option value="item-price"><s:message code="label.generic.price" text="Price" /></option>
+												</select>
+											</div>
+										</div>
+										<div class="product-option-right floatright">
+											&nbsp;
 										</div>
 									</div>
 								</div>
@@ -259,7 +265,7 @@ response.setDateHeader ("Expires", -1);
 								</div>
 						</div>
 					</div>
-					<div class="catalog-sidebar">
+					<div class="col-lg-3 col-md-3 col-sm-3 col-xs-12">
 							<c:if test="${parent!=null}">
               					<h3><c:out value="${parent.description.name}" /></h3>
              				</c:if>
@@ -273,6 +279,7 @@ response.setDateHeader ("Expires", -1);
               					</c:if>
               				</c:forEach>
 							</ul>
+							<br/>
 							<c:if test="${fn:length(manufacturers) > 0}">
 					          	<h3><s:message code="label.manufacturer.collection" text="Collection" /></h3>
 					            <ul class="nav nav-list">
@@ -282,9 +289,10 @@ response.setDateHeader ("Expires", -1);
 					              		<a href="javascript:filterCategory('BRAND','${manufacturer.id}')"><i class="fa fa-angle-right"></i>&nbsp;<c:out value="${manufacturer.description.name}" /></a></li>
 					              </c:forEach>
 					            </ul>
+					          </div>          
           					</c:if>
 					</div>
 				</div>
 			</div>
 		</div>
-</div>
+</div>		

@@ -1,7 +1,7 @@
 package com.salesmanager.shop.model.content;
 
 import java.io.Serializable;
-import jakarta.validation.constraints.NotEmpty;
+import javax.validation.constraints.NotEmpty;
 
 @Deprecated
 public abstract class Content implements Serializable {

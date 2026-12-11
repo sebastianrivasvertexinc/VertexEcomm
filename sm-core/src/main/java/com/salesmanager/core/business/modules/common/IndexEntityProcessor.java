@@ -1,29 +1,66 @@
 package com.salesmanager.core.business.modules.common;
 
-import java.io.IOException;
-import java.util.Locale;
+import java.util.List;
+import java.util.stream.Collectors;
 
-import org.springframework.beans.factory.annotation.Autowired;
+import org.apache.commons.lang3.BooleanUtils;
+import org.apache.http.HttpHost;
+import org.apache.http.auth.AuthScope;
+import org.apache.http.auth.UsernamePasswordCredentials;
+import org.apache.http.client.CredentialsProvider;
+import org.apache.http.impl.client.BasicCredentialsProvider;
+import org.apache.http.impl.nio.client.HttpAsyncClientBuilder;
+import org.elasticsearch.client.RestClient;
+import org.elasticsearch.client.RestClientBuilder;
+import org.elasticsearch.client.RestHighLevelClient;
+import org.springframework.beans.factory.annotation.Value;
 
-import com.fasterxml.jackson.databind.ObjectMapper;
-import com.fasterxml.jackson.databind.SerializationFeature;
-import com.salesmanager.core.business.services.search.ElasticsearchClient;
 import com.salesmanager.core.model.customer.Customer;
 import com.salesmanager.core.model.generic.SalesManagerEntity;
 
+import static org.apache.commons.lang3.BooleanUtils.isTrue;
 
 public class IndexEntityProcessor {
 	
-	private static final String INDEX_NAME = "events_";
-	private static final ObjectMapper MAPPER = new ObjectMapper()
-			.disable(SerializationFeature.FAIL_ON_EMPTY_BEANS);
+	protected static final String INDEX_NAME = "events_";
+	
 
-	@Autowired
-	private ElasticsearchClient elasticsearchClient;
+	@Value("${elasticsearch.server.host}")
+	private List<String> hosts;
+	
+	@Value("${elasticsearch.server.protocole}")
+	private String protocol;
+	
+	@Value("${elasticsearch.server.port}")
+	private int port;
+	
+	@Value("${elasticsearch.security.enabled}")
+	private Boolean securityEnabled;
+	
+	@Value("${elasticsearch.security.user}")
+	private String user;
+	
+	@Value("${elasticsearch.security.password}")
+	private String password;
+	
+	protected RestHighLevelClient client() throws Exception {
 
-	protected void index(String storeCode, String id, Mapping mapping) throws IOException {
-		elasticsearchClient.index(INDEX_NAME + storeCode.toLowerCase(Locale.ROOT), id, MAPPER.writeValueAsString(mapping));
+		List<HttpHost> nodes = getHosts().stream().map(m -> new HttpHost(m, getPort(), getProtocol())).collect(Collectors.toList());
+		RestClientBuilder builder = RestClient.builder(nodes.toArray(new HttpHost[nodes.size()]));
+		
+        final CredentialsProvider credentialsProvider = new BasicCredentialsProvider();
+        credentialsProvider.setCredentials(AuthScope.ANY,
+            new UsernamePasswordCredentials(user,
+            		password));
+		
+        if (isTrue(securityEnabled)) {
+              builder.setHttpClientConfigCallback(httpClientBuilder ->
+					  httpClientBuilder.setDefaultCredentialsProvider(credentialsProvider));
+        }
+
+		return new RestHighLevelClient(builder);
 	}
+	
 	protected class Mapping {
 		@SuppressWarnings("rawtypes")
 		private SalesManagerEntity entity;
@@ -51,5 +88,18 @@ public class IndexEntityProcessor {
 			return entityType;
 		}
 	}
+
+	protected List<String> getHosts() {
+		return hosts;
+	}
+
+	protected String getProtocol() {
+		return protocol;
+	}
+
+	protected int getPort() {
+		return port;
+	}
+
 
 }

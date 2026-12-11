@@ -7,7 +7,6 @@ public class TransactionRequest {
     private String force_country_code;
 
     private String invoice_number; //for sending custom invoice ID from Shopizer
-    private String invoice_date;
     private String buyer_name;
     private String buyer_email;
     private String status;
@@ -71,10 +70,6 @@ public class TransactionRequest {
     }
 
     public void setInvoice_number(String invoice_number) {this.invoice_number = invoice_number;}
-
-    public void setInvoice_date(String invoiceDate) {
-        this.invoice_date = invoiceDate;
-    }
     public void setBuyer_name(String buyer_name) {
         this.buyer_name = buyer_name;
     }

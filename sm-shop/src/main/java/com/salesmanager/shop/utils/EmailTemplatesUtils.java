@@ -27,7 +27,7 @@ import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.scheduling.annotation.Async;
 import org.springframework.stereotype.Component;
 
-import jakarta.inject.Inject;
+import javax.inject.Inject;
 import java.util.Date;
 import java.util.Locale;
 import java.util.Map;

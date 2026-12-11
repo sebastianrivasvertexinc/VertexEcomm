@@ -5,8 +5,8 @@ response.setHeader("Pragma","no-cache");
 response.setDateHeader ("Expires", -1);
 %>
 
-<%@ taglib uri="jakarta.tags.core" prefix="c" %>
-<%@ taglib uri="jakarta.tags.functions" prefix="fn" %>
+<%@ taglib uri="http://java.sun.com/jsp/jstl/core" prefix="c" %>
+<%@ taglib uri="http://java.sun.com/jsp/jstl/functions" prefix="fn" %>
 <%@ taglib uri="http://www.springframework.org/tags" prefix="s" %>
 <%@ taglib uri="http://www.springframework.org/tags/form" prefix="form" %>
 <%@ taglib uri="http://www.springframework.org/security/tags" prefix="sec" %>
@@ -32,12 +32,12 @@ response.setDateHeader ("Expires", -1);
 					</ul>
 					
 
-					<c:if test="${not fn:contains(requestScope['jakarta.servlet.forward.servlet_path'], 'order') && not fn:contains(requestScope['jakarta.servlet.forward.servlet_path'], 'cart')}">
+					<c:if test="${not fn:contains(requestScope['javax.servlet.forward.servlet_path'], 'order') && not fn:contains(requestScope['javax.servlet.forward.servlet_path'], 'cart')}">
 					<!-- not displayed in checkout (order) and cart -->
  					<div id="miniCart" style="padding-top: 8px;padding-bottom:10px;" class="btn-group pull-right">
             					&nbsp;&nbsp;&nbsp;
             					<i class="icon-shopping-cart icon-black"></i>
-                                <a style="box-shadow:none;color:FF8C00;" href="#" data-bs-toggle="dropdown" class="open noboxshadow dropdown-toggle" id="open-cart"><s:message code="label.mycart" text="My cart"/></a>
+            					<a style="box-shadow:none;color:FF8C00;" href="#" data-toggle="dropdown" class="open noboxshadow dropdown-toggle" id="open-cart"><s:message code="label.mycart" text="My cart"/></a>
 								<jsp:include page="/pages/shop/common/cart/minicartinfo.jsp" />
             				
 		            			<ul class="dropdown-menu minicart" id="minicartComponent">
@@ -55,7 +55,7 @@ response.setDateHeader ("Expires", -1);
 						<c:if test="${requestScope.CUSTOMER!=null}">
 							<ul class="logon-box pull-right">
 							<li id="fat-menu" class="dropdown">
-							<a class="dropdown-toggle noboxshadow" data-bs-toggle="dropdown" href="#">
+							<a class="dropdown-toggle noboxshadow" data-toggle="dropdown" href="#">
 							   <s:message code="label.generic.welcome" text="Welcome" /> 
 							   <c:if test="${not empty requestScope.CUSTOMER.billing.firstName}">
 							       <c:out value="${sessionScope.CUSTOMER.billing.firstName}"/>
@@ -86,7 +86,7 @@ response.setDateHeader ("Expires", -1);
 					<!-- login box -->
 					<ul class="pull-right" style="list-style-type: none;padding-top: 8px;z-index:500000;">
 					  <li id="fat-menu" class="dropdown">
-					    <a href="#" id="signinDrop" role="button" data-bs-auto-close="outside" class="dropdown-toggle noboxshadow" data-bs-toggle="dropdown"><s:message code="button.label.signin" text="Signin" /><b class="caret"></b></a>
+					    <a href="#" id="signinDrop" role="button" class="dropdown-toggle noboxshadow" data-toggle="dropdown"><s:message code="button.label.signin" text="Signin" /><b class="caret"></b></a>
 					
 					
 							<div id="signinPane" class="dropdown-menu" style="padding: 15px; padding-bottom: 0px;">
@@ -109,7 +109,7 @@ response.setDateHeader ("Expires", -1);
 									<button type="submit" style="width:100%" class="btn btn-large" id="login-button"><s:message code="button.label.login" text="Login" /></button>
 									
 								</form>
-								<a href="<c:url value="/shop/customer/registration.html" />"><s:message code="label.register.notyetregistered" text="Not yet registered ?" /></a>
+								<a onClick="javascript:location.href='<c:url value="/shop/customer/registration.html" />';" href="" role="button" class="" data-toggle="modal"><s:message code="label.register.notyetregistered" text="Not yet registered ?" /></a>
 							</div>
 					  </li>
 					</ul>

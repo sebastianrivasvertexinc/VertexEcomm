@@ -1,8 +1,8 @@
-<%@ taglib uri="jakarta.tags.core" prefix="c" %>
-<%@ taglib uri="jakarta.tags.functions" prefix="fn" %>
+<%@ taglib uri="http://java.sun.com/jsp/jstl/core" prefix="c" %>
+<%@ taglib uri="http://java.sun.com/jsp/jstl/functions" prefix="fn" %>
 <%@ taglib uri="http://www.springframework.org/tags" prefix="s" %>
 <%@ taglib uri="http://www.springframework.org/tags/form" prefix="form" %>
-<%@ taglib uri="jakarta.tags.fmt" prefix="fmt" %>
+<%@ taglib uri="http://java.sun.com/jsp/jstl/fmt" prefix="fmt" %>
 <%@ taglib uri="http://www.springframework.org/security/tags" prefix="sec" %>
 
 <%@ page session="false" %>
@@ -13,6 +13,7 @@
 
 
 <div class="tabbable">
+
 					<jsp:include page="/common/adminTabs.jsp" />
 					<div id="messages" class="alert alert-info" style="display:none">
 					</div>
@@ -63,7 +64,9 @@
 					
 				<sec:authorize access="hasAnyRole('ADMIN', 'SUPERADMIN', 'ADMIN_ORDER')">
 					
+					<br/>
 					<h3><s:message code="label.order.recent" text="Recent orders"/></h3>
+					<br/><br/>
 					
 				 <!-- Listing grid include -->
 				 <c:set value="/admin/orders/paging.html?_endRow=10" var="pagingUrl" scope="request"/>

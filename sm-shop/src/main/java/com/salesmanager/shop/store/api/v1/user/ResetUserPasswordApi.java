@@ -1,14 +1,8 @@
 package com.salesmanager.shop.store.api.v1.user;
 
-import io.swagger.v3.oas.annotations.Operation;
-import io.swagger.v3.oas.annotations.tags.Tag;
-import io.swagger.v3.oas.annotations.tags.Tags;
-import io.swagger.v3.oas.annotations.Parameters;
-import io.swagger.v3.oas.annotations.enums.ParameterIn;
-import io.swagger.v3.oas.annotations.media.Schema;
-import jakarta.inject.Inject;
-import jakarta.servlet.http.HttpServletRequest;
-import jakarta.validation.Valid;
+import javax.inject.Inject;
+import javax.servlet.http.HttpServletRequest;
+import javax.validation.Valid;
 
 import org.apache.commons.lang3.StringUtils;
 import org.slf4j.Logger;
@@ -25,17 +19,24 @@ import org.springframework.web.bind.annotation.RestController;
 
 import com.salesmanager.core.model.merchant.MerchantStore;
 import com.salesmanager.core.model.reference.language.Language;
+import com.salesmanager.shop.model.user.ReadableUser;
 import com.salesmanager.shop.store.api.exception.RestApiException;
 import com.salesmanager.shop.store.controller.user.facade.UserFacade;
 import com.salesmanager.shop.store.security.PasswordRequest;
 import com.salesmanager.shop.store.security.ResetPasswordRequest;
 
-import io.swagger.v3.oas.annotations.Parameter;
+import io.swagger.annotations.Api;
+import io.swagger.annotations.ApiImplicitParam;
+import io.swagger.annotations.ApiImplicitParams;
+import io.swagger.annotations.ApiOperation;
+import io.swagger.annotations.SwaggerDefinition;
+import io.swagger.annotations.Tag;
+import springfox.documentation.annotations.ApiIgnore;
 
 @RestController
 @RequestMapping(value = "/api/v1")
-
-@Tags({ @Tag(name = "User password reset resource", description = "User password reset") })
+@Api(tags = { "User password reset resource (Customer password reset Api)" })
+@SwaggerDefinition(tags = { @Tag(name = "User password reset resource", description = "User password reset") })
 public class ResetUserPasswordApi {
 	
 	
@@ -55,12 +56,12 @@ public class ResetUserPasswordApi {
 	 */
 	@ResponseStatus(HttpStatus.OK)
 	@PostMapping(value = { "/user/password/reset/request" }, produces = MediaType.APPLICATION_JSON_VALUE)
-	@Operation(summary = "Launch user password reset flow")
-	@Parameters({ @Parameter(name = "store", in = ParameterIn.QUERY, schema = @Schema(type = "string", defaultValue = "DEFAULT")),
-			@Parameter(name = "lang", in = ParameterIn.QUERY, schema = @Schema(type = "string", defaultValue = "en")) })
+	@ApiOperation(httpMethod = "POST", value = "Launch user password reset flow", notes = "", response = ReadableUser.class)
+	@ApiImplicitParams({ @ApiImplicitParam(name = "store", dataType = "String", defaultValue = "DEFAULT"),
+			@ApiImplicitParam(name = "lang", dataType = "String", defaultValue = "en") })
 	public void passwordResetRequest(
-			@Parameter(hidden = true) MerchantStore merchantStore,
-			@Parameter(hidden = true) Language language,
+			@ApiIgnore MerchantStore merchantStore, 
+			@ApiIgnore Language language,
 			@Valid @RequestBody ResetPasswordRequest user, HttpServletRequest request) {
 
 
@@ -78,11 +79,11 @@ public class ResetUserPasswordApi {
 	 */
 	@ResponseStatus(HttpStatus.OK)
 	@GetMapping(value = { "/user/{store}/reset/{token}" }, produces = MediaType.APPLICATION_JSON_VALUE)
-	@Operation(summary = "Validate customer password reset token")
-	@Parameters({ @Parameter(name = "store", in = ParameterIn.QUERY, schema = @Schema(type = "string", defaultValue = "DEFAULT")),
-			@Parameter(name = "lang", in = ParameterIn.QUERY, schema = @Schema(type = "string", defaultValue = "en")) })
+	@ApiOperation(httpMethod = "GET", value = "Validate customer password reset token", notes = "", response = Void.class)
+	@ApiImplicitParams({ @ApiImplicitParam(name = "store", dataType = "String", defaultValue = "DEFAULT"),
+			@ApiImplicitParam(name = "lang", dataType = "String", defaultValue = "en") })
 	public void passwordResetVerify(@PathVariable String store, @PathVariable String token,
-			@Parameter(hidden = true) MerchantStore merchantStore, @Parameter(hidden = true) Language language, HttpServletRequest request) {
+			@ApiIgnore MerchantStore merchantStore, @ApiIgnore Language language, HttpServletRequest request) {
 
 		/**
 		 * Receives reset token Needs to validate if user found from token Needs
@@ -107,11 +108,11 @@ public class ResetUserPasswordApi {
 	 */
 	@PostMapping(value = "/user/{store}/password/{token}", produces = {
 			"application/json" })
-	@Operation(summary = "Change user password")
+	@ApiOperation(httpMethod = "POST", value = "Change user password", response = Void.class)
 	public void changePassword(
 			@RequestBody @Valid PasswordRequest passwordRequest, 
 			@PathVariable String store,
-			@PathVariable String token, @Parameter(hidden = true) MerchantStore merchantStore, @Parameter(hidden = true) Language language,
+			@PathVariable String token, @ApiIgnore MerchantStore merchantStore, @ApiIgnore Language language,
 			HttpServletRequest request) {
 
 		// validate password

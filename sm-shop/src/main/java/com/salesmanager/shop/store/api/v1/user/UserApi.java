@@ -1,14 +1,5 @@
 package com.salesmanager.shop.store.api.v1.user;
 
-import io.swagger.v3.oas.annotations.Operation;
-import io.swagger.v3.oas.annotations.tags.Tag;
-import io.swagger.v3.oas.annotations.tags.Tags;
-import io.swagger.v3.oas.annotations.Parameters;
-import io.swagger.v3.oas.annotations.enums.ParameterIn;
-import io.swagger.v3.oas.annotations.responses.ApiResponse;
-import io.swagger.v3.oas.annotations.responses.ApiResponses;
-import io.swagger.v3.oas.annotations.media.Schema;
-import io.swagger.v3.oas.annotations.media.Content;
 import static org.springframework.http.MediaType.APPLICATION_JSON_VALUE;
 
 import java.security.Principal;
@@ -16,9 +7,9 @@ import java.util.Arrays;
 import java.util.stream.Collectors;
 import java.util.stream.Stream;
 
-import jakarta.inject.Inject;
-import jakarta.servlet.http.HttpServletRequest;
-import jakarta.validation.Valid;
+import javax.inject.Inject;
+import javax.servlet.http.HttpServletRequest;
+import javax.validation.Valid;
 
 import org.apache.commons.lang3.StringUtils;
 import org.slf4j.Logger;
@@ -52,13 +43,21 @@ import com.salesmanager.shop.store.api.exception.ResourceNotFoundException;
 import com.salesmanager.shop.store.api.exception.UnauthorizedException;
 import com.salesmanager.shop.store.controller.user.facade.UserFacade;
 
-import io.swagger.v3.oas.annotations.Parameter;
+import io.swagger.annotations.Api;
+import io.swagger.annotations.ApiImplicitParam;
+import io.swagger.annotations.ApiImplicitParams;
+import io.swagger.annotations.ApiOperation;
+import io.swagger.annotations.ApiResponse;
+import io.swagger.annotations.ApiResponses;
+import io.swagger.annotations.SwaggerDefinition;
+import io.swagger.annotations.Tag;
+import springfox.documentation.annotations.ApiIgnore;
 
 /** Api for managing admin users */
 @RestController
 @RequestMapping(value = "/api/v1")
-
-@Tags({ @Tag(name = "User management resource", description = "Manage administration users") })
+@Api(tags = { "User management resource (User Management Api)" })
+@SwaggerDefinition(tags = { @Tag(name = "User management resource", description = "Manage administration users") })
 public class UserApi {
 
 	private static final Logger LOGGER = LoggerFactory.getLogger(UserApi.class);
@@ -77,14 +76,14 @@ public class UserApi {
 	 */
 	@ResponseStatus(HttpStatus.OK)
 	@GetMapping({ "/private/users/{id}" })
-	@Operation(summary = "Get a specific user profile by user id")
-	@ApiResponses({
-			@ApiResponse(responseCode = "200", description = "Success", content = @Content(schema = @Schema(implementation = ReadableUser.class))),
-			@ApiResponse(responseCode = "400", description = "Error while getting User"),
-			@ApiResponse(responseCode = "401", description = "Login required") })
-	@Parameters({ @Parameter(name = "store", in = ParameterIn.QUERY, schema = @Schema(type = "string", defaultValue = "DEFAULT")),
-			@Parameter(name = "lang", in = ParameterIn.QUERY, schema = @Schema(type = "string", defaultValue = "en")) })
-	public ReadableUser get(@Parameter(hidden = true) MerchantStore merchantStore, @Parameter(hidden = true) Language language, @PathVariable Long id,
+	@ApiOperation(httpMethod = "GET", value = "Get a specific user profile by user id", notes = "", produces = MediaType.APPLICATION_JSON_VALUE, response = ReadableUser.class)
+	@ApiResponses(value = {
+			@ApiResponse(code = 200, message = "Success", responseContainer = "User", response = ReadableUser.class),
+			@ApiResponse(code = 400, message = "Error while getting User"),
+			@ApiResponse(code = 401, message = "Login required") })
+	@ApiImplicitParams({ @ApiImplicitParam(name = "store", dataType = "string", defaultValue = "DEFAULT"),
+			@ApiImplicitParam(name = "lang", dataType = "string", defaultValue = "en") })
+	public ReadableUser get(@ApiIgnore MerchantStore merchantStore, @ApiIgnore Language language, @PathVariable Long id,
 			HttpServletRequest request) {
 
 		String authenticatedUser = userFacade.authenticatedUser();
@@ -106,12 +105,12 @@ public class UserApi {
 	 */
 	@ResponseStatus(HttpStatus.OK)
 	@PostMapping(value = { "/private/user/" }, produces = MediaType.APPLICATION_JSON_VALUE)
-	@Operation(summary = "Creates a new user")
-	@Parameters({ @Parameter(name = "store", in = ParameterIn.QUERY, schema = @Schema(type = "string", defaultValue = "DEFAULT")),
-			@Parameter(name = "lang", in = ParameterIn.QUERY, schema = @Schema(type = "string", defaultValue = "en")) })
+	@ApiOperation(httpMethod = "POST", value = "Creates a new user", notes = "", response = ReadableUser.class)
+	@ApiImplicitParams({ @ApiImplicitParam(name = "store", dataType = "String", defaultValue = "DEFAULT"),
+			@ApiImplicitParam(name = "lang", dataType = "String", defaultValue = "en") })
 	public ReadableUser create(
-			@Parameter(hidden = true) MerchantStore merchantStore,
-			@Parameter(hidden = true) Language language,
+			@ApiIgnore MerchantStore merchantStore, 
+			@ApiIgnore Language language,
 			@Valid @RequestBody PersistableUser user, HttpServletRequest request) {
 		/** Must be superadmin or admin */
 		String authenticatedUser = userFacade.authenticatedUser();
@@ -134,11 +133,11 @@ public class UserApi {
 
 	@ResponseStatus(HttpStatus.OK)
 	@PutMapping(value = { "/private/user/{id}" }, produces = MediaType.APPLICATION_JSON_VALUE)
-	@Parameters({ @Parameter(name = "store", in = ParameterIn.QUERY, schema = @Schema(type = "string", defaultValue = "DEFAULT")),
-			@Parameter(name = "lang", in = ParameterIn.QUERY, schema = @Schema(type = "string", defaultValue = "en")) })
-	@Operation(summary = "Updates a user")
+	@ApiImplicitParams({ @ApiImplicitParam(name = "store", dataType = "String", defaultValue = "DEFAULT"),
+			@ApiImplicitParam(name = "lang", dataType = "String", defaultValue = "en") })
+	@ApiOperation(httpMethod = "PUT", value = "Updates a user", notes = "", response = ReadableUser.class)
 	public ReadableUser update(@Valid @RequestBody PersistableUser user, @PathVariable Long id,
-			@Parameter(hidden = true) MerchantStore merchantStore, @Parameter(hidden = true) Language language
+			@ApiIgnore MerchantStore merchantStore, @ApiIgnore Language language
 
 	) {
 
@@ -154,7 +153,7 @@ public class UserApi {
 
 	@ResponseStatus(HttpStatus.OK)
 	@PatchMapping(value = { "/private/user/{id}/password" }, produces = MediaType.APPLICATION_JSON_VALUE)
-	@Operation(summary = "Updates a user password")
+	@ApiOperation(httpMethod = "PATCH", value = "Updates a user password", notes = "", response = Void.class)
 	public void password(@Valid @RequestBody UserPassword password, @PathVariable Long id) {
 
 		String authenticatedUser = userFacade.authenticatedUser();
@@ -166,13 +165,13 @@ public class UserApi {
 
 	@ResponseStatus(HttpStatus.OK)
 	@GetMapping(value = { "/private/users" }, produces = MediaType.APPLICATION_JSON_VALUE)
-	@Operation(summary = "Get list of user")
-	@Parameters({
-		@Parameter(name = "store", in = ParameterIn.QUERY, schema = @Schema(type = "string", defaultValue = "DEFAULT")),
-		@Parameter(name = "lang", in = ParameterIn.QUERY, schema = @Schema(type = "string", defaultValue = "en")) })
+	@ApiOperation(httpMethod = "GET", value = "Get list of user", notes = "", response = ReadableUserList.class)
+	@ApiImplicitParams({ 
+		@ApiImplicitParam(name = "store", dataType = "String", defaultValue = "DEFAULT"),
+		@ApiImplicitParam(name = "lang", dataType = "String", defaultValue = "en") })
 	public ReadableUserList list(
-			@Parameter(hidden = true) MerchantStore merchantStore,
-			@Parameter(hidden = true) Language language,
+			@ApiIgnore MerchantStore merchantStore, 
+			@ApiIgnore Language language,
 			@RequestParam(value = "page", required = false, defaultValue = "0") Integer page,
 			@RequestParam(value = "count", required = false, defaultValue = "20") Integer count,
 			@RequestParam(value = "emailAddress", required = false) String emailAddress) {
@@ -201,11 +200,11 @@ public class UserApi {
 	}
 	
 	@PatchMapping(value = "/private/user/{id}/enabled", produces = { APPLICATION_JSON_VALUE })
-	@Parameters({ @Parameter(name = "store", in = ParameterIn.QUERY, schema = @Schema(type = "string", defaultValue = "DEFAULT")) })
+	@ApiImplicitParams({ @ApiImplicitParam(name = "store", dataType = "string", defaultValue = "DEFAULT") })
 	public void updateEnabled(
 			@PathVariable Long id, 
 			@Valid @RequestBody PersistableUser user,
-			@Parameter(hidden = true) MerchantStore merchantStore
+			@ApiIgnore MerchantStore merchantStore
 			) {
 		
 		// superadmin, admin and retail_admin
@@ -222,10 +221,10 @@ public class UserApi {
 
 	@ResponseStatus(HttpStatus.OK)
 	@DeleteMapping(value = { "/private/user/{id}" })
-	@Operation(summary = "Deletes a user")
-	@Parameters({ @Parameter(name = "store", in = ParameterIn.QUERY, schema = @Schema(type = "string", defaultValue = "DEFAULT")),
-			@Parameter(name = "lang", in = ParameterIn.QUERY, schema = @Schema(type = "string", defaultValue = "en")) })
-	public void delete(@Parameter(hidden = true) MerchantStore merchantStore, @Parameter(hidden = true) Language language, @PathVariable Long id,
+	@ApiOperation(httpMethod = "DELETE", value = "Deletes a user", notes = "", response = Void.class)
+	@ApiImplicitParams({ @ApiImplicitParam(name = "store", dataType = "string", defaultValue = "DEFAULT"),
+			@ApiImplicitParam(name = "lang", dataType = "string", defaultValue = "en") })
+	public void delete(@ApiIgnore MerchantStore merchantStore, @ApiIgnore Language language, @PathVariable Long id,
 			HttpServletRequest request) {
 
 		/** Must be superadmin or admin */
@@ -245,8 +244,8 @@ public class UserApi {
 
 	@ResponseStatus(HttpStatus.OK)
 	@PostMapping(value = { "/private/user/unique" }, produces = MediaType.APPLICATION_JSON_VALUE)
-	@Operation(summary = "Check if username already exists")
-	public ResponseEntity<EntityExists> exists(@Parameter(hidden = true) MerchantStore merchantStore, @Parameter(hidden = true) Language language,
+	@ApiOperation(httpMethod = "POST", value = "Check if username already exists", notes = "", response = EntityExists.class)
+	public ResponseEntity<EntityExists> exists(@ApiIgnore MerchantStore merchantStore, @ApiIgnore Language language,
 			@RequestBody UniqueEntity userName) {
 
 		boolean isUserExist = true;// default user exist
@@ -269,8 +268,8 @@ public class UserApi {
 	 * @return
 	 */
 	@GetMapping("/private/user/profile")
-	@Parameters({ @Parameter(name = "lang", in = ParameterIn.QUERY, schema = @Schema(type = "string", defaultValue = "en")) })
-	public ReadableUser getAuthUser(@Parameter(hidden = true) Language language, HttpServletRequest request) {
+	@ApiImplicitParams({ @ApiImplicitParam(name = "lang", dataType = "string", defaultValue = "en") })
+	public ReadableUser getAuthUser(@ApiIgnore Language language, HttpServletRequest request) {
 		Principal principal = request.getUserPrincipal();
 		String userName = principal.getName();
 		ReadableUser user = userFacade.findByUserName(userName, null, language);

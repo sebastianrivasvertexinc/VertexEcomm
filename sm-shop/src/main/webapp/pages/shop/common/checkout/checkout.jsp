@@ -5,8 +5,8 @@ response.setHeader("Pragma","no-cache");
 response.setDateHeader ("Expires", -1);
 %>
 
-<%@ taglib uri="jakarta.tags.core" prefix="c" %>
-<%@ taglib uri="jakarta.tags.functions" prefix="fn" %>
+<%@ taglib uri="http://java.sun.com/jsp/jstl/core" prefix="c" %>
+<%@ taglib uri="http://java.sun.com/jsp/jstl/functions" prefix="fn" %>
 <%@ taglib uri="http://www.springframework.org/tags" prefix="s" %>
 <%@ taglib uri="http://www.springframework.org/tags/form" prefix="form" %>
 <%@ taglib uri="http://www.springframework.org/security/tags" prefix="sec" %>
@@ -591,7 +591,6 @@ function shippingQuotes(){
 			} 
 			$('#summaryRows').append(subTotalsRendered);
 			$('#totalRow').html(totalRendred);
-			$('#checkoutTaxNotes').val(response.taxNotes || '');
 			formValid = isFormValid();
 			
 			//if(formValid && response.shippingSummary!=null) {
@@ -811,7 +810,6 @@ function calculateTotal(){
 			//console.log(rendered);
 			$('#summaryRows').append(subTotalsRendered);
 			$('#totalRow').html(totalRendred);
-			$('#checkoutTaxNotes').val(response.taxNotes || '');
 			formValid = isFormValid();
 			validateConfirmShipping(response);
 	  },
@@ -842,12 +840,6 @@ $(document).ready(function() {
 		}
 		
 		setPaymentModule(paymentModule);
-        document.querySelectorAll('.paymentTab').forEach(function (tab) {
-            tab.addEventListener('shown.bs.tab', function () {
-                setPaymentModule(tab.dataset.paymentModule);
-                isFormValid();
-            });
-        });
 
 		bindActions();
 		
@@ -1322,7 +1314,6 @@ $(document).ready(function() {
 									</div>
 									<!-- end confirm shipping box -->
 									<br/>
-									<%@ include file="/WEB-INF/jspf/shop/taxDetails.jspf" %>
 														
 									
 									<c:if test="${fn:length(paymentMethods)>0}">
@@ -1333,10 +1324,10 @@ $(document).ready(function() {
 										</span>
 
 									    		<div class="tabbable"> 
-                                                        <ul class="nav nav-tabs nav-tabs-checkout" role="tablist">
+												    	<ul class="nav nav-tabs nav-tabs-checkout">
 												    		<c:forEach items="${paymentMethods}" var="paymentMethod">
-                                                                <li class="nav-item <c:choose><c:when test="${order.paymentMethodType!=null && order.paymentMethodType==paymentMethod.paymentType}">active</c:when><c:otherwise><c:if test="${order.paymentMethodType==null && paymentMethod.defaultSelected==true}">active</c:if></c:otherwise></c:choose>">
-                                                                    <a href="#${paymentMethod.paymentType}" data-bs-toggle="tab" class="nav-link paymentTab <c:choose><c:when test="${order.paymentMethodType!=null && order.paymentMethodType==paymentMethod.paymentType}">active</c:when><c:otherwise><c:if test="${order.paymentMethodType==null && paymentMethod.defaultSelected==true}">active</c:if></c:otherwise></c:choose>" data-payment-module="${paymentMethod.paymentMethodCode}">
+												    			<li class="<c:choose><c:when test="${order.paymentMethodType!=null && order.paymentMethodType==paymentMethod.paymentType}">active</c:when><c:otherwise><c:if test="${order.paymentMethodType==null && paymentMethod.defaultSelected==true}">active</c:if></c:otherwise></c:choose>">
+												    				<a href="#${paymentMethod.paymentType}" data-toggle="tab" class="paymentTab" onClick="setPaymentModule('${paymentMethod.paymentMethodCode}');">
 												    					<c:choose>
 												    						<c:when test="${paymentMethod.paymentType=='CREDITCARD' || paymentMethod.paymentType=='PAYPAL'}">
 												    							<c:if test="${paymentMethod.paymentType=='CREDITCARD'}">

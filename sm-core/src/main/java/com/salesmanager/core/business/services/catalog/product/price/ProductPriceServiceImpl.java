@@ -3,7 +3,7 @@ package com.salesmanager.core.business.services.catalog.product.price;
 import java.util.HashSet;
 import java.util.Set;
 
-import jakarta.inject.Inject;
+import javax.inject.Inject;
 
 import org.springframework.stereotype.Service;
 

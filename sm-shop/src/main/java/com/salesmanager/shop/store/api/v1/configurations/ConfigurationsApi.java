@@ -1,11 +1,5 @@
 package com.salesmanager.shop.store.api.v1.configurations;
 
-import io.swagger.v3.oas.annotations.Operation;
-import io.swagger.v3.oas.annotations.tags.Tag;
-import io.swagger.v3.oas.annotations.tags.Tags;
-import io.swagger.v3.oas.annotations.Parameters;
-import io.swagger.v3.oas.annotations.enums.ParameterIn;
-import io.swagger.v3.oas.annotations.media.Schema;
 import java.util.List;
 
 import org.springframework.web.bind.annotation.GetMapping;
@@ -17,25 +11,36 @@ import com.salesmanager.core.model.merchant.MerchantStore;
 import com.salesmanager.core.model.reference.language.Language;
 import com.salesmanager.shop.model.configuration.ReadableConfiguration;
 
-import io.swagger.v3.oas.annotations.Parameter;
+import io.swagger.annotations.Api;
+import io.swagger.annotations.ApiImplicitParam;
+import io.swagger.annotations.ApiImplicitParams;
+import io.swagger.annotations.ApiOperation;
+import io.swagger.annotations.SwaggerDefinition;
+import io.swagger.annotations.Tag;
+import springfox.documentation.annotations.ApiIgnore;
 
 @RestController
 @RequestMapping(value = "/api/v1")
-
-@Tags({
+@Api(tags = { "Configurations management" })
+@SwaggerDefinition(tags = {
 		@Tag(name = "Configurations management", description = "Configurations management for modules") })
 public class ConfigurationsApi {
 	
 	
 	  /** Configurations of modules */
 	  @PostMapping("/private/configurations/payment")
-	  @Operation(summary = "Manages payment configurations", description = "Requires administration access")
-	  @Parameters({
-	      @Parameter(name = "store", in = ParameterIn.QUERY, schema = @Schema(type = "string", defaultValue = "DEFAULT"))
+	  @ApiOperation(
+	      httpMethod = "POST",
+	      value = "Manages payment configurations",
+	      notes = "Requires administration access",
+	      produces = "application/json",
+	      response = Void.class)
+	  @ApiImplicitParams({
+	      @ApiImplicitParam(name = "store", dataType = "string", defaultValue = "DEFAULT")
 	  })
 	  public Void create(
-	      @Parameter(hidden = true) MerchantStore merchantStore,
-	      @Parameter(hidden = true) Language language) {
+	      @ApiIgnore MerchantStore merchantStore,
+	      @ApiIgnore Language language) {
 	      //return customerFacade.create(customer, merchantStore, language);
 		  return null;
 
@@ -44,13 +49,18 @@ public class ConfigurationsApi {
 	  
 	  /** Configurations of payment modules */
 	  @GetMapping("/private/configurations/payment")
-	  @Operation(summary = "List payment configurations summary", description = "Requires administration access")
-	  @Parameters({
-	      @Parameter(name = "store", in = ParameterIn.QUERY, schema = @Schema(type = "string", defaultValue = "DEFAULT"))
+	  @ApiOperation(
+	      httpMethod = "GET",
+	      value = "List payment configurations summary",
+	      notes = "Requires administration access",
+	      produces = "application/json",
+	      response = List.class)
+	  @ApiImplicitParams({
+	      @ApiImplicitParam(name = "store", dataType = "string", defaultValue = "DEFAULT")
 	  })
 	  public List<ReadableConfiguration> listPaymentConfigurations(
-	      @Parameter(hidden = true) MerchantStore merchantStore,
-	      @Parameter(hidden = true) Language language) {
+	      @ApiIgnore MerchantStore merchantStore,
+	      @ApiIgnore Language language) {
 	      //return customerFacade.create(customer, merchantStore, language);
 		  return null;
 
@@ -61,13 +71,18 @@ public class ConfigurationsApi {
 	  
 	  /** Configurations of shipping modules */
 	  @GetMapping("/private/configurations/shipping")
-	  @Operation(summary = "List shipping configurations summary", description = "Requires administration access")
-	  @Parameters({
-	      @Parameter(name = "store", in = ParameterIn.QUERY, schema = @Schema(type = "string", defaultValue = "DEFAULT"))
+	  @ApiOperation(
+	      httpMethod = "GET",
+	      value = "List shipping configurations summary",
+	      notes = "Requires administration access",
+	      produces = "application/json",
+	      response = List.class)
+	  @ApiImplicitParams({
+	      @ApiImplicitParam(name = "store", dataType = "string", defaultValue = "DEFAULT")
 	  })
 	  public List<ReadableConfiguration> listShippingConfigurations(
-	      @Parameter(hidden = true) MerchantStore merchantStore,
-	      @Parameter(hidden = true) Language language) {
+	      @ApiIgnore MerchantStore merchantStore,
+	      @ApiIgnore Language language) {
 	      //return customerFacade.create(customer, merchantStore, language);
 		  return null;
 

@@ -5,8 +5,8 @@ response.setHeader("Pragma","no-cache");
 response.setDateHeader ("Expires", -1);
 %>
 
-<%@ taglib uri="jakarta.tags.core" prefix="c" %>
-<%@ taglib uri="jakarta.tags.functions" prefix="fn" %>
+<%@ taglib uri="http://java.sun.com/jsp/jstl/core" prefix="c" %>
+<%@ taglib uri="http://java.sun.com/jsp/jstl/functions" prefix="fn" %>
 <%@ taglib uri="http://www.springframework.org/tags" prefix="s" %>
 <%@ taglib uri="http://www.springframework.org/tags/form" prefix="form" %>
 <%@ taglib uri="/WEB-INF/shopizer-tags.tld" prefix="sm"%>
@@ -15,15 +15,15 @@ response.setDateHeader ("Expires", -1);
 <%@page pageEncoding="UTF-8"%>
  
 
-<!doctype html>
+<!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Transitional//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-transitional.dtd">
   
- <%@ taglib prefix="c" uri="jakarta.tags.core" %>
- <%@ taglib prefix="layout" tagdir="/WEB-INF/tags" %>
+ <%@ taglib uri="http://tiles.apache.org/tags-tiles" prefix="tiles" %>
+ <%@ taglib prefix="c" uri="http://java.sun.com/jsp/jstl/core" %>
   
  <c:set var="lang" scope="request" value="${requestScope.locale.language}"/> 
  
  
- <html>
+ <html xmlns="http://www.w3.org/1999/xhtml"> 
  
  
      <head>
@@ -34,16 +34,22 @@ response.setDateHeader ("Expires", -1);
     			<meta name="author" content="<c:out value="${requestScope.MERCHANT_STORE.storename}"/>">
 
 
-                <%@ include file="/common/modernUi.jspf" %>
                 <jsp:include page="/pages/shop/templates/bootstrap/sections/shopLinks.jsp" />
  	</head>
  
-     <body class="bootstrap-storefront">
+ 	<body>
  	
 	<div id="pageContainer" class="container">
-				<layout:storefrontSections theme="bootstrap" />
+				<tiles:insertAttribute name="header" ignore="true"/>
+
+				<tiles:insertAttribute name="navbar" ignore="true"/>
+
+				<tiles:insertAttribute name="body" ignore="true"/>
+
+				<tiles:insertAttribute name="footer" ignore="true"/>
 	</div>
 	<!-- end container -->
+	   <jsp:include page="/pages/shop/templates/bootstrap/sections/jsLinks.jsp" />
 	   
 	   	<c:if test="${requestScope.CONTENT['beforeCloseBody']!=null}">
 			<sm:pageContent contentCode="beforeCloseBody"/>

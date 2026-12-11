@@ -5,8 +5,8 @@ response.setHeader("Pragma","no-cache");
 response.setDateHeader ("Expires", -1);
 %>
 
-<%@ taglib uri="jakarta.tags.core" prefix="c" %>
-<%@ taglib uri="jakarta.tags.functions" prefix="fn" %>
+<%@ taglib uri="http://java.sun.com/jsp/jstl/core" prefix="c" %>
+<%@ taglib uri="http://java.sun.com/jsp/jstl/functions" prefix="fn" %>
 <%@ taglib uri="http://www.springframework.org/tags" prefix="s" %>
 <%@ taglib uri="http://www.springframework.org/tags/form" prefix="form" %>
  
@@ -14,21 +14,22 @@ response.setDateHeader ("Expires", -1);
 <%@page pageEncoding="UTF-8"%>
  
 
-<!doctype html>
+<!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Transitional//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-transitional.dtd">
   
- <%@ taglib prefix="c" uri="jakarta.tags.core" %>
+ <%@ taglib uri="http://tiles.apache.org/tags-tiles" prefix="tiles" %>
+ <%@ taglib prefix="c" uri="http://java.sun.com/jsp/jstl/core" %>
   
  <c:set var="lang" scope="request" value="${requestScope.locale.language}"/> 
  
  
- <html>
+ <html xmlns="http://www.w3.org/1999/xhtml"> 
  
  
      <head>
         	 	<meta charset="utf-8">
     			<title><s:message code="message.error" text="An error occured !"/></title>
     			<meta name="viewport" content="width=device-width, initial-scale=1.0">
-                <%@ include file="/common/modernUi.jspf" %>
+    			<link href="<c:url value="/resources/templates/bootstrap/css/bootstrap.min.css" />" rel="stylesheet">
 
  	</head>
  
@@ -43,13 +44,7 @@ response.setDateHeader ("Expires", -1);
 			</tr>
 			<tr>
 				<td colspan="2">
-					<c:if test="${checkoutUnavailable}">
-						<p><s:message code="message.checkout.total.unavailable"
-							text="We couldn't calculate your order total. Please try again from your cart."/></p>
-						<a class="btn btn-primary" href="<c:url value='/shop/cart/shoppingCart.html'/>">
-							<s:message code="label.checkout.back.to.cart" text="Back to cart"/>
-						</a>
-					</c:if>
+					<srong><c:out value="${stackError}"/></srong>
 				</td>
 			</tr>
 		</table>

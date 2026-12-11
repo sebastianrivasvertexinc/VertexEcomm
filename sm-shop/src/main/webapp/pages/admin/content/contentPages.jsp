@@ -1,5 +1,5 @@
-<%@ taglib uri="jakarta.tags.core" prefix="c" %>
-<%@ taglib uri="jakarta.tags.functions" prefix="fn" %>
+<%@ taglib uri="http://java.sun.com/jsp/jstl/core" prefix="c" %>
+<%@ taglib uri="http://java.sun.com/jsp/jstl/functions" prefix="fn" %>
 <%@ taglib uri="http://www.springframework.org/tags" prefix="s" %>
 <%@ taglib uri="http://www.springframework.org/tags/form" prefix="form" %>
 
@@ -52,7 +52,6 @@
 
 				<c:set var="entityId" value="id" scope="request"/>
 				<c:set var="canRemoveEntry" value="true" scope="request" />
-				<c:set var="canEdit" value="false" scope="request" />
 				<c:set var="gridHeader" value="/pages/admin/content/content-gridHeader.jsp" scope="request"/>
 				<jsp:include page="/pages/admin/components/list.jsp"></jsp:include>
 				<!-- End listing grid include -->
@@ -61,4 +60,4 @@
 		</div>
 	   </div>
 	</div>
-</div>
+</div>	

@@ -5,8 +5,8 @@ response.setHeader("Pragma","no-cache");
 response.setDateHeader ("Expires", -1);
 %>
 
-<%@ taglib uri="jakarta.tags.core" prefix="c" %>
-<%@ taglib uri="jakarta.tags.functions" prefix="fn" %>
+<%@ taglib uri="http://java.sun.com/jsp/jstl/core" prefix="c" %>
+<%@ taglib uri="http://java.sun.com/jsp/jstl/functions" prefix="fn" %>
 <%@ taglib uri="http://www.springframework.org/tags" prefix="s" %>
 <%@ taglib uri="http://www.springframework.org/tags/form" prefix="form" %>
 <%@ taglib uri="http://www.springframework.org/security/tags" prefix="sec" %>
@@ -164,8 +164,8 @@ $(document).ready(function() {
 
 <!-- Customer account menu logged in customer -->
 <script type="text/html" id="customerLoggedInAccountTemplate">
-		<button type="button" class="btn dropdown-toggle" data-bs-toggle="dropdown"><i class="fa fa-user no-desktop"></i> <span class="uppercase"><s:message code="label.generic.welcome" text="Welcome" /> <span class="no-responsive">{{firstName}}</span></span></button>
-		<ul class="dropdown-menu dropdown-menu-end dropdown-animation">
+		<button type="button" class="btn dropdown-toggle" data-toggle="dropdown"><i class="fa fa-user no-desktop"></i> <span class="uppercase"><s:message code="label.generic.welcome" text="Welcome" /> <span class="no-responsive">{{firstName}}</span></span></button>
+		<ul class="dropdown-menu dropdown-menu-right dropdown-animation">
 				<li>
 					<a onClick="javascript:location.href='<c:url value="/shop/customer/dashboard.html" />';" href="#"><i class="fa fa-user"></i><s:message code="label.customer.myaccount" text="My account"/></a>
 				</li>
@@ -177,9 +177,9 @@ $(document).ready(function() {
 
 <!-- Customer account menu not logged in customer -->
 <script type="text/html" id="customerNotLoggedInAccountTemplate">
-		<button type="button" class="btn dropdown-toggle" data-bs-toggle="dropdown" data-bs-auto-close="outside" aria-expanded="false"><i class="fa fa-user no-desktop"></i><span class="uppercase"> <s:message code="button.label.signin" text="Signin"/></span></button>
+		<button type="button" class="btn dropdown-toggle" data-toggle="dropdown"><i class="fa fa-user no-desktop"></i><span class="uppercase"> <s:message code="button.label.signin" text="Signin"/></span></button>
 		<!-- Absolutely need to have the following id signinPane -->
-        <ul id="signinPane" class="dropdown-menu dropdown-menu-end dropdown-animation">
+        <ul id="signinPane" class="dropdown-menu dropdown-menu-right dropdown-animation">
 			<li>
 				<div id="loginError" class="alert alert-error bg-danger" style="display:none;"></div>
 				<form class="login-form" id="login" method="post" accept-charset="UTF-8">
@@ -197,7 +197,7 @@ $(document).ready(function() {
 					<button id="login-button" type="submit" class="btn btn-group btn-dark btn-sm"><s:message code="button.label.login" text="Login" /></button>
 					<span></span>
 					<br/>
-					<a href="<c:url value="/shop/customer/registration.html" />"><s:message code="label.register.notyetregistered" text="Not yet registered ?" /></a>
+					<a id="registerLink" onClick="javascript:location.href='<c:url value="/shop/customer/registration.html" />';" href="" role="button" class="" data-toggle="modal"><s:message code="label.register.notyetregistered" text="Not yet registered ?" /></a>
 					<br/>
 				</form>
 			</li>
@@ -209,7 +209,7 @@ $(document).ready(function() {
 	    <div class="header-top">
             <div class="container">
                 <div class="row">
-                    <div class="col-2 col-sm-2">
+                    <div class="col-xs-2 col-sm-2">
                        <!-- header-top-first start -->
 					   <!-- ================ -->
 					   <div class="header-top-first clearfix">
@@ -232,7 +232,7 @@ $(document).ready(function() {
 						   </c:if>
                            <div class="social-links hidden-lg hidden-md hidden-sm">
 							   <div class="btn-group dropdown">
-								 <button type="button" class="btn dropdown-toggle" data-bs-toggle="dropdown"><i class="fa fa-share-alt"></i></button>
+								 <button type="button" class="btn dropdown-toggle" data-toggle="dropdown"><i class="fa fa-share-alt"></i></button>
 									<ul class="dropdown-menu dropdown-animation">
 						       <c:if test="${requestScope.CONFIGS['twitter_handle'] != null}">
 							   <li class="twitter"><a target="_blank" href="<c:out value="${requestScope.CONFIGS['twitter_handle']}"/>"><i class="fa fa-twitter"></i></a></li>
@@ -253,7 +253,7 @@ $(document).ready(function() {
 						<!-- header-top-first end -->
                      </div>
                     
-                    <div class="col-10 col-sm-10">
+                    <div class="col-xs-10 col-sm-10">
 
 							<!-- header-top-second start -->
 							<!-- ================ -->
@@ -268,7 +268,7 @@ $(document).ready(function() {
 					      					<input id="searchField" class="typeahead form-control" name="q" type="text"  />" autocomplete="off" spellcheck="false" dir="auto" value="<c:out value="${q}"/>">
                                         </div>
                                         <div class="btn-group dropdown">
-                                            <button type="button" class="btn dropdown-toggle no-responsive searchButton" data-bs-toggle="dropdown"><i class="fa fa-search"></i><span class="uppercase"><s:message code="label.generic.search" text="Search" /></span></button>
+                                            <button type="button" class="btn dropdown-toggle no-responsive searchButton" data-toggle="dropdown"><i class="fa fa-search"></i><span class="uppercase"><s:message code="label.generic.search" text="Search" /></span></button>
                                             <!-- important for submitting search -->
                                             <form id="hiddenSearchForm" method="post" action="<c:url value="/shop/search/search.html"/>">
 												<input type="hidden" id="hiddenQuery" name="q">
@@ -279,8 +279,8 @@ $(document).ready(function() {
                                         <!-- switch language -->
                                         <div class="btn-group dropdown">
                                         	 <!-- For this template only french and english supported, if required build a dropdown list with all languages -->
-                                               <button type="button" class="btn dropdown-toggle" data-bs-toggle="dropdown"><i class="fa fa-gear no-desktop"></i><span class="no-responsive uppercase"><s:message code="label.generic.language" text="Language"/></span></button>
-                                               <ul class="dropdown-menu dropdown-menu-end dropdown-animation">
+                                       		<button type="button" class="btn dropdown-toggle" data-toggle="dropdown"><i class="fa fa-gear no-desktop"></i><span class="no-responsive uppercase"><s:message code="label.generic.language" text="Language"/></span></button>
+                                       		<ul class="dropdown-menu dropdown-menu-right dropdown-animation">
                                        			<c:forEach items="${requestScope.MERCHANT_STORE.languages}" var="language">
                                        			<li><a href="<c:url value="/shop?locale=${language.code}"/>"><s:message code="lang.${language.code}" text="${language.code}" /></a></li>
                                        			</c:forEach>
@@ -295,9 +295,9 @@ $(document).ready(function() {
                                         <!-- Shopping cart menu populated by JS -->
                                         <c:if test="${requestScope.CONFIGS['allowPurchaseItems'] == true}">
                                         <div id="miniCart" class="btn-group dropdown">
-                                            <button id="open-cart" type="button" class="btn dropdown-toggle" data-bs-toggle="dropdown"><i class="fa fa-shopping-cart"></i> <span id="miniCartSummary"></span></button>
+                                        	<button id="open-cart" type="button" class="btn dropdown-toggle" data-toggle="dropdown"><i class="fa fa-shopping-cart"></i> <span id="miniCartSummary"></span></button>
                                         	<!-- miniCartDetails id required to add cart content from html template -->
-                                            <ul id="miniCartDetails" class="dropdown-menu dropdown-menu-end dropdown-animation cart"></ul>
+                                        	<ul id="miniCartDetails" class="dropdown-menu dropdown-menu-right dropdown-animation cart"></ul>
                                         </div>
                                         </c:if>
 								</div>

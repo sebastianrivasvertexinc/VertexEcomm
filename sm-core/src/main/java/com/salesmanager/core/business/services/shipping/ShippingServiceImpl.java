@@ -1,7 +1,6 @@
 package com.salesmanager.core.business.services.shipping;
 
 import java.math.BigDecimal;
-import java.text.SimpleDateFormat;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.Date;
@@ -11,8 +10,8 @@ import java.util.Locale;
 import java.util.Map;
 import java.util.Optional;
 
-import jakarta.annotation.Resource;
-import jakarta.inject.Inject;
+import javax.annotation.Resource;
+import javax.inject.Inject;
 
 import org.apache.commons.collections4.CollectionUtils;
 import org.apache.commons.lang3.StringUtils;
@@ -24,7 +23,6 @@ import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Service;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
-import com.salesmanager.core.business.constants.Constants;
 import com.salesmanager.core.business.constants.ShippingConstants;
 import com.salesmanager.core.business.exception.ServiceException;
 import com.salesmanager.core.business.services.catalog.product.PricingService;
@@ -61,6 +59,7 @@ import com.salesmanager.core.modules.integration.shipping.model.Packaging;
 import com.salesmanager.core.modules.integration.shipping.model.ShippingQuoteModule;
 import com.salesmanager.core.modules.integration.shipping.model.ShippingQuotePrePostProcessModule;
 import com.salesmanager.core.modules.utils.Encryption;
+import com.shopizer.search.utils.DateUtil;
 
 
 @Service("shippingService")
@@ -722,7 +721,7 @@ public class ShippingServiceImpl implements ShippingService {
 						q.setOptionCode(option.getOptionCode());
 						if(!StringUtils.isBlank(option.getOptionDeliveryDate())) {
 							try {
-							q.setOptionDeliveryDate(new SimpleDateFormat(Constants.DEFAULT_DATE_FORMAT).parse(option.getOptionDeliveryDate()));
+							q.setOptionDeliveryDate(DateUtil.formatDate(option.getOptionDeliveryDate()));
 							} catch(Exception e) {
 								LOGGER.error("Cannot transform to date " + option.getOptionDeliveryDate());
 							}

@@ -1,15 +1,16 @@
 package com.salesmanager.shop.model.customer;
 
-import io.swagger.v3.oas.annotations.media.Schema;
 import java.io.Serializable;
 
-import jakarta.validation.Valid;
-import jakarta.validation.constraints.Email;
-import jakarta.validation.constraints.NotEmpty;
+import javax.validation.Valid;
+import javax.validation.constraints.Email;
+import javax.validation.constraints.NotEmpty;
 
+import org.springframework.validation.annotation.Validated;
 
 import com.salesmanager.shop.model.customer.address.Address;
 
+import io.swagger.annotations.ApiModelProperty;
 
 public class CustomerEntity extends Customer implements Serializable {
 
@@ -18,18 +19,18 @@ public class CustomerEntity extends Customer implements Serializable {
 	 */
 	private static final long serialVersionUID = 1L;
 
-	@Schema(description = "Customer email address. Required for registration")
+	@ApiModelProperty(notes = "Customer email address. Required for registration")
 	@Email (message="{messages.invalid.email}")
     @NotEmpty(message="{NotEmpty.customer.emailAddress}")
 	private String emailAddress;
 	@Valid
-	@Schema(description = "Customer billing address")
+	@ApiModelProperty(notes = "Customer billing address")
 	private Address billing;
 	private Address delivery;
-	@Schema(description = "Customer gender M | F")
+	@ApiModelProperty(notes = "Customer gender M | F")
 	private String gender;
 
-	@Schema(description = "2 letters language code en | fr | ...")
+	@ApiModelProperty(notes = "2 letters language code en | fr | ...")
 	private String language;
 	private String firstName;
 	private String lastName;
@@ -39,7 +40,7 @@ public class CustomerEntity extends Customer implements Serializable {
 	
 	private String storeCode;
 	
-	//@Schema(description = "Username (use email address)")
+	//@ApiModelProperty(notes = "Username (use email address)")
 	//@NotEmpty(message="{NotEmpty.customer.userName}")
 	//can be email or anything else
 	private String userName;

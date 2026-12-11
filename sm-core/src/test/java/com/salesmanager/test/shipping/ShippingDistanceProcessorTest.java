@@ -1,6 +1,6 @@
 package com.salesmanager.test.shipping;
 
-import jakarta.inject.Inject;
+import javax.inject.Inject;
 
 import org.junit.Ignore;
 

@@ -1,11 +1,12 @@
-<%@ taglib uri="jakarta.tags.core" prefix="c" %>
-<%@ taglib uri="jakarta.tags.functions" prefix="fn" %>
+<%@ taglib uri="http://java.sun.com/jsp/jstl/core" prefix="c" %>
+<%@ taglib uri="http://java.sun.com/jsp/jstl/functions" prefix="fn" %>
 <%@ taglib uri="http://www.springframework.org/tags" prefix="s" %>
 <%@ taglib uri="http://www.springframework.org/tags/form" prefix="form" %>
 
 <%@ page session="false" %>
 
-<jsp:include page="/common/adminRichText.jsp"/>
+
+<script src="<c:url value="/resources/js/ckeditor/ckeditor.js" />"></script>
 
 
 <script>
@@ -70,18 +71,48 @@
 		                  
 		                  <!-- Content -->
 		                 <div class="control-group">
-                        <label for="descriptions[${counter.index}].homePageContent"><s:message code="label.storefront.storetext" text="Page content"/> (<c:out value="${description.language.code}"/>)</label>
+                        	<label><s:message code="label.storefront.storetext" text="Page content"/> (<c:out value="${description.language.code}"/>)</label>
                         	<div class="controls">
                         
 
                         
-                        <textarea rows="8" data-rich-text id="descriptions[${counter.index}].homePageContent" name="descriptions[${counter.index}].homePageContent">
+		                        <textarea cols="30" id="descriptions[${counter.index}].homePageContent" class="ckeditor" name="descriptions[${counter.index}].homePageContent">
 		                        		<c:out value="${description.homePageContent}" escapeXml="true"/>
 		                        </textarea>
 
 
                         	</div>
                         
+                        <script type="text/javascript">
+						//<![CDATA[
+
+							CKEDITOR.replace('descriptions[${counter.index}].homePageContent',
+							{
+								skin : 'office2003',
+								toolbar : 
+								[
+									['Source','-','Save','NewPage','Preview'], 
+									['Cut','Copy','Paste','PasteText','-','Print'], 
+									['Undo','Redo','-','Find','-','SelectAll','RemoveFormat'], '/', 
+									['Bold','Italic','Underline','Strike','-','Subscript','Superscript'], 
+									['NumberedList','BulletedList','-','Outdent','Indent','Blockquote'], 
+									['JustifyLeft','JustifyCenter','JustifyRight','JustifyBlock'], 
+									['Link','Unlink','Anchor'], 
+									['Image','Flash','Table','HorizontalRule','SpecialChar','PageBreak'], '/', 
+									['Styles','Format','Font','FontSize'], ['TextColor','BGColor'], 
+									['Maximize', 'ShowBlocks'] 
+								],
+								
+								filebrowserWindowWidth : '720',
+        						filebrowserWindowHeight : '740',
+								filebrowserImageBrowseUrl :    '<c:url value="/admin/content/fileBrowser.html"/>'
+								
+
+							});
+
+						//]]>
+						</script>
+
                   </div>
 		                  
 		                  

@@ -2525,7 +2525,7 @@ ul.sinple-tab-menu li a {
 ul.sinple-tab-menu li:first-child a{
     margin-left: 0;
 }
-ul.sinple-tab-menu li a.active{
+ul.sinple-tab-menu li.active a{
     border: 1px solid #c6ac7c;
 }
 .product-simple-content .sinple-c-title h3 {
@@ -2644,7 +2644,7 @@ ul.product-info-tab-menu li a {
     margin-right: 16px;
     text-transform: uppercase;
 }
-ul.product-info-tab-menu li a:hover, ul.product-info-tab-menu li a.active {
+ul.product-info-tab-menu li a:hover, ul.product-info-tab-menu li.active a {
     color: #333333;
 }
 ul.product-info-tab-menu li::before {
@@ -2660,7 +2660,7 @@ ul.product-info-tab-menu li:hover::before {
 	transition: all 0.3s ease 0s;
 	width: 86%;
 }
-ul.product-info-tab-menu li:has(> a.active)::before{
+ul.product-info-tab-menu li.active::before{
 	transition: all 0.3s ease 0s;
 	width: 86%;
 }

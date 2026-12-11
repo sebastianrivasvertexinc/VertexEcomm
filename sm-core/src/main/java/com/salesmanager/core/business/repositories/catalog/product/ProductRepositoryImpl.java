@@ -6,11 +6,11 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Set;
 
-import jakarta.persistence.EntityManager;
-import jakarta.persistence.NoResultException;
-import jakarta.persistence.NonUniqueResultException;
-import jakarta.persistence.PersistenceContext;
-import jakarta.persistence.Query;
+import javax.persistence.EntityManager;
+import javax.persistence.NoResultException;
+import javax.persistence.NonUniqueResultException;
+import javax.persistence.PersistenceContext;
+import javax.persistence.Query;
 
 import org.apache.commons.collections4.CollectionUtils;
 import org.apache.commons.lang3.StringUtils;
@@ -134,7 +134,7 @@ public class ProductRepositoryImpl implements ProductRepositoryCustom {
 
 			return (Product) q.getSingleResult();
 
-		} catch (jakarta.persistence.NoResultException ers) {
+		} catch (javax.persistence.NoResultException ers) {
 			return null;
 		}
 
@@ -187,7 +187,7 @@ public class ProductRepositoryImpl implements ProductRepositoryCustom {
 
 			return (Product) q.getSingleResult();
 
-		} catch (jakarta.persistence.NoResultException ers) {
+		} catch (javax.persistence.NoResultException ers) {
 			return null;
 		}
 
@@ -229,7 +229,7 @@ public class ProductRepositoryImpl implements ProductRepositoryCustom {
 
 			return (Product) q.getSingleResult();
 
-		} catch (jakarta.persistence.NoResultException ers) {
+		} catch (javax.persistence.NoResultException ers) {
 			return null;
 		}
 
@@ -290,8 +290,8 @@ public class ProductRepositoryImpl implements ProductRepositoryCustom {
 				LOGGER.error("Found multiple products for list of criterias with main criteria [" + seUrl + "]");
 			}
 			// p = (Product)q.getSingleResult();
-			p = products.isEmpty() ? null : products.getFirst();
-		} catch (jakarta.persistence.NoResultException ignore) {
+			p = products.get(0);
+		} catch (javax.persistence.NoResultException ignore) {
 
 		}
 

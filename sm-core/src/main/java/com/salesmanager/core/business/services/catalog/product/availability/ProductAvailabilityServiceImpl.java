@@ -13,7 +13,7 @@ import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Pageable;
 import org.springframework.stereotype.Service;
 
-import jakarta.inject.Inject;
+import javax.inject.Inject;
 import java.util.Objects;
 import java.util.Optional;
 

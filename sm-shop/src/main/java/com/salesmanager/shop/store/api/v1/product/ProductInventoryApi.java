@@ -1,13 +1,8 @@
 package com.salesmanager.shop.store.api.v1.product;
 
-import io.swagger.v3.oas.annotations.tags.Tag;
-import io.swagger.v3.oas.annotations.tags.Tags;
-import io.swagger.v3.oas.annotations.Parameters;
-import io.swagger.v3.oas.annotations.enums.ParameterIn;
-import io.swagger.v3.oas.annotations.media.Schema;
-import jakarta.servlet.http.HttpServletRequest;
-import jakarta.servlet.http.HttpServletResponse;
-import jakarta.validation.Valid;
+import javax.servlet.http.HttpServletRequest;
+import javax.servlet.http.HttpServletResponse;
+import javax.validation.Valid;
 
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -29,12 +24,17 @@ import com.salesmanager.shop.model.catalog.product.inventory.ReadableInventory;
 import com.salesmanager.shop.model.entity.ReadableEntityList;
 import com.salesmanager.shop.store.controller.product.facade.ProductInventoryFacade;
 
-import io.swagger.v3.oas.annotations.Parameter;
+import io.swagger.annotations.Api;
+import io.swagger.annotations.ApiImplicitParam;
+import io.swagger.annotations.ApiImplicitParams;
+import io.swagger.annotations.SwaggerDefinition;
+import io.swagger.annotations.Tag;
+import springfox.documentation.annotations.ApiIgnore;
 
 @Controller
 @RequestMapping("/api/v1")
-
-@Tags({
+@Api(tags = {"Product inventory resource (Product Inventory Api)"})
+@SwaggerDefinition(tags = {
     @Tag(name = "Product inventory resource", description = "Manage inventory for a given product")
 })
 public class ProductInventoryApi {
@@ -48,14 +48,14 @@ public class ProductInventoryApi {
   @RequestMapping(
       value = {"/private/product/inventory"},
       method = RequestMethod.POST)
-  @Parameters({
-      @Parameter(name = "store", in = ParameterIn.QUERY, schema = @Schema(type = "string", defaultValue = "DEFAULT")),
-      @Parameter(name = "lang", in = ParameterIn.QUERY, schema = @Schema(type = "string", defaultValue = "en"))
+  @ApiImplicitParams({
+      @ApiImplicitParam(name = "store", dataType = "String", defaultValue = "DEFAULT"),
+      @ApiImplicitParam(name = "lang", dataType = "String", defaultValue = "en")
   })
   public @ResponseBody ReadableInventory create(
       @Valid @RequestBody PersistableInventory inventory,
-            @Parameter(hidden = true) MerchantStore merchantStore,
-            @Parameter(hidden = true) Language language) {
+            @ApiIgnore MerchantStore merchantStore,
+            @ApiIgnore Language language) {
     return productInventoryFacade.add(inventory.getProductId(), inventory, merchantStore, language);
   }
   
@@ -63,16 +63,16 @@ public class ProductInventoryApi {
   @RequestMapping(
       value = {"/private/product/{productId}/inventory/{id}"},
       method = RequestMethod.PUT)
-  @Parameters({
-      @Parameter(name = "store", in = ParameterIn.QUERY, schema = @Schema(type = "string", defaultValue = "DEFAULT")),
-      @Parameter(name = "lang", in = ParameterIn.QUERY, schema = @Schema(type = "string", defaultValue = "en"))
+  @ApiImplicitParams({
+      @ApiImplicitParam(name = "store", dataType = "String", defaultValue = "DEFAULT"),
+      @ApiImplicitParam(name = "lang", dataType = "String", defaultValue = "en")
   })
   public void update(
       @PathVariable Long productId,
       @PathVariable Long id,
       @Valid @RequestBody PersistableInventory inventory,
-            @Parameter(hidden = true) MerchantStore merchantStore,
-            @Parameter(hidden = true) Language language,
+            @ApiIgnore MerchantStore merchantStore,
+            @ApiIgnore Language language,
       HttpServletRequest request,
       HttpServletResponse response) {
       inventory.setId(id);
@@ -85,14 +85,14 @@ public class ProductInventoryApi {
   @RequestMapping(
       value = {"/private/product/inventory/{id}"},
       method = RequestMethod.DELETE)
-  @Parameters({
-      @Parameter(name = "store", in = ParameterIn.QUERY, schema = @Schema(type = "string", defaultValue = "DEFAULT")),
-      @Parameter(name = "lang", in = ParameterIn.QUERY, schema = @Schema(type = "string", defaultValue = "en"))
+  @ApiImplicitParams({
+      @ApiImplicitParam(name = "store", dataType = "String", defaultValue = "DEFAULT"),
+      @ApiImplicitParam(name = "lang", dataType = "String", defaultValue = "en")
   })
   public void delete(
             @PathVariable Long id,
-            @Parameter(hidden = true) MerchantStore merchantStore,
-            @Parameter(hidden = true) Language language,
+            @ApiIgnore MerchantStore merchantStore,
+            @ApiIgnore Language language,
       HttpServletRequest request,
       HttpServletResponse response) {
 
@@ -105,15 +105,15 @@ public class ProductInventoryApi {
   @RequestMapping(
       value = {"/private/product/{id}/inventory"},
       method = RequestMethod.GET)
-  @Parameters({
-      @Parameter(name = "store", in = ParameterIn.QUERY, schema = @Schema(type = "string", defaultValue = "DEFAULT")),
-      @Parameter(name = "lang", in = ParameterIn.QUERY, schema = @Schema(type = "string", defaultValue = "en"))
+  @ApiImplicitParams({
+      @ApiImplicitParam(name = "store", dataType = "String", defaultValue = "DEFAULT"),
+      @ApiImplicitParam(name = "lang", dataType = "String", defaultValue = "en")
   })
   public @ResponseBody
   ReadableEntityList<ReadableInventory> get(
             @PathVariable Long id,
-            @Parameter(hidden = true) MerchantStore merchantStore,
-            @Parameter(hidden = true) Language language,
+            @ApiIgnore MerchantStore merchantStore,
+            @ApiIgnore Language language,
             @RequestParam(value = "child", required = false) String child,
             @RequestParam(value = "page", required = false, defaultValue="0") Integer page,
             @RequestParam(value = "count", required = false, defaultValue="10") Integer count) {
@@ -127,15 +127,15 @@ public class ProductInventoryApi {
   @RequestMapping(
       value = {"/private/product/{id}/inventory/{inventoryId}"},
       method = RequestMethod.GET)
-  @Parameters({
-      @Parameter(name = "store", in = ParameterIn.QUERY, schema = @Schema(type = "string", defaultValue = "DEFAULT")),
-      @Parameter(name = "lang", in = ParameterIn.QUERY, schema = @Schema(type = "string", defaultValue = "en"))
+  @ApiImplicitParams({
+      @ApiImplicitParam(name = "store", dataType = "String", defaultValue = "DEFAULT"),
+      @ApiImplicitParam(name = "lang", dataType = "String", defaultValue = "en")
   })
   public @ResponseBody ReadableInventory get(
             @PathVariable Long id,
             @PathVariable Long inventoryId,
-            @Parameter(hidden = true) MerchantStore merchantStore,
-            @Parameter(hidden = true) Language language,
+            @ApiIgnore MerchantStore merchantStore,
+            @ApiIgnore Language language,
       HttpServletRequest request,
       HttpServletResponse response) {
     
@@ -148,15 +148,15 @@ public class ProductInventoryApi {
   @RequestMapping(
       value = {"/private/product/{id}/inventory/store/{code}"},
       method = RequestMethod.GET)
-  @Parameters({
-      @Parameter(name = "store", in = ParameterIn.QUERY, schema = @Schema(type = "string", defaultValue = "DEFAULT")),
-      @Parameter(name = "lang", in = ParameterIn.QUERY, schema = @Schema(type = "string", defaultValue = "en"))
+  @ApiImplicitParams({
+      @ApiImplicitParam(name = "store", dataType = "String", defaultValue = "DEFAULT"),
+      @ApiImplicitParam(name = "lang", dataType = "String", defaultValue = "en")
   })
   public @ResponseBody ReadableInventory get(
             @PathVariable Long id,
             @PathVariable String code,
-            @Parameter(hidden = true) MerchantStore merchantStore,
-            @Parameter(hidden = true) Language language,
+            @ApiIgnore MerchantStore merchantStore,
+            @ApiIgnore Language language,
       HttpServletRequest request,
       HttpServletResponse response) {
     

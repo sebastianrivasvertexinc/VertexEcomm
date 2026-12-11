@@ -1,5 +1,5 @@
-<%@ taglib uri="jakarta.tags.core" prefix="c" %>
-<%@ taglib uri="jakarta.tags.functions" prefix="fn" %>
+<%@ taglib uri="http://java.sun.com/jsp/jstl/core" prefix="c" %>
+<%@ taglib uri="http://java.sun.com/jsp/jstl/functions" prefix="fn" %>
 <%@ taglib uri="http://www.springframework.org/tags" prefix="s" %>
 <%@ taglib uri="http://www.springframework.org/tags/form" prefix="form" %>
 
@@ -41,7 +41,6 @@
 								
 								
 								    <div class="control-group">
-								<div class="admin-table-scroll">
 						      			  		<table class="table table-hover">
 
 									  <c:forEach items="${modules}" var="module">
@@ -80,7 +79,6 @@
 					                  
 					                  </c:forEach>
 					     				</table>
-								</div>
 						                        
 						                  </div>             
 

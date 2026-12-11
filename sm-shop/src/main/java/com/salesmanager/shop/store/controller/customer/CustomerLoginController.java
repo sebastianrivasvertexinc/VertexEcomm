@@ -1,17 +1,14 @@
 package com.salesmanager.shop.store.controller.customer;
 
-import jakarta.inject.Inject;
-import jakarta.servlet.http.Cookie;
-import jakarta.servlet.http.HttpServletRequest;
-import jakarta.servlet.http.HttpServletResponse;
+import javax.inject.Inject;
+import javax.servlet.http.Cookie;
+import javax.servlet.http.HttpServletRequest;
+import javax.servlet.http.HttpServletResponse;
 
 import org.apache.commons.lang3.StringUtils;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Qualifier;
-import org.springframework.http.HttpStatus;
-import org.springframework.http.MediaType;
-import org.springframework.http.ResponseEntity;
 import org.springframework.security.core.AuthenticationException;
 import org.springframework.stereotype.Controller;
 import org.springframework.ui.Model;
@@ -20,8 +17,6 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestMethod;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.ResponseBody;
-import org.springframework.web.servlet.mvc.support.RedirectAttributes;
-import org.springframework.web.servlet.view.RedirectView;
 
 import com.salesmanager.core.business.exception.ConversionException;
 import com.salesmanager.core.business.services.catalog.product.PricingService;
@@ -94,8 +89,7 @@ public class CustomerLoginController extends AbstractController {
 		
 	}
 	
-	private AjaxResponse logon(String userName, String password, String storeCode, HttpServletRequest request,
-			HttpServletResponse response, boolean browserForm) throws Exception {
+	private AjaxResponse logon(String userName, String password, String storeCode, HttpServletRequest request, HttpServletResponse response) throws Exception {
 		
         AjaxResponse jsonObject = new AjaxResponse();
         
@@ -140,7 +134,10 @@ public class CustomerLoginController extends AbstractController {
 		                request.getSession().setAttribute(Constants.SHOPPING_CART, shoppingCartData.getCode());
 		                
 			            //set cart in the cookie
-			            setCartCookie(response, store, shoppingCartData.getCode(), browserForm);
+			            Cookie c = new Cookie(Constants.COOKIE_NAME_CART, shoppingCartData.getCode());
+			            c.setMaxAge(60 * 24 * 3600);
+			            c.setPath(Constants.SLASH);
+			            response.addCookie(c);
 		                
 		            } else {
 		            	//DELETE COOKIE
@@ -160,7 +157,10 @@ public class CustomerLoginController extends AbstractController {
 	                jsonObject.addEntry( Constants.SHOPPING_CART, cartModel.getShoppingCartCode());
 	                request.getSession().setAttribute(Constants.SHOPPING_CART, cartModel.getShoppingCartCode());
 	                
-		            setCartCookie(response, store, cartModel.getShoppingCartCode(), browserForm);
+		            Cookie c = new Cookie(Constants.COOKIE_NAME_CART, cartModel.getShoppingCartCode());
+		            c.setMaxAge(60 * 24 * 3600);
+		            c.setPath(Constants.SLASH);
+		            response.addCookie(c);
 	                
 	            }
 
@@ -191,45 +191,30 @@ public class CustomerLoginController extends AbstractController {
 	@RequestMapping(value="/authenticate.html", method=RequestMethod.GET)
 	public @ResponseBody String basicLogon(@RequestParam String userName, @RequestParam String password, @RequestParam String storeCode, HttpServletRequest request, HttpServletResponse response) throws Exception {
 
-		AjaxResponse jsonObject = this.logon(userName, password, storeCode, request, response, false);
+		AjaxResponse jsonObject = this.logon(userName, password, storeCode, request, response);
 		return jsonObject.toJSONString();
 		
 	}
 	
+	/**
+	 * Customer login entry point
+	 * @param securedCustomer
+	 * @param request
+	 * @param response
+	 * @return
+	 * @throws Exception
+	 */
 	@RequestMapping(value="/logon.html", method=RequestMethod.POST)
-	public Object submitLogon(@ModelAttribute SecuredCustomer securedCustomer,
-			@RequestParam(defaultValue = "false") boolean accountForm,
-			HttpServletRequest request, HttpServletResponse response, RedirectAttributes redirectAttributes)
-			throws Exception {
-		boolean browserForm = "navigate".equals(request.getHeader("Sec-Fetch-Mode"))
-				|| (accountForm && !"XMLHttpRequest".equalsIgnoreCase(request.getHeader("X-Requested-With")));
-		AjaxResponse result = logon(securedCustomer.getUserName(), securedCustomer.getPassword(),
-				securedCustomer.getStoreCode(), request, response, browserForm);
-		if (!browserForm) {
-			return ResponseEntity.ok().contentType(MediaType.APPLICATION_JSON).body(result.toJSONString());
-		}
-
-		String destination = "/shop/customer/dashboard.html";
-		if (result.getStatus() != AjaxResponse.RESPONSE_STATUS_SUCCESS) {
-			destination = "/shop/customer/customLogon.html";
-			redirectAttributes.addFlashAttribute("signInFailed", true);
-		}
-		RedirectView redirect = new RedirectView(destination, true);
-		redirect.setStatusCode(HttpStatus.SEE_OTHER);
-		return redirect;
+	public @ResponseBody String jsonLogon(@ModelAttribute SecuredCustomer securedCustomer, HttpServletRequest request, HttpServletResponse response) throws Exception {
+		
+        AjaxResponse jsonObject = this.logon(securedCustomer.getUserName(), securedCustomer.getPassword(), securedCustomer.getStoreCode(), request, response);
+        return jsonObject.toJSONString();
+        
 	
 	}
 	
 
 	
-	private void setCartCookie(HttpServletResponse response, MerchantStore store, String cartCode, boolean browserForm) {
-		String value = browserForm ? store.getCode() + "_" + cartCode : cartCode;
-		Cookie cookie = new Cookie(Constants.COOKIE_NAME_CART, value);
-		cookie.setMaxAge(60 * 24 * 3600);
-		cookie.setPath(Constants.SLASH);
-		response.addCookie(cookie);
-	}
-
     private ShoppingCartData populateShoppingCartData(final ShoppingCart cartModel , final MerchantStore store, final Language language){
 
         ShoppingCartDataPopulator shoppingCartDataPopulator = new ShoppingCartDataPopulator();

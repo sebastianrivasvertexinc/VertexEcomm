@@ -1,11 +1,5 @@
 package com.salesmanager.shop.store.api.v1.store;
 
-import io.swagger.v3.oas.annotations.Operation;
-import io.swagger.v3.oas.annotations.tags.Tag;
-import io.swagger.v3.oas.annotations.tags.Tags;
-import io.swagger.v3.oas.annotations.Parameters;
-import io.swagger.v3.oas.annotations.enums.ParameterIn;
-import io.swagger.v3.oas.annotations.media.Schema;
 import java.io.ByteArrayInputStream;
 import java.io.IOException;
 import java.io.InputStream;
@@ -16,9 +10,9 @@ import java.util.Map;
 import java.util.stream.Collectors;
 import java.util.stream.Stream;
 
-import jakarta.inject.Inject;
-import jakarta.servlet.http.HttpServletRequest;
-import jakarta.validation.Valid;
+import javax.inject.Inject;
+import javax.servlet.http.HttpServletRequest;
+import javax.validation.Valid;
 
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -56,12 +50,18 @@ import com.salesmanager.shop.store.controller.store.facade.StoreFacade;
 import com.salesmanager.shop.store.controller.user.facade.UserFacade;
 import com.salesmanager.shop.utils.ServiceRequestCriteriaBuilderUtils;
 
-import io.swagger.v3.oas.annotations.Parameter;
+import io.swagger.annotations.Api;
+import io.swagger.annotations.ApiImplicitParam;
+import io.swagger.annotations.ApiImplicitParams;
+import io.swagger.annotations.ApiOperation;
+import io.swagger.annotations.SwaggerDefinition;
+import io.swagger.annotations.Tag;
+import springfox.documentation.annotations.ApiIgnore;
 
 @RestController
 @RequestMapping("/api/v1")
-
-@Tags({
+@Api(tags = { "Merchant and store management resource (Merchant - Store Management Api)" })
+@SwaggerDefinition(tags = {
 		@Tag(name = "Merchant and store management", description = "Edit merchants (retailers) and stores") })
 public class MerchantStoreApi {
 
@@ -77,7 +77,7 @@ public class MerchantStoreApi {
 	private UserFacade userFacade;
 
 	@GetMapping(value = { "/store/{code}" }, produces = MediaType.APPLICATION_JSON_VALUE)
-	@Operation(summary = "Get merchant store")
+	@ApiOperation(httpMethod = "GET", value = "Get merchant store", notes = "", response = ReadableMerchantStore.class)
 	public ReadableMerchantStore store(@PathVariable String code,
 			@RequestParam(value = "lang", required = false) String lang) {
 		//return storeFacade.getByCode(code, lang);
@@ -86,11 +86,11 @@ public class MerchantStoreApi {
 	}
 
 	@GetMapping(value = { "/private/store/{code}" }, produces = MediaType.APPLICATION_JSON_VALUE)
-	@Operation(summary = "Get merchant store full details")
-	@Parameters({ @Parameter(name = "lang", in = ParameterIn.QUERY, schema = @Schema(type = "string", defaultValue = "en")) })
+	@ApiOperation(httpMethod = "GET", value = "Get merchant store full details", notes = "", response = ReadableMerchantStore.class)
+	@ApiImplicitParams({ @ApiImplicitParam(name = "lang", dataType = "String", defaultValue = "en") })
 	public ReadableMerchantStore storeFull(
 			@PathVariable String code,
-			@Parameter(hidden = true) Language language) {
+			@ApiIgnore Language language) {
 
 		String authenticatedUser = userFacade.authenticatedUser();
 		if (authenticatedUser == null) {
@@ -102,9 +102,9 @@ public class MerchantStoreApi {
 	}
 
 	@GetMapping(value = { "/private/merchant/{code}/stores" }, produces = MediaType.APPLICATION_JSON_VALUE)
-	@Operation(summary = "Get retailer child stores", description = "Merchant (retailer) can have multiple stores")
-	@Parameters({ @Parameter(name = "lang", in = ParameterIn.QUERY, schema = @Schema(type = "string", defaultValue = "en")) })
-	public ReadableMerchantStoreList list(@PathVariable String code, @Parameter(hidden = true) Language language,
+	@ApiOperation(httpMethod = "GET", value = "Get retailer child stores", notes = "Merchant (retailer) can have multiple stores", response = ReadableMerchantStore.class)
+	@ApiImplicitParams({ @ApiImplicitParam(name = "lang", dataType = "String", defaultValue = "en") })
+	public ReadableMerchantStoreList list(@PathVariable String code, @ApiIgnore Language language,
 			@RequestParam(value = "page", required = false, defaultValue = "0") Integer page,
 			@RequestParam(value = "count", required = false, defaultValue = "10") Integer count) {
 
@@ -123,11 +123,11 @@ public class MerchantStoreApi {
 
 	@ResponseStatus(HttpStatus.OK)
 	@GetMapping(value = { "/private/stores" }, produces = MediaType.APPLICATION_JSON_VALUE)
-	@Operation(summary = "Get list of stores. Returns all retailers and stores. If superadmin everything is returned, else only retailer and child stores.")
-	@Parameters({ @Parameter(name = "lang", in = ParameterIn.QUERY, schema = @Schema(type = "string", defaultValue = "en")) })
+	@ApiOperation(httpMethod = "GET", value = "Get list of stores. Returns all retailers and stores. If superadmin everything is returned, else only retailer and child stores.", notes = "", response = ReadableMerchantStore.class)
+	@ApiImplicitParams({ @ApiImplicitParam(name = "lang", dataType = "String", defaultValue = "en") })
 	public ReadableMerchantStoreList get(
-			@Parameter(hidden = true) MerchantStore merchantStore,
-			@Parameter(hidden = true) Language language,
+			@ApiIgnore MerchantStore merchantStore,
+			@ApiIgnore Language language,
 			@RequestParam(value = "page", required = false, defaultValue = "0") Integer page,
 			@RequestParam(value = "count", required = false, defaultValue = "10") Integer count,
 			HttpServletRequest request) {
@@ -165,10 +165,10 @@ public class MerchantStoreApi {
 	 */
 	@ResponseStatus(HttpStatus.OK)
 	@GetMapping(value = { "/private/stores/names" }, produces = MediaType.APPLICATION_JSON_VALUE)
-	@Operation(summary = "Get list of store names. Returns all retailers and stores")
+	@ApiOperation(httpMethod = "GET", value = "Get list of store names. Returns all retailers and stores", notes = "", response = ReadableMerchantStore.class)
 	public List<ReadableMerchantStore> list(
-			@Parameter(hidden = true) MerchantStore merchantStore,
-			@Parameter(hidden = true) Language language,
+			@ApiIgnore MerchantStore merchantStore,
+			@ApiIgnore Language language,
 			@RequestParam(value = "page", required = false, defaultValue = "0") Integer page,
 			@RequestParam(value = "count", required = false, defaultValue = "10") Integer count,
 			HttpServletRequest request
@@ -199,9 +199,9 @@ public class MerchantStoreApi {
 	
 	@ResponseStatus(HttpStatus.OK)
 	@GetMapping(value = { "/store/languages" }, produces = MediaType.APPLICATION_JSON_VALUE)
-	@Operation(summary = "Get list of store supported languages.")
+	@ApiOperation(httpMethod = "GET", value = "Get list of store supported languages.", notes = "", response = ReadableMerchantStore.class)
 	public List<Language> supportedLanguages(
-			@Parameter(hidden = true) MerchantStore merchantStore,
+			@ApiIgnore MerchantStore merchantStore,
 			HttpServletRequest request) {
 
 		return storeFacade.supportedLanguages(merchantStore);
@@ -209,7 +209,7 @@ public class MerchantStoreApi {
 
 	@ResponseStatus(HttpStatus.OK)
 	@PostMapping(value = { "/private/store" }, produces = MediaType.APPLICATION_JSON_VALUE)
-	@Operation(summary = "Creates a new store")
+	@ApiOperation(httpMethod = "POST", value = "Creates a new store", notes = "", response = ReadableMerchantStore.class)
 	public void create(@Valid @RequestBody PersistableMerchantStore store) {
 		
 		
@@ -226,7 +226,7 @@ public class MerchantStoreApi {
 
 	@ResponseStatus(HttpStatus.OK)
 	@PutMapping(value = { "/private/store/{code}" }, produces = MediaType.APPLICATION_JSON_VALUE)
-	@Operation(summary = "Updates a store")
+	@ApiOperation(httpMethod = "PUT", value = "Updates a store", notes = "", response = ReadableMerchantStore.class)
 	public void update(@PathVariable String code, @Valid @RequestBody PersistableMerchantStore store,
 			HttpServletRequest request) {
 
@@ -251,7 +251,7 @@ public class MerchantStoreApi {
 
 	@ResponseStatus(HttpStatus.OK)
 	@GetMapping(value = { "/private/store/{code}/marketing" }, produces = MediaType.APPLICATION_JSON_VALUE)
-	@Operation(summary = "Get store branding and marketing details")
+	@ApiOperation(httpMethod = "GET", value = "Get store branding and marketing details", notes = "", response = ReadableBrand.class)
 	public ReadableBrand getStoreMarketing(@PathVariable String code, HttpServletRequest request) {
 		String userName = getUserFromRequest(request);
 		validateUserPermission(userName, code);
@@ -267,9 +267,9 @@ public class MerchantStoreApi {
 	 */
 	@ResponseStatus(HttpStatus.OK)
 	@GetMapping(value = { "/private/merchant/{code}/children" }, produces = MediaType.APPLICATION_JSON_VALUE)
-	@Operation(summary = "Get child stores")
-	@Parameters({ @Parameter(name = "lang", in = ParameterIn.QUERY, schema = @Schema(type = "string", defaultValue = "en")) })
-	public ReadableMerchantStoreList children(@PathVariable String code, @Parameter(hidden = true) Language language,
+	@ApiOperation(httpMethod = "GET", value = "Get child stores", notes = "", response = List.class)
+	@ApiImplicitParams({ @ApiImplicitParam(name = "lang", dataType = "String", defaultValue = "en") })
+	public ReadableMerchantStoreList children(@PathVariable String code, @ApiIgnore Language language,
 			@RequestParam(value = "page", required = false, defaultValue = "0") Integer page,
 			@RequestParam(value = "count", required = false, defaultValue = "10") Integer count,
 			HttpServletRequest request) {
@@ -283,7 +283,7 @@ public class MerchantStoreApi {
 	@Deprecated
 	@ResponseStatus(HttpStatus.CREATED)
 	@PostMapping(value = { "/private/store/{code}/marketing" }, produces = MediaType.APPLICATION_JSON_VALUE)
-	@Operation(summary = "Create or save store branding and marketing details")
+	@ApiOperation(httpMethod = "POST", value = "Create or save store branding and marketing details", notes = "", response = ReadableBrand.class)
 	public void saveStoreMarketing(@PathVariable String code, @RequestBody PersistableBrand brand,
 			HttpServletRequest request) {
 		String userName = getUserFromRequest(request);
@@ -293,7 +293,7 @@ public class MerchantStoreApi {
 
 	@ResponseStatus(HttpStatus.CREATED)
 	@PostMapping(value = { "/private/store/{code}/marketing/logo" })
-	@Operation(summary = "Add store logo")
+	@ApiOperation(httpMethod = "POST", value = "Add store logo", notes = "")
 	public void addLogo(@PathVariable String code, @RequestParam("file") MultipartFile uploadfile,
 			HttpServletRequest request) {
 
@@ -332,7 +332,7 @@ public class MerchantStoreApi {
 
 	@ResponseStatus(HttpStatus.OK)
 	@DeleteMapping(value = { "/private/store/{code}/marketing/logo" })
-	@Operation(summary = "Delete store logo")
+	@ApiOperation(httpMethod = "DELETE", value = "Delete store logo", notes = "", response = Void.class)
 	public void deleteStoreLogo(@PathVariable String code, HttpServletRequest request) {
 
 		// user doing action must be attached to the store being modified
@@ -345,7 +345,7 @@ public class MerchantStoreApi {
 
 	@ResponseStatus(HttpStatus.OK)
 	@GetMapping(value = { "/store/unique","/private/store/unique" }, produces = MediaType.APPLICATION_JSON_VALUE)
-	@Operation(summary = "Check if store code already exists")
+	@ApiOperation(httpMethod = "GET", value = "Check if store code already exists", notes = "", response = EntityExists.class)
 	public ResponseEntity<EntityExists> exists(@RequestParam(value = "code") String code) {
 		boolean isStoreExist = storeFacade.existByCode(code);
 		return new ResponseEntity<EntityExists>(new EntityExists(isStoreExist), HttpStatus.OK);
@@ -355,7 +355,7 @@ public class MerchantStoreApi {
 
 	@ResponseStatus(HttpStatus.OK)
 	@DeleteMapping(value = { "/private/store/{code}" })
-	@Operation(summary = "Deletes a store")
+	@ApiOperation(httpMethod = "DELETE", value = "Deletes a store", notes = "", response = Void.class)
 	public void delete(@PathVariable String code, HttpServletRequest request) {
 		String userName = getUserFromRequest(request);
 		validateUserPermission(userName, code);

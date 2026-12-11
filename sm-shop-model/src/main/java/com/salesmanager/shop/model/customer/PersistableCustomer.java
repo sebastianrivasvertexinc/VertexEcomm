@@ -1,19 +1,20 @@
 package com.salesmanager.shop.model.customer;
 
-import io.swagger.v3.oas.annotations.media.Schema;
 import java.util.List;
 import com.salesmanager.shop.model.customer.attribute.PersistableCustomerAttribute;
 import com.salesmanager.shop.model.security.PersistableGroup;
+import io.swagger.annotations.ApiModel;
+import io.swagger.annotations.ApiModelProperty;
 
 
 
-@Schema(name = "Customer", description = "Customer model object")
+@ApiModel(value="Customer", description="Customer model object")
 public class PersistableCustomer extends CustomerEntity {
 
 	/**
 	 * 
 	 */
-    @Schema(description = "Customer password")
+    @ApiModelProperty(notes = "Customer password")
 	private String password = null;
     private String repeatPassword = null;
 	private static final long serialVersionUID = 1L;

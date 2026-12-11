@@ -1,15 +1,12 @@
 package com.salesmanager.shop.store.api.exception;
 
-import java.util.Objects;
 import java.util.Optional;
 
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
-import org.springframework.context.support.DefaultMessageSourceResolvable;
 import org.springframework.core.Ordered;
 import org.springframework.core.annotation.Order;
 import org.springframework.http.HttpStatus;
-import org.springframework.web.bind.MethodArgumentNotValidException;
 import org.springframework.web.bind.annotation.ControllerAdvice;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RequestMapping;
@@ -21,16 +18,6 @@ import org.springframework.web.bind.annotation.ResponseStatus;
 public class RestErrorHandler {
   
     private static final Logger log = LoggerFactory.getLogger(RestErrorHandler.class);
-
-    @ExceptionHandler(MethodArgumentNotValidException.class)
-    @ResponseStatus(HttpStatus.BAD_REQUEST)
-    public @ResponseBody ErrorEntity handleValidation(MethodArgumentNotValidException exception) {
-        String message = exception.getBindingResult().getAllErrors().stream()
-                .map(DefaultMessageSourceResolvable::getDefaultMessage)
-                .filter(Objects::nonNull)
-                .findFirst().orElse("Request validation failed");
-        return createErrorEntity(null, message, null);
-    }
 
     @RequestMapping(produces = "application/json")
     @ExceptionHandler(Exception.class)
@@ -70,7 +57,7 @@ public class RestErrorHandler {
     @ExceptionHandler(ResourceNotFoundException.class)
     @ResponseStatus(HttpStatus.NOT_FOUND)
     public @ResponseBody ErrorEntity handleServiceException(ResourceNotFoundException exception) {
-        log.debug(exception.getErrorMessage());
+        log.error(exception.getErrorMessage(), exception);
 
         ErrorEntity errorEntity = createErrorEntity(exception.getErrorCode(), exception.getErrorMessage(),
                 exception.getLocalizedMessage());

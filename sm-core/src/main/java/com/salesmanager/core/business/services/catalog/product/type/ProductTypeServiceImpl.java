@@ -2,7 +2,7 @@ package com.salesmanager.core.business.services.catalog.product.type;
 
 import java.util.List;
 
-import jakarta.inject.Inject;
+import javax.inject.Inject;
 
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.data.domain.Page;

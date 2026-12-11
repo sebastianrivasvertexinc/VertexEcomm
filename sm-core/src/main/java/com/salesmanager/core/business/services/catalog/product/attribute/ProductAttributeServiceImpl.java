@@ -2,7 +2,7 @@ package com.salesmanager.core.business.services.catalog.product.attribute;
 
 import java.util.List;
 
-import jakarta.inject.Inject;
+import javax.inject.Inject;
 
 import org.springframework.stereotype.Service;
 

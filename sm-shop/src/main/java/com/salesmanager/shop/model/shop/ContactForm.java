@@ -1,7 +1,7 @@
 package com.salesmanager.shop.model.shop;
 
-import jakarta.validation.constraints.Email;
-import jakarta.validation.constraints.NotEmpty;
+import javax.validation.constraints.Email;
+import javax.validation.constraints.NotEmpty;
 
 public class ContactForm {
 	

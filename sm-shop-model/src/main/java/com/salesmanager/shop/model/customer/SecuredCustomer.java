@@ -1,7 +1,7 @@
 package com.salesmanager.shop.model.customer;
 
 import java.io.Serializable;
-import jakarta.validation.constraints.Size;
+import javax.validation.constraints.Size;
 import com.salesmanager.shop.validation.FieldMatch;
 
 

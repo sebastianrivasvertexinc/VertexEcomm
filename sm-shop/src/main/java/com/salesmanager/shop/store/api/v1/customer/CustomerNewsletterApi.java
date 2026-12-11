@@ -1,15 +1,9 @@
 package com.salesmanager.shop.store.api.v1.customer;
 
-import io.swagger.v3.oas.annotations.Operation;
-import io.swagger.v3.oas.annotations.tags.Tag;
-import io.swagger.v3.oas.annotations.tags.Tags;
-import io.swagger.v3.oas.annotations.Parameters;
-import io.swagger.v3.oas.annotations.enums.ParameterIn;
-import io.swagger.v3.oas.annotations.media.Schema;
-import jakarta.inject.Inject;
-import jakarta.servlet.http.HttpServletRequest;
-import jakarta.servlet.http.HttpServletResponse;
-import jakarta.validation.Valid;
+import javax.inject.Inject;
+import javax.servlet.http.HttpServletRequest;
+import javax.servlet.http.HttpServletResponse;
+import javax.validation.Valid;
 
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
@@ -27,7 +21,13 @@ import com.salesmanager.shop.model.customer.PersistableCustomer;
 import com.salesmanager.shop.model.customer.optin.PersistableCustomerOptin;
 import com.salesmanager.shop.store.controller.customer.facade.CustomerFacade;
 
-import io.swagger.v3.oas.annotations.Parameter;
+import io.swagger.annotations.Api;
+import io.swagger.annotations.ApiImplicitParam;
+import io.swagger.annotations.ApiImplicitParams;
+import io.swagger.annotations.ApiOperation;
+import io.swagger.annotations.SwaggerDefinition;
+import io.swagger.annotations.Tag;
+import springfox.documentation.annotations.ApiIgnore;
 
 
 /**
@@ -37,8 +37,8 @@ import io.swagger.v3.oas.annotations.Parameter;
  */
 @RestController
 @RequestMapping(value = "/api/v1", consumes = MediaType.APPLICATION_JSON_VALUE, produces = MediaType.APPLICATION_JSON_VALUE)
-
-@Tags({ @Tag(name = "Manage customer subscription to newsletter", description = "Manage customer subscription to newsletter") })
+@Api(tags = { "Optin Customer to newsletter" })
+@SwaggerDefinition(tags = { @Tag(name = "Manage customer subscription to newsletter", description = "Manage customer subscription to newsletter") })
 public class CustomerNewsletterApi {
 
 	@Inject
@@ -47,20 +47,29 @@ public class CustomerNewsletterApi {
 
   /** Create new optin */
   @PostMapping("/newsletter")
-  @Operation(summary = "Creates a newsletter optin")
-  @Parameters({
-      @Parameter(name = "store", in = ParameterIn.QUERY, schema = @Schema(type = "string", defaultValue = "DEFAULT")),
-      @Parameter(name = "lang", in = ParameterIn.QUERY, schema = @Schema(type = "string", defaultValue = "en"))
+  @ApiOperation(
+      httpMethod = "POST",
+      value = "Creates a newsletter optin",
+      notes = "",
+      produces = "application/json")
+  @ApiImplicitParams({
+      @ApiImplicitParam(name = "store", dataType = "string", defaultValue = "DEFAULT"),
+      @ApiImplicitParam(name = "lang", dataType = "string", defaultValue = "en")
   })
   public void create(
       @Valid @RequestBody PersistableCustomerOptin optin,
-      @Parameter(hidden = true) MerchantStore merchantStore,
-      @Parameter(hidden = true) Language language) {
+      @ApiIgnore MerchantStore merchantStore,
+      @ApiIgnore Language language) {
 		customerFacade.optinCustomer(optin, merchantStore);
 	}
 
   @PutMapping("/newsletter/{email}")
-  @Operation(summary = "Updates a customer", description = "Requires administration access")
+  @ApiOperation(
+      httpMethod = "PUT",
+      value = "Updates a customer",
+      notes = "Requires administration access",
+      produces = "application/json",
+      response = PersistableCustomer.class)
   public void update(
       @PathVariable String email,
       @Valid @RequestBody PersistableCustomer customer,
@@ -70,7 +79,11 @@ public class CustomerNewsletterApi {
   }
 
   @DeleteMapping("/newsletter/{email}")
-  @Operation(summary = "Deletes a customer", description = "Requires administration access")
+  @ApiOperation(
+      httpMethod = "DELETE",
+      value = "Deletes a customer",
+      notes = "Requires administration access",
+      response = Void.class)
   public ResponseEntity<Void> delete(
       @PathVariable String email, HttpServletRequest request, HttpServletResponse response) {
     throw new UnsupportedOperationException();

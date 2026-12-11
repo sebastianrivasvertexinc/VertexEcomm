@@ -5,8 +5,8 @@ response.setHeader("Pragma","no-cache");
 response.setDateHeader ("Expires", -1);
 %>
 
-<%@ taglib uri="jakarta.tags.core" prefix="c" %>
-<%@ taglib uri="jakarta.tags.functions" prefix="fn" %>
+<%@ taglib uri="http://java.sun.com/jsp/jstl/core" prefix="c" %>
+<%@ taglib uri="http://java.sun.com/jsp/jstl/functions" prefix="fn" %>
 <%@ taglib uri="http://www.springframework.org/tags" prefix="s" %>
 <%@ taglib uri="http://www.springframework.org/tags/form" prefix="form" %>
 <%@ taglib uri="http://www.springframework.org/security/tags" prefix="sec" %>
@@ -19,30 +19,36 @@ response.setDateHeader ("Expires", -1);
 <script src="<c:url value="/resources/js/hogan.js" />"></script>
 <script src="<c:url value="/resources/templates/december/js/bloodhound.min.js" />"></script>
 <script src="<c:url value="/resources/templates/december/js/typeahead.bundle.min.js" />"></script>
+<script src="https://cdn.jsdelivr.net/npm/bootstrap@5.0.2/dist/js/bootstrap.bundle.min.js" integrity="sha384-MrcW6ZMFYlzcLA8Nl+NtUVF0sA7MsXsP1UyJoMp4YLEuNSfAP+JcXn/tWtIaxVXM" crossorigin="anonymous"></script>
 
-<!-- Customer account menu templates -->
+<!-- Customer account menu logged in customer will display in customerAccount placeholder -->
 <script type="text/html" id="customerLoggedInAccountTemplate">
-    <a href="#" class="dropdown-toggle" data-bs-toggle="dropdown" aria-expanded="false"
-       aria-label="<s:message code="label.customer.myaccount" text="My account"/>">
-        <i class="fa fa-user" aria-hidden="true"></i>
-        <span class="hidden-xs"><s:message code="label.generic.welcome" text="Welcome"/> {{firstName}}</span>
-    </a>
-    <ul class="dropdown-menu w-150">
-        <li><a class="dropdown-item" href="<c:url value="/shop/customer/dashboard.html"/>"><s:message code="label.customer.myaccount" text="My account"/></a></li>
-        <li><a class="dropdown-item" href="<c:url value="/shop/customer/logout"/>"><s:message code="button.label.logout" text="Logout"/></a></li>
-    </ul>
+          		  <a href="#" class="dropdown-toggle" data-toggle="dropdown" data-hover="dropdown" data-close-others="false"> <i class="fa fa-user mr-5"></i><span class="hidden-xs"><s:message code="label.generic.welcome" text="Welcome" />&nbsp;<span>{{firstName}}</span><i class="fa fa-angle-down ml-5"></i></span> </a>
+		          <ul class="dropdown-menu w-150" role="menu">
+		            <li><a href="#" onClick="javascript:location.href='<c:url value="/shop/customer/dashboard.html" />';" href="#"><s:message code="label.customer.myaccount" text="My account"/></a></a>
+		            </li>
+		            <li><a href="#" onClick="javascript:location.href='<c:url value="/shop/customer/logout" />';" href="#"><s:message code="button.label.logout" text="Logout"/></a>
+		            </li>
+		         </ul>
+			 <script type="text/javascript">
+                (function($) {
+                    $('[data-hover="dropdown"]').dropdownHover()
+                })(jQuery);
+			</script>
 </script>
 
+<!-- Customer account menu not logged in customer will display in customerAccount placeholder -->
 <script type="text/html" id="customerNotLoggedInAccountTemplate">
-    <a href="#" class="dropdown-toggle" data-bs-toggle="dropdown" aria-expanded="false"
-       aria-label="<s:message code="label.customer.myaccount" text="My account"/>">
-        <i class="fa fa-user" aria-hidden="true"></i>
-        <span class="hidden-xs"><s:message code="label.customer.myaccount" text="My Account"/></span>
-    </a>
-    <ul class="dropdown-menu w-150">
-        <li><a class="dropdown-item" href="<c:url value="/shop/customer/registration.html"/>"><s:message code="label.generic.register" text="Register"/></a></li>
-        <li><a class="dropdown-item" href="<c:url value="/shop/customer/customLogon.html"/>"><s:message code="button.label.signin" text="Signin"/></a></li>
-    </ul>
+          		  <a href="#" class="dropdown-toggle" data-toggle="dropdown" data-hover="dropdown" data-close-others="false"> <i class="fa fa-user mr-5"></i><span class="hidden-xs"><s:message code="label.customer.myaccount" text="My Account"/><i class="fa fa-angle-down ml-5"></i></span> </a>
+		          <ul class="dropdown-menu w-150" role="menu">
+						<li><a href="#" id="registerLink" onClick="javascript:location.href='<c:url value="/shop/customer/registration.html" />';"><s:message code="label.generic.register" text="Register" /></a></li>
+						<li><a href="#" id="registerLink" onClick="javascript:location.href='<c:url value="/shop/customer/customLogon.html" />';"><s:message code="button.label.signin" text="Signin" /></a></li>
+		         </ul>
+			 <script type="text/javascript">
+                (function($) {
+                    $('[data-hover="dropdown"]').dropdownHover()
+                })(jQuery);
+			</script>
 </script>
 
 <!-- Mini shopping cart JS template -->
@@ -242,20 +248,20 @@ $(document).ready(function() {
   <nav class="topBar">
     <div class="container">
       <c:if test="${requestScope.CONFIGS['displayContactUs']==true}">
-      <ul class="list-inline hidden-sm hidden-xs">
-        <li><span class="text-primary"><s:message code="label.store.question" text="Have a question?" /></span>&nbsp;&nbsp;&nbsp;<abbr title="Email"><s:message code="label.generic.email" text="Email" /></abbr>: <span itemprop="email"><a class="store-name" href="mailto:<c:out value="${requestScope.MERCHANT_STORE.storeEmailAddress}"/>"><strong><c:out value="${requestScope.MERCHANT_STORE.storeEmailAddress}"/></strong></a></span>&nbsp;&nbsp;&nbsp;<abbr title="Phone"><s:message code="label.generic.phone" text="Phone" /></abbr>: <span itemprop="telephone"><a class="store-name" href="tel:<c:out value="${requestScope.MERCHANT_STORE.storephone}"/>"><strong><c:out value="${requestScope.MERCHANT_STORE.storephone}"/></strong></a></span></li>
+      <ul class="list-inline pull-left hidden-sm hidden-xs">
+        <li><span class="text-primary"><s:message code="label.store.question" text="Have a question?" /></span>&nbsp;&nbsp;&nbsp;<abbr title="Email"><s:message code="label.generic.email" text="Email" /></abbr>: <span itemprop="email"><a class="store-name" style="color:#000;" href="mailto:<c:out value="${requestScope.MERCHANT_STORE.storeEmailAddress}"/>"><strong><c:out value="${requestScope.MERCHANT_STORE.storeEmailAddress}"/></strong></a></span>&nbsp;&nbsp;&nbsp;<abbr title="Phone"><s:message code="label.generic.phone" text="Phone" /></abbr>: <span itemprop="telephone"><a class="store-name" style="color:#000;" href="tel:<c:out value="${requestScope.MERCHANT_STORE.storephone}"/>"><strong><c:out value="${requestScope.MERCHANT_STORE.storephone}"/></strong></a></span></li>
         <c:if test="${requestScope.CONFIGS['testMode']==true}"><li><h4>[TEST MODE]</h4></li></c:if>
       </ul>
       </c:if>
-      <ul class="topBarNav">
+      <ul class="topBarNav pull-right">
 
 		<c:if test="${fn:length(requestScope.MERCHANT_STORE.languages) > 1}">
         <li class="dropdown">
-            <a href="#" class="dropdown-toggle" data-bs-toggle="dropdown" aria-expanded="false"><s:message code="lang.${requestScope.LANGUAGE.code}" text="${requestScope.LANGUAGE.code}" /></a>
+            <a href="#" class="dropdown-toggle" data-toggle="dropdown" data-hover="dropdown" data-close-others="false"> <img src="" class="mr-5" alt=""> <span class="hidden-xs"> <s:message code="lang.${requestScope.LANGUAGE.code}" text="${requestScope.LANGUAGE.code}" /> <i class="fa fa-angle-down ml-5"></i></span> </a>
             <ul class="dropdown-menu w-100" role="menu">
             <c:forEach items="${requestScope.MERCHANT_STORE.languages}" var="language">
 	            <c:if test="${requestScope.LANGUAGE.code ne language.code}">
-					<a href="<c:url value="${requestScope['jakarta.servlet.forward.request_uri']}?locale=${language.code}"/>"><s:message code="lang.${language.code}" text="${language.code}" /></a>
+			    		<a href="<c:url value="${requestScope['javax.servlet.forward.request_uri']}?locale=${language.code}"/>"><s:message code="lang.${language.code}" text="${language.code}" /></a>
 				</c:if>
 			</c:forEach>
           </ul>
@@ -266,9 +272,9 @@ $(document).ready(function() {
         </c:if>
         <c:if test="${requestScope.CONFIGS['allowPurchaseItems'] == true}">	
         	<li class="dropdown">
-                <a href="#" class="dropdown-toggle" data-bs-toggle="dropdown" aria-expanded="false" aria-label="<s:message code="label.cart" text="Shopping cart"/>">
-                    <i class="fa fa-shopping-basket" aria-hidden="true"></i><span class="hidden-xs">
-                                <s:message code="label.cart" text="Shopping cart"/> <sup class="text-primary">(<span id="miniCartSummary"></span>)</sup>
+        		<a href="#" class="dropdown-toggle" data-toggle="dropdown" data-hover="dropdown" data-close-others="false"> <i class="fa fa-shopping-basket mr-5"></i> <span class="hidden-xs">
+                                <s:message code="label.cart" text="Shopping cart"/><sup class="text-primary">(<span id="miniCartSummary"></span>)</sup>
+                                <i class="fa fa-angle-down ml-5"></i>
                             	</span>
                 </a>
                 <ul class="dropdown-menu cart w-250" role="menu" id="miniCartTemplate">
@@ -286,23 +292,33 @@ $(document).ready(function() {
     <div class="container">
   <div class="row display-table">
     <div class="col-sm-5 vertical-align text-left">
-      <c:choose>
-        <c:when test="${requestScope.CONTENT['logo'] != null}">
-          <sm:pageContent contentCode="logo"/>
-        </c:when>
-        <c:when test="${not empty requestScope.MERCHANT_STORE.storeLogo}">
-          <a class="grey store-name" href="<c:url value='/shop/'/>">
-            <img class="logoImage" src="<sm:storeLogo/>" alt="<c:out value='${requestScope.MERCHANT_STORE.storename}'/>"/>
-          </a>
-        </c:when>
-        <c:otherwise>
-          <h1>
-            <a class="grey store-name" href="<c:url value='/shop/'/>">
-              <c:out value="${requestScope.MERCHANT_STORE.storename}"/>
-            </a>
-          </h1>
-        </c:otherwise>
-      </c:choose>
+      <a href="javascript:void(0);"> 
+      			    <!-- logo -->
+      				<c:choose>
+									<c:when test="${requestScope.CONTENT['logo']!=null}">
+										<!-- A content logo exist -->
+										<sm:pageContent contentCode="logo"/>
+									</c:when>
+									<c:otherwise>
+										<c:choose>
+						                		<c:when test="${not empty requestScope.MERCHANT_STORE.storeLogo}">
+						                			<!--  use merchant store logo -->
+						                			<a class="grey store-name" href="<c:url value="/shop/"/>">
+						                			<img class="logoImage" style="max-width:140px;" src="<sm:storeLogo/>"/>
+						                			</a>
+						                		</c:when>
+						                		<c:otherwise>
+						                			<!-- Use store name -->
+						                			<h1>
+						                			<a class="grey store-name" href="<c:url value="/shop/"/>">
+						                				<c:out value="${requestScope.MERCHANT_STORE.storename}"/>
+						                			</a>  
+						                			</h1>
+						                		</c:otherwise>
+						                </c:choose>
+									</c:otherwise>
+					</c:choose>
+      </a>
     </div>
     <!-- end col -->
     <div class="col-sm-7 vertical-align text-center">
@@ -335,64 +351,59 @@ $(document).ready(function() {
 </div>
     
     
-	<nav class="navbar navbar-expand-md navbar-main" aria-label="<s:message code="label.generic.menu" text="Store menu"/>">
+	<nav class="navbar navbar-main navbar-default" role="navigation" style="opacity: 1;">
           <div class="container">
-            <button type="button" class="navbar-toggler" data-bs-toggle="collapse" data-bs-target="#shop-menu" aria-controls="shop-menu" aria-expanded="false">
-              <i class="fa fa-bars" aria-hidden="true"></i>
-              <s:message code="label.generic.menu" text="Menu"/>
-            </button>
-            <div id="shop-menu" class="collapse navbar-collapse">
+            <!-- Brand and toggle -->
+            <div class="navbar-header">
+              <button type="button" class="navbar-toggle" data-toggle="collapse" data-target=".navbar-1">
+                <span class="sr-only">Toggle navigation</span>
+                <span class="icon-bar"></span>
+                <span class="icon-bar"></span>
+                <span class="icon-bar"></span>
+              </button>             
+            </div>
+        
+            <!-- Collect the nav links,  -->
+            <div class="collapse navbar-collapse navbar-1" style="margin-top: 5px;">            
               <ul class="nav navbar-nav">
-                <li class="nav-item">
-                  <a href="<c:url value="/shop/"/>" class="nav-link${requestScope.LINK_CODE == 'HOME' ? ' active' : ''}"
-                     <c:if test="${requestScope.LINK_CODE == 'HOME'}">aria-current="page"</c:if>>
-                    <s:message code="menu.home" text="Home"/>
-                  </a>
-                </li>
-                <li class="nav-item dropdown">
-                  <button type="button" class="nav-link dropdown-toggle" data-bs-toggle="dropdown" data-bs-auto-close="outside" aria-expanded="false">
-                    <s:message code="menu.catalogue-products" text="Products"/>
-                  </button>
-                  <ul class="dropdown-menu">
+                <li><a href="<c:url value="/shop/"/>" class="dropdown-toggle"><s:message code="menu.home" text="Home"/></a></li>
+                <!-- Categories -->
+                <!-- mega menu style -->
+                <!--<li class="dropdown megaDropMenu">-->
+                <li class="dropdown">
+                  <a href="#" class="dropdown-toggle" data-toggle="dropdown" data-hover="dropdown" data-close-others="false"><s:message code="menu.catalogue-products" text="Products"/> <i class="fa fa-angle-down ml-5"></i></a>
+                  <ul class="dropdown-menu row">
+                    <c:set var="code" value="${category.code}"/>
                     <c:forEach items="${requestScope.TOP_CATEGORIES}" var="category">
-                      <c:if test="${category.visible}">
-                        <li>
-                          <div class="d-flex align-items-center justify-content-between">
-                            <a class="dropdown-item" href="<c:url value="/shop/category/${category.description.friendlyUrl}.html"/><sm:breadcrumbParam categoryId="${category.id}"/>">
-                              <c:out value="${category.description.name}"/>
-                            </a>
-                            <c:if test="${not empty category.children}">
-                              <button class="btn btn-sm" type="button" data-bs-toggle="collapse" data-bs-target="#shop-menu-category-${category.id}"
-                                      aria-expanded="false" aria-controls="shop-menu-category-${category.id}" aria-label="<c:out value="${category.description.name}"/>">
-                                <i class="fa fa-angle-down" aria-hidden="true"></i>
-                              </button>
-                            </c:if>
-                          </div>
-                          <c:if test="${not empty category.children}">
-                            <ul class="collapse list-unstyled ps-3 mb-0" id="shop-menu-category-${category.id}">
-                              <c:forEach items="${category.children}" var="child">
-                                <c:if test="${child.visible}">
-                                  <li>
-                                    <a class="dropdown-item" href="<c:url value="/shop/category/${child.description.friendlyUrl}.html"/><sm:breadcrumbParam categoryId="${child.id}"/>">
-                                      <c:out value="${child.description.name}"/>
-                                    </a>
-                                  </li>
-                                </c:if>
-                              </c:forEach>
-                            </ul>
-                          </c:if>
-                        </li>
-                      </c:if>
+                    <c:if test="${category.visible}">
+                    <li>
+                        <li class="<c:if test="${fn:length(category.children)>0}">dropdown-submenu</c:if> <sm:activeLink linkCode="${category.description.friendlyUrl}" activeReturnCode="active"/>"><a href="<c:url value="/shop/category/${category.description.friendlyUrl}.html"/><sm:breadcrumbParam categoryId="${category.id}"/>"><c:out value="${category.description.name}"/></a>
+                        <c:if test="${fn:length(category.children)>0}">
+                        		<ul class="dropdown-menu">
+								<c:forEach items="${category.children}" var="child">
+									<c:if test="${child.visible}">
+									<li><a href="<c:url value="/shop/category/${child.description.friendlyUrl}.html"/><sm:breadcrumbParam categoryId="${child.id}"/>"><c:out value="${child.description.name}"/></a></li>
+									</c:if>		
+								</c:forEach>
+								</ul>
+						</c:if>
+						</li>
+                    </li>
+                    </c:if>
                     </c:forEach>
+
+                    
                   </ul>
                 </li>
+                  
                 <c:if test="${requestScope.CONFIGS['displayPagesMenu']==true}">
-                <li class="nav-item dropdown">
-                  <button type="button" class="nav-link dropdown-toggle" data-bs-toggle="dropdown" aria-expanded="false"><s:message code="label.page" text="Page"/></button>
-                  <ul class="dropdown-menu dropdown-menu-start">
+                <li class="dropdown">
+                  <a href="#" class="dropdown-toggle" data-toggle="dropdown" data-hover="dropdown" data-close-others="false">
+                  <s:message code="label.page" text="Page"/> <i class="fa fa-angle-down ml-5"></i></a>
+                  <ul class="dropdown-menu dropdown-menu-left">
                     <c:forEach items="${requestScope.CONTENT_PAGE}" var="content">
 	                    <c:if test="${not content.content.linkToMenu}">
-                        <li><a href="<c:url value="/shop/pages/${content.seUrl}.html"/>" class="dropdown-item"><c:out value="${content.name}"/></a></li>
+	                    	<li><a href="<c:url value="/shop/pages/${content.seUrl}.html"/>" class="current">${content.name}</a></li>
 	                    </c:if>
                     </c:forEach>
                   </ul>
@@ -400,7 +411,7 @@ $(document).ready(function() {
                 </c:if>
                 <c:forEach items="${requestScope.CONTENT_PAGE}" var="content">
                 	<c:if test="${content.content.linkToMenu}">
-                    <li class="nav-item"><a href="<c:url value="/shop/pages/${content.seUrl}.html"/>" class="nav-link"><c:out value="${content.name}"/></a></li>
+               			<li><a href="<c:url value="/shop/pages/${content.seUrl}.html"/>" class="current">${content.name}</a></li>
                 	</c:if>
                 </c:forEach>
               </ul>

@@ -5,10 +5,10 @@ package com.salesmanager.shop.admin.model.digital;
 
 import com.salesmanager.core.model.catalog.product.Product;
 import com.salesmanager.core.model.catalog.product.file.DigitalProduct;
-import jakarta.validation.constraints.NotEmpty;
+import javax.validation.constraints.NotEmpty;
 import org.springframework.web.multipart.MultipartFile;
 
-import jakarta.validation.Valid;
+import javax.validation.Valid;
 import java.io.Serializable;
 import java.util.List;
 
