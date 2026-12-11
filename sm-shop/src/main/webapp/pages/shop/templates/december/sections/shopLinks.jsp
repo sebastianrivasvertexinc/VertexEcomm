@@ -1,5 +1,5 @@
-<%@ taglib uri="http://java.sun.com/jsp/jstl/core" prefix="c" %>
-<%@ taglib uri="http://java.sun.com/jsp/jstl/functions" prefix="fn" %>
+<%@ taglib uri="jakarta.tags.core" prefix="c" %>
+<%@ taglib uri="jakarta.tags.functions" prefix="fn" %>
 <%@ taglib uri="http://www.springframework.org/tags" prefix="s" %>
 <%@ taglib uri="http://www.springframework.org/tags/form" prefix="form" %>
 <%@ taglib uri="/WEB-INF/shopizer-tags.tld" prefix="sm" %> 
@@ -10,7 +10,6 @@
 
 
 		<!-- CORE CSS -->
-		<link href="<c:url value="/resources/templates/december/css/bootstrap.min.css" />" rel="stylesheet" type="text/css">
 
 		<!-- more fonts, cursor up -->
         <link href="<c:url value="/resources/templates/december/css/animate.css" />" rel="stylesheet" type="text/css">
@@ -57,7 +56,9 @@
     		<link rel="stylesheet" href="/resources/templates/december/css/header.css">
 		</c:if>
     	
-    	<!-- cookie consent -->
+		<link href="<c:url value="/resources/templates/generic/css/modern.css" />" rel="stylesheet" type="text/css">
+		<link href="<c:url value="/resources/templates/december/css/modern.css" />" rel="stylesheet" type="text/css">
+		<!-- cookie consent -->
     	<link rel="stylesheet" type="text/css" href="https://cdn.jsdelivr.net/npm/cookieconsent@3/build/cookieconsent.min.css" />
     	
     	
@@ -112,7 +113,3 @@
 	  	//]]> 
 	</script>
 	</c:if>
-	
-	
-	
-	

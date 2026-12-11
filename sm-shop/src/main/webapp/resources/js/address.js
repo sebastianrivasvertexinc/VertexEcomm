@@ -31,7 +31,7 @@ function getZones(countryCode, zoneCode, callBackFunction){
 	var url = getContextPath() + '/shop/reference/provinces.html';
 	var data = 'countryCode=' + countryCode + '&lang=' + getLanguageCode();
 	
-	$.ajax({
+	return $.ajax({
 		  type: 'POST',
 		  url: url,
 		  data: data,
@@ -57,7 +57,9 @@ function getZones(countryCode, zoneCode, callBackFunction){
 			  }
 		   },
 			    error: function(xhr, textStatus, errorThrown) {
-			  	alert('error ' + errorThrown);
+				if (textStatus !== 'abort') {
+					alert('error ' + errorThrown);
+				}
 		  }
 		
 		

@@ -1,0 +1,179 @@
+<!doctype html>
+<html lang="en">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Smart Categorization preview</title>
+    <link rel="stylesheet" href="../sm-shop/src/main/webapp/resources/css/bootstrap-5.3.9.min.css">
+    <link rel="stylesheet" href="../sm-shop/src/main/webapp/resources/css/vertex-admin.css">
+    <style>
+        main { max-width: 1120px; margin: 0 auto; padding: clamp(16px, 3vw, 32px); }
+        .preview-intro { margin-bottom: 20px; }
+        .preview-intro h1 { font-size: clamp(1.5rem, 3vw, 2rem); margin-bottom: 6px; }
+        .preview-intro p { color: var(--admin-muted); margin-bottom: 6px; }
+    </style>
+</head>
+<body class="vertex-admin">
+<main>
+    <header class="preview-intro">
+        <h1>Smart Categorization preview</h1>
+        <p>Try Smart Categorization on Bottled Wine. Search for Wine to browse its category and choose which product drivers to publish.</p>
+        <p>Vertex responses are simulated. Changes reset when you reload this page.</p>
+    </header>
+    <form>
+        <input type="hidden" name="product.id" value="1">
+        <input type="hidden" id="sku" value="WINE-750">
+        <input type="hidden" id="name0" value="Bottled Wine">
+        <section class="smart-categorization" id="smart-categorization" data-url="/preview/smart-categorization"
+         aria-labelledby="smart-categorization-title">
+    <div class="smart-categorization-header">
+        <div>
+            <h4 id="smart-categorization-title">Smart Categorization</h4>
+        </div>
+        <label class="smart-categorization-check">
+            <input type="checkbox" data-smart="enabled" role="switch" aria-controls="smart-categorization-workflow">
+            Use Smart Categorization
+        </label>
+    </div>
+    <div id="smart-categorization-workflow" data-smart="workflow" hidden>
+        <input type="hidden" name="smartCategorizationJobId" data-smart="jobId" value="">
+        <div class="smart-categorization-grid">
+            <section class="smart-categorization-card" aria-labelledby="smart-recommendation-heading">
+                <h5 id="smart-recommendation-heading">Vertex Recommendation</h5>
+                <p role="status">
+                    <span class="spinner-border spinner-border-sm align-middle me-2" data-smart="identifierSpinner" aria-hidden="true" hidden></span>
+                    <span data-smart="identifierStatus"></span>
+                </p>
+                <div class="smart-categorization-controls">
+                    <div data-smart="identifierField" hidden>
+                        <label class="form-label" for="smart-product-identifier" data-smart="identifierLabel">Smart Categorization Identifier</label>
+                        <input class="form-control" type="text" id="smart-product-identifier" maxlength="20"
+                               data-smart="identifier" autocomplete="off">
+                    </div>
+                    <button type="button" class="btn btn-outline-secondary" data-smart="recommend" disabled>
+                        <span class="spinner-border spinner-border-sm align-middle me-2" data-smart="recommendSpinner" aria-hidden="true" hidden></span>Get Recommendation
+                    </button>
+                </div>
+                <p class="smart-categorization-suggestion" data-smart="recommendation" role="status" hidden></p>
+                <details class="smart-categorization-details" data-smart="recommendationDetails" hidden>
+                    <summary>Recommendation Details</summary>
+                    <p data-smart="recommendationDetailText"></p>
+                </details>
+                <div class="alert alert-info" data-smart="jobStatus" hidden>
+                    <span class="spinner-border spinner-border-sm" data-smart="jobSpinner" aria-hidden="true" hidden></span>
+                    <span data-smart="jobMessage" role="status"></span>
+                    <button type="button" class="btn btn-outline-secondary btn-sm ms-2" data-smart="checkStatus" hidden>Check Status</button>
+                </div>
+            </section>
+            <section class="smart-categorization-card" aria-labelledby="smart-category-heading">
+                <h5 id="smart-category-heading">Vertex Tax Rules</h5>
+                <label class="form-label" for="smart-category-search">Category Name or Code</label>
+                <div class="smart-categorization-controls">
+                    <input class="form-control" type="search" id="smart-category-search" maxlength="256" data-smart="query">
+                    <button type="button" class="btn btn-outline-secondary" data-smart="search">
+                        <span class="spinner-border spinner-border-sm align-middle me-2" data-smart="searchSpinner" aria-hidden="true" hidden></span>Find Category
+                    </button>
+                </div>
+                <div data-smart="results" hidden>
+                    <label class="form-label" for="smart-category-select">Taxability Category</label>
+                    <select class="form-select" id="smart-category-select" data-smart="category"></select>
+                    <div class="smart-hierarchy-actions">
+                        <button type="button" class="btn btn-outline-secondary btn-sm" data-smart="refreshHierarchy">Check for updates</button>
+                        <span class="form-text" data-smart="hierarchyProgress" role="status"></span>
+                    </div>
+                    <details class="smart-categorization-details" data-smart="categoryDescription" hidden>
+                        <summary>Category Description</summary>
+                        <p data-smart="categoryDescriptionText"></p>
+                    </details>
+                    <details class="smart-categorization-details" data-smart="categoryHierarchy" hidden>
+                        <summary>Browse category hierarchy</summary>
+                        <p data-smart="hierarchyStatus" role="status"></p>
+                        <button type="button" class="btn btn-outline-secondary btn-sm" data-smart="hierarchyParent" hidden>Browse parent branch</button>
+                        <div class="smart-category-tree" data-smart="hierarchyTree"></div>
+                    </details>
+                </div>
+            </section>
+        </div>
+        <div class="smart-categorization-review" data-smart="review" hidden>
+            <section class="smart-categorization-card" aria-labelledby="smart-driver-heading">
+                <h5 id="smart-driver-heading">Taxability drivers</h5>
+                <label class="form-label" for="smart-driver-mode">Map the selected category using</label>
+                <select class="form-select" id="smart-driver-mode" data-smart="driverMode" aria-describedby="smart-driver-help">
+                    <option value="sku">SKU only</option>
+                    <option value="sku-and-name" data-smart="nameDriverOption">SKU and product name</option>
+                </select>
+                <dl class="smart-categorization-drivers">
+                    <div>
+                        <dt>Product driver</dt>
+                        <dd data-smart="sku"></dd>
+                    </div>
+                    <div data-smart="nameDriver" hidden>
+                        <dt>Product Class driver</dt>
+                        <dd data-smart="title"></dd>
+                    </div>
+                </dl>
+                <p id="smart-driver-help" class="form-text" data-smart="classDescription"></p>
+            </section>
+            <div class="smart-categorization-actions">
+                <p data-smart="saveFirst" hidden>Save the product before publishing to O Series.</p>
+                <button type="button" class="btn btn-primary" data-smart="publish">
+                    <span class="spinner-border spinner-border-sm align-middle me-2" data-smart="publishSpinner" aria-hidden="true" hidden></span>Publish preview mapping
+                </button>
+            </div>
+        </div>
+        <div class="smart-categorization-confirmation" data-smart="confirmation" role="status" hidden>
+            <strong data-smart="confirmationCategory"></strong>
+            <div data-smart="confirmationDetails"></div>
+        </div>
+        <div class="alert" data-smart="status" role="status" aria-live="polite" hidden>
+            <span data-smart="statusText"></span>
+        </div>
+    </div>
+</section>
+    </form>
+</main>
+<script>
+(() => {
+    const categoryId = '1190839a-ce1e-4af5-a277-5a8bc84d5391';
+    const category = {id: categoryId, name: 'Wine'};
+    const mapping = {
+        sku: 'WINE-750',
+        categoryId,
+        category: category.name,
+        mappingId: 'preview',
+        includeProductClass: false
+    };
+    window.fetch = async (url, settings) => {
+        const endpoint = new URL(url, 'https://preview.invalid').pathname.split('/').pop();
+        const body = settings?.body ? JSON.parse(settings.body) : {};
+        const reply = (result, status = 200) => new Response(JSON.stringify(result), {
+            status,
+            headers: {'Content-Type': 'application/json'}
+        });
+        switch (endpoint) {
+            case 'saved.html':
+                return reply({confirmation: mapping});
+            case 'identifier.html':
+                return reply({type: 'SKU'});
+            case 'categories.html':
+                await new Promise(resolve => setTimeout(resolve, 1200));
+                return reply([category]);
+            case 'recommend.html':
+                return reply({jobId: 'preview-wine'});
+            case 'status.html':
+                return reply({category: category.name, confidence: '0.98'});
+            case 'category-hierarchy.html':
+                return reply({categories: [category]});
+            case 'publish.html':
+                mapping.includeProductClass = body.includeProductClass;
+                mapping.productClassCode = body.includeProductClass ? 'Bottled Wine' : '';
+                return reply({confirmation: mapping});
+            default:
+                return reply({message: 'This action is unavailable in the preview.'}, 404);
+        }
+    };
+})();
+</script>
+<script src="../sm-shop/src/main/webapp/resources/js/product-smart-categorization.js"></script>
+</body>
+</html>

@@ -7,10 +7,10 @@ import java.util.Map;
 import java.util.Set;
 import java.util.TreeMap;
 
-import javax.inject.Inject;
-import javax.servlet.http.HttpServletRequest;
-import javax.servlet.http.HttpServletResponse;
-import javax.validation.Valid;
+import jakarta.inject.Inject;
+import jakarta.servlet.http.HttpServletRequest;
+import jakarta.servlet.http.HttpServletResponse;
+import jakarta.validation.Valid;
 
 import org.apache.commons.collections4.CollectionUtils;
 import org.apache.commons.lang3.Validate;
@@ -104,6 +104,7 @@ public class ShoppingOrderPaymentController extends AbstractController {
 			Set<ShoppingCartItem> items = cart.getLineItems();
 			List<ShoppingCartItem> cartItems = new ArrayList<ShoppingCartItem>(items);
 			order.setShoppingCartItems(cartItems);
+			order.setCartCode(shoppingCartCode);
 
 			// validate order first
 			Map<String, String> messages = new TreeMap<String, String>();
@@ -122,21 +123,11 @@ public class ShoppingOrderPaymentController extends AbstractController {
 			IntegrationModule integrationModule = paymentService.getPaymentMethodByCode(store,
 					order.getPaymentModule());
 
-			// OrderTotalSummary orderTotalSummary =
-			// orderFacade.calculateOrderTotal(store, order, language);
-			OrderTotalSummary orderTotalSummary = super.getSessionAttribute(Constants.ORDER_SUMMARY, request);
-			if (orderTotalSummary == null) {
-				orderTotalSummary = orderFacade.calculateOrderTotal(store, order, language);
-				super.setSessionAttribute(Constants.ORDER_SUMMARY, orderTotalSummary, request);
-			}
-
-			ShippingSummary summary = (ShippingSummary) request.getSession().getAttribute("SHIPPING_SUMMARY");
-
-			if (summary != null) {
-				order.setShippingSummary(summary);
-			}
-
 			if (action.equals(INIT_ACTION)) {
+				ShippingSummary summary = super.getSessionAttribute(Constants.SHIPPING_SUMMARY, request);
+				order.setShippingSummary(summary);
+				OrderTotalSummary orderTotalSummary = orderFacade.calculateOrderTotal(store, order, language);
+				order.setOrderTotalSummary(orderTotalSummary);
 				if (paymentmethod.equals("PAYPAL")) {
 					try {
 						PaymentModule module = paymentService.getPaymentModule("paypal-express-checkout");

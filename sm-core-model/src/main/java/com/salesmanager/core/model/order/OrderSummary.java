@@ -4,6 +4,7 @@ import com.salesmanager.core.model.shipping.ShippingSummary;
 import com.salesmanager.core.model.shoppingcart.ShoppingCartItem;
 
 import java.io.Serializable;
+import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.List;
 
@@ -24,6 +25,7 @@ public class OrderSummary implements Serializable {
 	private OrderSummaryType orderSummaryType = OrderSummaryType.ORDERTOTAL;
 	private ShippingSummary shippingSummary;
 	private String promoCode;
+	private LocalDate taxDateOverride;
 	private List<ShoppingCartItem> products = new ArrayList<ShoppingCartItem>();
 
 	public void setProducts(List<ShoppingCartItem> products) {
@@ -51,4 +53,11 @@ public class OrderSummary implements Serializable {
 		this.promoCode = promoCode;
 	}
 
+	public LocalDate getTaxDateOverride() {
+		return taxDateOverride;
+	}
+
+	public void setTaxDateOverride(LocalDate taxDateOverride) {
+		this.taxDateOverride = taxDateOverride;
+	}
 }

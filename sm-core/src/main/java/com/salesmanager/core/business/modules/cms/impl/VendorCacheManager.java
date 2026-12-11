@@ -1,7 +1,11 @@
 package com.salesmanager.core.business.modules.cms.impl;
 
+import java.security.PrivilegedAction;
+import javax.security.auth.Subject;
+
 import org.infinispan.manager.DefaultCacheManager;
 import org.infinispan.manager.EmbeddedCacheManager;
+import org.infinispan.security.Security;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
@@ -15,9 +19,11 @@ public class VendorCacheManager {
   private VendorCacheManager() {
 
     try {
-      manager = new DefaultCacheManager();
+      // Infinispan 9 falls back to the JDK's unsupported Subject.getSubject API
+      // when no Infinispan subject is bound during listener registration.
+      manager = Security.doAs(Subject.current(), (PrivilegedAction<EmbeddedCacheManager>) DefaultCacheManager::new);
     } catch (Exception e) {
-      LOGGER.error("Cannot start manager " + e.toString());
+      LOGGER.error("Cannot start the content cache manager", e);
     }
 
   }

@@ -1,20 +1,14 @@
 package com.salesmanager.core.model.customer.connection;
 
-import javax.persistence.Id;
-import javax.persistence.MappedSuperclass;
-import javax.persistence.Table;
-import javax.persistence.UniqueConstraint;
-
-import com.salesmanager.core.constants.SchemaConstant;
+import jakarta.persistence.EmbeddedId;
+import jakarta.persistence.MappedSuperclass;
 
 @Deprecated
 @MappedSuperclass
-@Table(name="USERCONNECTION", uniqueConstraints = { @UniqueConstraint(columnNames = { "userId",
-		"providerId", "userRank" }) })
 public abstract class AbstractUserConnectionWithCompositeKey extends
 		AbstractUserConnection<UserConnectionPK> {
 
-	@Id
+	@EmbeddedId
 	private UserConnectionPK primaryKey = new UserConnectionPK();
 
 	/**

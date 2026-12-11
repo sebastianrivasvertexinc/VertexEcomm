@@ -1,0 +1,5 @@
+<%@ taglib uri="jakarta.tags.core" prefix="c" %>
+<link rel="stylesheet" href="<c:url value="/resources/css/bootstrap-5.3.9.min.css" />">
+<link rel="stylesheet" href="<c:url value="/resources/css/shopizer-bootstrap.css" />">
+<script src="<c:url value="/resources/js/bootstrap/bootstrap-5.3.9.bundle.min.js" />"></script>
+<script defer src="<c:url value="/resources/js/shopizer-bootstrap.js" />"></script>
