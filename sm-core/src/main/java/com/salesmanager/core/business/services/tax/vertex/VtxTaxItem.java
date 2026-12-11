@@ -7,13 +7,6 @@ public class VtxTaxItem {
     public double getEffectiveRate() {
         return effectiveRate;
     }
-    public double getNominalRate() {
-        return nominalRate;
-    }
-
-    public double getTaxAmount() {
-        return calculatedTax;
-    }
 
     public void setEffectiveRate(double effectiveRate) {
         this.effectiveRate = effectiveRate;

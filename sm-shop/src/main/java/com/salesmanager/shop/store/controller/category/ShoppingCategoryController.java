@@ -10,9 +10,9 @@ import java.util.Locale;
 import java.util.Map;
 import java.util.stream.Collectors;
 
-import jakarta.inject.Inject;
-import jakarta.servlet.http.HttpServletRequest;
-import jakarta.servlet.http.HttpServletResponse;
+import javax.inject.Inject;
+import javax.servlet.http.HttpServletRequest;
+import javax.servlet.http.HttpServletResponse;
 
 import org.apache.commons.collections4.CollectionUtils;
 import org.slf4j.Logger;
@@ -141,7 +141,7 @@ public class ShoppingCategoryController {
 		
 		//set ref as request attribute
 		String encoded = SanitizeUtils.getSafeRequestParamString(ref);
-		if(ref != null && !encoded.equals(ref)) {//possible xss
+		if(!encoded.equals(ref)) {//possible xss
 			throw new Exception("Wrong input parameter [" + ref + "]");
 		}
 		request.setAttribute("ref", encoded);
@@ -154,7 +154,6 @@ public class ShoppingCategoryController {
 		if(category==null) {
 			LOGGER.error("No category found for friendlyUrl " + friendlyUrl);
 			//redirect on page not found
-			response.setStatus(HttpServletResponse.SC_NOT_FOUND);
 			return PageBuilderUtils.build404(store);
 			
 		}

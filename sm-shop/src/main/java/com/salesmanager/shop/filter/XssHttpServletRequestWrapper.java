@@ -1,56 +1,58 @@
 package com.salesmanager.shop.filter;
 
-import java.util.regex.Pattern;
-
-import jakarta.servlet.http.HttpServletRequest;
-import jakarta.servlet.http.HttpServletRequestWrapper;
+import javax.servlet.http.HttpServletRequest;
+import javax.servlet.http.HttpServletRequestWrapper;
 
 import com.salesmanager.shop.utils.SanitizeUtils;
 
-/** Filters HTML in request headers and parameters. */
+/**
+ * Cross Site Scripting filter enforcing html encoding of request parameters
+ * @author carlsamson
+ *
+ */
 public class XssHttpServletRequestWrapper extends HttpServletRequestWrapper {
 
-    private static final Pattern CONTENT_DESCRIPTION = Pattern.compile("descriptions\\[\\d+\\]\\.description");
+	public XssHttpServletRequestWrapper(HttpServletRequest request) {
+		super(request);	
+		
+	}
+	
 
-    private final boolean adminContentSave;
+	 
+	 @Override
+	    public String getHeader(String name) {
+	        String value = super.getHeader(name);
+	        if (value == null)
+	            return null;
+	        return cleanXSS(value);
+	    }
+	 
+	 
+	    public String[] getParameterValues(String parameter) {
+	        String[] values = super.getParameterValues(parameter);
+	        if (values == null) {
+	            return null;
+	        }
+	        int count = values.length;
+	        String[] encodedValues = new String[count];
+	        for (int i = 0; i < count; i++) {
+	            encodedValues[i] = cleanXSS(values[i]);
+	        }
+	        return encodedValues;
+	    }
+	    
+	    @Override
+	    public String getParameter(String parameter) {
+	        String value = super.getParameter(parameter);
+	        if (value == null) {
+	            return null;
+	        }
+	        return cleanXSS(value);
+	    }
 
-    public XssHttpServletRequestWrapper(HttpServletRequest request) {
-        super(request);
-        String path = request.getServletPath();
-        adminContentSave = "POST".equals(request.getMethod())
-                && ("/admin/content/boxes/save.html".equals(path) || "/admin/content/pages/save.html".equals(path));
-    }
+	    private String cleanXSS(String value) {
+	        // You'll need to remove the spaces from the html entities below
+	    	return SanitizeUtils.getSafeString(value);
+	    }
 
-    @Override
-    public String getHeader(String name) {
-        String value = super.getHeader(name);
-        return value == null ? null : SanitizeUtils.getSafeString(value);
-    }
-
-    @Override
-    public String[] getParameterValues(String parameter) {
-        String[] values = super.getParameterValues(parameter);
-        if (values == null) {
-            return null;
-        }
-
-        String[] sanitized = new String[values.length];
-        for (int i = 0; i < values.length; i++) {
-            sanitized[i] = sanitizeParameter(parameter, values[i]);
-        }
-        return sanitized;
-    }
-
-    @Override
-    public String getParameter(String parameter) {
-        String value = super.getParameter(parameter);
-        return value == null ? null : sanitizeParameter(parameter, value);
-    }
-
-    private String sanitizeParameter(String parameter, String value) {
-        if (adminContentSave && CONTENT_DESCRIPTION.matcher(parameter).matches()) {
-            return SanitizeUtils.getSafeAdminContent(value);
-        }
-        return SanitizeUtils.getSafeString(value);
-    }
 }

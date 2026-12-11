@@ -2,7 +2,7 @@ package com.salesmanager.core.model.customer.connection;
 
 import java.io.Serializable;
 
-import jakarta.persistence.Embeddable;
+import javax.persistence.Embeddable;
 
 /**
  * Identity key for storing spring social objects

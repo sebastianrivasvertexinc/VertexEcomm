@@ -3,7 +3,7 @@ package com.salesmanager.shop.admin.model.permission;
 import java.io.Serializable;
 import java.util.List;
 
-import jakarta.validation.Valid;
+import javax.validation.Valid;
 
 import com.salesmanager.core.model.user.Group;
 

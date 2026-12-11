@@ -5,8 +5,8 @@ response.setHeader("Pragma","no-cache");
 response.setDateHeader ("Expires", -1);
 %>
 
-<%@ taglib uri="jakarta.tags.core" prefix="c" %>
-<%@ taglib uri="jakarta.tags.functions" prefix="fn" %>
+<%@ taglib uri="http://java.sun.com/jsp/jstl/core" prefix="c" %>
+<%@ taglib uri="http://java.sun.com/jsp/jstl/functions" prefix="fn" %>
 <%@ taglib uri="http://www.springframework.org/tags" prefix="s" %>
 <%@ taglib uri="http://www.springframework.org/tags/form" prefix="form" %>
 <%@ taglib uri="/WEB-INF/shopizer-tags.tld" prefix="sm" %> 
@@ -233,11 +233,11 @@ response.setDateHeader ("Expires", -1);
 			<div class="bedroom-all-product-area ptb-80">
 			<div class="container">
 				<div class="row">
-					<div class="col-lg-9 col-md-9 col-sm-9 col-12">
+					<div class="col-lg-9 col-md-9 col-sm-9 col-xs-12">
 						<!-- category-products-area-start -->
 						<div class="caregory-products-area">
 							<div class="row">
-								<div class="col-lg-12 col-md-12 col-sm-12 col-12">
+								<div class="col-lg-12 col-md-12 col-sm-12 col-xs-12">
 									<div class="product-option">
 										<div class="porduct-option-left floatleft">
 											<div class="sort-by">
@@ -272,7 +272,7 @@ response.setDateHeader ("Expires", -1);
 								</div>
 						</div>
 					</div>
-					<div class="col-lg-3 col-md-3 col-sm-3 col-12">
+					<div class="col-lg-3 col-md-3 col-sm-3 col-xs-12">
 							<c:if test="${parent!=null}">
               					<h3><c:out value="${parent.description.name}" /></h3>
              				</c:if>

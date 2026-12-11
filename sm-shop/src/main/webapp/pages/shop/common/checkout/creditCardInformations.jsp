@@ -5,8 +5,8 @@ response.setHeader("Pragma","no-cache");
 response.setDateHeader ("Expires", -1);
 %>
 
-<%@ taglib uri="jakarta.tags.core" prefix="c" %>
-<%@ taglib uri="jakarta.tags.functions" prefix="fn" %>
+<%@ taglib uri="http://java.sun.com/jsp/jstl/core" prefix="c" %>
+<%@ taglib uri="http://java.sun.com/jsp/jstl/functions" prefix="fn" %>
 <%@ taglib uri="http://www.springframework.org/tags" prefix="s" %>
 <%@ taglib uri="http://www.springframework.org/tags/form" prefix="form" %>
 <%@ taglib uri="http://www.springframework.org/security/tags" prefix="sec" %>
@@ -24,10 +24,7 @@ response.setDateHeader ("Expires", -1);
 		
 		
 				$(document).ready(function() {
-					    var cvvHelp = document.getElementById("cvvImage");
-					    if (cvvHelp) {
-					        bootstrap.Popover.getOrCreateInstance(cvvHelp, { title: '<s:message code="label.payment.creditcard.cardcvv" text="Card validation number" />', content: img, html: true });
-					    }
+					    $("#cvvImage").popover({ title: '<s:message code="label.payment.creditcard.cardcvv" text="Card validation number" />', content: img, html: true });
 					    var creditCardDiv = '#creditcard_card_number';
 					    invalidCreditCardNumber(creditCardDiv);
 						$(creditCardDiv).validateCreditCard(function(result) {

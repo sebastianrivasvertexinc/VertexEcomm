@@ -6,8 +6,8 @@
 	response.setDateHeader("Expires", -1);
 %>
 
-<%@ taglib uri="jakarta.tags.core" prefix="c"%>
-<%@ taglib uri="jakarta.tags.functions" prefix="fn"%>
+<%@ taglib uri="http://java.sun.com/jsp/jstl/core" prefix="c"%>
+<%@ taglib uri="http://java.sun.com/jsp/jstl/functions" prefix="fn"%>
 <%@ taglib uri="http://www.springframework.org/tags" prefix="s"%>
 <%@ taglib uri="http://www.springframework.org/tags/form" prefix="form"%>
 <%@ taglib uri="/WEB-INF/shopizer-tags.tld" prefix="sm"%>
@@ -18,7 +18,7 @@
 <script
 	src="<c:url value="/resources/js/jquery.alphanumeric.pack.js" />"></script>
 
-<div class="entry-header-area cart-heading ptb-40">
+<div class="entry-header-area ptb-40">
 	<div class="container">
 		<div class="row">
 			<div class="col-md-12">
@@ -52,7 +52,7 @@
 						<div class="cart-main-area ptb-40">
 							<div class="container">
 								<div class="row">
-									<div class="col-lg-12 col-md-12 col-sm-12 col-12">
+									<div class="col-lg-12 col-md-12 col-sm-12 col-xs-12">
 										<div id="store.error" class="alert alert-error"
 											style="display: block;">
 											<s:message code="message.error.shoppingcart.unavailables"
@@ -123,8 +123,8 @@
 						<!-- cart-main-area start -->
 						<div class="cart-main-area ptb-40">
 							<div class="container">
-								<div class="cart-layout">
-									<div class="cart-items-panel">
+								<div class="row">
+									<div class="col-lg-12 col-md-12 col-sm-12 col-xs-12">
 										<div class="table-content table-responsive">
 											<!-- 
 											Shopping cart has to be id=mainartTable
@@ -215,10 +215,12 @@
 											</table>
 										</div>
 
+										<div class="row">
+											<div class="col-lg-8 col-md-8 col-sm-7 col-xs-12">
 												<div class="buttons-cart">
 													<a href="#"
 														onClick="javascript:updateCart('#mainCartTable');"><s:message
-													code="label.order.recalculate" text="Recalculate" /></a> <a
+															code="label.order.recalculate" text="Racalculate" /></a> <a
 														href="<c:url value="/shop"/>"><s:message
 															code="button.label.continue" text="Continue shopping" /></a>
 												</div>
@@ -233,7 +235,7 @@
 													<input type="text" id="promoCode" name="promoCode" placeholder="Promo code" />
 												</div>
 											</div>
-											<div class="cart-summary-panel">
+											<div class="col-lg-4 col-md-4 col-sm-5 col-xs-12">
 												<div class="cart_totals">
 
 													<h2>
@@ -264,6 +266,8 @@
 												</div>
 											</div>
 										</div>
+									</div>
+								</div>
 							</div>
 						</div>
 						<!-- cart-main-area end -->

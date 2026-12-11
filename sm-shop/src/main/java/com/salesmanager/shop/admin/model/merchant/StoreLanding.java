@@ -1,6 +1,6 @@
 package com.salesmanager.shop.admin.model.merchant;
 
-import jakarta.validation.Valid;
+import javax.validation.Valid;
 import java.util.ArrayList;
 import java.util.List;
 

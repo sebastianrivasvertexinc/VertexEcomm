@@ -1,7 +1,7 @@
 package com.salesmanager.shop.model.entity;
 
 import java.io.Serializable;
-import jakarta.validation.constraints.NotNull;
+import javax.validation.constraints.NotNull;
 
 public class UniqueEntity implements Serializable {
   

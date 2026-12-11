@@ -4,17 +4,12 @@ import java.util.ArrayList;
 import java.util.Collections;
 import java.util.HashSet;
 import java.util.List;
-import java.util.Map;
-import java.util.Objects;
 import java.util.Optional;
 import java.util.Set;
-import java.util.function.Function;
-import java.util.stream.Collectors;
 
-import jakarta.inject.Inject;
+import javax.inject.Inject;
 
 import org.springframework.data.domain.Page;
-import org.springframework.data.domain.PageImpl;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Pageable;
 import org.springframework.stereotype.Service;
@@ -416,17 +411,7 @@ public class CategoryServiceImpl extends SalesManagerEntityServiceImpl<Long, Cat
 
 		Pageable pageRequest = PageRequest.of(page, count);
 
-		Page<Long> categoryIds = pageableCategoryRepository.findPageIdsByStore(
-				store.getId(), language.getId(), name, depth, pageRequest);
-		if (categoryIds.isEmpty()) {
-			return new PageImpl<>(List.of(), pageRequest, categoryIds.getTotalElements());
-		}
-		Map<Long, Category> categories = categoryRepository
-				.findByIds(store.getId(), categoryIds.getContent(), language.getId())
-				.stream()
-				.collect(Collectors.toMap(Category::getId, Function.identity()));
-		List<Category> orderedCategories = categoryIds.stream().map(categories::get).filter(Objects::nonNull).toList();
-		return new PageImpl<>(orderedCategories, pageRequest, categoryIds.getTotalElements());
+		return pageableCategoryRepository.listByStore(store.getId(), language.getId(), name, pageRequest);
 	}
 
 	@Override

@@ -1,7 +1,7 @@
 package com.salesmanager.core.business.modules.email;
 
 import java.io.StringWriter;
-import jakarta.inject.Inject;
+import javax.inject.Inject;
 import org.jsoup.helper.Validate;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.mail.MailPreparationException;

@@ -3,7 +3,7 @@ package com.salesmanager.core.business.configuration;
 import java.util.ArrayList;
 import java.util.List;
 
-import jakarta.inject.Inject;
+import javax.inject.Inject;
 
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;

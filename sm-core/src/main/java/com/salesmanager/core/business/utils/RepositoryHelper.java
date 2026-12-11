@@ -1,6 +1,6 @@
 package com.salesmanager.core.business.utils;
 
-import jakarta.persistence.Query;
+import javax.persistence.Query;
 
 import com.salesmanager.core.model.common.Criteria;
 import com.salesmanager.core.model.common.GenericEntityList;

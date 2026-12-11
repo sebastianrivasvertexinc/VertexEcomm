@@ -4,7 +4,7 @@ import com.salesmanager.core.model.common.Billing;
 import com.salesmanager.core.model.common.Delivery;
 import com.salesmanager.core.model.order.orderstatus.OrderStatus;
 
-import jakarta.persistence.Embedded;
+import javax.persistence.Embedded;
 import java.io.Serializable;
 import java.util.Arrays;
 import java.util.List;

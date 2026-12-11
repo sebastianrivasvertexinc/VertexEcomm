@@ -21,14 +21,14 @@
 				"code":"storeDetails","url":"/admin/store/store.html","role":"STORE","order":0
 			}},
 			{"menu":{
-				"code":"create-store","url":"/admin/store/storeCreate.html","role":"SUPERADMIN","order":1
+				"code":"create-store","url":"/admin/store/createStore.html","role":"SUPERADMIN","order":1
 			}},
 			{"menu":{
 				"code":"store-list","url":"/admin/store/list.html","role":"SUPERADMIN","order":1
 			}}
 		]
 	}},
-	{"menu":{"code":"storeBranding","url":"/admin/store/storeBranding.html","role":"STORE","order":1}},
+	{"menu":{"code":"storeBranding","url":"/admin/store/branding.html","role":"STORE","order":1}},
 	{"menu":{"code":"storeLanding","url":"/admin/store/storeLanding.html","role":"STORE","order":2}}
 ]
 }},
@@ -44,16 +44,16 @@
 		"code":"user","url":"","role":"AUTH","order":0,"menus":
 		[
 			{"menu":{
-				"code":"myprofile","url":"/admin/users/displayUser.html","role":"AUTH","order":0
+				"code":"myprofile","url":"/admin/user/profile.html","role":"AUTH","order":0
 			}},
 			{"menu":{
-				"code":"change-password","url":"/admin/users/password.html","role":"AUTH","order":1
+				"code":"change-password","url":"/admin/user/password.html","role":"AUTH","order":1
 			}},
 			{"menu":{
-				"code":"users","url":"/admin/users/list.html","role":"ADMIN","order":2
+				"code":"users","url":"","role":"ADMIN","order":2
 			}},
 			{"menu":{
-				"code":"create-user","url":"/admin/users/createUser.html","role":"ADMIN","order":3
+				"code":"create-user","url":"","role":"ADMIN","order":3
 			}}
 		]
 		
@@ -105,13 +105,13 @@
 		"code":"catalogue-options","url":"","role":"PRODUCTS","order":2,"menus":
 		[
 			{"menu":{
-				"code":"catalogue-options-list","url":"/admin/options/options.html","role":"PRODUCTS","order":1
+				"code":"catalogue-options-list","url":"/admin/catalogue/options/options.html","role":"PRODUCTS","order":1
 			}},
 			{"menu":{
-				"code":"catalogue-options-create","url":"/admin/options/createOption.html","role":"PRODUCTS","order":1
+				"code":"catalogue-options-create","url":"/admin/catalogue/options/option.html","role":"PRODUCTS","order":1
 			}},
 			{"menu":{
-				"code":"catalogue-optionsvalues-list","url":"/admin/options/optionvalues.html","role":"PRODUCTS","order":1
+				"code":"catalogue-optionsvalues-list","url":"/admin/catalogue/options/optionsvalues.html","role":"PRODUCTS","order":1
 			}},
 			{"menu":{
 				"code":"catalogue-optionsvalues-create","url":"/admin/options/createOptionValue.html","role":"PRODUCTS","order":1
@@ -119,13 +119,13 @@
 		]
 	}},
 	{"menu":{
-		"code":"catalogue-products-group","url":"/admin/products/groups/list.html","role":"PRODUCTS","order":3,"menus":
+		"code":"catalogue-products-group","url":"/admin/catalogue/groups/list.html","role":"PRODUCTS","order":3,"menus":
 		[
 			{"menu":{
 				"code":"catalogue-featured","url":"/admin/catalogue/featured/list.html","role":"PRODUCTS","order":0
 			}},
 			{"menu":{
-				"code":"catalogue-products-custom-group","url":"/admin/products/groups/list.html","role":"PRODUCTS","order":1
+				"code":"catalogue-products-custom-group","url":"/admin/catalogue/groups/list.html","role":"PRODUCTS","order":1
 			}}
 		]
 	}},

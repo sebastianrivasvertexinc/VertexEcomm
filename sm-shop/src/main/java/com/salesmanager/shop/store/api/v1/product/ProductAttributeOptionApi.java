@@ -1,16 +1,10 @@
 package com.salesmanager.shop.store.api.v1.product;
 
-import io.swagger.v3.oas.annotations.Operation;
-import io.swagger.v3.oas.annotations.tags.Tag;
-import io.swagger.v3.oas.annotations.tags.Tags;
-import io.swagger.v3.oas.annotations.Parameters;
-import io.swagger.v3.oas.annotations.enums.ParameterIn;
-import io.swagger.v3.oas.annotations.media.Schema;
 import java.util.List;
 
-import jakarta.servlet.http.HttpServletRequest;
-import jakarta.servlet.http.HttpServletResponse;
-import jakarta.validation.Valid;
+import javax.servlet.http.HttpServletRequest;
+import javax.servlet.http.HttpServletResponse;
+import javax.validation.Valid;
 
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.HttpStatus;
@@ -43,12 +37,18 @@ import com.salesmanager.shop.model.entity.Entity;
 import com.salesmanager.shop.model.entity.EntityExists;
 import com.salesmanager.shop.store.controller.product.facade.ProductOptionFacade;
 
-import io.swagger.v3.oas.annotations.Parameter;
+import io.swagger.annotations.Api;
+import io.swagger.annotations.ApiImplicitParam;
+import io.swagger.annotations.ApiImplicitParams;
+import io.swagger.annotations.ApiOperation;
+import io.swagger.annotations.SwaggerDefinition;
+import io.swagger.annotations.Tag;
+import springfox.documentation.annotations.ApiIgnore;
 
 @Controller
 @RequestMapping("/api/v1")
-
-@Tags({
+@Api(tags = { "Product attributes and (options / options) values management resource (Product Option Management Api)" })
+@SwaggerDefinition(tags = {
 		@Tag(name = "Product attributes and (options / options) values management resource", description = "Edit product attributes / options and product option values") })
 public class ProductAttributeOptionApi {
 
@@ -57,11 +57,11 @@ public class ProductAttributeOptionApi {
 
 	@ResponseStatus(HttpStatus.CREATED)
 	@RequestMapping(value = { "/private/product/option" }, method = RequestMethod.POST)
-	@Parameters({ @Parameter(name = "store", in = ParameterIn.QUERY, schema = @Schema(type = "string", defaultValue = "DEFAULT")),
-			@Parameter(name = "lang", in = ParameterIn.QUERY, schema = @Schema(type = "string", defaultValue = "en")) })
+	@ApiImplicitParams({ @ApiImplicitParam(name = "store", dataType = "String", defaultValue = "DEFAULT"),
+			@ApiImplicitParam(name = "lang", dataType = "String", defaultValue = "en") })
 	public @ResponseBody ReadableProductOptionEntity createOption(
-			@Valid @RequestBody PersistableProductOptionEntity option, @Parameter(hidden = true) MerchantStore merchantStore,
-			@Parameter(hidden = true) Language language, HttpServletRequest request, HttpServletResponse response) {
+			@Valid @RequestBody PersistableProductOptionEntity option, @ApiIgnore MerchantStore merchantStore,
+			@ApiIgnore Language language, HttpServletRequest request, HttpServletResponse response) {
 
 		ReadableProductOptionEntity entity = productOptionFacade.saveOption(option, merchantStore, language);
 		return entity;
@@ -70,11 +70,11 @@ public class ProductAttributeOptionApi {
 
 	@ResponseStatus(HttpStatus.OK)
 	@GetMapping(value = { "/private/product/option/unique" }, produces = MediaType.APPLICATION_JSON_VALUE)
-	@Parameters({ @Parameter(name = "store", in = ParameterIn.QUERY, schema = @Schema(type = "string", defaultValue = "DEFAULT")),
-			@Parameter(name = "lang", in = ParameterIn.QUERY, schema = @Schema(type = "string", defaultValue = "en")) })
-	@Operation(summary = "Check if option code already exists")
+	@ApiImplicitParams({ @ApiImplicitParam(name = "store", dataType = "string", defaultValue = "DEFAULT"),
+			@ApiImplicitParam(name = "lang", dataType = "string", defaultValue = "en") })
+	@ApiOperation(httpMethod = "GET", value = "Check if option code already exists", notes = "", response = EntityExists.class)
 	public ResponseEntity<EntityExists> optionExists(@RequestParam(value = "code") String code,
-			@Parameter(hidden = true) MerchantStore merchantStore, @Parameter(hidden = true) Language language) {
+			@ApiIgnore MerchantStore merchantStore, @ApiIgnore Language language) {
 
 		boolean isOptionExist = productOptionFacade.optionExists(code, merchantStore);
 		return new ResponseEntity<EntityExists>(new EntityExists(isOptionExist), HttpStatus.OK);
@@ -82,24 +82,24 @@ public class ProductAttributeOptionApi {
 
 	@ResponseStatus(HttpStatus.OK)
 	@GetMapping(value = { "/private/product/option/value/unique" }, produces = MediaType.APPLICATION_JSON_VALUE)
-	@Parameters({ @Parameter(name = "store", in = ParameterIn.QUERY, schema = @Schema(type = "string", defaultValue = "DEFAULT")),
-			@Parameter(name = "lang", in = ParameterIn.QUERY, schema = @Schema(type = "string", defaultValue = "en")) })
-	@Operation(summary = "Check if option value code already exists")
+	@ApiImplicitParams({ @ApiImplicitParam(name = "store", dataType = "string", defaultValue = "DEFAULT"),
+			@ApiImplicitParam(name = "lang", dataType = "string", defaultValue = "en") })
+	@ApiOperation(httpMethod = "GET", value = "Check if option value code already exists", notes = "", response = EntityExists.class)
 	public ResponseEntity<EntityExists> optionValueExists(@RequestParam(value = "code") String code,
-			@Parameter(hidden = true) MerchantStore merchantStore, @Parameter(hidden = true) Language language) {
+			@ApiIgnore MerchantStore merchantStore, @ApiIgnore Language language) {
 		boolean isOptionExist = productOptionFacade.optionValueExists(code, merchantStore);
 		return new ResponseEntity<EntityExists>(new EntityExists(isOptionExist), HttpStatus.OK);
 	}
 
 	@ResponseStatus(HttpStatus.CREATED)
 	@RequestMapping(value = { "/private/product/option/value" }, method = RequestMethod.POST)
-	@Parameters({ @Parameter(name = "store", in = ParameterIn.QUERY, schema = @Schema(type = "string", defaultValue = "DEFAULT")),
-			@Parameter(name = "lang", in = ParameterIn.QUERY, schema = @Schema(type = "string", defaultValue = "en")) })
+	@ApiImplicitParams({ @ApiImplicitParam(name = "store", dataType = "String", defaultValue = "DEFAULT"),
+			@ApiImplicitParam(name = "lang", dataType = "String", defaultValue = "en") })
 	public @ResponseBody ReadableProductOptionValueEntity createOptionValue(
 			@Valid @RequestBody PersistableProductOptionValue optionValue,
 			//@RequestParam(name = "file", required = false) MultipartFile file, 
-			@Parameter(hidden = true) MerchantStore merchantStore,
-			@Parameter(hidden = true) Language language,
+			@ApiIgnore MerchantStore merchantStore,
+			@ApiIgnore Language language, 
 			HttpServletRequest request, 
 			HttpServletResponse response) {
 
@@ -111,13 +111,13 @@ public class ProductAttributeOptionApi {
 	
 	@ResponseStatus(HttpStatus.CREATED)
 	@RequestMapping(value = { "/private/product/option/value/{id}/image" }, method = RequestMethod.POST)
-	@Parameters({ @Parameter(name = "store", in = ParameterIn.QUERY, schema = @Schema(type = "string", defaultValue = "DEFAULT")),
-			@Parameter(name = "lang", in = ParameterIn.QUERY, schema = @Schema(type = "string", defaultValue = "en")) })
+	@ApiImplicitParams({ @ApiImplicitParam(name = "store", dataType = "String", defaultValue = "DEFAULT"),
+			@ApiImplicitParam(name = "lang", dataType = "String", defaultValue = "en") })
 	public void addOptionValueImage(
 			@PathVariable Long id,
 			@RequestParam(name = "file", required = true) MultipartFile file, 
-			@Parameter(hidden = true) MerchantStore merchantStore,
-			@Parameter(hidden = true) Language language,
+			@ApiIgnore MerchantStore merchantStore,
+			@ApiIgnore Language language, 
 			HttpServletRequest request, HttpServletResponse response) {
 
 		productOptionFacade.addOptionValueImage(file, id, merchantStore, language);
@@ -127,12 +127,12 @@ public class ProductAttributeOptionApi {
 	
 	@ResponseStatus(HttpStatus.OK)
 	@RequestMapping(value = { "/private/product/option/value/{id}/image" }, method = RequestMethod.DELETE)
-	@Parameters({ @Parameter(name = "store", in = ParameterIn.QUERY, schema = @Schema(type = "string", defaultValue = "DEFAULT")),
-			@Parameter(name = "lang", in = ParameterIn.QUERY, schema = @Schema(type = "string", defaultValue = "en")) })
+	@ApiImplicitParams({ @ApiImplicitParam(name = "store", dataType = "String", defaultValue = "DEFAULT"),
+			@ApiImplicitParam(name = "lang", dataType = "String", defaultValue = "en") })
 	public void removeOptionValueImage(
 			@PathVariable Long id,
-			@Parameter(hidden = true) MerchantStore merchantStore,
-			@Parameter(hidden = true) Language language,
+			@ApiIgnore MerchantStore merchantStore,
+			@ApiIgnore Language language, 
 			HttpServletRequest request, HttpServletResponse response) {
 
 		productOptionFacade.removeOptionValueImage(id, merchantStore, language);
@@ -141,11 +141,11 @@ public class ProductAttributeOptionApi {
 
 	@ResponseStatus(HttpStatus.OK)
 	@RequestMapping(value = { "/private/product/option/{id}" }, method = RequestMethod.GET)
-	@Parameters({ @Parameter(name = "store", in = ParameterIn.QUERY, schema = @Schema(type = "string", defaultValue = "DEFAULT")),
-			@Parameter(name = "lang", in = ParameterIn.QUERY, schema = @Schema(type = "string", defaultValue = "en")) })
+	@ApiImplicitParams({ @ApiImplicitParam(name = "store", dataType = "String", defaultValue = "DEFAULT"),
+			@ApiImplicitParam(name = "lang", dataType = "String", defaultValue = "en") })
 	@ResponseBody
-	public ReadableProductOptionEntity getOption(@PathVariable Long id, @Parameter(hidden = true) MerchantStore merchantStore,
-			@Parameter(hidden = true) Language language, HttpServletRequest request, HttpServletResponse response) {
+	public ReadableProductOptionEntity getOption(@PathVariable Long id, @ApiIgnore MerchantStore merchantStore,
+			@ApiIgnore Language language, HttpServletRequest request, HttpServletResponse response) {
 
 		return productOptionFacade.getOption(id, merchantStore, language);
 
@@ -153,11 +153,11 @@ public class ProductAttributeOptionApi {
 	
 	@ResponseStatus(HttpStatus.OK)
 	@RequestMapping(value = { "/private/product/option/value/{id}" }, method = RequestMethod.GET)
-	@Parameters({ @Parameter(name = "store", in = ParameterIn.QUERY, schema = @Schema(type = "string", defaultValue = "DEFAULT")),
-			@Parameter(name = "lang", in = ParameterIn.QUERY, schema = @Schema(type = "string", defaultValue = "en")) })
+	@ApiImplicitParams({ @ApiImplicitParam(name = "store", dataType = "String", defaultValue = "DEFAULT"),
+			@ApiImplicitParam(name = "lang", dataType = "String", defaultValue = "en") })
 	@ResponseBody
-	public ReadableProductOptionValueEntity getOptionValue(@PathVariable Long id, @Parameter(hidden = true) MerchantStore merchantStore,
-			@Parameter(hidden = true) Language language, HttpServletRequest request, HttpServletResponse response) {
+	public ReadableProductOptionValueEntity getOptionValue(@PathVariable Long id, @ApiIgnore MerchantStore merchantStore,
+			@ApiIgnore Language language, HttpServletRequest request, HttpServletResponse response) {
 
 		return productOptionFacade.getOptionValue(id, merchantStore, language);
 
@@ -165,10 +165,10 @@ public class ProductAttributeOptionApi {
 
 	@ResponseStatus(HttpStatus.OK)
 	@RequestMapping(value = { "/private/product/option/{optionId}" }, method = RequestMethod.PUT)
-	@Parameters({ @Parameter(name = "store", in = ParameterIn.QUERY, schema = @Schema(type = "string", defaultValue = "DEFAULT")),
-			@Parameter(name = "lang", in = ParameterIn.QUERY, schema = @Schema(type = "string", defaultValue = "en")) })
+	@ApiImplicitParams({ @ApiImplicitParam(name = "store", dataType = "String", defaultValue = "DEFAULT"),
+			@ApiImplicitParam(name = "lang", dataType = "String", defaultValue = "en") })
 	public void updateOption(@Valid @RequestBody PersistableProductOptionEntity option, @PathVariable Long optionId,
-			@Parameter(hidden = true) MerchantStore merchantStore, @Parameter(hidden = true) Language language, HttpServletRequest request,
+			@ApiIgnore MerchantStore merchantStore, @ApiIgnore Language language, HttpServletRequest request,
 			HttpServletResponse response) {
 		option.setId(optionId);
 		productOptionFacade.saveOption(option, merchantStore, language);
@@ -178,10 +178,10 @@ public class ProductAttributeOptionApi {
 
 	@ResponseStatus(HttpStatus.OK)
 	@RequestMapping(value = { "/private/product/option/{optionId}" }, method = RequestMethod.DELETE)
-	@Parameters({ @Parameter(name = "store", in = ParameterIn.QUERY, schema = @Schema(type = "string", defaultValue = "DEFAULT")),
-			@Parameter(name = "lang", in = ParameterIn.QUERY, schema = @Schema(type = "string", defaultValue = "en")) })
-	public void deleteOption(@PathVariable Long optionId, @Parameter(hidden = true) MerchantStore merchantStore,
-			@Parameter(hidden = true) Language language, HttpServletRequest request, HttpServletResponse response) {
+	@ApiImplicitParams({ @ApiImplicitParam(name = "store", dataType = "String", defaultValue = "DEFAULT"),
+			@ApiImplicitParam(name = "lang", dataType = "String", defaultValue = "en") })
+	public void deleteOption(@PathVariable Long optionId, @ApiIgnore MerchantStore merchantStore,
+			@ApiIgnore Language language, HttpServletRequest request, HttpServletResponse response) {
 
 		productOptionFacade.deleteOption(optionId, merchantStore);
 		return;
@@ -190,13 +190,13 @@ public class ProductAttributeOptionApi {
 
 	@ResponseStatus(HttpStatus.OK)
 	@RequestMapping(value = { "/private/product/option/value/{id}" }, method = RequestMethod.PUT)
-	@Parameters({ @Parameter(name = "store", in = ParameterIn.QUERY, schema = @Schema(type = "string", defaultValue = "DEFAULT")),
-			@Parameter(name = "lang", in = ParameterIn.QUERY, schema = @Schema(type = "string", defaultValue = "en")) })
+	@ApiImplicitParams({ @ApiImplicitParam(name = "store", dataType = "String", defaultValue = "DEFAULT"),
+			@ApiImplicitParam(name = "lang", dataType = "String", defaultValue = "en") })
 	public void updateOptionValue(
 			@PathVariable Long id,
 			@Valid @RequestBody PersistableProductOptionValue optionValue,
-			@Parameter(hidden = true) MerchantStore merchantStore,
-			@Parameter(hidden = true) Language language, HttpServletRequest request, HttpServletResponse response) {
+			@ApiIgnore MerchantStore merchantStore,
+			@ApiIgnore Language language, HttpServletRequest request, HttpServletResponse response) {
 
 		optionValue.setId(id);
 		productOptionFacade.saveOptionValue(optionValue, merchantStore, language);
@@ -206,12 +206,12 @@ public class ProductAttributeOptionApi {
 
 	@ResponseStatus(HttpStatus.OK)
 	@RequestMapping(value = { "/private/product/option/value/{id}" }, method = RequestMethod.DELETE)
-	@Parameters({ @Parameter(name = "store", in = ParameterIn.QUERY, schema = @Schema(type = "string", defaultValue = "DEFAULT")),
-			@Parameter(name = "lang", in = ParameterIn.QUERY, schema = @Schema(type = "string", defaultValue = "en")) })
+	@ApiImplicitParams({ @ApiImplicitParam(name = "store", dataType = "String", defaultValue = "DEFAULT"),
+			@ApiImplicitParam(name = "lang", dataType = "String", defaultValue = "en") })
 	public void deleteOptionValue(
 			@PathVariable Long id,
-			@Parameter(hidden = true) MerchantStore merchantStore,
-			@Parameter(hidden = true) Language language, HttpServletRequest request, HttpServletResponse response) {
+			@ApiIgnore MerchantStore merchantStore,
+			@ApiIgnore Language language, HttpServletRequest request, HttpServletResponse response) {
 
 		productOptionFacade.deleteOptionValue(id, merchantStore);
 		return;
@@ -220,11 +220,11 @@ public class ProductAttributeOptionApi {
 
 	@ResponseStatus(HttpStatus.OK)
 	@RequestMapping(value = { "/private/product/options" }, method = RequestMethod.GET)
-	@Parameters({ @Parameter(name = "store", in = ParameterIn.QUERY, schema = @Schema(type = "string", defaultValue = "DEFAULT")),
-			@Parameter(name = "lang", in = ParameterIn.QUERY, schema = @Schema(type = "string", defaultValue = "en")) })
+	@ApiImplicitParams({ @ApiImplicitParam(name = "store", dataType = "String", defaultValue = "DEFAULT"),
+			@ApiImplicitParam(name = "lang", dataType = "String", defaultValue = "en") })
 	public @ResponseBody ReadableProductOptionList options(
-			@Parameter(hidden = true) MerchantStore merchantStore,
-			@Parameter(hidden = true) Language language,
+			@ApiIgnore MerchantStore merchantStore,
+			@ApiIgnore Language language, 
 			@RequestParam(value = "name", required = false) String name,
 			@RequestParam(value = "page", required = false, defaultValue = "0") Integer page,
 			@RequestParam(value = "count", required = false, defaultValue = "10") Integer count) {
@@ -235,11 +235,11 @@ public class ProductAttributeOptionApi {
 
 	@ResponseStatus(HttpStatus.OK)
 	@RequestMapping(value = { "/private/product/options/values" }, method = RequestMethod.GET)
-	@Parameters({ @Parameter(name = "store", in = ParameterIn.QUERY, schema = @Schema(type = "string", defaultValue = "DEFAULT")),
-			@Parameter(name = "lang", in = ParameterIn.QUERY, schema = @Schema(type = "string", defaultValue = "en")) })
+	@ApiImplicitParams({ @ApiImplicitParam(name = "store", dataType = "String", defaultValue = "DEFAULT"),
+			@ApiImplicitParam(name = "lang", dataType = "String", defaultValue = "en") })
 	public @ResponseBody ReadableProductOptionValueList optionsValues(
-			@Parameter(hidden = true) MerchantStore merchantStore,
-			@Parameter(hidden = true) Language language,
+			@ApiIgnore MerchantStore merchantStore, 
+			@ApiIgnore Language language,
 			@RequestParam(value = "name", required = false) String name,
 			@RequestParam(value = "page", required = false, defaultValue = "0") Integer page,
 			@RequestParam(value = "count", required = false, defaultValue = "10") Integer count) {
@@ -250,13 +250,14 @@ public class ProductAttributeOptionApi {
 	
 	@ResponseStatus(HttpStatus.OK)
 	@RequestMapping(value = { "/private/product/{id}/attributes" }, method = RequestMethod.GET)
-	@Parameters({ @Parameter(name = "store", in = ParameterIn.QUERY, schema = @Schema(type = "string", defaultValue = "DEFAULT")),
-			@Parameter(name = "lang", in = ParameterIn.QUERY, schema = @Schema(type = "string", defaultValue = "en")) })
-	@Operation(summary = "Get product attributes")
+	@ApiImplicitParams({ @ApiImplicitParam(name = "store", dataType = "String", defaultValue = "DEFAULT"),
+			@ApiImplicitParam(name = "lang", dataType = "String", defaultValue = "en") })
+	@ApiOperation(httpMethod = "GET", value = "Get product attributes", notes = "",
+    response = ReadableProductAttributeList.class)
 	public @ResponseBody ReadableProductAttributeList attributes(
 			@PathVariable Long id,
-			@Parameter(hidden = true) MerchantStore merchantStore,
-			@Parameter(hidden = true) Language language, HttpServletRequest request, HttpServletResponse response) {
+			@ApiIgnore MerchantStore merchantStore,
+			@ApiIgnore Language language, HttpServletRequest request, HttpServletResponse response) {
 
 		return productOptionFacade.getAttributesList(id, merchantStore, language);
 
@@ -264,14 +265,15 @@ public class ProductAttributeOptionApi {
 	
 	@ResponseStatus(HttpStatus.OK)
 	@RequestMapping(value = { "/private/product/{id}/attribute/{attributeId}" }, method = RequestMethod.GET)
-	@Parameters({ @Parameter(name = "store", in = ParameterIn.QUERY, schema = @Schema(type = "string", defaultValue = "DEFAULT")),
-			@Parameter(name = "lang", in = ParameterIn.QUERY, schema = @Schema(type = "string", defaultValue = "en")) })
-	@Operation(summary = "Get product attributes")
+	@ApiImplicitParams({ @ApiImplicitParam(name = "store", dataType = "String", defaultValue = "DEFAULT"),
+			@ApiImplicitParam(name = "lang", dataType = "String", defaultValue = "en") })
+	@ApiOperation(httpMethod = "GET", value = "Get product attributes", notes = "",
+      response = EntityExists.class)
 	public @ResponseBody ReadableProductAttributeEntity getAttribute(
 			@PathVariable Long id,
 			@PathVariable Long attributeId,
-			@Parameter(hidden = true) MerchantStore merchantStore,
-			@Parameter(hidden = true) Language language, HttpServletRequest request, HttpServletResponse response) {
+			@ApiIgnore MerchantStore merchantStore,
+			@ApiIgnore Language language, HttpServletRequest request, HttpServletResponse response) {
 
 		ReadableProductAttributeEntity entity = productOptionFacade.getAttribute(id, attributeId, merchantStore, language);
 		return entity;
@@ -280,13 +282,13 @@ public class ProductAttributeOptionApi {
 	
 	@ResponseStatus(HttpStatus.CREATED)
 	@RequestMapping(value = { "/private/product/{id}/attribute" }, method = RequestMethod.POST)
-	@Parameters({ @Parameter(name = "store", in = ParameterIn.QUERY, schema = @Schema(type = "string", defaultValue = "DEFAULT")),
-			@Parameter(name = "lang", in = ParameterIn.QUERY, schema = @Schema(type = "string", defaultValue = "en")) })
+	@ApiImplicitParams({ @ApiImplicitParam(name = "store", dataType = "String", defaultValue = "DEFAULT"),
+			@ApiImplicitParam(name = "lang", dataType = "String", defaultValue = "en") })
 	public @ResponseBody Entity createAttribute(
 			@PathVariable Long id,
 			@Valid @RequestBody PersistableProductAttribute attribute, 
-			@Parameter(hidden = true) MerchantStore merchantStore,
-			@Parameter(hidden = true) Language language,
+			@ApiIgnore MerchantStore merchantStore,
+			@ApiIgnore Language language, 
 			HttpServletRequest request, 
 			HttpServletResponse response) {
 
@@ -310,14 +312,14 @@ public class ProductAttributeOptionApi {
 	 */
 	@ResponseStatus(HttpStatus.CREATED)
 	@RequestMapping(value = { "/private/product/{id}/attributes" }, method = RequestMethod.POST)
-	@Parameters({ @Parameter(name = "store", in = ParameterIn.QUERY, schema = @Schema(type = "string", defaultValue = "DEFAULT")),
-			@Parameter(name = "lang", in = ParameterIn.QUERY, schema = @Schema(type = "string", defaultValue = "en")) })
-	@Operation(summary = "Saves multiple attributes")
+	@ApiImplicitParams({ @ApiImplicitParam(name = "store", dataType = "String", defaultValue = "DEFAULT"),
+			@ApiImplicitParam(name = "lang", dataType = "String", defaultValue = "en") })
+	@ApiOperation(httpMethod = "POST", value = "Saves multiple attributes", produces = "application/json", response = CodeEntity.class)
 	public List<CodeEntity> createAttributes(
 			@PathVariable Long id,
 			@Valid @RequestBody List<PersistableProductAttribute> attributes, 
-			@Parameter(hidden = true) MerchantStore merchantStore,
-			@Parameter(hidden = true) Language language) {
+			@ApiIgnore MerchantStore merchantStore,
+			@ApiIgnore Language language) {
 		
 		
 		return productOptionFacade.createAttributes(attributes, id, merchantStore);
@@ -326,10 +328,10 @@ public class ProductAttributeOptionApi {
 	
 	@ResponseStatus(HttpStatus.OK)
 	@RequestMapping(value = { "/private/product/{id}/attribute/{attributeId}" }, method = RequestMethod.PUT)
-	@Parameters({ @Parameter(name = "store", in = ParameterIn.QUERY, schema = @Schema(type = "string", defaultValue = "DEFAULT")),
-			@Parameter(name = "lang", in = ParameterIn.QUERY, schema = @Schema(type = "string", defaultValue = "en")) })
+	@ApiImplicitParams({ @ApiImplicitParam(name = "store", dataType = "String", defaultValue = "DEFAULT"),
+			@ApiImplicitParam(name = "lang", dataType = "String", defaultValue = "en") })
 	public void updateAttribute(@PathVariable Long id, @Valid @RequestBody PersistableProductAttribute attribute, @PathVariable Long attributeId,
-			@Parameter(hidden = true) MerchantStore merchantStore, @Parameter(hidden = true) Language language, HttpServletRequest request,
+			@ApiIgnore MerchantStore merchantStore, @ApiIgnore Language language, HttpServletRequest request,
 			HttpServletResponse response) {
 
 		attribute.setId(attributeId);
@@ -342,10 +344,10 @@ public class ProductAttributeOptionApi {
 
 	@ResponseStatus(HttpStatus.OK)
 	@RequestMapping(value = { "/private/product/{id}/attribute/{attributeId}" }, method = RequestMethod.DELETE)
-	@Parameters({ @Parameter(name = "store", in = ParameterIn.QUERY, schema = @Schema(type = "string", defaultValue = "DEFAULT")),
-			@Parameter(name = "lang", in = ParameterIn.QUERY, schema = @Schema(type = "string", defaultValue = "en")) })
-	public void deleteAttribute(@PathVariable Long id,@PathVariable Long attributeId, @Parameter(hidden = true) MerchantStore merchantStore,
-			@Parameter(hidden = true) Language language, HttpServletRequest request, HttpServletResponse response) {
+	@ApiImplicitParams({ @ApiImplicitParam(name = "store", dataType = "String", defaultValue = "DEFAULT"),
+			@ApiImplicitParam(name = "lang", dataType = "String", defaultValue = "en") })
+	public void deleteAttribute(@PathVariable Long id,@PathVariable Long attributeId, @ApiIgnore MerchantStore merchantStore,
+			@ApiIgnore Language language, HttpServletRequest request, HttpServletResponse response) {
 
 		productOptionFacade.deleteAttribute(id, attributeId, merchantStore);
 		return;

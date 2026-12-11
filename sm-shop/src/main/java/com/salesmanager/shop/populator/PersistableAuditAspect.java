@@ -41,8 +41,11 @@ public class PersistableAuditAspect {
 					audit.setDateModified(new Date());
 					
 					Authentication auth = SecurityContextHolder.getContext().getAuthentication();
-					if (auth instanceof UsernamePasswordAuthenticationToken && auth.isAuthenticated()) {
-						audit.setModifiedBy(auth.getName());
+					if(auth!=null) {
+						if(auth instanceof UsernamePasswordAuthenticationToken) {//api only is captured
+							com.salesmanager.shop.store.security.user.JWTUser user = (com.salesmanager.shop.store.security.user.JWTUser)auth.getPrincipal();
+							audit.setModifiedBy(user.getUsername());
+						}
 					}
 					//TODO put in log audit log trail
 					entity.setAuditSection(audit);

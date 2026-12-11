@@ -5,7 +5,7 @@
  */
 package com.salesmanager.test.common;
 
-import jakarta.inject.Inject;
+import javax.inject.Inject;
 
 import org.junit.After;
 import org.junit.Before;

@@ -1,16 +1,11 @@
 package com.salesmanager.shop.store.api.v1.order;
 
-import io.swagger.v3.oas.annotations.tags.Tag;
-import io.swagger.v3.oas.annotations.tags.Tags;
-import io.swagger.v3.oas.annotations.Parameters;
-import io.swagger.v3.oas.annotations.enums.ParameterIn;
-import io.swagger.v3.oas.annotations.media.Schema;
 import java.security.Principal;
 import java.util.ArrayList;
 import java.util.List;
-import jakarta.inject.Inject;
-import jakarta.servlet.http.HttpServletRequest;
-import jakarta.servlet.http.HttpServletResponse;
+import javax.inject.Inject;
+import javax.servlet.http.HttpServletRequest;
+import javax.servlet.http.HttpServletResponse;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Controller;
@@ -36,12 +31,17 @@ import com.salesmanager.shop.populator.order.ReadableOrderSummaryPopulator;
 import com.salesmanager.shop.store.controller.shoppingCart.facade.ShoppingCartFacade;
 import com.salesmanager.shop.utils.LabelUtils;
 
-import io.swagger.v3.oas.annotations.Parameter;
+import io.swagger.annotations.Api;
+import io.swagger.annotations.ApiImplicitParam;
+import io.swagger.annotations.ApiImplicitParams;
+import io.swagger.annotations.SwaggerDefinition;
+import io.swagger.annotations.Tag;
+import springfox.documentation.annotations.ApiIgnore;
 
 @Controller
 @RequestMapping("/api/v1")
-
-@Tags({
+@Api(tags = {"Order Total calculation for a given shopping cart (Order Total Api)"})
+@SwaggerDefinition(tags = {
     @Tag(name = "Order Total resource", description = "Calculates order total for a giben shopping cart")
 })
 public class OrderTotalApi {
@@ -75,15 +75,15 @@ public class OrderTotalApi {
       value = {"/auth/cart/{id}/total"},
       method = RequestMethod.GET)
   @ResponseBody
-  @Parameters({
-      @Parameter(name = "store", in = ParameterIn.QUERY, schema = @Schema(type = "string", defaultValue = "DEFAULT")),
-      @Parameter(name = "lang", in = ParameterIn.QUERY, schema = @Schema(type = "string", defaultValue = "en"))
+  @ApiImplicitParams({
+      @ApiImplicitParam(name = "store", dataType = "String", defaultValue = "DEFAULT"),
+      @ApiImplicitParam(name = "lang", dataType = "String", defaultValue = "en")
   })
   public ReadableOrderTotalSummary payment(
       @PathVariable final Long id,
       @RequestParam(value = "quote", required = false) Long quote,
-      @Parameter(hidden = true) MerchantStore merchantStore,
-      @Parameter(hidden = true) Language language,
+      @ApiIgnore MerchantStore merchantStore,
+      @ApiIgnore Language language,
       HttpServletRequest request,
       HttpServletResponse response) {
 
@@ -165,15 +165,15 @@ public class OrderTotalApi {
       value = {"/cart/{code}/total"},
       method = RequestMethod.GET)
   @ResponseBody
-  @Parameters({
-      @Parameter(name = "store", in = ParameterIn.QUERY, schema = @Schema(type = "string", defaultValue = "DEFAULT")),
-      @Parameter(name = "lang", in = ParameterIn.QUERY, schema = @Schema(type = "string", defaultValue = "en"))
+  @ApiImplicitParams({
+      @ApiImplicitParam(name = "store", dataType = "String", defaultValue = "DEFAULT"),
+      @ApiImplicitParam(name = "lang", dataType = "String", defaultValue = "en")
   })
   public ReadableOrderTotalSummary calculateTotal(
       @PathVariable final String code,
       @RequestParam(value = "quote", required = false) Long quote,
-      @Parameter(hidden = true) MerchantStore merchantStore,
-      @Parameter(hidden = true) Language language,//possible postal code, province and country
+      @ApiIgnore MerchantStore merchantStore,
+      @ApiIgnore Language language,//possible postal code, province and country
       HttpServletResponse response) {
 
     try {

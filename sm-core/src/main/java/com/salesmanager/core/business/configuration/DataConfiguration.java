@@ -1,10 +1,8 @@
 package com.salesmanager.core.business.configuration;
 
-import java.nio.file.Files;
-import java.nio.file.Path;
 import java.util.Properties;
 
-import jakarta.persistence.EntityManagerFactory;
+import javax.persistence.EntityManagerFactory;
 
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.boot.jdbc.DataSourceBuilder;
@@ -23,7 +21,6 @@ import com.zaxxer.hikari.HikariDataSource;
 @EnableCaching
 public class DataConfiguration {
 
-    private static final String H2_FILE_URL = "jdbc:h2:file:";
 	/**
 	 * Datasource
 	 */
@@ -70,15 +67,6 @@ public class DataConfiguration {
 
     @Bean
     public HikariDataSource dataSource() {
-        if (url.startsWith(H2_FILE_URL)) {
-            String databasePath = url.substring(H2_FILE_URL.length()).split(";", 2)[0];
-            if (databasePath.startsWith("~/")) {
-                databasePath = Path.of(System.getProperty("user.home"), databasePath.substring(2)).toString();
-            }
-            if (Files.exists(Path.of(databasePath + ".h2.db")) && !Files.exists(Path.of(databasePath + ".mv.db"))) {
-                throw new IllegalStateException("Convert the H2 1.x database to H2 2.x before starting. See README.md.");
-            }
-        }
     	HikariDataSource dataSource = DataSourceBuilder.create().type(HikariDataSource.class)
     	.driverClassName(driverClassName)
     	.url(url)
@@ -117,13 +105,11 @@ public class DataConfiguration {
         hibernateProperties.setProperty("hibernate.show_sql", showSql);
         hibernateProperties.setProperty("hibernate.cache.use_second_level_cache", "true");
         hibernateProperties.setProperty("hibernate.cache.use_query_cache", "true");
-        hibernateProperties.setProperty("hibernate.cache.region.factory_class", "jcache");
-        hibernateProperties.setProperty("hibernate.javax.cache.provider", "org.ehcache.jsr107.EhcacheCachingProvider");
-        // Existing SM_SEQUENCER rows count ID blocks, rather than storing the IDs themselves.
-        hibernateProperties.setProperty("hibernate.id.optimizer.pooled.preferred", "hilo");
+        hibernateProperties.setProperty("hibernate.cache.region.factory_class", "org.hibernate.cache.ehcache.EhCacheRegionFactory");
         hibernateProperties.setProperty("hibernate.connection.CharSet", "utf8");
         hibernateProperties.setProperty("hibernate.connection.characterEncoding", "utf8");
         hibernateProperties.setProperty("hibernate.connection.useUnicode", "true");
+        hibernateProperties.setProperty("hibernate.id.new_generator_mappings", "false");
         // hibernateProperties.setProperty("hibernate.globally_quoted_identifiers", "true");
         return hibernateProperties;
     }

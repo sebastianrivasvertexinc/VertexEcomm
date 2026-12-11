@@ -2,7 +2,7 @@ package com.salesmanager.test.content;
 
 import java.util.Optional;
 
-import jakarta.inject.Inject;
+import javax.inject.Inject;
 
 import org.junit.Ignore;
 

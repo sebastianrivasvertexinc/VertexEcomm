@@ -1,8 +1,8 @@
 package com.salesmanager.core.model.catalog.product;
 
 import java.math.BigDecimal;
-import jakarta.persistence.Column;
-import jakarta.persistence.Embeddable;
+import javax.persistence.Column;
+import javax.persistence.Embeddable;
 
 @Embeddable
 public class ProductDimensions {

@@ -1,5 +1,5 @@
-<%@ taglib uri="jakarta.tags.core" prefix="c" %>
-<%@ taglib uri="jakarta.tags.functions" prefix="fn" %>
+<%@ taglib uri="http://java.sun.com/jsp/jstl/core" prefix="c" %>
+<%@ taglib uri="http://java.sun.com/jsp/jstl/functions" prefix="fn" %>
 <%@ taglib uri="http://www.springframework.org/tags" prefix="s" %>
 <%@ taglib uri="http://www.springframework.org/tags/form" prefix="form" %>
 <%@ taglib uri="/WEB-INF/shopizer-tags.tld" prefix="sm" %> 
@@ -10,6 +10,7 @@
 
 
 		<!-- CORE CSS -->
+		<link href="<c:url value="/resources/templates/generic/css/bootstrap.min.css" />" rel="stylesheet" type="text/css">
 
 		<!-- more fonts, cursor up -->
         <link href="<c:url value="/resources/templates/generic/css/animate.css" />" rel="stylesheet" type="text/css">
@@ -40,7 +41,6 @@
 		<link href="<c:url value="/resources/templates/generic/css/style.css" />" rel="stylesheet" type="text/css">
 		<link href="<c:url value="/resources/templates/generic/css/template.css" />" rel="stylesheet" type="text/css">
 		<link href="<c:url value="/resources/templates/generic/css/responsive.css" />" rel="stylesheet" type="text/css">
-		<link href="<c:url value="/resources/templates/generic/css/modern.css" />" rel="stylesheet" type="text/css">
 
 		<script src="<c:url value="/resources/templates/generic/js/vendor/modernizr-2.8.3.min.js" />"></script>
 		<script src="<c:url value="/resources/templates/generic/js/vendor/jquery-1.12.0.min.js" />"></script>

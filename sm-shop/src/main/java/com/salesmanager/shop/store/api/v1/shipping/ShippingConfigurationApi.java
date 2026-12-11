@@ -1,11 +1,5 @@
 package com.salesmanager.shop.store.api.v1.shipping;
 
-import io.swagger.v3.oas.annotations.Operation;
-import io.swagger.v3.oas.annotations.tags.Tag;
-import io.swagger.v3.oas.annotations.tags.Tags;
-import io.swagger.v3.oas.annotations.Parameters;
-import io.swagger.v3.oas.annotations.enums.ParameterIn;
-import io.swagger.v3.oas.annotations.media.Schema;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
@@ -43,12 +37,18 @@ import com.salesmanager.shop.store.api.exception.ServiceRuntimeException;
 import com.salesmanager.shop.store.controller.shipping.facade.ShippingFacade;
 import com.salesmanager.shop.utils.AuthorizationUtils;
 
-import io.swagger.v3.oas.annotations.Parameter;
+import io.swagger.annotations.Api;
+import io.swagger.annotations.ApiImplicitParam;
+import io.swagger.annotations.ApiImplicitParams;
+import io.swagger.annotations.ApiOperation;
+import io.swagger.annotations.SwaggerDefinition;
+import io.swagger.annotations.Tag;
+import springfox.documentation.annotations.ApiIgnore;
 
 @RestController
 @RequestMapping("/api/v1")
-
-@Tags({
+@Api(tags = { "Shipping configuration resource (Shipping Management Api)" })
+@SwaggerDefinition(tags = {
 		@Tag(name = "Shipping management resource", description = "Manage shipping configuration") })
 public class ShippingConfigurationApi {
 
@@ -63,11 +63,11 @@ public class ShippingConfigurationApi {
 	@Autowired
 	private ShippingService shippingService;
 
-	@Operation(summary = "Get shipping origin for a specific merchant store")
+	@ApiOperation(httpMethod = "GET", value = "Get shipping origin for a specific merchant store", notes = "", produces = "application/json", response = ReadableAddress.class)
 	@RequestMapping(value = { "/private/shipping/origin" }, method = RequestMethod.GET)
 	@ResponseStatus(HttpStatus.OK)
 	@ResponseBody
-	public ReadableAddress shippingOrigin(@Parameter(hidden = true) MerchantStore merchantStore, @Parameter(hidden = true) Language language) {
+	public ReadableAddress shippingOrigin(@ApiIgnore MerchantStore merchantStore, @ApiIgnore Language language) {
 
 		String user = authorizationUtils.authenticatedUser();
 		authorizationUtils.authorizeUser(user, Stream.of(Constants.GROUP_SUPERADMIN, Constants.GROUP_ADMIN,
@@ -79,8 +79,8 @@ public class ShippingConfigurationApi {
 
 	@RequestMapping(value = { "/private/shipping/origin" }, method = RequestMethod.POST)
 	@ResponseStatus(HttpStatus.OK)
-	public void saveShippingOrigin(@RequestBody PersistableAddress address, @Parameter(hidden = true) MerchantStore merchantStore,
-			@Parameter(hidden = true) Language language) {
+	public void saveShippingOrigin(@RequestBody PersistableAddress address, @ApiIgnore MerchantStore merchantStore,
+			@ApiIgnore Language language) {
 
 		String user = authorizationUtils.authenticatedUser();
 		authorizationUtils.authorizeUser(user, Stream.of(Constants.GROUP_SUPERADMIN, Constants.GROUP_ADMIN,
@@ -91,10 +91,10 @@ public class ShippingConfigurationApi {
 	}
 
 	// list packaging
-	@Operation(summary = "Get list of configured packages types for a specific merchant store")
+	@ApiOperation(httpMethod = "GET", value = "Get list of configured packages types for a specific merchant store", notes = "", produces = "application/json", response = List.class)
 	@RequestMapping(value = { "/private/shipping/packages" }, method = RequestMethod.GET)
 	@ResponseStatus(HttpStatus.OK)
-	public List<PackageDetails> listPackages(@Parameter(hidden = true) MerchantStore merchantStore, @Parameter(hidden = true) Language language) {
+	public List<PackageDetails> listPackages(@ApiIgnore MerchantStore merchantStore, @ApiIgnore Language language) {
 
 		String user = authorizationUtils.authenticatedUser();
 		authorizationUtils.authorizeUser(user, Stream.of(Constants.GROUP_SUPERADMIN, Constants.GROUP_ADMIN,
@@ -105,11 +105,11 @@ public class ShippingConfigurationApi {
 	}
 
 	// get packaging
-	@Operation(summary = "Get package details")
+	@ApiOperation(httpMethod = "GET", value = "Get package details", notes = "", produces = "application/json", response = PackageDetails.class)
 	@RequestMapping(value = { "/private/shipping/package/{code}" }, method = RequestMethod.GET)
 	@ResponseStatus(HttpStatus.OK)
-	public PackageDetails getPackage(@PathVariable String code, @Parameter(hidden = true) MerchantStore merchantStore,
-			@Parameter(hidden = true) Language language) {
+	public PackageDetails getPackage(@PathVariable String code, @ApiIgnore MerchantStore merchantStore,
+			@ApiIgnore Language language) {
 
 		String user = authorizationUtils.authenticatedUser();
 		authorizationUtils.authorizeUser(user, Stream.of(Constants.GROUP_SUPERADMIN, Constants.GROUP_ADMIN,
@@ -120,11 +120,11 @@ public class ShippingConfigurationApi {
 	}
 
 	// create packaging
-	@Operation(summary = "Create new package specification")
+	@ApiOperation(httpMethod = "POST", value = "Create new package specification", notes = "", produces = "application/json", response = Void.class)
 	@RequestMapping(value = { "/private/shipping/package" }, method = RequestMethod.POST)
 	@ResponseStatus(HttpStatus.OK)
-	public void createPackage(@RequestBody PackageDetails details, @Parameter(hidden = true) MerchantStore merchantStore,
-			@Parameter(hidden = true) Language language) {
+	public void createPackage(@RequestBody PackageDetails details, @ApiIgnore MerchantStore merchantStore,
+			@ApiIgnore Language language) {
 
 		String user = authorizationUtils.authenticatedUser();
 		authorizationUtils.authorizeUser(user, Stream.of(Constants.GROUP_SUPERADMIN, Constants.GROUP_ADMIN,
@@ -135,11 +135,11 @@ public class ShippingConfigurationApi {
 	}
 
 	// edit packaging
-	@Operation(summary = "Edit package specification")
+	@ApiOperation(httpMethod = "PUT", value = "Edit package specification", notes = "", produces = "application/json", response = Void.class)
 	@RequestMapping(value = { "/private/shipping/package/{code}" }, method = RequestMethod.PUT)
 	@ResponseStatus(HttpStatus.OK)
 	public void updatePackage(@PathVariable String code, @RequestBody PackageDetails details,
-			@Parameter(hidden = true) MerchantStore merchantStore, @Parameter(hidden = true) Language language) {
+			@ApiIgnore MerchantStore merchantStore, @ApiIgnore Language language) {
 
 		String user = authorizationUtils.authenticatedUser();
 		authorizationUtils.authorizeUser(user, Stream.of(Constants.GROUP_SUPERADMIN, Constants.GROUP_ADMIN,
@@ -150,11 +150,11 @@ public class ShippingConfigurationApi {
 	}
 
 	// delete packaging
-	@Operation(summary = "Delete a package specification")
+	@ApiOperation(httpMethod = "DELETE", value = "Delete a package specification", notes = "", produces = "application/json", response = Void.class)
 	@RequestMapping(value = { "/private/shipping/package/{code}" }, method = RequestMethod.DELETE)
 	@ResponseStatus(HttpStatus.OK)
-	public void deletePackage(@PathVariable String code, @Parameter(hidden = true) MerchantStore merchantStore,
-			@Parameter(hidden = true) Language language) {
+	public void deletePackage(@PathVariable String code, @ApiIgnore MerchantStore merchantStore,
+			@ApiIgnore Language language) {
 
 		String user = authorizationUtils.authenticatedUser();
 		authorizationUtils.authorizeUser(user, Stream.of(Constants.GROUP_SUPERADMIN, Constants.GROUP_ADMIN,
@@ -172,10 +172,10 @@ public class ShippingConfigurationApi {
 	 * @return
 	 */
 	@GetMapping("/private/modules/shipping")
-	@Operation(summary = "List list of shipping modules", description = "Requires administration access")
-	@Parameters({ @Parameter(name = "store", in = ParameterIn.QUERY, schema = @Schema(type = "string", defaultValue = "DEFAULT")) })
-	public List<IntegrationModuleSummaryEntity> shippingModules(@Parameter(hidden = true) MerchantStore merchantStore,
-			@Parameter(hidden = true) Language language) {
+	@ApiOperation(httpMethod = "GET", value = "List list of shipping modules", notes = "Requires administration access", produces = "application/json", response = List.class)
+	@ApiImplicitParams({ @ApiImplicitParam(name = "store", dataType = "string", defaultValue = "DEFAULT") })
+	public List<IntegrationModuleSummaryEntity> shippingModules(@ApiIgnore MerchantStore merchantStore,
+			@ApiIgnore Language language) {
 
 		try {
 			List<IntegrationModule> modules = shippingService.getShippingMethods(merchantStore);
@@ -201,10 +201,10 @@ public class ShippingConfigurationApi {
 	 * @return
 	 */
 	@GetMapping("/private/modules/shipping/{code}")
-	@Operation(summary = "Shipping module by code")
-	@Parameters({ @Parameter(name = "store", in = ParameterIn.QUERY, schema = @Schema(type = "string", defaultValue = "DEFAULT")) })
+	@ApiOperation(httpMethod = "GET", value = "Shipping module by code", produces = "application/json", response = List.class)
+	@ApiImplicitParams({ @ApiImplicitParam(name = "store", dataType = "string", defaultValue = "DEFAULT") })
 	public IntegrationConfiguration shippingModule(@PathVariable String code,
-			@Parameter(hidden = true) MerchantStore merchantStore, @Parameter(hidden = true) Language language) {
+			@ApiIgnore MerchantStore merchantStore, @ApiIgnore Language language) {
 
 		try {
 
@@ -245,7 +245,7 @@ public class ShippingConfigurationApi {
 
 	@PostMapping(value = "/private/modules/shipping")
 	public void configure(@RequestBody IntegrationModuleConfiguration configuration,
-			@Parameter(hidden = true) MerchantStore merchantStore) {
+			@ApiIgnore MerchantStore merchantStore) {
 
 		try {
 

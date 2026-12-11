@@ -24,9 +24,11 @@
         	login();
         });
         
-        $("#customer-signin-form").on("submit", function(event) {
-            event.preventDefault();
-            genericLogin(this);
+        $("#genericLogin-button").click(function(e) {
+        	//log('Calling genericLogin');
+        	e.preventDefault();
+        	e.stopPropagation();
+        	genericLogin();
         });
 
     });
@@ -85,42 +87,54 @@
         //});
         }
     
-    function genericLogin(form) {
-        var $form = $(form);
-        var $button = $form.find('button[type="submit"]');
-        var $error = $form.find('#customer-signin-error');
-        if ($button.prop('disabled')) {
-            return;
-        }
+    function genericLogin() {
+    	
+    	//error message
+    	$("#loginError").remove();
+    	var errMessageDiv = '<div id="loginError" class="alert alert-danger" role="alert">';
 
-        function showError(message) {
-            $error.prop('hidden', false).text(message);
-        }
+    	var userName = $('#signin_userName').val();
+    	var password = $('#signin_password').val();
+    	var storeCode = $('#signin_storeCode').val();
+    	//log('username ' + userName + ' password ' + password + ' storeCode ' + storeCode);
+    	if(userName=='' || password=='') {
+    		 errorMessage = errMessageDiv + getLoginErrorLabel() + '</div>';
+    		 $(errorMessage).prependTo('#login-form');
+    		 return;
+    	}
 
-        $error.prop('hidden', true).empty();
-        $button.prop('disabled', true);
-        showSMLoading('#pageContainer');
+    	//Need to have the logon table id signinPane
+    	showSMLoading('#pageContainer');
 
         $.ajax({
-            type: 'POST',
-            url: form.action,
-            data: $form.serialize(),
-            dataType: 'json'
-        }).done(function(result) {
-            if (result.response.status != 0) {
-                showError(getLoginErrorLabel());
-                return;
+             type: "POST",
+             //my version
+             url: getContextPath() + "/shop/customer/logon.html",
+             data: "userName=" + userName + "&password=" + password + "&storeCode=" + storeCode,
+             cache:false,
+          	 dataType:'json',
+             'success': function(response) {
+            	 hideSMLoading('#pageContainer');
+				//log(response);
+                if (response.response.status==0) {//success
+            	   //SHOPPING_CART
+            	   //log(response.response.SHOPPING_CART);
+            	   if(response.response.SHOPPING_CART!=null && response.response.SHOPPING_CART != ""){
+   					  //log('saving cart ' + response.response.SHOPPING_CART);
+            		  /** save cart in cookie **/
+   					  var cartCode = buildCartCode(response.response.SHOPPING_CART);
+   					  $.cookie('cart',cartCode, { expires: 1024, path:'/' });
+   					  //cookie requires to be saved again
+      			      
+            	   }
+            	   //redirect to the same url
+            	   //log('Before redirection');
+            	   location.href= getContextPath() + '/shop/customer/dashboard.html';
+                } else {
+           		   errorMessage = errMessageDiv + getLoginErrorLabel() + '</div>';
+        		   $(errorMessage).prependTo('#login-form');
+                }
             }
-
-            var cart = result.response.SHOPPING_CART;
-            if (cart) {
-                $.cookie('cart', buildCartCode(cart), { expires: 1024, path: '/' });
-            }
-            location.href = getContextPath() + '/shop/customer/dashboard.html';
-        }).fail(function() {
-            showError($form.attr('data-request-error'));
-        }).always(function() {
-            hideSMLoading('#pageContainer');
-            $button.prop('disabled', false);
         });
+        return false;
     }

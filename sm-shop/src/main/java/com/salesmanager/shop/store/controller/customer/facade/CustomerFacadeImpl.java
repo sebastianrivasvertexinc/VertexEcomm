@@ -11,7 +11,7 @@ import java.util.Locale;
 import java.util.Map;
 import java.util.Optional;
 import java.util.stream.Collectors;
-import jakarta.inject.Inject;
+import javax.inject.Inject;
 import org.apache.commons.collections4.CollectionUtils;
 import org.apache.commons.lang3.StringUtils;
 import org.apache.commons.lang3.Validate;
@@ -488,17 +488,7 @@ public class CustomerFacadeImpl implements CustomerFacade {
   @Override
   public void updateAddress(Long userId, MerchantStore merchantStore, Address address,
       final Language language) throws Exception {
-    updateAddress(userId, merchantStore, address, language, true);
-  }
 
-  @Override
-  public void saveReviewedAddress(Long userId, MerchantStore merchantStore, Address address,
-      Language language) throws Exception {
-    updateAddress(userId, merchantStore, address, language, false);
-  }
-
-  private void updateAddress(Long userId, MerchantStore merchantStore, Address address,
-      Language language, boolean cleanseAutomatically) throws Exception {
     Customer customerModel = customerService.getById(userId);
     Map<String, Country> countriesMap = countryService.getCountriesMap(language);
     Country country = countriesMap.get(address.getCountry());
@@ -551,11 +541,8 @@ public class CustomerFacadeImpl implements CustomerFacade {
     }
 
 
-    if (cleanseAutomatically) {
-      customerService.saveOrUpdate(customerModel);
-    } else {
-      customerService.update(customerModel);
-    }
+    // same update address with customer model
+    this.customerService.saveOrUpdate(customerModel);
 
   }
 
@@ -1042,16 +1029,22 @@ public class CustomerFacadeImpl implements CustomerFacade {
         Validate.notNull(customer.getBilling().getPostalCode(), "Billing postal code can not be null");
         Validate.notNull(customer.getBilling().getCountry(), "Billing country can not be null");
     }
-    Address billing = customer.getBilling();
-    Address delivery = customer.getDelivery();
-    if (delivery == null) {
-      customer.setDelivery(billing);
-    } else if (billing != null) {
-      delivery.setAddress(StringUtils.defaultIfBlank(delivery.getAddress(), billing.getAddress()));
-      delivery.setCity(StringUtils.defaultIfBlank(delivery.getCity(), billing.getCity()));
-      delivery.setPostalCode(StringUtils.defaultIfBlank(delivery.getPostalCode(), billing.getPostalCode()));
-      String deliveryCountry = StringUtils.defaultIfBlank(delivery.getCountry(), delivery.getCountryCode());
-      delivery.setCountry(StringUtils.defaultIfBlank(deliveryCountry, billing.getCountry()));
+    if(customer.getDelivery() == null) {
+      customer.setDelivery(customer.getBilling());
+    } else {
+
+      if(StringUtils.isBlank(customer.getDelivery().getAddress())) {
+    	  customer.getDelivery().setAddress(customer.getBilling().getAddress());
+      }
+      if(StringUtils.isBlank(customer.getDelivery().getCity())) {
+    	  customer.getDelivery().setAddress(customer.getBilling().getCity());
+      }
+      if(StringUtils.isBlank(customer.getDelivery().getPostalCode())) {
+    	  customer.getDelivery().setAddress(customer.getBilling().getPostalCode());
+      }
+      if(StringUtils.isBlank(customer.getDelivery().getCountryCode())) {
+    	  customer.getDelivery().setAddress(customer.getDelivery().getCountryCode());
+      }
     }
     
     try {

@@ -1,17 +1,15 @@
 package com.salesmanager.shop.store.api.v1.security;
 
-import io.swagger.v3.oas.annotations.Operation;
-import io.swagger.v3.oas.annotations.tags.Tag;
-import io.swagger.v3.oas.annotations.tags.Tags;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Set;
 
-import jakarta.inject.Inject;
+import javax.inject.Inject;
 
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.http.HttpStatus;
+import org.springframework.http.MediaType;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.RequestMapping;
@@ -27,6 +25,10 @@ import com.salesmanager.shop.model.security.ReadablePermission;
 import com.salesmanager.shop.store.api.exception.ResourceNotFoundException;
 import com.salesmanager.shop.store.api.exception.ServiceRuntimeException;
 
+import io.swagger.annotations.Api;
+import io.swagger.annotations.ApiOperation;
+import io.swagger.annotations.SwaggerDefinition;
+import io.swagger.annotations.Tag;
 
 /**
  * Api for managing security
@@ -36,8 +38,8 @@ import com.salesmanager.shop.store.api.exception.ServiceRuntimeException;
  */
 @RestController
 @RequestMapping(value = "/api/v1/sec")
-
-@Tags({
+@Api(tags = { "Groups and permissions Api" })
+@SwaggerDefinition(tags = {
 		@Tag(name = "List of supported groups and permissions", description = "List groups and attached permissions for reference") })
 public class SecurityApi {
 
@@ -51,7 +53,7 @@ public class SecurityApi {
 
 	@ResponseStatus(HttpStatus.OK)
 	@GetMapping({ "/private/{group}/permissions" })
-	@Operation(summary = "Get permissions by group")
+	@ApiOperation(httpMethod = "GET", value = "Get permissions by group", notes = "", produces = MediaType.APPLICATION_JSON_VALUE, response = List.class)
 	public List<ReadablePermission> listPermissions(@PathVariable String group) {
 
 		Group g = null;

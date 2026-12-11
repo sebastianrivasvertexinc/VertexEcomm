@@ -1,8 +1,8 @@
 package com.salesmanager.shop.model.customer;
 
 import java.io.Serializable;
-import jakarta.validation.constraints.Size;
-import jakarta.validation.constraints.NotEmpty;
+import javax.validation.constraints.Size;
+import javax.validation.constraints.NotEmpty;
 import com.salesmanager.shop.validation.FieldMatch;
 
 @FieldMatch.List({

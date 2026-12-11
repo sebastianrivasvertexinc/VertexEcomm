@@ -1,11 +1,5 @@
 package com.salesmanager.shop.store.api.v1.payment;
 
-import io.swagger.v3.oas.annotations.Operation;
-import io.swagger.v3.oas.annotations.tags.Tag;
-import io.swagger.v3.oas.annotations.tags.Tags;
-import io.swagger.v3.oas.annotations.Parameters;
-import io.swagger.v3.oas.annotations.enums.ParameterIn;
-import io.swagger.v3.oas.annotations.media.Schema;
 import java.util.List;
 import java.util.Map;
 import java.util.stream.Collectors;
@@ -31,7 +25,13 @@ import com.salesmanager.shop.model.system.IntegrationModuleSummaryEntity;
 import com.salesmanager.shop.store.api.exception.ResourceNotFoundException;
 import com.salesmanager.shop.store.api.exception.ServiceRuntimeException;
 
-import io.swagger.v3.oas.annotations.Parameter;
+import io.swagger.annotations.Api;
+import io.swagger.annotations.ApiImplicitParam;
+import io.swagger.annotations.ApiImplicitParams;
+import io.swagger.annotations.ApiOperation;
+import io.swagger.annotations.SwaggerDefinition;
+import io.swagger.annotations.Tag;
+import springfox.documentation.annotations.ApiIgnore;
 
 /**
  * This API is for payment modules configurations. For payment of orders see
@@ -42,8 +42,8 @@ import io.swagger.v3.oas.annotations.Parameter;
  */
 @RestController
 @RequestMapping(value = "/api/v1")
-
-@Tags({ @Tag(name = "Payment management resources", description = "Payment management resources") })
+@Api(tags = { "Payment api" })
+@SwaggerDefinition(tags = { @Tag(name = "Payment management resources", description = "Payment management resources") })
 public class PaymentApi {
 
 	private static final Logger LOGGER = LoggerFactory.getLogger(PaymentApi.class);
@@ -59,11 +59,11 @@ public class PaymentApi {
 	 * @return
 	 */
 	@GetMapping("/private/modules/payment")
-	@Operation(summary = "List list of payment modules", description = "Requires administration access")
-	@Parameters({ @Parameter(name = "store", in = ParameterIn.QUERY, schema = @Schema(type = "string", defaultValue = "DEFAULT")) })
+	@ApiOperation(httpMethod = "GET", value = "List list of payment modules", notes = "Requires administration access", produces = "application/json", response = List.class)
+	@ApiImplicitParams({ @ApiImplicitParam(name = "store", dataType = "string", defaultValue = "DEFAULT") })
 	public List<IntegrationModuleSummaryEntity> paymentModules(
-			@Parameter(hidden = true) MerchantStore merchantStore,
-			@Parameter(hidden = true) Language language) {
+			@ApiIgnore MerchantStore merchantStore,
+			@ApiIgnore Language language) {
 
 		try {
 			List<IntegrationModule> modules = paymentService.getPaymentMethods(merchantStore);
@@ -83,7 +83,7 @@ public class PaymentApi {
 	@PostMapping(value = "/private/modules/payment")
 	public void configure(
 			@RequestBody IntegrationModuleConfiguration configuration,
-			@Parameter(hidden = true) MerchantStore merchantStore) {
+			@ApiIgnore MerchantStore merchantStore) {
 		
 		try {
 			
@@ -132,10 +132,10 @@ public class PaymentApi {
 	 * @return
 	 */
 	@GetMapping("/private/modules/payment/{code}")
-	@Operation(summary = "Payment module by code")
-	@Parameters({ @Parameter(name = "store", in = ParameterIn.QUERY, schema = @Schema(type = "string", defaultValue = "DEFAULT")) })
+	@ApiOperation(httpMethod = "GET", value = "Payment module by code", produces = "application/json", response = List.class)
+	@ApiImplicitParams({ @ApiImplicitParam(name = "store", dataType = "string", defaultValue = "DEFAULT") })
 	public IntegrationModuleConfiguration paymentModule(@PathVariable String code,
-			@Parameter(hidden = true) MerchantStore merchantStore, @Parameter(hidden = true) Language language) {
+			@ApiIgnore MerchantStore merchantStore, @ApiIgnore Language language) {
 
 		try {
 

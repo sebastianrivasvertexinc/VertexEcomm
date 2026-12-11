@@ -1,11 +1,11 @@
 package com.salesmanager.shop.store.security.admin;
 
-import jakarta.inject.Inject;
+import javax.inject.Inject;
 
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.security.authentication.BadCredentialsException;
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
-import org.springframework.security.authentication.AuthenticationProvider;
+import org.springframework.security.authentication.dao.DaoAuthenticationProvider;
 import org.springframework.security.core.Authentication;
 import org.springframework.security.core.AuthenticationException;
 import org.springframework.security.core.userdetails.UserDetails;
@@ -18,7 +18,7 @@ import org.springframework.security.crypto.password.PasswordEncoder;
  * @author carlsamson
  *
  */
-public class JWTAdminAuthenticationProvider implements AuthenticationProvider {
+public class JWTAdminAuthenticationProvider extends DaoAuthenticationProvider {
 	
     @Autowired
     private UserDetailsService jwtAdminDetailsService;

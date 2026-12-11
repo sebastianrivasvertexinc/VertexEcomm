@@ -5,34 +5,29 @@ import java.util.Date;
 import java.util.HashSet;
 import java.util.Set;
 
-import jakarta.persistence.CascadeType;
-import jakarta.persistence.Column;
-import jakarta.persistence.Embedded;
-import jakarta.persistence.Entity;
-import jakarta.persistence.EntityListeners;
-import jakarta.persistence.EnumType;
-import jakarta.persistence.Enumerated;
-import jakarta.persistence.FetchType;
-import jakarta.persistence.GeneratedValue;
-import jakarta.persistence.GenerationType;
-import jakarta.persistence.Id;
-import jakarta.persistence.JoinColumn;
-import jakarta.persistence.JoinTable;
-import jakarta.persistence.ManyToMany;
-import jakarta.persistence.ManyToOne;
-import jakarta.persistence.OneToMany;
-import jakarta.persistence.Table;
-import jakarta.persistence.TableGenerator;
-import jakarta.persistence.Temporal;
-import jakarta.persistence.TemporalType;
-import jakarta.persistence.UniqueConstraint;
-import jakarta.validation.constraints.NotEmpty;
-import jakarta.validation.constraints.Pattern;
+import javax.persistence.CascadeType;
+import javax.persistence.Column;
+import javax.persistence.Embedded;
+import javax.persistence.Entity;
+import javax.persistence.EntityListeners;
+import javax.persistence.FetchType;
+import javax.persistence.GeneratedValue;
+import javax.persistence.GenerationType;
+import javax.persistence.Id;
+import javax.persistence.JoinColumn;
+import javax.persistence.JoinTable;
+import javax.persistence.ManyToMany;
+import javax.persistence.ManyToOne;
+import javax.persistence.OneToMany;
+import javax.persistence.Table;
+import javax.persistence.TableGenerator;
+import javax.persistence.Temporal;
+import javax.persistence.TemporalType;
+import javax.persistence.UniqueConstraint;
+import javax.validation.constraints.NotEmpty;
+import javax.validation.constraints.Pattern;
 
 import org.hibernate.annotations.Cascade;
-import org.hibernate.annotations.JdbcTypeCode;
-
-import com.fasterxml.jackson.annotation.JsonIgnore;
 
 import com.salesmanager.core.model.catalog.category.Category;
 import com.salesmanager.core.model.catalog.product.attribute.ProductAttribute;
@@ -57,11 +52,6 @@ import com.salesmanager.core.model.tax.taxclass.TaxClass;
 @UniqueConstraint(columnNames = {"MERCHANT_ID", "SKU"}))
 public class Product extends SalesManagerEntity<Long, Product> implements Auditable {
 	private static final long serialVersionUID = 1L;
-
-	public enum TaxMeasurementUnit {
-		FLUID_OUNCES,
-		POUNDS
-	}
 
 	@Id
 	@Column(name = "PRODUCT_ID", unique=true, nullable=false)
@@ -99,10 +89,10 @@ public class Product extends SalesManagerEntity<Long, Product> implements Audita
 	
 	@ManyToMany(fetch=FetchType.LAZY, cascade = {CascadeType.REFRESH})
 	@JoinTable(name = "PRODUCT_CATEGORY", joinColumns = { 
-			@JoinColumn(name = "PRODUCT_ID", nullable = false) }
+			@JoinColumn(name = "PRODUCT_ID", nullable = false, updatable = false) }
 			, 
 			inverseJoinColumns = { @JoinColumn(name = "CATEGORY_ID", 
-					nullable = false) }
+					nullable = false, updatable = false) }
 	)
 	@Cascade({
 		org.hibernate.annotations.CascadeType.DETACH,
@@ -159,10 +149,6 @@ public class Product extends SalesManagerEntity<Long, Product> implements Audita
 	@Column(name = "PRODUCT_WEIGHT")
 	private BigDecimal productWeight;
 
-	@Enumerated(EnumType.STRING)
-	@Column(name = "TAX_MEASUREMENT_UNIT", length = 16)
-	private TaxMeasurementUnit taxMeasurementUnit;
-
 	@Column(name = "REVIEW_AVG")
 	private BigDecimal productReviewAvg;
 
@@ -185,16 +171,6 @@ public class Product extends SalesManagerEntity<Long, Product> implements Audita
 	 */
 	@Column(name = "REF_SKU")
 	private String refSku;
-
-	@JsonIgnore
-	@Column(name = "SMART_CATEGORIZATION_RECOMMENDATION")
-	@JdbcTypeCode(org.hibernate.type.SqlTypes.LONG32VARCHAR)
-	private String smartCategorizationRecommendation;
-
-	@JsonIgnore
-	@Column(name = "SMART_CATEGORIZATION_CONFIRMATION")
-	@JdbcTypeCode(org.hibernate.type.SqlTypes.LONG32VARCHAR)
-	private String smartCategorizationConfirmation;
 	
 	@Column(name="COND", nullable = true)
 	private ProductCondition condition;
@@ -298,14 +274,6 @@ public class Product extends SalesManagerEntity<Long, Product> implements Audita
 
 	public void setProductWeight(BigDecimal productWeight) {
 		this.productWeight = productWeight;
-	}
-
-	public TaxMeasurementUnit getTaxMeasurementUnit() {
-		return taxMeasurementUnit == null ? TaxMeasurementUnit.FLUID_OUNCES : taxMeasurementUnit;
-	}
-
-	public void setTaxMeasurementUnit(TaxMeasurementUnit taxMeasurementUnit) {
-		this.taxMeasurementUnit = taxMeasurementUnit;
 	}
 
 	public BigDecimal getProductReviewAvg() {
@@ -517,22 +485,6 @@ public class Product extends SalesManagerEntity<Long, Product> implements Audita
 
 	public void setRefSku(String refSku) {
 		this.refSku = refSku;
-	}
-
-	public String getSmartCategorizationRecommendation() {
-		return smartCategorizationRecommendation;
-	}
-
-	public void setSmartCategorizationRecommendation(String recommendation) {
-		this.smartCategorizationRecommendation = recommendation;
-	}
-
-	public String getSmartCategorizationConfirmation() {
-		return smartCategorizationConfirmation;
-	}
-
-	public void setSmartCategorizationConfirmation(String confirmation) {
-		this.smartCategorizationConfirmation = confirmation;
 	}
 
 	public ProductCondition getCondition() {

@@ -1,13 +1,9 @@
 package com.salesmanager.core.business.modules.cms.impl;
 
-import java.security.PrivilegedAction;
-import javax.security.auth.Subject;
-
 import org.infinispan.Cache;
 import org.infinispan.configuration.cache.Configuration;
 import org.infinispan.configuration.cache.ConfigurationBuilder;
 import org.infinispan.manager.EmbeddedCacheManager;
-import org.infinispan.security.Security;
 import org.infinispan.tree.TreeCache;
 import org.infinispan.tree.TreeCacheFactory;
 import org.slf4j.Logger;
@@ -33,7 +29,7 @@ public abstract class CacheManagerImpl implements CacheManager {
       this.location = locationFolder;
       // manager = new DefaultCacheManager(repositoryFileName);
 
-      EmbeddedCacheManager manager = VendorCacheManager.getInstance().getManager();
+      VendorCacheManager manager = VendorCacheManager.getInstance();
 
       if (manager == null) {
         LOGGER.error("CacheManager is null");
@@ -63,10 +59,9 @@ public abstract class CacheManagerImpl implements CacheManager {
     		   .invocationBatching().enable()
     		   .build();
       
-      manager.defineConfiguration(namedCache, config);
+      manager.getManager().defineConfiguration(namedCache, config);
 
-      final Cache<String, String> cache = Security.doAs(Subject.current(),
-          (PrivilegedAction<Cache<String, String>>) () -> manager.getCache(namedCache));
+      final Cache<String, String> cache = manager.getManager().getCache(namedCache);
       
       f = new TreeCacheFactory();
       treeCache = f.createTreeCache(cache);

@@ -1,8 +1,9 @@
 package com.salesmanager.shop.store.controller.error;
 
-import jakarta.ws.rs.Produces;
-import jakarta.ws.rs.core.MediaType;
+import javax.ws.rs.Produces;
+import javax.ws.rs.core.MediaType;
 
+import org.apache.commons.lang3.exception.ExceptionUtils;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.http.HttpStatus;
@@ -21,12 +22,6 @@ public class ShopErrorController {
 	
 	private static final Logger LOGGER = LoggerFactory.getLogger(ShopErrorController.class);
 	
-	@ExceptionHandler(AccessDeniedException.class)
-	public void propagateAccessDenied(AccessDeniedException exception) {
-		// Let the security filter chain challenge anonymous requests or handle forbidden access.
-		throw exception;
-	}
-
     
 	@ExceptionHandler(Exception.class)
 	@ResponseStatus(value = HttpStatus.INTERNAL_SERVER_ERROR)
@@ -35,7 +30,19 @@ public class ShopErrorController {
 		
 		LOGGER.error("Error page controller",ex);
 
-		ModelAndView model = new ModelAndView("error/generic_error");
+		ModelAndView model = null;
+		if(ex instanceof AccessDeniedException) {
+			
+			model = new ModelAndView("error/access_denied");
+			
+		} else {
+			
+			model = new ModelAndView("error/generic_error");
+			model.addObject("stackError", ExceptionUtils.getStackTrace(ex));
+			model.addObject("errMsg", ex.getMessage());
+			
+		}
+
 		return model;
  
 	}
@@ -53,6 +60,8 @@ public class ShopErrorController {
 
 			
 		model = new ModelAndView("error/generic_error");
+		model.addObject("stackError", ExceptionUtils.getStackTrace(ex));
+		model.addObject("errMsg", ex.getMessage());
 
 		
 		

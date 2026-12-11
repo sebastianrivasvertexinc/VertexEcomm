@@ -1,6 +1,6 @@
 package com.salesmanager.shop.admin.model.catalog;
 
-import jakarta.validation.constraints.NotEmpty;
+import javax.validation.constraints.NotEmpty;
 
 import java.io.Serializable;
 

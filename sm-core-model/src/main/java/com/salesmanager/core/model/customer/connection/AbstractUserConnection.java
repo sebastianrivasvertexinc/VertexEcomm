@@ -2,7 +2,7 @@ package com.salesmanager.core.model.customer.connection;
 
 import java.io.Serializable;
 
-import jakarta.persistence.MappedSuperclass;
+import javax.persistence.MappedSuperclass;
 
 
 @Deprecated

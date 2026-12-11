@@ -44,17 +44,14 @@ import org.springframework.ui.Model;
 import org.springframework.validation.BindingResult;
 import org.springframework.validation.ObjectError;
 import org.springframework.web.bind.annotation.*;
-import org.springframework.web.bind.WebDataBinder;
-import org.springframework.web.util.UriComponentsBuilder;
 
 import javax.imageio.ImageIO;
-import jakarta.inject.Inject;
-import jakarta.servlet.http.HttpServletRequest;
-import jakarta.servlet.http.HttpServletResponse;
-import jakarta.validation.Valid;
+import javax.inject.Inject;
+import javax.servlet.http.HttpServletRequest;
+import javax.servlet.http.HttpServletResponse;
+import javax.validation.Valid;
 import java.awt.image.BufferedImage;
 import java.math.BigDecimal;
-import java.net.URI;
 import java.util.*;
 
 @Controller
@@ -67,14 +64,6 @@ public class ProductController {
 	
 	@Inject
 	private ProductService productService;
-
-	@Inject
-	private ProductCategorizationRecord categorizationRecord;
-
-	@InitBinder("product")
-	public void protectCategorizationRecord(WebDataBinder binder) {
-		binder.setDisallowedFields("product.smartCategorizationRecommendation", "product.smartCategorizationConfirmation");
-	}
 	
 	@Inject
 	private ManufacturerService manufacturerService;
@@ -132,9 +121,11 @@ public class ProductController {
 	
 	
 	private String displayProduct(Long productId, Model model, HttpServletRequest request, HttpServletResponse response) throws Exception {
+		
+
 		//display menu
 		setMenu(model,request);
-
+		
 		
 		MerchantStore store = (MerchantStore)request.getAttribute(Constants.ADMIN_STORE);
 		Language language = (Language)request.getAttribute("LANGUAGE");
@@ -161,7 +152,7 @@ public class ProductController {
 			if(dbProduct==null || dbProduct.getMerchantStore().getId().intValue()!=store.getId().intValue()) {
 				return "redirect:/admin/products/products.html";
 			}
-
+			
 			product.setProduct(dbProduct);
 			Set<ProductDescription> productDescriptions = dbProduct.getDescriptions();
 			
@@ -173,8 +164,8 @@ public class ProductController {
 					Language lang = desc.getLanguage();
 					if(lang.getCode().equals(l.getCode())) {
 						productDesc = desc;
-						break;
 					}
+
 				}
 				
 				if(productDesc==null) {
@@ -234,38 +225,46 @@ public class ProductController {
 		} else {
 
 
-			for (Language l : languages) {
-
+			for(Language l : languages) {
+				
 				ProductDescription desc = new ProductDescription();
 				desc.setLanguage(l);
 				descriptions.add(desc);
-
+				
 			}
-
+			
 			Product prod = new Product();
-
+			
 			prod.setAvailable(true);
-
+			
 			ProductAvailability productAvailability = new ProductAvailability();
 			ProductPrice price = new ProductPrice();
-
 			product.setPrice(price);
 			product.setAvailability(productAvailability);
 			product.setProduct(prod);
 			product.setDescriptions(descriptions);
 			product.setDateAvailable(DateUtil.formatDate(new Date()));
 
+
 		}
+		
+		
+		
+		
+		
 		model.addAttribute("product",product);
-		addProductLinks(model, request, store, product.getProduct(), product.getDescriptions());
 		model.addAttribute("manufacturers", manufacturers);
 		model.addAttribute("productTypes", productTypes);
 		model.addAttribute("taxClasses", taxClasses);
 		return "admin-products-edit";
 	}
+	
+
 	@PreAuthorize("hasRole('PRODUCTS')")
 	@RequestMapping(value="/admin/products/save.html", method=RequestMethod.POST)
-	public String saveProduct(@Valid @ModelAttribute("product") com.salesmanager.shop.admin.model.catalog.Product product, BindingResult result, Model model, HttpServletRequest request, Locale locale) throws Exception {
+	public String saveProduct(@Valid @ModelAttribute("product") com.salesmanager.shop.admin.model.catalog.Product  product, BindingResult result, Model model, HttpServletRequest request, Locale locale) throws Exception {
+		
+
 		Language language = (Language)request.getAttribute("LANGUAGE");
 		
 		//display menu
@@ -278,13 +277,13 @@ public class ProductController {
 		List<ProductType> productTypes = productTypeService.list();
 		
 		List<TaxClass> taxClasses = taxClassService.listByStore(store);
+		
 		List<Language> languages = store.getLanguages();
 		
 		model.addAttribute("manufacturers", manufacturers);
 		model.addAttribute("productTypes", productTypes);
 		model.addAttribute("taxClasses", taxClasses);
-
-		///	This call trys looking for product in SKU first - this should be filled out for existing products. Then does a 2nd check
+		
 		boolean productAlreadyExists = false;
 		if (!StringUtils.isBlank(product.getProduct().getSku()) && (product.getProduct().getId() == null || product.getProduct().getId().longValue() == 0)) {
 			try {
@@ -387,9 +386,8 @@ public class ProductController {
 		//TaxClass taxClass = newProduct.getTaxClass();
 		//TaxClass dbTaxClass = taxClassService.getById(taxClass.getId());
 		Set<ProductPrice> prices = new HashSet<ProductPrice>();
-		Set<ProductAvailability> availabilities = new HashSet<ProductAvailability>();
+		Set<ProductAvailability> availabilities = new HashSet<ProductAvailability>();	
 
-		// This will get product if the product exists
 		if(product.getProduct().getId()!=null && product.getProduct().getId().longValue()>0) {
 		
 		
@@ -401,7 +399,6 @@ public class ProductController {
 			
 			//copy properties
 			newProduct.setSku(product.getProduct().getSku());
-
 			newProduct.setRefSku(product.getProduct().getRefSku());
 			newProduct.setAvailable(product.getProduct().isAvailable());
 			newProduct.setDateAvailable(date);
@@ -410,7 +407,6 @@ public class ProductController {
 			newProduct.setProductHeight(product.getProduct().getProductHeight());
 			newProduct.setProductLength(product.getProduct().getProductLength());
 			newProduct.setProductWeight(product.getProduct().getProductWeight());
-			newProduct.setTaxMeasurementUnit(product.getProduct().getTaxMeasurementUnit());
 			newProduct.setProductWidth(product.getProduct().getProductWidth());
 			newProduct.setProductVirtual(product.getProduct().isProductVirtual());
 			newProduct.setProductShipeable(product.getProduct().isProductShipeable());
@@ -549,46 +545,10 @@ public class ProductController {
 			
 		//}
 		
-		Long savedProductId = newProduct.getId();
-		categorizationRecord.attachRecommendation(newProduct,
-				ProductCategorizationController.completedRecommendation(request, store, savedProductId));
 		productService.create(newProduct);
-		if (savedProductId == null || savedProductId == 0) {
-			ProductCategorizationController.linkDraftRecommendation(request, store, newProduct, categorizationRecord);
-		}
-		addProductLinks(model, request, store, newProduct, product.getDescriptions());
 		model.addAttribute("success","success");
 		
 		return "admin-products-edit";
-	}
-
-	private void addProductLinks(Model model, HttpServletRequest request, MerchantStore store,
-								 Product product, List<ProductDescription> descriptions) {
-		if (product.getId() == null || product.getId() <= 0) {
-			return;
-		}
-		String origin = "";
-		if (StringUtils.isNotBlank(store.getDomainName())) {
-			String domain = store.getDomainName().trim();
-			try {
-				URI uri = URI.create(domain.matches("(?i)^https?://.*") ? domain : "https://" + domain);
-				if (uri.getHost() != null && uri.getUserInfo() == null) {
-					origin = uri.getScheme() + "://" + uri.getRawAuthority();
-				}
-			} catch (IllegalArgumentException ignored) {
-				// The preview can still use links relative to the current store.
-			}
-		}
-		Set<String> links = new LinkedHashSet<>();
-		for (ProductDescription description : descriptions) {
-			String slug = description.getSeUrl();
-			String section = StringUtils.isBlank(slug) ? Constants.PRODUCT_ID_URI : Constants.PRODUCT_URI;
-			String identifier = StringUtils.isBlank(slug) ? product.getSku() : slug;
-			String path = UriComponentsBuilder.fromPath(request.getContextPath()).path(section)
-					.pathSegment(identifier + Constants.URL_EXTENSION).build().encode().toUriString();
-			links.add(origin + path);
-		}
-		model.addAttribute("productLinks", links);
 	}
 	
 	
@@ -771,7 +731,6 @@ public class ProductController {
 		newProduct.setProductLength(dbProduct.getProductLength());
 		newProduct.setProductOrdered(dbProduct.getProductOrdered());
 		newProduct.setProductWeight(dbProduct.getProductWeight());
-		newProduct.setTaxMeasurementUnit(dbProduct.getTaxMeasurementUnit());
 		newProduct.setProductWidth(dbProduct.getProductWidth());
 		newProduct.setSortOrder(dbProduct.getSortOrder());
 		newProduct.setTaxClass(dbProduct.getTaxClass());
@@ -839,7 +798,7 @@ public class ProductController {
 		
 		String returnString = resp.toJSONString();
 		final HttpHeaders httpHeaders= new HttpHeaders();
-	    httpHeaders.setContentType(MediaType.APPLICATION_JSON);
+	    httpHeaders.setContentType(MediaType.APPLICATION_JSON_UTF8);
 		return new ResponseEntity<String>(returnString,httpHeaders,HttpStatus.OK);
 	}
 	
@@ -903,7 +862,7 @@ public class ProductController {
 		AjaxResponse resp = new AjaxResponse();
 		
 		final HttpHeaders httpHeaders= new HttpHeaders();
-	    httpHeaders.setContentType(MediaType.APPLICATION_JSON);
+	    httpHeaders.setContentType(MediaType.APPLICATION_JSON_UTF8);
 		
 		Long productId;
 		Product product = null;
@@ -985,7 +944,7 @@ public class ProductController {
 		AjaxResponse resp = new AjaxResponse();
 		
 		final HttpHeaders httpHeaders= new HttpHeaders();
-	    httpHeaders.setContentType(MediaType.APPLICATION_JSON);
+	    httpHeaders.setContentType(MediaType.APPLICATION_JSON_UTF8);
 
 		
 		try {

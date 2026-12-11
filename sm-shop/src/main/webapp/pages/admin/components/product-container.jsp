@@ -1,10 +1,9 @@
-<%@ taglib uri="jakarta.tags.core" prefix="c" %>
-<%@ taglib uri="jakarta.tags.functions" prefix="fn" %>
+<%@ taglib uri="http://java.sun.com/jsp/jstl/core" prefix="c" %>
+<%@ taglib uri="http://java.sun.com/jsp/jstl/functions" prefix="fn" %>
 <%@ taglib uri="http://www.springframework.org/tags" prefix="s" %>
 <%@ taglib uri="http://www.springframework.org/tags/form" prefix="form" %>
 <%@ page session="false" %>				
 
-<div id="admin-grid" class="admin-grid" tabindex="0">
 <script>
 								//isc.showConsole();
 								//Always fetch products for a given category
@@ -41,7 +40,7 @@
 								
 
 								//iterate from category objects to display data
-								isc.AdminCategoryTree.create({
+      							isc.TreeGrid.create({
     								ID:"categoryTree",
     								showResizeBar: false,
     								data: isc.Tree.create({
@@ -61,6 +60,7 @@
     								nodeClick:"itemList.fetchData({categoryId:node.categoryId})",
     								showHeader:false,
     								leaveScrollbarGap:false,
+    								animateFolders:true,
     								canAcceptDroppedRecords:false,
     								canReparentNodes:false,
     								selectionType:"single",
@@ -155,14 +155,12 @@
 
 isc.HLayout.create({
     ID:"pageLayout",
-    autoDraw: false,
+    width: "700",
     height: "600",
     position:"relative",
     members:[
         isc.SectionStack.create({
             ID:"leftSideLayout",
-            styleName:"admin-category-panel",
-            headerHeight:40,
             width:200,
             showResizeBar:true,
             visibilityMode:"multiple",
@@ -198,12 +196,11 @@ isc.HLayout.create({
 
 
 
-mountAdminGrid(pageLayout, 700);
+isc.Page.setEvent("load", "pageLayout.draw()");
 
       			     
 
 								
 								
 </script>
-</div>
 	      			     

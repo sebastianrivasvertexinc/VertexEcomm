@@ -4,7 +4,7 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
 
-import jakarta.inject.Inject;
+import javax.inject.Inject;
 
 import org.junit.Ignore;
 import org.junit.Test;

@@ -1,5 +1,0 @@
-<div class="checkout-tax-details checkout-form-list">
-    <label for="checkoutTaxNotes"><s:message code="label.order.tax.details" text="Tax details"/></label>
-    <s:message code="label.order.tax.details.placeholder" text="Tax details will appear here when available." var="taxDetailsPlaceholder" htmlEscape="true"/>
-    <textarea id="checkoutTaxNotes" class="form-control" rows="4" readonly="readonly" placeholder="${taxDetailsPlaceholder}"><c:out value="${order.orderTotalSummary.taxNotes}"/></textarea>
-</div>

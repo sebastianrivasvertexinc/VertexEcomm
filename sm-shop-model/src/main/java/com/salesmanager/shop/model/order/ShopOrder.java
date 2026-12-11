@@ -1,11 +1,8 @@
 package com.salesmanager.shop.model.order;
 
 import java.io.Serializable;
-import java.time.LocalDate;
 import java.util.List;
 import java.util.Map;
-
-import org.springframework.format.annotation.DateTimeFormat;
 
 import com.salesmanager.core.model.order.OrderTotalSummary;
 import com.salesmanager.core.model.shipping.ShippingOption;
@@ -27,8 +24,6 @@ public class ShopOrder extends PersistableOrder implements Serializable {
 	private static final long serialVersionUID = 1L;
 	private List<ShoppingCartItem> shoppingCartItems;//overrides parent API list of shoppingcartitem
 	private String cartCode = null;
-	@DateTimeFormat(iso = DateTimeFormat.ISO.DATE)
-	private LocalDate taxDateOverride;
 
 	private OrderTotalSummary orderTotalSummary;//The order total displayed to the end user. That object will be used when committing the order
 	
@@ -104,11 +99,4 @@ public class ShopOrder extends PersistableOrder implements Serializable {
 
 
 
-	public LocalDate getTaxDateOverride() {
-		return taxDateOverride;
-	}
-
-	public void setTaxDateOverride(LocalDate taxDateOverride) {
-		this.taxDateOverride = taxDateOverride;
-	}
 }

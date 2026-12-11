@@ -3,7 +3,7 @@
  */
 package com.salesmanager.shop.utils;
 
-import jakarta.servlet.http.HttpServletRequest;
+import javax.servlet.http.HttpServletRequest;
 
 /**
  * @author Umesh Awasthi
