@@ -179,6 +179,11 @@
 			<artifactId>stripe-java</artifactId>
 		</dependency>
 
+		<dependency>
+			<groupId>org.json</groupId>
+			<artifactId>json</artifactId>
+		</dependency>
+
 		<!-- Braintree -->
 		<dependency>
 			<groupId>com.braintreepayments.gateway</groupId>
