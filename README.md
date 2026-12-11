@@ -64,6 +64,10 @@ Set `JAVA_HOME` to a Java 25 JDK and build with `./mvnw package` or `mvnw.cmd pa
 
 On Windows, you can put the absolute path to your Java 25 JDK in `.mvn/java-home` and run `./mvnw.cmd package` from PowerShell. The wrapper uses that JDK for this checkout, and Git ignores the local file.
 
+To run the packaged app on Windows while rebuilding, copy `sm-shop/target/ROOT.war` outside `target` and launch that copy from `sm-shop`. Windows locks the running WAR, so Maven needs a separate path for its build output.
+
+Stop the packaged app before starting IntelliJ’s `shopizer [spring-boot:run...] DEBUG` configuration. Both launch methods use port 8080 and the same local database. The DEBUG configuration also listens for a debugger on port 5005.
+
 The checked-in demo database uses the H2 1.4 PageStore format. Create a copy in a separate working directory, then export it with H2 1.4.200 and import into a fresh H2 2.5.252 database. These commands use the demo database credentials and assume both JARs and the copy are in that directory.
 
 ```sh
@@ -74,6 +78,23 @@ java -cp h2-2.5.252.jar org.h2.tools.RunScript -url "jdbc:h2:file:./SALESMANAGER
 For IntelliJ's `sm-shop` Maven `spring-boot:run` configurations, copy the resulting `SALESMANAGER.mv.db` into `sm-shop/` before starting the application. Use the converted file alongside the original `SALESMANAGER.h2.db`. A Maven `clean install` builds the WAR and runs the tests, but does not convert the local database.
 
 Run the WAR from the directory containing the resulting `SALESMANAGER.mv.db`. For the Docker image built from `sm-shop/Dockerfile`, mount a writable copy at `/usr/local/tomcat/SALESMANAGER.mv.db`. Keep database exports outside version control because they contain store data and configuration.
+
+The WAR allows multipart uploads up to 10 MiB per file and 32 MiB per request. The embedded Tomcat connector allows 256 parts so multilingual admin forms can submit alongside files. For an external Tomcat deployment, set `maxPartCount="256"` and `maxSwallowSize="33554432"` on its HTTP connector to match the embedded settings.
+
+## CMS cache upgrade to Infinispan 14
+
+Infinispan 14 stores CMS assets under an `infinispan14` subdirectory of `config.cms.store.location` and `config.cms.files.location`. The repository includes converted copies of the demo stores. Upgrade any deployment-specific stores before starting the new WAR.
+
+1. Stop the application and copy the legacy `.dat` files to a staging directory. Keep their filenames and retain the originals for rollback.
+2. Extract `WEB-INF/lib` from the legacy WAR and the upgraded WAR into separate directories named `legacy` and `upgraded`. Run the following commands with Java 25 from the repository root. The export uses the legacy libraries to read the staging copy. The import uses the upgraded libraries and writes to a fresh directory.
+
+   ```sh
+   java -cp "legacy/WEB-INF/lib/*" tools/cms-cache-migration/ExportCmsCache.java staging/StoreRepository.dat staging/store.export
+   java -cp "upgraded/WEB-INF/lib/*" tools/cms-cache-migration/ImportCmsCache.java staging/store.export staging/store-converted
+   ```
+
+3. Repeat for `DownlaodRepository.dat` (the existing spelling) and `FilesRepository.dat` if present, using a fresh export file and staging directory each time. The importer reopens the converted store and checks its contents against the export.
+4. Copy each verified `.dat` file into the `infinispan14` subdirectory beside its original. Preserve any existing Infinispan 14 data if this is a retry. Start the upgraded application after all the stores are in place.
 
 ## Contributing
 

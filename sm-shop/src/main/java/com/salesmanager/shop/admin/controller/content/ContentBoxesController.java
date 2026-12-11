@@ -17,6 +17,8 @@ import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.stereotype.Controller;
 import org.springframework.ui.Model;
 import org.springframework.validation.BindingResult;
+import org.springframework.web.bind.WebDataBinder;
+import org.springframework.web.bind.annotation.InitBinder;
 import org.springframework.web.bind.annotation.ModelAttribute;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestMethod;
@@ -38,6 +40,11 @@ public class ContentBoxesController {
 	
 	@Inject
 	LanguageService languageService;
+
+	@InitBinder("content")
+	void bindContent(WebDataBinder binder) {
+		binder.setDisallowedFields("contentType");
+	}
 	
 	@ModelAttribute("boxPositions")
 	public ContentPosition[] boxPositions() {

@@ -10,13 +10,12 @@ import java.util.List;
 import java.util.Set;
 import jakarta.annotation.PostConstruct;
 import org.apache.commons.io.IOUtils;
-import org.infinispan.tree.Fqn;
-import org.infinispan.tree.Node;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import com.salesmanager.core.business.constants.Constants;
 import com.salesmanager.core.business.exception.ServiceException;
 import com.salesmanager.core.business.modules.cms.impl.CacheManager;
+import com.salesmanager.core.business.modules.cms.impl.CmsAssetCache.Folder;
 import com.salesmanager.core.business.modules.cms.product.ProductAssetsManager;
 import com.salesmanager.core.model.catalog.product.Product;
 import com.salesmanager.core.model.catalog.product.file.ProductImageSize;
@@ -27,8 +26,7 @@ import com.salesmanager.core.model.content.OutputContentFile;
 import com.salesmanager.core.model.merchant.MerchantStore;
 
 /**
- * Manager for storing in retrieving image files from the CMS This is a layer on top of Infinispan
- * https://docs.jboss.org/author/display/ISPN/Tree+API+Module
+ * Stores and retrieves CMS product images in Infinispan.
  * 
  * Manages - Product images
  * 
@@ -100,9 +98,9 @@ public class CmsImageFileManagerImpl implements ProductAssetsManager {
   public void addProductImage(ProductImage productImage, ImageContentFile contentImage)
       throws ServiceException {
 
-    if (cacheManager.getTreeCache() == null) {
+    if (cacheManager.getAssetCache() == null) {
       throw new ServiceException(
-          "CmsImageFileManagerInfinispan has a null cacheManager.getTreeCache()");
+          "CmsImageFileManagerInfinispan has a null cacheManager.getAssetCache()");
     }
 
     try {
@@ -121,7 +119,7 @@ public class CmsImageFileManagerImpl implements ProductAssetsManager {
         nodePath.append(LARGE);
       }
 
-      Node<String, Object> productNode = this.getNode(nodePath.toString());
+      Folder productNode = this.getNode(nodePath.toString());
 
 
       InputStream isFile = contentImage.getFile();
@@ -162,9 +160,9 @@ public class CmsImageFileManagerImpl implements ProductAssetsManager {
   @Override
   public List<OutputContentFile> getImages(Product product) throws ServiceException {
 
-    if (cacheManager.getTreeCache() == null) {
+    if (cacheManager.getAssetCache() == null) {
       throw new ServiceException(
-          "CmsImageFileManagerInfinispan has a null cacheManager.getTreeCache()");
+          "CmsImageFileManagerInfinispan has a null cacheManager.getAssetCache()");
     }
 
     List<OutputContentFile> images = new ArrayList<OutputContentFile>();
@@ -177,16 +175,11 @@ public class CmsImageFileManagerImpl implements ProductAssetsManager {
       StringBuilder nodePath = new StringBuilder();
       nodePath.append(product.getMerchantStore().getCode());
 
-      Node<String, Object> merchantNode = this.getNode(nodePath.toString());
+      Folder merchantNode = this.getNode(nodePath.toString());
 
-      if (merchantNode == null) {
-        return null;
-      }
+      for (String key : merchantNode.fileNames()) {
 
-
-      for (String key : merchantNode.getKeys()) {
-
-        byte[] imageBytes = (byte[]) merchantNode.get(key);
+        byte[] imageBytes = merchantNode.get(key);
 
         OutputContentFile contentImage = new OutputContentFile();
 
@@ -219,12 +212,11 @@ public class CmsImageFileManagerImpl implements ProductAssetsManager {
 
 
 
-  @SuppressWarnings("unchecked")
   @Override
   public void removeImages(final String merchantStoreCode) throws ServiceException {
-    if (cacheManager.getTreeCache() == null) {
+    if (cacheManager.getAssetCache() == null) {
       throw new ServiceException(
-          "CmsImageFileManagerInfinispan has a null cacheManager.getTreeCache()");
+          "CmsImageFileManagerInfinispan has a null cacheManager.getAssetCache()");
     }
 
     try {
@@ -232,7 +224,7 @@ public class CmsImageFileManagerImpl implements ProductAssetsManager {
 
       final StringBuilder merchantPath = new StringBuilder();
       merchantPath.append(getRootName()).append(merchantStoreCode);
-      cacheManager.getTreeCache().getRoot().remove(merchantPath.toString());
+      cacheManager.getAssetCache().folder(merchantPath.toString()).removeAll();
 
 
 
@@ -248,9 +240,9 @@ public class CmsImageFileManagerImpl implements ProductAssetsManager {
   @Override
   public void removeProductImage(ProductImage productImage) throws ServiceException {
 
-    if (cacheManager.getTreeCache() == null) {
+    if (cacheManager.getAssetCache() == null) {
       throw new ServiceException(
-          "CmsImageFileManagerInfinispan has a null cacheManager.getTreeCache()");
+          "CmsImageFileManagerInfinispan has a null cacheManager.getAssetCache()");
     }
 
     try {
@@ -261,7 +253,7 @@ public class CmsImageFileManagerImpl implements ProductAssetsManager {
           .append(Constants.SLASH).append(productImage.getProduct().getSku());
 
 
-      Node<String, Object> productNode = this.getNode(nodePath.toString());
+      Folder productNode = this.getNode(nodePath.toString());
       productNode.remove(productImage.getProductImage());
 
 
@@ -277,9 +269,9 @@ public class CmsImageFileManagerImpl implements ProductAssetsManager {
   @Override
   public void removeProductImages(Product product) throws ServiceException {
 
-    if (cacheManager.getTreeCache() == null) {
+    if (cacheManager.getAssetCache() == null) {
       throw new ServiceException(
-          "CmsImageFileManagerInfinispan has a null cacheManager.getTreeCache()");
+          "CmsImageFileManagerInfinispan has a null cacheManager.getAssetCache()");
     }
 
     try {
@@ -289,7 +281,7 @@ public class CmsImageFileManagerImpl implements ProductAssetsManager {
       nodePath.append(product.getMerchantStore().getCode());
 
 
-      Node<String, Object> merchantNode = this.getNode(nodePath.toString());
+      Folder merchantNode = this.getNode(nodePath.toString());
 
       merchantNode.remove(product.getSku());
 
@@ -307,9 +299,9 @@ public class CmsImageFileManagerImpl implements ProductAssetsManager {
   @Override
   public List<OutputContentFile> getImages(final String merchantStoreCode,
       FileContentType imageContentType) throws ServiceException {
-    if (cacheManager.getTreeCache() == null) {
+    if (cacheManager.getAssetCache() == null) {
       throw new ServiceException(
-          "CmsImageFileManagerInfinispan has a null cacheManager.getTreeCache()");
+          "CmsImageFileManagerInfinispan has a null cacheManager.getAssetCache()");
     }
     List<OutputContentFile> images = new ArrayList<OutputContentFile>();
     FileNameMap fileNameMap = URLConnection.getFileNameMap();
@@ -321,17 +313,17 @@ public class CmsImageFileManagerImpl implements ProductAssetsManager {
       nodePath.append(merchantStoreCode);
 
 
-      Node<String, Object> merchantNode = this.getNode(nodePath.toString());
+      Folder merchantNode = this.getNode(nodePath.toString());
 
-      Set<Node<String, Object>> childs = merchantNode.getChildren();
+      Set<Folder> childs = merchantNode.children();
 
       // TODO image sizes
-      for (Node<String, Object> node : childs) {
+      for (Folder node : childs) {
 
-        for (String key : node.getKeys()) {
+        for (String key : node.fileNames()) {
 
 
-          byte[] imageBytes = (byte[]) merchantNode.get(key);
+          byte[] imageBytes = node.get(key);
 
           OutputContentFile contentImage = new OutputContentFile();
 
@@ -379,9 +371,9 @@ public class CmsImageFileManagerImpl implements ProductAssetsManager {
   private OutputContentFile getProductImage(String merchantStoreCode, String productCode,
       String imageName, String size) throws ServiceException {
 
-    if (cacheManager.getTreeCache() == null) {
+    if (cacheManager.getAssetCache() == null) {
       throw new ServiceException(
-          "CmsImageFileManagerInfinispan has a null cacheManager.getTreeCache()");
+          "CmsImageFileManagerInfinispan has a null cacheManager.getAssetCache()");
     }
     InputStream input = null;
     OutputContentFile contentImage = new OutputContentFile();
@@ -394,10 +386,10 @@ public class CmsImageFileManagerImpl implements ProductAssetsManager {
       nodePath.append(merchantStoreCode).append(Constants.SLASH).append(productCode)
           .append(Constants.SLASH).append(size);
 
-      Node<String, Object> productNode = this.getNode(nodePath.toString());
+      Folder productNode = this.getNode(nodePath.toString());
 
 
-      byte[] imageBytes = (byte[]) productNode.get(imageName);
+      byte[] imageBytes = productNode.get(imageName);
 
       if (imageBytes == null) {
         LOGGER.warn("Image " + imageName + " does not exist");
@@ -432,24 +424,12 @@ public class CmsImageFileManagerImpl implements ProductAssetsManager {
   }
 
 
-  @SuppressWarnings("unchecked")
-  private Node<String, Object> getNode(final String node) {
+  private Folder getNode(final String node) {
     LOGGER.debug("Fetching node for store {} from Infinispan", node);
     final StringBuilder merchantPath = new StringBuilder();
     merchantPath.append(getRootName()).append(node);
 
-    Fqn contentFilesFqn = Fqn.fromString(merchantPath.toString());
-
-    Node<String, Object> nd = cacheManager.getTreeCache().getRoot().getChild(contentFilesFqn);
-
-    if (nd == null) {
-
-      cacheManager.getTreeCache().getRoot().addChild(contentFilesFqn);
-      nd = cacheManager.getTreeCache().getRoot().getChild(contentFilesFqn);
-
-    }
-
-    return nd;
+    return cacheManager.getAssetCache().folder(merchantPath.toString());
 
   }
 

@@ -50,7 +50,7 @@
 
 		<elasticsearch-client.version>8.19.26</elasticsearch-client.version>
 		<aws-java-sdk.version>1.12.261</aws-java-sdk.version>
-		<guava.version>27.1-jre</guava.version>
+		<guava.version>33.8.0-android</guava.version>
 		<commons-codec.version>1.23.0</commons-codec.version>
 		<commons-lang.version>3.5</commons-lang.version>
 		<commons-io.version>2.7</commons-io.version>
@@ -59,10 +59,7 @@
 		<org.mapstruct.version>1.6.3</org.mapstruct.version>
 
 		<org.apache.httpcomponent.version>4.5.2</org.apache.httpcomponent.version>
-		<infinispan.version>9.4.18.Final</infinispan.version>
-		<infinispan.tree.version>9.4.18.Final</infinispan.tree.version>
-		<!-- The Infinispan Tree implementation still uses the Caffeine 2 CacheWriter API. -->
-		<caffeine.version>2.9.3</caffeine.version>
+		<infinispan.version>14.0.25.Final</infinispan.version>
 		<oracle.version>18.3.0.0</oracle.version>
 		<postgresql.version>42.2.18</postgresql.version>
 		<simple-json-version>1.1.1</simple-json-version>
@@ -241,18 +238,6 @@
 			<dependency>
 				<groupId>org.infinispan</groupId>
 				<artifactId>infinispan-core</artifactId>
-				<version>${infinispan.version}</version>
-			</dependency>
-
-			<dependency>
-				<groupId>org.infinispan</groupId>
-				<artifactId>infinispan-cachestore-jdbc</artifactId>
-				<version>${infinispan.tree.version}</version>
-			</dependency>
-
-			<dependency>
-				<groupId>org.infinispan</groupId>
-				<artifactId>infinispan-tree</artifactId>
 				<version>${infinispan.version}</version>
 			</dependency>
 

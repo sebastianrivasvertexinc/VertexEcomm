@@ -10,19 +10,24 @@ import com.salesmanager.shop.model.customer.PersistableCustomer;
 import com.salesmanager.shop.model.customer.address.Address;
 import com.salesmanager.shop.store.security.AuthenticationRequest;
 import com.salesmanager.shop.store.security.AuthenticationResponse;
+import java.awt.image.BufferedImage;
+import java.io.ByteArrayOutputStream;
 import java.net.CookieManager;
 import java.net.URI;
 import java.net.http.HttpClient;
 import java.net.http.HttpRequest;
 import java.net.http.HttpResponse;
+import java.util.Arrays;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
+import javax.imageio.ImageIO;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.resttestclient.TestRestTemplate;
 import org.springframework.boot.resttestclient.autoconfigure.AutoConfigureTestRestTemplate;
+import org.springframework.core.io.ByteArrayResource;
 import org.springframework.http.HttpEntity;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpMethod;
@@ -30,6 +35,7 @@ import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
+import org.springframework.util.LinkedMultiValueMap;
 
 @AutoConfigureTestRestTemplate
 @SpringBootTest(classes = ShopApplication.class, webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT)
@@ -41,9 +47,93 @@ class SecurityAccessTest {
     private static final String CUSTOMER_PASSWORD = "clear123";
     private static final String PRIVATE_CUSTOMERS = "/api/v1/private/customers";
     private static final String CUSTOMER_PROFILE = "/api/v1/auth/customer/profile";
+    private static final int MIB = 1024 * 1024;
 
     @Autowired
     private TestRestTemplate http;
+
+    @Test
+    void productEditorAcceptsAnUploadAboveTheOldTransportLimit() throws Exception {
+        var png = new ByteArrayOutputStream();
+        ImageIO.write(new BufferedImage(1, 1, BufferedImage.TYPE_INT_RGB), "png", png);
+        var form = new LinkedMultiValueMap<String, Object>();
+        form.add("image", upload(Arrays.copyOf(png.toByteArray(), 5 * MIB), "image.png"));
+        form.add("product.sku", "upload-test-" + UUID.randomUUID());
+        form.add("product.manufacturer.id", "");
+        form.add("product.type.id", "");
+        form.add("product.taxClass.id", "");
+        form.add("availability.productQuantity", "1");
+        form.add("price.id", "");
+        form.add("productImage.productImage", "");
+        form.add("productPrice", "invalid price");
+        for (int field = 0; field < 60; field++) {
+            form.add("extraField" + field, "test");
+        }
+
+        ResponseEntity<String> response = postAdminMultipart("/admin/products/save.html", form);
+        assertThat(response.getStatusCode()).isEqualTo(HttpStatus.OK);
+        assertThat(response.getBody()).contains("invalid price", "productPriceAmount", "admin-uploads.js");
+    }
+
+    @Test
+    void administrationUploadFormsReturnAnHtmlErrorWhenTheFileIsTooLarge() {
+        ResponseEntity<String> manufacturer = http.withBasicAuth(ADMIN_USER, ADMIN_PASSWORD)
+                .getForEntity("/admin/catalogue/manufacturer/create.html", String.class);
+        assertThat(manufacturer.getStatusCode()).isEqualTo(HttpStatus.OK);
+        assertThat(manufacturer.getBody()).contains("enctype=\"multipart/form-data\"", "data-image-upload=\"true\"");
+
+        byte[] oversized = new byte[11 * MIB];
+        for (String path : List.of("/admin/products/save.html", "/admin/products/images/save.html",
+                "/admin/products/product/saveDigitalProduct.html", "/admin/catalogue/manufacturer/save.html",
+                "/admin/options/saveOptionValue.html", "/admin/store/saveBranding.html",
+                "/admin/content/saveContentImages.html", "/admin/content/static/saveFiles.html")) {
+            var form = new LinkedMultiValueMap<String, Object>();
+            form.add("file", upload(oversized, "too-large.bin"));
+            ResponseEntity<String> response = postAdminMultipart(path, form);
+
+            assertThat(response.getStatusCode().value()).as(path).isEqualTo(413);
+            assertThat(response.getHeaders().getContentType()).as(path).isNotNull();
+            assertThat(response.getHeaders().getContentType().isCompatibleWith(MediaType.TEXT_HTML)).as(path).isTrue();
+            assertThat(response.getBody()).as(path).contains("Upload too large", "10 MiB", "32 MiB", "Back to the form");
+        }
+    }
+
+    @Test
+    void uploadApiReturnsJsonWhenTheCombinedRequestExceedsTheLimit() {
+        HttpHeaders headers = new HttpHeaders();
+        headers.setBearerAuth(login("/api/v1/private/login", ADMIN_USER, ADMIN_PASSWORD));
+        headers.setContentType(MediaType.MULTIPART_FORM_DATA);
+        headers.setAccept(List.of(MediaType.APPLICATION_JSON));
+        var form = new LinkedMultiValueMap<String, Object>();
+        byte[] file = new byte[9 * MIB];
+        for (int index = 0; index < 4; index++) {
+            form.add("file[]", upload(file, "upload-" + index + ".bin"));
+        }
+
+        ResponseEntity<String> response = http.postForEntity("/api/v1/private/files",
+                new HttpEntity<>(form, headers), String.class);
+        assertThat(response.getStatusCode().value()).isEqualTo(413);
+        assertThat(response.getHeaders().getContentType()).isNotNull();
+        assertThat(response.getHeaders().getContentType().isCompatibleWith(MediaType.APPLICATION_JSON)).isTrue();
+        assertThat(response.getBody()).contains("Maximum upload size exceeded");
+    }
+
+    private ResponseEntity<String> postAdminMultipart(String path, LinkedMultiValueMap<String, Object> form) {
+        HttpHeaders headers = new HttpHeaders();
+        headers.setContentType(MediaType.MULTIPART_FORM_DATA);
+        headers.setAccept(List.of(MediaType.TEXT_HTML));
+        return http.withBasicAuth(ADMIN_USER, ADMIN_PASSWORD).postForEntity(path,
+                new HttpEntity<>(form, headers), String.class);
+    }
+
+    private static ByteArrayResource upload(byte[] data, String name) {
+        return new ByteArrayResource(data) {
+            @Override
+            public String getFilename() {
+                return name;
+            }
+        };
+    }
 
     @Test
     void openApiEndpointReturnsAJsonDocument() throws Exception {

@@ -1,7 +1,9 @@
 package com.salesmanager.shop.admin.controller.content;
 
 import com.salesmanager.core.business.services.catalog.product.relationship.ProductRelationshipService;
+import com.salesmanager.core.business.exception.ServiceException;
 import com.salesmanager.core.business.services.content.ContentService;
+import com.salesmanager.core.business.services.reference.language.LanguageService;
 import com.salesmanager.core.model.content.Content;
 import com.salesmanager.core.model.content.ContentDescription;
 import com.salesmanager.core.model.content.ContentPosition;
@@ -32,7 +34,9 @@ import java.util.Map;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.mockito.ArgumentMatchers.argThat;
 import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
@@ -50,7 +54,7 @@ class ContentDetailsTest {
     private MockMvc mvc;
 
     @BeforeEach
-    void setUp() {
+    void setUp() throws ServiceException {
         store.setId(1);
         store.setLanguages(List.of(english));
         ContentPagesController pages = new ContentPagesController();
@@ -58,7 +62,37 @@ class ContentDetailsTest {
         ReflectionTestUtils.setField(pages, "contentService", contentService);
         ReflectionTestUtils.setField(pages, "productRelationshipService", mock(ProductRelationshipService.class));
         ReflectionTestUtils.setField(boxes, "contentService", contentService);
+        LanguageService languageService = mock(LanguageService.class);
+        when(languageService.getLanguagesMap()).thenReturn(Map.of("en", english));
+        ReflectionTestUtils.setField(pages, "languageService", languageService);
+        ReflectionTestUtils.setField(boxes, "languageService", languageService);
         mvc = MockMvcBuilders.standaloneSetup(pages, boxes).build();
+    }
+
+    @ParameterizedTest
+    @CsvSource({
+            "pages,PAGE,application/x-www-form-urlencoded",
+            "boxes,BOX,application/x-www-form-urlencoded",
+            "pages,PAGE,multipart/form-data;boundary=banner-form",
+            "boxes,BOX,multipart/form-data;boundary=banner-form"
+    })
+    void savesBannerWithTheContentTypeOfItsEditor(String route, ContentType type, String requestContentType)
+            throws Exception {
+        String html = "<p>Updated storefront banner</p>";
+        mvc.perform(post("/admin/content/" + route + "/save.html").contentType(requestContentType)
+                        .param("id", "7").param("code", "bannerImage")
+                        .param("descriptions[0].language.code", "en")
+                        .param("descriptions[0].name", "Banner")
+                        .param("descriptions[0].description", html)
+                        .requestAttr("MENUMAP", menus).requestAttr(Constants.ADMIN_STORE, store))
+                .andExpect(status().isOk())
+                .andExpect(view().name(ControllerConstants.Tiles.Content.contentPagesDetails))
+                .andExpect(model().attributeHasNoErrors("content"))
+                .andExpect(model().attribute("success", "success"));
+
+        verify(contentService).saveOrUpdate(argThat(content -> content.getId().equals(7L)
+                && content.getContentType() == type && content.getMerchantStore() == store
+                && html.equals(content.getDescriptions().getFirst().getDescription())));
     }
 
     @ParameterizedTest
