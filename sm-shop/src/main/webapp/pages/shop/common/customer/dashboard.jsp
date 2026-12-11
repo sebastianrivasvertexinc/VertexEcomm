@@ -5,8 +5,8 @@ response.setHeader("Pragma","no-cache");
 response.setDateHeader ("Expires", -1);
 %>
 
-<%@ taglib uri="http://java.sun.com/jsp/jstl/core" prefix="c" %>
-<%@ taglib uri="http://java.sun.com/jsp/jstl/functions" prefix="fn" %>
+<%@ taglib uri="jakarta.tags.core" prefix="c" %>
+<%@ taglib uri="jakarta.tags.functions" prefix="fn" %>
 <%@ taglib uri="http://www.springframework.org/tags" prefix="s" %>
 <%@ taglib uri="http://www.springframework.org/tags/form" prefix="form" %>
 <%@ taglib uri="/WEB-INF/shopizer-tags.tld" prefix="sm" %> 
@@ -59,7 +59,40 @@ $(document).ready(function() {
 </script>
 
 
-	<div id="main-content" class="container clearfix row-fluid">
+	<div id="main-content" class="container clearfix customer-hub">
+		<section class="customer-hub-hero" aria-labelledby="customer-hub-title">
+			<div class="customer-hub-intro">
+				<c:if test="${not empty requestScope.CUSTOMER.billing.firstName}">
+					<p><s:message code="label.generic.welcome" text="Welcome" />, <c:out value="${requestScope.CUSTOMER.billing.firstName}" />!</p>
+				</c:if>
+				<h1 id="customer-hub-title"><s:message code="label.customer.myaccount" text="My Account" /></h1>
+				<a class="customer-hub-logout" href="<c:url value='/shop/customer/logout' />">
+					<i class="fa fa-sign-out" aria-hidden="true"></i>
+					<s:message code="button.label.logout" text="Logout" />
+				</a>
+			</div>
+			<img class="customer-hub-illustration" src="<c:url value='/resources/img/checkout-account-bag.jpg' />"
+			     width="256" height="256" alt="">
+		</section>
+
+		<nav class="customer-hub-links" aria-labelledby="customer-hub-title">
+			<a class="customer-hub-link" href="<c:url value='/shop/customer/orders.html' />">
+				<span class="customer-hub-icon customer-hub-icon-orders" aria-hidden="true"><i class="fa fa-shopping-cart"></i></span>
+				<span class="customer-hub-label"><s:message code="label.order.recent" text="Recent orders" /></span>
+				<i class="fa fa-angle-right customer-hub-arrow" aria-hidden="true"></i>
+			</a>
+			<a class="customer-hub-link" href="<c:url value='/shop/customer/billing.html' />">
+				<span class="customer-hub-icon customer-hub-icon-address" aria-hidden="true"><i class="fa fa-map-marker"></i></span>
+				<span class="customer-hub-label"><s:message code="label.customer.billingshipping" text="Billing &amp; shipping information" /></span>
+				<i class="fa fa-angle-right customer-hub-arrow" aria-hidden="true"></i>
+			</a>
+			<a class="customer-hub-link" href="<c:url value='/shop/customer/password.html' />">
+				<span class="customer-hub-icon customer-hub-icon-password" aria-hidden="true"><i class="fa fa-lock"></i></span>
+				<span class="customer-hub-label"><s:message code="menu.change-password" text="Change password" /></span>
+				<i class="fa fa-angle-right customer-hub-arrow" aria-hidden="true"></i>
+			</a>
+		</nav>
+
 			<div class="row-fluid">
 
 			<c:if test="${options!=null && fn:length(options)>0}">
@@ -139,30 +172,6 @@ $(document).ready(function() {
 			     </div>
 			     </c:if>
 
-			     <div class="row-fluid">
-			
-			
-					   <div class="span6 col-md-6 no-padding-left">
-	
-							<div class="checkout-box">
-								<span class="box-title">
-									<p class="p-title"><s:message code="label.customer.myaccount" text="My account"/></p>
-								</span>
-								<jsp:include page="/pages/shop/common/customer/customerProfileMenu.jsp" />
-							</div>
-	
-	
-					   </div>
-					   <div class="span6 col-md-6 no-padding-left">
-							<div class="checkout-box">
-								<span class="box-title">
-									<p class="p-title"><s:message code="label.order.pastorders" text="Past orders"/></p>
-								</span>
-								<jsp:include page="/pages/shop/common/customer/customerOrdersMenu.jsp" />
-							</div>
-	
-					   </div>
-				 </div>
 			</div>
 		<!-- close row-fluid--> 
 	</div>

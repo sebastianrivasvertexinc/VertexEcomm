@@ -1,10 +1,11 @@
-<%@ taglib uri="http://java.sun.com/jsp/jstl/core" prefix="c" %>
-<%@ taglib uri="http://java.sun.com/jsp/jstl/functions" prefix="fn" %>
+<%@ taglib uri="jakarta.tags.core" prefix="c" %>
+<%@ taglib uri="jakarta.tags.functions" prefix="fn" %>
 <%@ taglib uri="http://www.springframework.org/tags" prefix="s" %>
 <%@ taglib uri="http://www.springframework.org/tags/form" prefix="form" %>
 <%@ page session="false" %>				
 
-			<script>
+			<div id="admin-grid" class="admin-grid">
+				<script>
 			      			     
 							
 
@@ -41,7 +42,9 @@
 								    autoFetchData:true,
 								    showAllRecords:true,
 								    animateTileChange:true,
+								    <c:if test="${imagePicker}">
 								    recordClick:"selectImage(record.name)",
+								    </c:if>
 								    fields: [
 										{name:"id", cellStyle: "name"},
 								        {name:"picture", type:"image", imageWidth:150},
@@ -160,7 +163,7 @@
 
 isc.HLayout.create({
     ID:"pageLayout",
-    width: "700",
+    autoDraw: false,
     height: "600",
     position:"relative",
     members:[
@@ -175,7 +178,7 @@ isc.HLayout.create({
     ]
 });
 
-isc.Page.setEvent("load", "pageLayout.draw()");
+mountAdminGrid(pageLayout);
 			      			     
 			 </script>
-	      			     
+</div>

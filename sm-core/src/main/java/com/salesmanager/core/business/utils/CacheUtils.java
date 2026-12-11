@@ -3,13 +3,13 @@ package com.salesmanager.core.business.utils;
 import java.util.ArrayList;
 import java.util.List;
 
-import javax.inject.Inject;
+import jakarta.inject.Inject;
 
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Qualifier;
-import org.springframework.cache.Cache;
 import org.springframework.cache.Cache.ValueWrapper;
+import org.springframework.cache.jcache.JCacheCache;
 import org.springframework.stereotype.Component;
 
 import com.salesmanager.core.model.merchant.MerchantStore;
@@ -20,7 +20,7 @@ public class CacheUtils {
 	
     @Inject
     @Qualifier("serviceCache")
-    private Cache cache;
+    private JCacheCache cache;
 	
 	
 	public final static String REFERENCE_CACHE = "REF";
@@ -51,9 +51,9 @@ public class CacheUtils {
 	
 	public List<String> getCacheKeys(MerchantStore store) throws Exception {
 		
-		  net.sf.ehcache.Cache cacheImpl = (net.sf.ehcache.Cache) cache.getNativeCache();
 		  List<String> returnKeys = new ArrayList<String>();
-		  for (Object key: cacheImpl.getKeys()) {
+		  for (var entry: cache.getNativeCache()) {
+			  Object key = entry.getKey();
 		    
 			  
 				try {
@@ -86,8 +86,8 @@ public class CacheUtils {
 	}
 	
 	public void removeAllFromCache(MerchantStore store) throws Exception {
-		  net.sf.ehcache.Cache cacheImpl = (net.sf.ehcache.Cache) cache.getNativeCache();
-		  for (Object key: cacheImpl.getKeys()) {
+		  for (var entry: cache.getNativeCache()) {
+			  Object key = entry.getKey();
 				try {
 					String sKey = (String)key;
 					

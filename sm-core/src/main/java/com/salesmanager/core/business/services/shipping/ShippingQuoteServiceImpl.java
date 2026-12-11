@@ -1,8 +1,9 @@
 package com.salesmanager.core.business.services.shipping;
 
+import java.math.BigDecimal;
 import java.util.List;
 
-import javax.inject.Inject;
+import jakarta.inject.Inject;
 
 import org.apache.commons.lang3.Validate;
 import org.slf4j.Logger;
@@ -10,6 +11,7 @@ import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Service;
 
 import com.salesmanager.core.business.exception.ServiceException;
+import com.salesmanager.core.business.modules.integration.shipping.impl.StorePickupShippingQuote;
 import com.salesmanager.core.business.repositories.shipping.ShippingQuoteRepository;
 import com.salesmanager.core.business.services.common.generic.SalesManagerEntityServiceImpl;
 import com.salesmanager.core.model.merchant.MerchantStore;
@@ -55,7 +57,8 @@ public class ShippingQuoteServiceImpl extends SalesManagerEntityServiceImpl<Long
 			
 			quote = new ShippingSummary();
 			quote.setDeliveryAddress(q.getDelivery());
-			quote.setShipping(q.getPrice());
+			quote.setShipping(StorePickupShippingQuote.MODULE_CODE.equals(q.getModule())
+					? BigDecimal.ZERO : q.getPrice());
 			quote.setShippingModule(q.getModule());
 			quote.setShippingOption(q.getOptionName());
 			quote.setShippingOptionCode(q.getOptionCode());

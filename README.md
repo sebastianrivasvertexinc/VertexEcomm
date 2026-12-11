@@ -32,11 +32,48 @@ Get the code:
 -------------------
 Clone the repository:
      
-	 $ git clone git://github.com/shopizer-ecommerce/shopizer.git
+	 $ git clone https://github.com/sebastianrivasvertexinc/VertexEcomm.git
 
 If this is your first time using Github, review http://help.github.com to learn the basics.
 
-You can also download the zip file containing the code from https://github.com/shopizer-ecommerce/shopizer 
+You can also download the zip file containing the code from https://github.com/sebastianrivasvertexinc/VertexEcomm 
+
+## Smart Categorization in the product editor
+
+For recommendations, go to **Tax Configuration → Smart Categorization** for the current store and save its Smart Categorization client ID, secret, and identifier type. The product tile links to these settings for users with tax permissions. Server-managed recommendation credentials take precedence for the store named below.
+
+For O Series lookup and publishing, save the Vertex HTTPS site address or configuration API URL in **Tax Configuration → O Series Tax Configuration**. Use **Find taxpayers** to select an active taxpayer from the connected partition, then save the selection. Leave both configuration credential fields blank to use the store’s saved calculation credentials when both API addresses are on the same Vertex host. Enter dedicated credentials if the calculation credentials lack permission to read taxpayers and categories, create drivers, or create and delete mappings. The following server settings support centrally managed connections. A populated store O Series connection takes precedence over the server connection.
+
+| Variable | Value |
+| --- | --- |
+| `VERTEX_PRODUCT_STORE_CODE` | Shop store code authorized to use these Vertex accounts |
+| `VERTEX_SMART_CATEGORIZATION_CLIENT_ID`, `VERTEX_SMART_CATEGORIZATION_CLIENT_SECRET` | Optional server-managed Smart Categorization credentials |
+| `VERTEX_OSERIES_CLIENT_ID`, `VERTEX_OSERIES_CLIENT_SECRET` | O Series credentials with permission to read categories and create drivers and mappings |
+| `VERTEX_OSERIES_CONFIG_URL` | Tenant configuration API base ending in `/tax-config-api/config/v2` |
+| `VERTEX_OSERIES_TAXPAYER_ID` | O Series taxpayer UUID corresponding to the seller on the store's transactions |
+
+The identifier type in Tax Configuration must match the Smart Categorization account. With server-managed credentials, `VERTEX_SMART_CATEGORIZATION_IDENTIFIER_TYPE` can explicitly override the store setting. For types other than SKU, enter the corresponding product identifier in the Smart Categorization tile. Both integrations default to Vertex Cloud's token caching endpoint and VERX audience. For a different deployment, set `VERTEX_OSERIES_TOKEN_URL`, `VERTEX_OSERIES_AUDIENCE`, or `VERTEX_OSERIES_SCOPE` as appropriate. The Smart Categorization settings also accept `TOKEN_URL`, `AUDIENCE`, and `SCOPE` with the `VERTEX_SMART_CATEGORIZATION_` prefix.
+
+Turn on **Use Smart Categorization** and select **Get recommendation**. The product editor checks the job status while Vertex categorizes the product. Vertex saves the job and its results in Smart Categorization. Find the recommended category or enter an exact O Series name or code, then review the qualifying conditions. Save the product before publishing. **SKU only** maps the Product driver with the saved Shopizer SKU as its code. **SKU and product name** also maps a Product Class driver whose code is the saved product name. When an older SKU-only mapping already points to the chosen category, Shopizer keeps it and adds the combined mapping from the publish date. If Vertex rejects a historical replacement, end-date the conflicting mapping in O Series before the replacement takes effect, then retry publishing in Shopizer.
+
+The storefront themes and admin share the locally hosted Bootstrap 5.3.9 stylesheet and JavaScript bundle. Use the Bootstrap 5 component classes and `data-bs-*` attributes in JSPs. `shopizer-bootstrap.css` supplies layout and form styles for older Shopizer markup used by the themes.
+
+## Java 25 and the demo database
+
+Set `JAVA_HOME` to a Java 25 JDK and build with `./mvnw package` or `mvnw.cmd package` from the repository root. The Docker image runs the WAR on Tomcat 11.0.27 with Eclipse Temurin 25. Deploy the WAR to a Servlet 6.1 container such as Tomcat 11. In IntelliJ, set the project SDK and Maven runner JRE to Java 25. The API reference is available at `/swagger-ui.html` and `/v3/api-docs`.
+
+On Windows, you can put the absolute path to your Java 25 JDK in `.mvn/java-home` and run `./mvnw.cmd package` from PowerShell. The wrapper uses that JDK for this checkout, and Git ignores the local file.
+
+The checked-in demo database uses the H2 1.4 PageStore format. Create a copy in a separate working directory, then export it with H2 1.4.200 and import into a fresh H2 2.5.252 database. These commands use the demo database credentials and assume both JARs and the copy are in that directory.
+
+```sh
+java -cp h2-1.4.200.jar org.h2.tools.Script -url "jdbc:h2:file:./SALESMANAGER;IFEXISTS=TRUE;MV_STORE=FALSE" -user test -password password -script demo-export.sql
+java -cp h2-2.5.252.jar org.h2.tools.RunScript -url "jdbc:h2:file:./SALESMANAGER;MODE=LEGACY;NON_KEYWORDS=VALUE" -user test -password password -script demo-export.sql -options FROM_1X
+```
+
+For IntelliJ's `sm-shop` Maven `spring-boot:run` configurations, copy the resulting `SALESMANAGER.mv.db` into `sm-shop/` before starting the application. Use the converted file alongside the original `SALESMANAGER.h2.db`. A Maven `clean install` builds the WAR and runs the tests, but does not convert the local database.
+
+Run the WAR from the directory containing the resulting `SALESMANAGER.mv.db`. For the Docker image built from `sm-shop/Dockerfile`, mount a writable copy at `/usr/local/tomcat/SALESMANAGER.mv.db`. Keep database exports outside version control because they contain store data and configuration.
 
 ## Contributing
 
@@ -53,7 +90,7 @@ To build the application:
 -------------------	
 From the command line:
 
-	$ cd shopizer
+	$ cd VertexEcomm
 	$ mvnw clean install
 	
 
@@ -69,10 +106,10 @@ Increase heap space to 1024 m
 If you are using Tomcat, edit catalina.bat for windows users or catalina.sh for linux / Mac users
 
 	in Windows
-	set JAVA_OPTS="-Xms1024m -Xmx1024m -XX:MaxPermSize=256m" 
+	set JAVA_OPTS="-Xms1024m -Xmx1024m"
 	
 	in Linux / Mac
-	export JAVA_OPTS="-Xms1024m -Xmx1024m -XX:MaxPermSize=256m" 
+	export JAVA_OPTS="-Xms1024m -Xmx1024m"
 
 Run the application from Spring boot 
 -------------------
@@ -174,7 +211,7 @@ FRENCH
 Shopizer (pour java 1.8 +)
 -------------------
 
-[![last_version](https://img.shields.io/badge/last_version-v2.12.0-blue.svg?style=flat)](https://github.com/shopizer-ecommerce/shopizer/tree/2.12.0)
+[![last_version](https://img.shields.io/badge/last_version-v2.12.0-blue.svg?style=flat)](https://github.com/sebastianrivasvertexinc/VertexEcomm/tree/2.12.0)
 [![Official site](https://img.shields.io/website-up-down-green-red/https/shields.io.svg?label=official%20site)](http://www.shopizer.com/)
 [![Docker Pulls](https://img.shields.io/docker/pulls/shopizerecomm/shopizer.svg)](https://hub.docker.com/r/shopizerecomm/shopizer)
 [![stackoverflow](https://img.shields.io/badge/shopizer-stackoverflow-orange.svg?style=flat)](http://stackoverflow.com/questions/tagged/shopizer)
@@ -202,17 +239,17 @@ Obtenez le code:
 -------------------
 Clonez le référentiel:
      
-	 $ git clone git://github.com/shopizer-ecommerce/shopizer.git
+	 $ git clone https://github.com/sebastianrivasvertexinc/VertexEcomm.git
 
 Si c'est la première fois que vous utilisez Github, consultez  http://help.github.com to learn the basics.
 
- Vous pouvez également télécharger le fichier zip contenant le code depuis https://github.com/shopizer-ecommerce/shopizer 
+ Vous pouvez également télécharger le fichier zip contenant le code depuis https://github.com/sebastianrivasvertexinc/VertexEcomm 
 
 Pour créer l'application:
 -------------------	
 Depuis la ligne de commande:
 
-	$ cd shopizer
+	$ cd VertexEcomm
 	$ mvnw clean install
 	
 
@@ -228,10 +265,10 @@ Augmenter l'espace du tas à 1024 m （Heap space)
 Si vous utilisez Tomcat, modifiez catalina.bat pour les utilisateurs Windows ou catalina.sh pour les utilisateurs Linux / Mac
 
 	sous Windows
-	set JAVA_OPTS="-Xms1024m -Xmx1024m -XX:MaxPermSize=256m" 
+	set JAVA_OPTS="-Xms1024m -Xmx1024m"
 	
 	sous Linux / Mac
-	export JAVA_OPTS="-Xms1024m -Xmx1024m -XX:MaxPermSize=256m" 
+	export JAVA_OPTS="-Xms1024m -Xmx1024m"
 
 Exécutez l'application à partir de Spring Boot
 -------------------
@@ -285,7 +322,7 @@ afin que nous puissions envoyer une invitation sur notre chaîne Slack
 Shopizer（适用于 java 1.8 +）
 -------------------
 
-[![最新版本](https://img.shields.io/badge/last_version-v2.12.0-blue.svg?style=flat)](https://github.com/shopizer-ecommerce/shopizer/tree/2.12.0)
+[![最新版本](https://img.shields.io/badge/last_version-v2.12.0-blue.svg?style=flat)](https://github.com/sebastianrivasvertexinc/VertexEcomm/tree/2.12.0)
 [![官方网站](https://img.shields.io/website-up-down-green-red/https/shields.io.svg?label=official%20site)](http://www.shopizer.com/)
 [![Docker Pulls](https://img.shields.io/docker/pulls/shopizerecomm/shopizer.svg)](https://hub.docker.com/r/shopizerecomm/shopizer)
 [![stackoverflow](https://img.shields.io/badge/shopizer-stackoverflow-orange.svg?style=flat)](http://stackoverflow.com/questions/tagged/shopizer)
@@ -312,18 +349,18 @@ http://aws-demo.shopizer.com:8080/
 -------------------
 克隆存储库：
      
-$ git clone git://github.com/shopizer-ecommerce/shopizer.git
+$ git clone https://github.com/sebastianrivasvertexinc/VertexEcomm.git
 
 如果这是您第一次使用 Github，请查看 http://help.github.com 以了解基础知识。
 
-您还可以从 https://github.com/shopizer-ecommerce/shopizer 下载包含代码的 zip 文件
+您还可以从 https://github.com/sebastianrivasvertexinc/VertexEcomm 下载包含代码的 zip 文件
 
 将要构建应用程序： 
 
 -------------------
 从命令行： 
 
-	$ cd shopizer
+	$ cd VertexEcomm
 	$ mvnw clean install
 
 从 Tomcat 运行应用程序
@@ -338,10 +375,10 @@ $ git clone git://github.com/shopizer-ecommerce/shopizer.git
 如果您使用 Tomcat，请为 windows 用户编辑 catalina.bat 或为 linux / Mac 用户编辑 catalina.sh
 
 在 Windows 中
-设置 JAVA_OPTS="-Xms1024m -Xmx1024m -XX:MaxPermSize=256m"
+设置 JAVA_OPTS="-Xms1024m -Xmx1024m"
 
 在 Linux / Mac 中
-导出 JAVA_OPTS="-Xms1024m -Xmx1024m -XX:MaxPermSize=256m"
+导出 JAVA_OPTS="-Xms1024m -Xmx1024m"
 
 从 Spring Boot 运行应用程序
 -------------------

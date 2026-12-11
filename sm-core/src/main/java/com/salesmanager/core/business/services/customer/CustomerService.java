@@ -5,6 +5,7 @@ import java.util.List;
 
 import com.salesmanager.core.business.exception.ServiceException;
 import com.salesmanager.core.business.services.common.generic.SalesManagerEntityService;
+import com.salesmanager.core.business.services.tax.taxAreaLookup.PostalAddress;
 import com.salesmanager.core.model.common.Address;
 import com.salesmanager.core.model.customer.Customer;
 import com.salesmanager.core.model.customer.CustomerCriteria;
@@ -22,6 +23,7 @@ public interface CustomerService  extends SalesManagerEntityService<Long, Custom
 	Customer getByNick(String nick);
 
 	void saveOrUpdate(Customer customer) throws ServiceException ;
+	PostalAddress suggestAddress(MerchantStore store, PostalAddress address);
 
 	CustomerList getListByStore(MerchantStore store, CustomerCriteria criteria);
 

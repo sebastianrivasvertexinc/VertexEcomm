@@ -6,8 +6,8 @@ response.setHeader("Pragma","no-cache");
 response.setDateHeader ("Expires", -1);
 %>
 
-<%@ taglib uri="http://java.sun.com/jsp/jstl/core" prefix="c"%>
-<%@ taglib uri="http://java.sun.com/jsp/jstl/functions" prefix="fn"%>
+<%@ taglib uri="jakarta.tags.core" prefix="c"%>
+<%@ taglib uri="jakarta.tags.functions" prefix="fn"%>
 <%@ taglib uri="http://www.springframework.org/tags" prefix="s"%>
 <%@ taglib uri="http://www.springframework.org/tags/form" prefix="form"%>
 <%@ taglib uri="/WEB-INF/shopizer-tags.tld" prefix="sm"%>
@@ -26,9 +26,9 @@ response.setDateHeader ("Expires", -1);
 	<div class="col-md-8">
 		<div class="header-right clearfix">
 			<div class="main-navigation animated">
-				<nav class="navbar navbar-default" role="navigation">
+				<nav class="navbar navbar-expand-md navbar-default" role="navigation">
 					<div class="navbar-header">
-						<button type="button" class="navbar-toggle" data-toggle="collapse" data-target="#mainNavigation">
+						<button type="button" class="navbar-toggler navbar-toggle" data-bs-toggle="collapse" data-bs-target="#mainNavigation" aria-controls="mainNavigation" aria-expanded="false" aria-label="Toggle navigation">
 							    <span class="sr-only"></span> 
 							    <span class="icon-bar"></span>
 							    <span class="icon-bar"></span>
@@ -60,7 +60,7 @@ response.setDateHeader ("Expires", -1);
 							<c:forEach items="${requestScope.TOP_CATEGORIES}" var="category">
 								<li
 									class="<sm:activeLink linkCode="${category.description.friendlyUrl}" activeReturnCode="active"/> <c:if test="${fn:length(category.children)>0}">dropdown mega-menu</c:if>">
-									<a href="<c:url value="/shop/category/${category.description.friendlyUrl}.html"/><sm:breadcrumbParam categoryId="${category.id}"/>" class="<c:if test="${fn:length(category.children)>0}">dropdown-toggle</c:if> active <c:if test="${category.code==code}">currentSelectedLink</c:if>" <c:if test="${fn:length(category.children)>0}">data-toggle="dropdown"</c:if>> <span class="name">${category.description.name}</span></a>
+									<a href="<c:url value="/shop/category/${category.description.friendlyUrl}.html"/><sm:breadcrumbParam categoryId="${category.id}"/>" class="<c:if test="${fn:length(category.children)>0}">dropdown-toggle</c:if> active <c:if test="${category.code==code}">currentSelectedLink</c:if>" <c:if test="${fn:length(category.children)>0}">data-bs-toggle="dropdown"</c:if>> <span class="name">${category.description.name}</span></a>
 											<c:if test="${fn:length(category.children)>0}">
 													<ul class="dropdown-menu">
 															<li>
@@ -74,7 +74,7 @@ response.setDateHeader ("Expires", -1);
 																		</c:if>
 
 																		 <div class="mega-menu-items <c:choose><c:when test="${requestScope.CONTENT[category.code]!=null}">col-sm-8 col-md-6</c:when><c:otherwise>col-sm-12 col-md-12</c:otherwise></c:choose>">
-																			<h4><a href="<c:url value="/shop/category/${category.description.friendlyUrl}.html"/><sm:breadcrumbParam categoryId="${child.id}"/>"><c:out value="${category.description.name}"/></a></h4>
+																			<h4><a href="<c:url value="/shop/category/${category.description.friendlyUrl}.html"/><sm:breadcrumbParam categoryId="${category.id}"/>"><c:out value="${category.description.name}"/></a></h4>
 																				<div class="divider"></div>
 																				<ul class="menu">
 																					<c:forEach items="${category.children}" var="child">

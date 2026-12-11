@@ -88,6 +88,9 @@ public interface CustomerFacade
     public void updateAddress( Long userId, MerchantStore merchantStore, Address address, final Language language )
                     throws Exception;
 
+    void saveReviewedAddress(Long userId, MerchantStore merchantStore, Address address, Language language)
+                    throws Exception;
+
     public void setCustomerModelDefaultProperties(Customer customer, MerchantStore store) throws Exception; 
 
 	

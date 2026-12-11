@@ -1,16 +1,17 @@
 package com.salesmanager.core.business.services.customer;
 
 import java.io.IOException;
-import java.text.DateFormat;
-import java.text.SimpleDateFormat;
+import java.net.URI;
+import java.time.LocalDate;
 import java.util.*;
 
-import javax.inject.Inject;
+import jakarta.inject.Inject;
 
+import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.google.gson.Gson;
 
-import com.salesmanager.core.business.services.tax.TaxServiceVtxImpl;
+import com.salesmanager.core.business.services.tax.TaxServiceVtx;
 import com.salesmanager.core.business.services.tax.taxAreaLookup.AddressCleansingReq;
 import com.salesmanager.core.business.services.tax.taxAreaLookup.AddressCleansingResp;
 import com.salesmanager.core.business.services.tax.taxAreaLookup.AddressResp;
@@ -18,6 +19,8 @@ import com.salesmanager.core.business.services.tax.taxAreaLookup.PostalAddress;
 import com.salesmanager.core.model.common.Billing;
 import com.salesmanager.core.model.common.Delivery;
 import com.squareup.okhttp.*;
+import com.salesmanager.core.model.tax.TaxConfiguration;
+import org.apache.commons.lang3.StringUtils;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Service;
@@ -111,144 +114,159 @@ public class CustomerServiceImpl extends SalesManagerEntityServiceImpl<Long, Cus
 
 		}
 	}
-	private TaxServiceVtxImpl taxServiceVtx = null;
-	private Customer cleanseAddress(Customer customer) {
+	@Inject
+	private TaxServiceVtx taxServiceVtx;
 
-		TaxServiceVtxImpl taxServiceVtx =new TaxServiceVtxImpl();
+	private final OkHttpClient addressClient = new OkHttpClient();
+	private final ObjectMapper addressMapper = new ObjectMapper();
+	private final Gson addressGson = new Gson();
+
+	private record AddressLookup(String url, String token) {}
+
+	@Override
+	public PostalAddress suggestAddress(MerchantStore store, PostalAddress address) {
+		AddressLookup lookup = connectAddressLookup(store);
+		return lookup == null ? null : lookupAddress(lookup, address);
+	}
+
+	private AddressLookup connectAddressLookup(MerchantStore store) {
 		try {
-			customer.setBilling(cleanseBillingAddress(customer.getBilling()));
-			customer.setDelivery(cleanseDeliveryAddress(customer.getDelivery()));
-		} catch (ServiceException e) {
-			throw new RuntimeException(e);
+			TaxConfiguration config = taxServiceVtx.getTaxConfiguration(store);
+			if (config != null && StringUtils.isNoneBlank(config.getTaxCalcURL(), config.getTaxAuthURL(),
+					config.getTaxCalcClientId(), config.getTaxCalcClientSecret())) {
+				String url = URI.create(config.getTaxCalcURL()).resolve("address-lookup").toString();
+				return new AddressLookup(url, getAuthentication(config));
+			}
+		} catch (ServiceException | IOException | IllegalArgumentException e) {
+			LOGGER.warn("Vertex address cleansing is unavailable for the merchant");
+		}
+		return null;
+	}
+
+	private Customer cleanseAddress(Customer customer) {
+		Billing billing = customer.getBilling();
+		Delivery delivery = customer.getDelivery();
+		boolean usBilling = billing != null && billing.getCountry() != null
+				&& "US".equals(billing.getCountry().getIsoCode());
+		boolean usDelivery = delivery != null && delivery.getCountry() != null
+				&& "US".equals(delivery.getCountry().getIsoCode());
+		if (customer.getMerchantStore() == null || (!usBilling && !usDelivery)) {
+			return customer;
+		}
+
+		AddressLookup lookup = connectAddressLookup(customer.getMerchantStore());
+		if (lookup != null) {
+			if (usBilling) {
+				customer.setBilling(cleanseBillingAddress(billing, lookup));
+			}
+			if (usDelivery) {
+				customer.setDelivery(cleanseDeliveryAddress(delivery, lookup));
+			}
 		}
 		return customer;
 	}
-	public static AddressCleansingResp doAddressCleansing(AddressCleansingReq taxAreaLookupReq, String accessToken, String taxAreaLookupURL) throws IOException {
-		Gson gson = new Gson();
-		OkHttpClient client = new OkHttpClient();
+
+	private AddressCleansingResp doAddressCleansing(AddressCleansingReq taxAreaLookupReq, String accessToken, String taxAreaLookupURL) throws IOException {
 		MediaType mediaType = MediaType.parse("application/json");
-		String jsonDataReq=gson.toJson(taxAreaLookupReq, AddressCleansingReq.class);
+		String jsonDataReq=addressGson.toJson(taxAreaLookupReq, AddressCleansingReq.class);
 		RequestBody body = RequestBody.create(mediaType, jsonDataReq);
 
 		Request request = new Request.Builder()
-				.url(taxAreaLookupURL + "/vertex-ws/v2/address-lookup")
+				.url(taxAreaLookupURL)
 				.method("POST", body)
 				.addHeader("Content-Type", "application/json")
 				.addHeader("Authorization", "Bearer "+accessToken)
 				.build();
-		Response response = client.newCall(request).execute();;
-
-
-		AddressCleansingResp addressCleansingResp=new AddressCleansingResp();
-		String jsonData = response.body().string();
-
-		addressCleansingResp=gson.fromJson(jsonData,AddressCleansingResp.class);
-		return addressCleansingResp;
-	}
-
-
-	public static String getAuthentication(String client_Id, String client_secret) throws IOException {
-
-		OkHttpClient client = new OkHttpClient();
-		MediaType mediaType = MediaType.parse("application/x-www-form-urlencoded");
-		RequestBody body = RequestBody.create(mediaType, "client_id=" + client_Id + "&client_secret=" + client_secret +"&grant_type=client_credentials&scope=calc-rest-api");
-		Request request = new Request.Builder()
-				.url("https://auth.vertexsmb.com/identity/connect/token")//TODO: david add this to tha admin console as "Vertex Autentication URL"
-				.method("POST", body)
-				.addHeader("Content-Type", "application/x-www-form-urlencoded")
-				.build();
-		Response response = client.newCall(request).execute();
-
-		Map<String, Object> responseMap = new ObjectMapper().readValue(response.body().byteStream(), HashMap.class);
-		// Read the value of the "access_token" key from the hashmap
-		String accessToken = (String) responseMap.get("access_token");
-		return accessToken;
-
-	}
-	public Billing cleanseBillingAddress(Billing billing) throws ServiceException {
-		if (billing ==null)
-			return null;
-		if (!billing.getCountry().getIsoCode().equals("US"))
-			return billing;
-
-		String token="";
-		AddressCleansingReq taxAreaLookupReq= new AddressCleansingReq();
-		PostalAddress postalAddress=new PostalAddress();
-		postalAddress.setStreetAddress1(billing.getAddress());
-		postalAddress.setPostalCode(billing.getPostalCode());
-		postalAddress.setCity(billing.getCity());
-		postalAddress.setMainDivision(billing.getState());
-		postalAddress.setCountry(billing.getCountry().getName());
-		taxAreaLookupReq.setPostalAddress(postalAddress);
-
-		Date date = Calendar.getInstance().getTime();
-		DateFormat dateFormat = new SimpleDateFormat("YYYY-MM-dd");
-		String strDate = dateFormat.format(date);
-		taxAreaLookupReq.setAsOfDate(strDate);
-		AddressCleansingResp resp=new AddressCleansingResp();
-		try {
-			token=getAuthentication("bc525a9fce454a039a0346c258ecfed1","5bfdc36e670b4e0986e0d79ddae063eb");//TODO
-			resp=doAddressCleansing(taxAreaLookupReq,
-					token,
-					"https://calcconnect.vertexsmb.com");//TODO
-		} catch (IOException e) {
-			return billing;
-		}
-
-		if (resp.getData()!=null)
-		for (AddressResp result : resp.getData().lookupResults){
-			for (PostalAddress address :  result.getPostalAddresses()) {
-				billing.setAddress(address.getStreetAddress1());
-				billing.setCity(address.getCity());
-				billing.setState(address.getMainDivision());
-				billing.setPostalCode(address.getPostalCode());
+		Response response = addressClient.newCall(request).execute();
+		try (ResponseBody responseBody = response.body()) {
+			if (!response.isSuccessful() || responseBody == null) {
+				return null;
 			}
-		};
-		return billing;
-	};
-	public Delivery cleanseDeliveryAddress(Delivery delivery) throws ServiceException {
-
-		String token="";
-		if (delivery ==null)
-			return null;
-		if (!delivery.getCountry().getIsoCode().equals("US"))
-			return delivery;
-
-		AddressCleansingReq taxAreaLookupReq= new AddressCleansingReq();
-		PostalAddress postalAddress=new PostalAddress();
-		postalAddress.setStreetAddress1(delivery.getAddress());
-		postalAddress.setPostalCode(delivery.getPostalCode());
-		postalAddress.setCity(delivery.getCity());
-		postalAddress.setMainDivision(delivery.getState());
-		postalAddress.setCountry(delivery.getCountry().getName());
-		taxAreaLookupReq.setPostalAddress(postalAddress);
-
-		Date date = Calendar.getInstance().getTime();
-		DateFormat dateFormat = new SimpleDateFormat("YYYY-MM-dd");
-		String strDate = dateFormat.format(date);
-		taxAreaLookupReq.setAsOfDate(strDate);
-		AddressCleansingResp resp=new AddressCleansingResp();
-		try {
-			token=getAuthentication("adff60ffbf2446ba939e710724403578","6594b3b42a9941208e1c48d4c2051e4b");//TODO David need to use UI clliet ID and Secret
-
-			resp=doAddressCleansing(taxAreaLookupReq,
-					token,
-					"https://calcconnect.vertexsmb.com");//TODO David need to use URL from the UI
-		} catch (IOException e) {
-			return delivery;
+			return addressGson.fromJson(responseBody.charStream(), AddressCleansingResp.class);
 		}
+	}
 
-		if (resp.getData()!=null)
-			for (AddressResp result : resp.getData().lookupResults){
-				for (PostalAddress address :  result.getPostalAddresses()) {
-					delivery.setAddress(address.getStreetAddress1());
-					delivery.setCity(address.getCity());
-					delivery.setState(address.getMainDivision());
-					delivery.setPostalCode(address.getPostalCode());
-				}
-			};
+
+	private String getAuthentication(TaxConfiguration config) throws IOException {
+		RequestBody body = new FormEncodingBuilder()
+				.add("client_id", config.getTaxCalcClientId())
+				.add("client_secret", config.getTaxCalcClientSecret())
+				.add("grant_type", "client_credentials")
+				.add("scope", "calc-rest-api")
+				.build();
+		Request request = new Request.Builder().url(config.getTaxAuthURL()).post(body).build();
+		Response response = addressClient.newCall(request).execute();
+		try (ResponseBody responseBody = response.body()) {
+			if (!response.isSuccessful() || responseBody == null) {
+				throw new IOException("Vertex address authentication failed");
+			}
+			JsonNode payload = addressMapper.readTree(responseBody.byteStream());
+			String token = payload == null ? "" : payload.path("access_token").asText();
+			if (StringUtils.isBlank(token)) {
+				throw new IOException("Vertex address authentication did not return a token");
+			}
+			return token;
+		}
+	}
+	private Billing cleanseBillingAddress(Billing billing, AddressLookup lookup) {
+		String state = billing.getZone() == null ? billing.getState() : billing.getZone().getCode();
+		PostalAddress address = lookupAddress(lookup, billing.getAddress(), billing.getCity(),
+				state, billing.getPostalCode(), billing.getCountry().getName());
+		if (address != null) {
+			billing.setAddress(address.getStreetAddress1());
+			billing.setCity(address.getCity());
+			billing.setState(address.getMainDivision());
+			billing.setPostalCode(address.getPostalCode());
+		}
+		return billing;
+	}
+
+	private Delivery cleanseDeliveryAddress(Delivery delivery, AddressLookup lookup) {
+		String state = delivery.getZone() == null ? delivery.getState() : delivery.getZone().getCode();
+		PostalAddress address = lookupAddress(lookup, delivery.getAddress(), delivery.getCity(),
+				state, delivery.getPostalCode(), delivery.getCountry().getName());
+		if (address != null) {
+			delivery.setAddress(address.getStreetAddress1());
+			delivery.setCity(address.getCity());
+			delivery.setState(address.getMainDivision());
+			delivery.setPostalCode(address.getPostalCode());
+		}
 		return delivery;
-	};
+	}
+
+	private PostalAddress lookupAddress(AddressLookup lookup, String street, String city,
+			String state, String postalCode, String country) {
+		PostalAddress address = new PostalAddress();
+		address.setStreetAddress1(street);
+		address.setCity(city);
+		address.setMainDivision(state);
+		address.setPostalCode(postalCode);
+		address.setCountry(country);
+		return lookupAddress(lookup, address);
+	}
+
+	private PostalAddress lookupAddress(AddressLookup connection, PostalAddress address) {
+		AddressCleansingReq request = new AddressCleansingReq();
+		request.setPostalAddress(address);
+		request.setAsOfDate(LocalDate.now().toString());
+		try {
+			AddressCleansingResp result = doAddressCleansing(request, connection.token(), connection.url());
+			if (result != null && result.getData() != null && result.getData().lookupResults != null) {
+				for (AddressResp lookup : result.getData().lookupResults) {
+					if (lookup != null && lookup.getPostalAddresses() != null) {
+						for (PostalAddress candidate : lookup.getPostalAddresses()) {
+							if (candidate != null) {
+								return candidate;
+							}
+						}
+					}
+				}
+			}
+		} catch (IOException | RuntimeException e) {
+			LOGGER.warn("Vertex address lookup did not complete");
+		}
+		return null;
+	}
 
 	public void delete(Customer customer) throws ServiceException {
 		customer = getById(customer.getId());

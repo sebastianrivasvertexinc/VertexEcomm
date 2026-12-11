@@ -1,5 +1,5 @@
-<%@ taglib uri="http://java.sun.com/jsp/jstl/core" prefix="c" %>
-<%@ taglib uri="http://java.sun.com/jsp/jstl/functions" prefix="fn" %>
+<%@ taglib uri="jakarta.tags.core" prefix="c" %>
+<%@ taglib uri="jakarta.tags.functions" prefix="fn" %>
 <%@ taglib uri="http://www.springframework.org/tags" prefix="s" %>
 <%@ taglib uri="http://www.springframework.org/tags/form" prefix="form" %>
 
@@ -11,7 +11,6 @@
 
     
     
-    <script src="<c:url value="/resources/templates/exoticamobilia/js/bootstrap.js" />"></script>
     <script src="<c:url value="/resources/templates/exoticamobilia/js/iframe_api" />"></script>
     <script src="<c:url value="/resources/templates/exoticamobilia/js/jquery.magnific-popup.min.js" />"></script>
     <script src="<c:url value="/resources/templates/exoticamobilia/js/isotope.js" />"></script>

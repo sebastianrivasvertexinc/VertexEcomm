@@ -5,8 +5,8 @@ response.setHeader("Pragma","no-cache");
 response.setDateHeader ("Expires", -1);
 %>
 
-<%@ taglib uri="http://java.sun.com/jsp/jstl/core" prefix="c" %>
-<%@ taglib uri="http://java.sun.com/jsp/jstl/functions" prefix="fn" %>
+<%@ taglib uri="jakarta.tags.core" prefix="c" %>
+<%@ taglib uri="jakarta.tags.functions" prefix="fn" %>
 <%@ taglib uri="http://www.springframework.org/tags" prefix="s" %>
 <%@ taglib uri="http://www.springframework.org/tags/form" prefix="form" %>
 <%@ taglib uri="/WEB-INF/shopizer-tags.tld" prefix="sm" %> 
@@ -88,10 +88,10 @@ response.setDateHeader ("Expires", -1);
 			 <div class="row-fluid">
                     <div class="span12">
 
-							<ul class="nav nav-tabs" id="productTabs">
-								<li class="active"><a href="#description"><s:message code="label.productedit.productdesc" text="Product description" /></a></li>
-								<c:if test="${attributes!=null}"><li><a href="#specifications"><s:message code="label.product.attribute.specifications" text="Specifications" /></a></li></c:if>
-								<li><a href="#reviews"><s:message code="label.product.customer.reviews" text="Customer reviews" /></a></li>
+							<ul class="nav nav-tabs" id="productTabs" role="tablist">
+								<li class="active"><a class="nav-link active" data-bs-toggle="tab" href="#description"><s:message code="label.productedit.productdesc" text="Product description" /></a></li>
+								<c:if test="${attributes!=null}"><li><a class="nav-link" data-bs-toggle="tab" href="#specifications"><s:message code="label.product.attribute.specifications" text="Specifications" /></a></li></c:if>
+								<li><a class="nav-link" data-bs-toggle="tab" href="#reviews"><s:message code="label.product.customer.reviews" text="Customer reviews" /></a></li>
 							</ul>							 
 							<div class="tab-content">
 								<div class="tab-pane active" id="description">
@@ -133,33 +133,3 @@ response.setDateHeader ("Expires", -1);
 						
                     </div>
                 </div>
-
-            
-
-		<script>
-			
-			$(function () {
-				$('#productTabs a:first').tab('show');
-				$('#productTabs a').click(function (e) {
-					e.preventDefault();
-					$(this).tab('show');
-				})
-				$('.thumbImg').click(function (e) {
-					img = $(this).find('img').clone();
-					$('#mainImg').html(img);
-					setImageZoom(img.attr('id'));
-				})
-			})
-
-			<!-- lens plugin -->
-			function setImageZoom(id) {
-			    $('#' + id).elevateZoom({
-		    			zoomType	: "lens",
-		    			lensShape : "square",
-		    			lensSize    : 240
-		   		}); 
-			}
-			
-			
-		</script>
-    
