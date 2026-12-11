@@ -2,6 +2,7 @@ package com.salesmanager.core.business.services.customer;
 
 import java.io.IOException;
 import java.net.URI;
+import java.nio.charset.StandardCharsets;
 import java.time.LocalDate;
 import java.util.*;
 
@@ -18,7 +19,13 @@ import com.salesmanager.core.business.services.tax.taxAreaLookup.AddressResp;
 import com.salesmanager.core.business.services.tax.taxAreaLookup.PostalAddress;
 import com.salesmanager.core.model.common.Billing;
 import com.salesmanager.core.model.common.Delivery;
-import com.squareup.okhttp.*;
+import com.salesmanager.core.business.services.common.IntegrationHttpClient;
+import org.apache.hc.client5.http.classic.methods.HttpPost;
+import org.apache.hc.client5.http.entity.UrlEncodedFormEntity;
+import org.apache.hc.core5.http.ContentType;
+import org.apache.hc.core5.http.io.entity.EntityUtils;
+import org.apache.hc.core5.http.io.entity.StringEntity;
+import org.apache.hc.core5.http.message.BasicNameValuePair;
 import com.salesmanager.core.model.tax.TaxConfiguration;
 import org.apache.commons.lang3.StringUtils;
 import org.slf4j.Logger;
@@ -117,7 +124,6 @@ public class CustomerServiceImpl extends SalesManagerEntityServiceImpl<Long, Cus
 	@Inject
 	private TaxServiceVtx taxServiceVtx;
 
-	private final OkHttpClient addressClient = new OkHttpClient();
 	private final ObjectMapper addressMapper = new ObjectMapper();
 	private final Gson addressGson = new Gson();
 
@@ -167,46 +173,38 @@ public class CustomerServiceImpl extends SalesManagerEntityServiceImpl<Long, Cus
 	}
 
 	private AddressCleansingResp doAddressCleansing(AddressCleansingReq taxAreaLookupReq, String accessToken, String taxAreaLookupURL) throws IOException {
-		MediaType mediaType = MediaType.parse("application/json");
 		String jsonDataReq=addressGson.toJson(taxAreaLookupReq, AddressCleansingReq.class);
-		RequestBody body = RequestBody.create(mediaType, jsonDataReq);
-
-		Request request = new Request.Builder()
-				.url(taxAreaLookupURL)
-				.method("POST", body)
-				.addHeader("Content-Type", "application/json")
-				.addHeader("Authorization", "Bearer "+accessToken)
-				.build();
-		Response response = addressClient.newCall(request).execute();
-		try (ResponseBody responseBody = response.body()) {
-			if (!response.isSuccessful() || responseBody == null) {
+		HttpPost request = new HttpPost(taxAreaLookupURL);
+		request.setEntity(new StringEntity(jsonDataReq, ContentType.APPLICATION_JSON));
+		request.setHeader("Authorization", "Bearer " + accessToken);
+		return IntegrationHttpClient.CLIENT.execute(request, response -> {
+			if (response.getCode() < 200 || response.getCode() >= 300 || response.getEntity() == null) {
 				return null;
 			}
-			return addressGson.fromJson(responseBody.charStream(), AddressCleansingResp.class);
-		}
+			return addressGson.fromJson(EntityUtils.toString(response.getEntity(), StandardCharsets.UTF_8),
+					AddressCleansingResp.class);
+		});
 	}
 
 
 	private String getAuthentication(TaxConfiguration config) throws IOException {
-		RequestBody body = new FormEncodingBuilder()
-				.add("client_id", config.getTaxCalcClientId())
-				.add("client_secret", config.getTaxCalcClientSecret())
-				.add("grant_type", "client_credentials")
-				.add("scope", "calc-rest-api")
-				.build();
-		Request request = new Request.Builder().url(config.getTaxAuthURL()).post(body).build();
-		Response response = addressClient.newCall(request).execute();
-		try (ResponseBody responseBody = response.body()) {
-			if (!response.isSuccessful() || responseBody == null) {
+		HttpPost request = new HttpPost(config.getTaxAuthURL());
+		request.setEntity(new UrlEncodedFormEntity(List.of(
+				new BasicNameValuePair("client_id", config.getTaxCalcClientId()),
+				new BasicNameValuePair("client_secret", config.getTaxCalcClientSecret()),
+				new BasicNameValuePair("grant_type", "client_credentials"),
+				new BasicNameValuePair("scope", "calc-rest-api")), StandardCharsets.UTF_8));
+		return IntegrationHttpClient.CLIENT.execute(request, response -> {
+			if (response.getCode() < 200 || response.getCode() >= 300 || response.getEntity() == null) {
 				throw new IOException("Vertex address authentication failed");
 			}
-			JsonNode payload = addressMapper.readTree(responseBody.byteStream());
+			JsonNode payload = addressMapper.readTree(response.getEntity().getContent());
 			String token = payload == null ? "" : payload.path("access_token").asText();
 			if (StringUtils.isBlank(token)) {
 				throw new IOException("Vertex address authentication did not return a token");
 			}
 			return token;
-		}
+		});
 	}
 	private Billing cleanseBillingAddress(Billing billing, AddressLookup lookup) {
 		String state = billing.getZone() == null ? billing.getState() : billing.getZone().getCode();
