@@ -1,117 +1,66 @@
 <%@ taglib uri="jakarta.tags.core" prefix="c" %>
-<%@ taglib uri="jakarta.tags.functions" prefix="fn" %>
 <%@ taglib uri="http://www.springframework.org/tags" prefix="s" %>
 <%@ taglib uri="http://www.springframework.org/tags/form" prefix="form" %>
+<%@ page session="false" %>
 
-<%@ page session="false" %>				
-				
-<script>
-	
+<jsp:include page="/common/adminTabs.jsp" />
+<c:url var="saveConfiguration" value="/admin/configuration/saveEmailConfiguration.html" />
 
-	
-</script>
+<form:form method="POST" modelAttribute="configuration" action="${saveConfiguration}" cssClass="admin-page">
+    <h3><s:message code="menu.email-conf" text="Email settings" /></h3>
+    <form:errors path="*" cssClass="alert alert-danger" element="div" />
+    <c:if test="${success != null}">
+        <div class="alert alert-success" role="status"><s:message code="message.success" text="Settings saved" /></div>
+    </c:if>
 
+    <div class="admin-page-grid">
+        <section class="admin-page-card" aria-labelledby="email-server-heading">
+            <h4 id="email-server-heading"><s:message code="label.emailconfig.server" text="Mail server" /></h4>
+            <div class="admin-page-fields">
+                <div>
+                    <label class="form-label" for="protocol"><s:message code="label.emailconfig.protocol" text="Protocol" /></label>
+                    <form:input id="protocol" path="protocol" cssClass="form-control" />
+                    <form:errors path="protocol" cssClass="error" />
+                </div>
+                <div>
+                    <label class="form-label" for="host"><s:message code="label.emailconfig.host" text="Host" /></label>
+                    <form:input id="host" path="host" cssClass="form-control" />
+                    <form:errors path="host" cssClass="error" />
+                </div>
+                <div>
+                    <label class="form-label" for="port"><s:message code="label.emailconfig.port" text="Port" /></label>
+                    <form:input id="port" path="port" cssClass="form-control" inputmode="numeric" />
+                    <form:errors path="port" cssClass="error" />
+                </div>
+                <div class="form-check">
+                    <form:checkbox id="starttls" path="starttls" cssClass="form-check-input" aria-describedby="starttls-help" />
+                    <label class="form-check-label" for="starttls"><s:message code="label.emailconfig.starttls" text="STARTTLS" /></label>
+                    <div id="starttls-help" class="form-text"><s:message code="label.emailconfig.requiresstarttls" text="Some mail servers require STARTTLS." /></div>
+                </div>
+            </div>
+        </section>
 
-<div class="tabbable">
+        <section class="admin-page-card" aria-labelledby="email-auth-heading">
+            <h4 id="email-auth-heading"><s:message code="label.emailconfig.authentication" text="Authentication" /></h4>
+            <div class="form-check">
+                <form:checkbox id="smtpAuth" path="smtpAuth" cssClass="form-check-input" />
+                <label class="form-check-label" for="smtpAuth"><s:message code="label.emailconfig.smtpauth" text="Requires authentication" /></label>
+            </div>
+            <div>
+                <label class="form-label" for="username"><s:message code="label.emailconfig.username" text="Username" /></label>
+                <form:input id="username" path="username" cssClass="form-control" autocomplete="off" />
+                <form:errors path="username" cssClass="error" />
+            </div>
+            <div>
+                <label class="form-label" for="password"><s:message code="label.emailconfig.password" text="Password" /></label>
+                <form:password id="password" path="password" cssClass="form-control" showPassword="false" autocomplete="new-password" aria-describedby="email-password-help" />
+                <div class="form-text" id="email-password-help"><s:message code="label.emailconfig.password.keep" text="Leave blank to keep the saved password." /></div>
+                <form:errors path="password" cssClass="error" />
+            </div>
+        </section>
+    </div>
 
-  					
- 					<jsp:include page="/common/adminTabs.jsp" />
-  					
-  					 <div class="tab-content">
-  					
-  					
-  					<div class="tab-pane active" id="accounts-conf"> 
-
-
-								<div class="sm-ui-component">
-								<h3><s:message code="label.emailconfig.options" text="Email Configuration Options" /></h3>	
-								<br/>
-								
-
-							<c:url var="saveEmailConfiguration" value="/admin/configuration/saveEmailConfiguration.html"/>
-							<form:form method="POST" modelAttribute="configuration" action="${saveEmailConfiguration}">
-
-      							
-      								<form:errors path="*" cssClass="alert alert-error" element="div" />
-									<div id="store.success" class="alert alert-success" style="<c:choose><c:when test="${success!=null}">display:block;</c:when><c:otherwise>display:none;</c:otherwise></c:choose>"><s:message code="message.success" text="Request successfull"/></div>    
-
-                  					
-                  					<div class="control-group">
-                        				<label><s:message code="label.emailconfig.protocol" text="Protocol"/></label>
-                        				<div class="controls">
-											<form:input cssClass="input-large" path="protocol" />
-                        				</div>
-	                                	<span class="help-inline"><form:errors path="protocol" cssClass="error" /></span>
-	                        		</div>
-	                        		
-	                        		<div class="control-group">
-                        				<label><s:message code="label.emailconfig.host" text="Host"/></label>
-                        				<div class="controls">
-											<form:input cssClass="input-large" path="host" />
-                        				</div>
-	                                	<span class="help-inline"><form:errors path="host" cssClass="error" /></span>
-	                        		</div>
-
-	                        		<div class="control-group">
-                        				<label><s:message code="label.emailconfig.port" text="Port"/></label>
-                        				<div class="controls">
-											<form:input cssClass="input-large" path="port" />
-                        				</div>
-	                                	<span class="help-inline"><form:errors path="port" cssClass="error" /></span>
-	                        		</div>
-	                        		
-	                        		<div class="control-group">
-                        				<label><s:message code="label.emailconfig.username" text="Username"/></label>
-                        				<div class="controls">
-											<form:input cssClass="input-large" path="username" />
-                        				</div>
-	                                	<span class="help-inline"><form:errors path="username" cssClass="error" /></span>
-	                        		</div>	    
-	                        		
-	                        		<div class="control-group">
-                        				<label><s:message code="label.emailconfig.password" text="Password"/></label>
-                        				<div class="controls">
-											<form:password cssClass="input-large" path="password" showPassword="true"/>
-                        				</div>
-	                                	<span class="help-inline"><form:errors path="password" cssClass="error" /></span>
-	                        		</div>	
-	                        		
-	                        		<div class="control-group">
-                        				<label><s:message code="label.emailconfig.smtpauth" text="SmtpAuth"/></label>
-                        				<div class="controls">
-											<form:checkbox cssClass="input-large" path="smtpAuth" />
-                        				</div>
-                        				<span class="help-inline"><s:message code="label.emailconfig.requiresauthentication" text="Email server requires authentication (should be set to true)"/></span>
-	                        		</div> 
-	                        		
-	                        		<div class="control-group">
-                        				<label><s:message code="label.emailconfig.starttls" text="Starttls"/></label>
-                        				<div class="controls">
-											<form:checkbox cssClass="input-large" path="starttls" />
-                        				</div>
-                        				<span class="help-inline"><s:message code="label.emailconfig.requiresstarttls" text="Email server requires STARTLS encryption (should be false, check server configurations)"/></span>
-	                        		</div>                       		
-	                        		
-	                        		
-	                        		<div class="form-actions">
-                  						<div class="pull-right">
-                  							<button type="submit" class="btn btn-success"><s:message code="button.label.submit" text="Submit"/></button>
-                  						</div>
-            	 					</div>
-					                  
-
-            	 			</form:form>
-							
-							
-
-
-      			     
-    
-
-
-   					</div>
-
-
-  					</div>
-
-				</div>
+    <div class="admin-page-actions">
+        <button type="submit" class="btn btn-success"><s:message code="button.label.submit" text="Save" /></button>
+    </div>
+</form:form>

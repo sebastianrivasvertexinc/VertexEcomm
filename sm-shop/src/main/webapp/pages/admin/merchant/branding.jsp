@@ -1,133 +1,76 @@
-<%@ taglib uri="jakarta.tags.core" prefix="c"%>
-<%@ taglib uri="jakarta.tags.functions" prefix="fn"%>
-<%@ taglib uri="http://www.springframework.org/tags" prefix="s"%>
-<%@ taglib uri="http://www.springframework.org/tags/form" prefix="form"%>
-<%@ taglib uri="/WEB-INF/shopizer-tags.tld" prefix="sm" %>   
+<%@ taglib uri="jakarta.tags.core" prefix="c" %>
+<%@ taglib uri="http://www.springframework.org/tags" prefix="s" %>
+<%@ taglib uri="http://www.springframework.org/tags/form" prefix="form" %>
+<%@ taglib uri="/WEB-INF/shopizer-tags.tld" prefix="sm" %>
+<%@ page session="false" %>
 
-<%@ page session="false"%>
+<jsp:include page="/common/adminTabs.jsp" />
+<c:url var="saveBrandingImage" value="/admin/store/saveBranding.html" />
+<c:url var="saveTemplate" value="/admin/store/saveTemplate.html" />
 
+<section class="admin-page" aria-labelledby="store-branding-heading">
+    <h3 id="store-branding-heading"><s:message code="menu.storeBranding" text="Store branding" /></h3>
+    <div id="store-branding-success" class="alert alert-success ${empty success ? 'd-none' : ''}" role="status">
+        <s:message code="message.success" text="Settings saved" />
+    </div>
+    <div id="store-logo-error" class="alert alert-danger ${empty error ? 'd-none' : ''}" role="alert">
+        <s:message code="message.error" text="The store logo could not be updated." />
+    </div>
 
+    <div class="admin-page-grid">
+        <form:form method="POST" enctype="multipart/form-data" action="${saveBrandingImage}" cssClass="admin-page-card"
+                   aria-labelledby="store-logo-heading">
+            <h4 id="store-logo-heading"><s:message code="label.storelogo" text="Store logo" /></h4>
+            <c:if test="${not empty store.storeLogo}">
+                <div id="store-logo-current">
+                    <s:message var="storeLogoAlt" code="label.storelogo" text="Store logo" />
+                    <img class="store-logo-preview" src="<c:url value=''/><sm:contentImage imageName='${store.storeLogo}' imageType='LOGO'/>"
+                         alt="<c:out value='${storeLogoAlt}' />">
+                    <div class="admin-page-actions">
+                        <button type="button" class="btn btn-outline-secondary" id="store-logo-remove">
+                            <s:message code="label.generic.remove" text="Remove" />
+                        </button>
+                    </div>
+                </div>
+            </c:if>
+            <div id="store-logo-upload" class="${not empty store.storeLogo ? 'd-none' : ''}">
+                <input class="form-control" id="file" name="file" type="file" aria-labelledby="store-logo-heading">
+                <div class="admin-page-actions">
+                    <button type="submit" class="btn btn-success"><s:message code="button.label.submit" text="Save" /></button>
+                </div>
+            </div>
+        </form:form>
 
-<script type="text/javascript">
-	
-	function removeImage(){
-			$("#store.error").show();
-			$.ajax({
-			  type: 'POST',
-			  url: '<c:url value="/admin/store/removeImage.html"/>',
-			  dataType: 'json',
-			  success: function(response){
-		
-					var status = isc.XMLTools.selectObjects(response, "/response/status");
-					if(status==0 || status ==9999) {
-						
-						//remove delete
-						$("#imageControlRemove").html('');
-						//add field
-						$("#imageControl").html('<input class=\"input-file\" id=\"file\" name=\"file\" type=\"file\">');
-						$(".alert-success").show();
-						
-					} else {
-						
-						//display message
-						$(".alert-error").show();
-					}
-		
-			  
-			  },
-			  error: function(xhr, textStatus, errorThrown) {
-			  	alert('error ' + errorThrown);
-			  }
-			  
-			});
-	}
-	
+        <form:form method="POST" enctype="multipart/form-data" modelAttribute="store" action="${saveTemplate}"
+                   cssClass="admin-page-card" aria-labelledby="store-theme-heading">
+            <h4 id="store-theme-heading"><s:message code="label.store.template" text="Theme" /></h4>
+            <form:select cssClass="form-select" path="storeTemplate" items="${templates}" aria-labelledby="store-theme-heading" />
+            <div class="admin-page-actions">
+                <button type="submit" class="btn btn-success"><s:message code="button.label.submit" text="Save" /></button>
+            </div>
+        </form:form>
+    </div>
+</section>
+
+<script>
+    $('#store-logo-remove').on('click', function () {
+        var removeButton = $(this);
+        removeButton.prop('disabled', true);
+        $('#store-logo-error, #store-branding-success').addClass('d-none');
+
+        $.post('<c:url value="/admin/store/removeImage.html" />', null, function (response) {
+            var status = isc.XMLTools.selectObjects(response, '/response/status');
+            if (status == 0 || status == 9999) {
+                $('#store-logo-current').remove();
+                $('#store-logo-upload, #store-branding-success').removeClass('d-none');
+                $('#file').trigger('focus');
+            } else {
+                $('#store-logo-error').removeClass('d-none');
+            }
+        }, 'json').fail(function () {
+            $('#store-logo-error').removeClass('d-none');
+        }).always(function () {
+            removeButton.prop('disabled', false);
+        });
+    });
 </script>
-
-
-<div class="tabbable">
-
-
-	<jsp:include page="/common/adminTabs.jsp" />
-
-	<div class="tab-content">
-
-		<div class="tab-pane active" id="catalogue-section">
-		
-				<c:url var="saveBrandingImage" value="/admin/store/saveBranding.html" />
-				<form:form method="POST" enctype="multipart/form-data" action="${saveBrandingImage}">
-
-					<form:errors path="*" cssClass="alert alert-error" element="div" />
-					<div id="store.success" class="alert alert-success"
-						style="<c:choose><c:when test="${success!=null}">display:block;</c:when><c:otherwise>display:none;</c:otherwise></c:choose>">
-						<s:message code="message.success" text="Request successfull" />
-					</div>
-					
-
-				
-					<!-- hidden when creating the product -->
-					<div class="control-group">
-						<label><s:message code="label.storelogo" text="Store logo"/>&nbsp;<c:if test="${store.storeLogo!=null}"><span id="imageControlRemove"> - <a href="#" onClick="removeImage('${store.id}')"><s:message code="label.generic.remove" text="Remove"/></a></span></c:if></label>
-						<div class="controls" id="imageControl">
-						
-									   <c:choose>
-				                        		<c:when test="${empty store.storeLogo}">
-				                                    <input class="input-file" name="file" type="file"><br/>
-				                                </c:when>
-				                                <c:otherwise>
-				                                	<img src="<c:url value=""/><sm:contentImage imageName="${store.storeLogo}" imageType="LOGO"/>">
-				                                </c:otherwise>
-			                            </c:choose>
-										
-						
-							
-								
-
-						
-						</div>
-					</div>
-					<div class="form-actions">
-						<div class="pull-right">
-							<button type="submit" class="btn btn-success">
-								<s:message code="button.label.submit2" text="Submit" />
-							</button>
-						</div>
-					</div>
-				</form:form>
-				
-				<br/>
-				<br/>
-				<c:url var="saveTemplate" value="/admin/store/saveTemplate.html" />
-				<form:form method="POST" enctype="multipart/form-data" modelAttribute="store" action="${saveTemplate}">
-
-
-				
-					<!-- hidden when creating the product -->
-					<div class="control-group">
-						<label><s:message code="label.store.template" text="Theme"/></label>
-						<div class="controls">
-	                        		<form:select items="${templates}" path="storeTemplate" /> 
-	                                <span class="help-inline"></span>
-						</div>
-					</div>
-					<div class="form-actions">
-						<div class="pull-right">
-							<button type="submit" class="btn btn-success">
-								<s:message code="button.label.submit2" text="Submit" />
-							</button>
-						</div>
-					</div>
-				</form:form>
-				
-				
-			</div>
-		</div>
-	</div>	
-				
-
-				
-				
-				
-				
-
-

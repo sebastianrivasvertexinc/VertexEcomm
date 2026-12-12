@@ -1,48 +1,22 @@
 <%@ taglib uri="jakarta.tags.core" prefix="c" %>
-<%@ taglib uri="jakarta.tags.functions" prefix="fn" %>
 <%@ taglib uri="http://www.springframework.org/tags" prefix="s" %>
-<%@ taglib uri="http://www.springframework.org/tags/form" prefix="form" %>
+<%@ taglib uri="http://www.springframework.org/security/tags" prefix="sec" %>
+<%@ page session="false" %>
 
-<%@ page session="false" %>				
-				
+<jsp:include page="/common/adminTabs.jsp" />
 
-
-
-<div class="tabbable">
-
- 					<jsp:include page="/common/adminTabs.jsp" />
-  					
-  					 <div class="tab-content">
-
-    					<div class="tab-pane active" id="catalogue-section">
-
-
-
-								<div class="sm-ui-component">
-								<h3><s:message code="menu.users" text="Users" /></h3>	
-								<br/>
-								
-								<!-- Listing grid include -->
-								 <c:set value="/admin/users/paging.html" var="pagingUrl" scope="request"/>
-								 <c:set value="/admin/users/remove.html" var="removeUrl" scope="request"/>
-								 <c:set value="/admin/users/list.html" var="refreshUrl" scope="request"/>
-								 <c:set value="/admin/users/displayStoreUser.html" var="editUrl" scope="request"/>
-								 <c:set var="entityId" value="userId" scope="request"/>
-								 <c:set var="componentTitleKey" value="menu.users" scope="request"/>
-								 <c:set var="gridHeader" value="/pages/admin/profile/users-gridHeader.jsp" scope="request"/>
-								 <sec:authorize access="hasRole('ADMIN') and fullyAuthenticated">
-								 <c:set var="canRemoveEntry" value="true" scope="request"/>
-								 </sec:authorize>
-
-				
-				            	 <jsp:include page="/pages/admin/components/list.jsp"></jsp:include> 
-								 <!-- End listing grid include -->
-
-			      			     
-			      			     
-      					</div>
-
-   					</div>
-  					</div>
-
-</div>		      			     
+<section class="admin-page" aria-labelledby="users-heading">
+    <h3 id="users-heading"><s:message code="menu.users" text="Users" /></h3>
+    <div class="admin-page-card sm-ui-component">
+        <c:set var="pagingUrl" value="/admin/users/paging.html" scope="request" />
+        <c:set var="removeUrl" value="/admin/users/remove.html" scope="request" />
+        <c:set var="refreshUrl" value="/admin/users/list.html" scope="request" />
+        <c:set var="editUrl" value="/admin/users/displayStoreUser.html" scope="request" />
+        <c:set var="entityId" value="userId" scope="request" />
+        <c:set var="componentTitleKey" value="menu.users" scope="request" />
+        <c:set var="gridHeader" value="/pages/admin/profile/users-gridHeader.jsp" scope="request" />
+        <sec:authorize access="hasRole('ADMIN') and fullyAuthenticated" var="canRemoveEntry" />
+        <c:set var="canRemoveEntry" value="${canRemoveEntry}" scope="request" />
+        <jsp:include page="/pages/admin/components/list.jsp" />
+    </div>
+</section>

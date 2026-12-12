@@ -1,97 +1,48 @@
-<%@ taglib uri="jakarta.tags.core" prefix="c"%>
-<%@ taglib uri="jakarta.tags.functions" prefix="fn"%>
-<%@ taglib uri="http://www.springframework.org/tags" prefix="s"%>
-<%@ taglib uri="http://www.springframework.org/tags/form" prefix="form"%>
-<%@ page session="false"%>
+<%@ taglib uri="jakarta.tags.core" prefix="c" %>
+<%@ taglib uri="http://www.springframework.org/tags" prefix="s" %>
+<%@ taglib uri="http://www.springframework.org/tags/form" prefix="form" %>
+<%@ page session="false" %>
 
+<jsp:include page="/common/adminTabs.jsp" />
+<c:url var="groupSave" value="/admin/group/save.html" />
 
+<form:form method="POST" modelAttribute="group" action="${groupSave}" cssClass="admin-page">
+    <h3>
+        <c:choose>
+            <c:when test="${group.group.id != null && group.group.id > 0}">
+                <s:message code="label.group.editgroup" text="Edit group" />
+            </c:when>
+            <c:otherwise>
+                <s:message code="label.group.creategroup" text="Create group" />
+            </c:otherwise>
+        </c:choose>
+    </h3>
+    <form:errors path="*" cssClass="alert alert-danger" element="div" />
+    <c:if test="${success != null}">
+        <div class="alert alert-success" role="status"><s:message code="message.success" text="Settings saved" /></div>
+    </c:if>
 
+    <div class="admin-page-card">
+        <div class="admin-page-fields">
+            <div>
+                <label class="form-label" for="group-name"><s:message code="label.group.name" text="Group name" /></label>
+                <form:input id="group-name" path="group.groupName" cssClass="form-control" />
+                <form:errors path="group.groupName" cssClass="error" />
+            </div>
+            <div>
+                <label class="form-label" for="group-type"><s:message code="label.entity.type" text="Type" /></label>
+                <form:select id="group-type" path="group.groupType" cssClass="form-select">
+                    <form:options items="${group.types}" />
+                </form:select>
+                <form:errors path="group.groupType" cssClass="error" />
+            </div>
+        </div>
+    </div>
 
-<div class="tabbable">
-
-	<jsp:include page="/common/adminTabs.jsp" />
-
-	<div class="tab-content">
-
-		<div class="tab-pane active" id="catalogue-section">
-
-
-
-			<div class="sm-ui-component">
-
-
-				<h3>
-					<c:choose>
-						<c:when test="${group.group.id!=null && group.group.id>0}">
-							<s:message code="label.group.editgroup" text="Edit group" />
-							<c:out value="${category.code}" />
-						</c:when>
-						<c:otherwise>
-							<s:message code="label.group.creategroup" text="Create group" />
-						</c:otherwise>
-					</c:choose>
-
-				</h3>
-				<br />
-
-				<c:url var="groupSave" value="/admin/group/save.html" />
-
-
-				<form:form method="POST" modelAttribute="group" action="${groupSave}">
-
-
-					<form:errors path="*" cssClass="alert alert-error" element="div" />
-					<div id="store.success" class="alert alert-success"
-						style="<c:choose><c:when test="${success!=null}">display:block;</c:when><c:otherwise>display:none;</c:otherwise></c:choose>">
-						<s:message code="message.success" text="Request successfull" />
-					</div>
-
-
-					<form:hidden path="group.id" />
-
-					<div class="control-group">
-						<label class="required"><s:message code="label.group.name"
-								text="Group name" /></label>
-						<div class="controls">
-							<form:input cssClass="input-large" path="group.groupName" />
-							<span class="help-inline"><form:errors path="group.groupName"
-									cssClass="error" /></span>
-						</div>
-					</div>
-
-					<div class="control-group">
-						<label><s:message code="label.entity.type" text="Type" /></label>
-						<div class="controls">
-							<form:select path="group.groupType">
-								<form:options items="${group.types}" />
-							</form:select>
-							<span class="help-inline"><form:errors path="group.groupType"
-									cssClass="error" /></span>
-						</div>
-					</div>
-
-					<c:if test="${group.group.groupType != 'ADMIN'}">
-						<div class="form-actions">
-
-							<div class="pull-right">
-
-								<button type="submit" class="btn btn-success">
-									<s:message code="button.label.submit" text="Submit" />
-								</button>
-
-							</div>
-
-						</div>
-					</c:if>
-					
-     
-				</form:form>
-
-			</div>
-
-		</div>
-
-
-	</div>
-
-</div>
+    <form:hidden path="group.id" />
+    <c:if test="${group.group.groupType != 'ADMIN'}">
+        <div class="admin-page-actions">
+            <button type="submit" class="btn btn-success"><s:message code="button.label.submit" text="Save" /></button>
+        </div>
+    </c:if>
+</form:form>
