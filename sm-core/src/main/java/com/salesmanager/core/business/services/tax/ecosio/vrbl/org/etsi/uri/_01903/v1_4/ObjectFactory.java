@@ -8,9 +8,9 @@
 
 package com.salesmanager.core.business.services.tax.ecosio.vrbl.org.etsi.uri._01903.v1_4;
 
-import javax.xml.bind.JAXBElement;
-import javax.xml.bind.annotation.XmlElementDecl;
-import javax.xml.bind.annotation.XmlRegistry;
+import jakarta.xml.bind.JAXBElement;
+import jakarta.xml.bind.annotation.XmlElementDecl;
+import jakarta.xml.bind.annotation.XmlRegistry;
 import javax.xml.namespace.QName;
 import com.salesmanager.core.business.services.tax.ecosio.vrbl.org.etsi.uri._01903.v1_3.ObjectIdentifierType;
 import com.salesmanager.core.business.services.tax.ecosio.vrbl.org.etsi.uri._01903.v1_3.XAdESTimeStampType;

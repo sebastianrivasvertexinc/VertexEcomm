@@ -5,5 +5,5 @@
 // Generated on: 2024.11.08 at 07:11:38 PM UTC 
 //
 
-@javax.xml.bind.annotation.XmlSchema(namespace = "http://www.w3.org/2000/09/xmldsig#", elementFormDefault = javax.xml.bind.annotation.XmlNsForm.QUALIFIED)
+@jakarta.xml.bind.annotation.XmlSchema(namespace = "http://www.w3.org/2000/09/xmldsig#", elementFormDefault = jakarta.xml.bind.annotation.XmlNsForm.QUALIFIED)
 package com.salesmanager.core.business.services.tax.ecosio.vrbl.org.w3._2000._09.xmldsig_;

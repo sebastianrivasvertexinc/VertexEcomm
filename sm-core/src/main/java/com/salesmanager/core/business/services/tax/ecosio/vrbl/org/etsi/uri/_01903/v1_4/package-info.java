@@ -5,5 +5,5 @@
 // Generated on: 2024.11.08 at 07:11:38 PM UTC 
 //
 
-@javax.xml.bind.annotation.XmlSchema(namespace = "http://uri.etsi.org/01903/v1.4.1#", elementFormDefault = javax.xml.bind.annotation.XmlNsForm.QUALIFIED)
+@jakarta.xml.bind.annotation.XmlSchema(namespace = "http://uri.etsi.org/01903/v1.4.1#", elementFormDefault = jakarta.xml.bind.annotation.XmlNsForm.QUALIFIED)
 package com.salesmanager.core.business.services.tax.ecosio.vrbl.org.etsi.uri._01903.v1_4;

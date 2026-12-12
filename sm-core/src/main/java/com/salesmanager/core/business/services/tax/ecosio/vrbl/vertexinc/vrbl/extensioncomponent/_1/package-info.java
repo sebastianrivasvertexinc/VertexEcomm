@@ -5,5 +5,5 @@
 // Generated on: 2024.11.08 at 07:11:38 PM UTC 
 //
 
-@javax.xml.bind.annotation.XmlSchema(namespace = "urn:vertexinc:vrbl:ExtensionComponent:1", elementFormDefault = javax.xml.bind.annotation.XmlNsForm.QUALIFIED)
+@jakarta.xml.bind.annotation.XmlSchema(namespace = "urn:vertexinc:vrbl:ExtensionComponent:1", elementFormDefault = jakarta.xml.bind.annotation.XmlNsForm.QUALIFIED)
 package com.salesmanager.core.business.services.tax.ecosio.vrbl.vertexinc.vrbl.extensioncomponent._1;

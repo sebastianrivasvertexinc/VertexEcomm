@@ -6,6 +6,7 @@ import java.math.RoundingMode;
 import java.net.URL;
 import java.net.URLConnection;
 import java.nio.charset.StandardCharsets;
+import java.nio.file.Path;
 import java.text.SimpleDateFormat;
 import java.time.*;
 import java.util.*;
@@ -13,13 +14,12 @@ import java.util.UUID;
 import java.util.concurrent.TimeUnit;
 import java.util.stream.Collectors;
 import jakarta.inject.Inject;
-import javax.xml.bind.JAXBContext;
-import javax.xml.bind.JAXBElement;
-import javax.xml.bind.JAXBException;
-import javax.xml.bind.Marshaller;
+import jakarta.xml.bind.JAXBContext;
+import jakarta.xml.bind.JAXBElement;
+import jakarta.xml.bind.JAXBException;
+import jakarta.xml.bind.Marshaller;
 import javax.xml.datatype.DatatypeConfigurationException;
 import javax.xml.datatype.DatatypeFactory;
-import javax.xml.namespace.QName;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.google.gson.Gson;
@@ -31,6 +31,7 @@ import com.salesmanager.core.business.services.tax.ecosio.vrbl.DefaultNamespaceP
 import com.salesmanager.core.business.services.tax.ecosio.vrbl.oasis.names.specification.ubl.schema.xsd.commonaggregatecomponents_2.*;
 import com.salesmanager.core.business.services.tax.ecosio.vrbl.oasis.names.specification.ubl.schema.xsd.commonaggregatecomponents_2.LocationType;
 import com.salesmanager.core.business.services.tax.ecosio.vrbl.oasis.names.specification.ubl.schema.xsd.invoice_2.InvoiceType;
+import com.salesmanager.core.business.services.tax.ecosio.vrbl.oasis.names.specification.ubl.schema.xsd.invoice_2.ObjectFactory;
 import com.salesmanager.core.business.services.tax.ecosio.vrbl.oasis.names.specification.ubl.schema.xsd.commonextensioncomponents_2.*;
 import com.salesmanager.core.business.services.tax.ecosio.vrbl.oasis.names.specification.ubl.schema.xsd.commonbasiccomponents_2.*;
 
@@ -247,7 +248,6 @@ OrderProductDownloadRepository orderProductDownloadRepository) {
     	LOGGER.debug( "Update inventory" );
         int itemcheck = 0;
         Set<OrderProduct> products = order.getOrderProducts();
-        Set<OrderProduct> updateProducts = order.getOrderProducts();
         for(OrderProduct orderProduct : products) {
 
             orderProduct.getProductQuantity();
@@ -259,6 +259,8 @@ OrderProductDownloadRepository orderProductDownloadRepository) {
 
             if(p == null)
                 throw new ServiceException(ServiceException.EXCEPTION_INVENTORY_MISMATCH);
+            // Hibernate tracks stock changes in this transaction. A catalog update would
+            // also pass the managed product to the async search indexer.
             for(ProductAvailability availability : p.getAvailabilities()) {
                 int qty = availability.getProductQuantity();
                 if(qty < orderProduct.getProductQuantity()) {
@@ -268,10 +270,9 @@ OrderProductDownloadRepository orderProductDownloadRepository) {
                 qty = qty - orderProduct.getProductQuantity();
                 availability.setProductQuantity(qty);
             }
-            productService.update(p);
             // Get order object product name
 
-            Set<ProductDescription> desc = items.get(itemcheck).getProduct().getDescriptions();
+            Set<ProductDescription> desc = p.getDescriptions();
 
             for(ProductDescription d : desc)
             {
@@ -287,9 +288,6 @@ OrderProductDownloadRepository orderProductDownloadRepository) {
 
             itemcheck++; //increment for item check
         }
-        // update the order
-        order.setOrderProducts(updateProducts);
-
         //Do an invoice call to vertex
         VtxTaxCalc vtxEngineCalculation = taxService.commitTax(order, customer, store, summary);
        // ArrayList<LineItem> vtxLineItems =vtxEngineCalculation.data.getlineItems();
@@ -896,15 +894,9 @@ OrderProductDownloadRepository orderProductDownloadRepository) {
         }
         trans.setCurrency_code(order.getCurrency().getCode());
 
-        //Check if Company name is null / empty if it is make sure that VAT number is n/a
-        if(order.getBilling().getCompany() == null || order.getBilling().getCompany().isEmpty())
-        {
-            trans.setBuyer_tax_number("n/a");//DJR - Fixed logic
-        } else {
-        if(order.getBilling().getVatNumber() != null || !order.getBilling().getCompany().isEmpty() || !order.getBilling().getCompany().isEmpty())
-
-            trans.setBuyer_tax_number(order.getBilling().getVatNumber());//DJR - Fixed logic
-        }
+        String vatNumber = order.getBilling().getVatNumber();
+        trans.setBuyer_tax_number(StringUtils.isBlank(order.getBilling().getCompany()) || isMissingVatNumber(vatNumber)
+                ? "n/a" : vatNumber);
 
 
 
@@ -968,11 +960,30 @@ OrderProductDownloadRepository orderProductDownloadRepository) {
     }
 
 
+    static Marshaller createInvoiceMarshaller() throws JAXBException {
+        JAXBContext context = JAXBContext.newInstance(InvoiceType.class, UBLExtensionsType.class,
+                InvoiceExtensionType.class, PaymentTermsExtensionType.class,
+                com.salesmanager.core.business.services.tax.ecosio.vrbl.vertexinc.vrbl.extensioncomponent._1.PriceExtensionType.class);
+        Marshaller marshaller = context.createMarshaller();
+        marshaller.setProperty(Marshaller.JAXB_FORMATTED_OUTPUT, true);
+        marshaller.setProperty("org.glassfish.jaxb.namespacePrefixMapper", new DefaultNamespacePrefixMapper());
+        return marshaller;
+    }
+
     private static String getHardcodedValue(String country, String type) {
        return HardcodedValueFetcher.getHardcodedValue(country,type);
 
     }
+    private static boolean isMissingVatNumber(String vatNumber) {
+        return StringUtils.isBlank(vatNumber) || "n/a".equalsIgnoreCase(vatNumber.trim());
+    }
+
     public String createElectronicInvoice(Order order, Customer customer, VtxTaxCalc vertexResponse, MerchantStore store, String TaxamoUrlInvoice)  {
+        return createElectronicInvoice(order, customer, vertexResponse, store, TaxamoUrlInvoice, Path.of("."));
+    }
+
+    String createElectronicInvoice(Order order, Customer customer, VtxTaxCalc vertexResponse, MerchantStore store,
+            String TaxamoUrlInvoice, Path outputDirectory) {
         // Don't want to throw exception back since we're overriding createInvoice, so ignore exception
         try {
             GetConfigData(store);
@@ -1274,12 +1285,9 @@ OrderProductDownloadRepository orderProductDownloadRepository) {
         PartyTaxSchemeType partyTaxScheme=new PartyTaxSchemeType();
         partyTaxScheme.setCompanyID(new CompanyIDType());
 
-        if (order.getBilling().getVatNumber().isEmpty()||order.getBilling().getVatNumber().equals("N/A")||order.getBilling().getVatNumber().equals("n/a")) {
-           // Random random = new Random();
-            partyTaxScheme.getCompanyID().setValue( String.format(getHardcodedValue(eInvCountry,"AccountingCustomerPartyVAT")));
-        }
-        else
-            partyTaxScheme.getCompanyID().setValue(order.getBilling().getVatNumber());
+        String vatNumber = order.getBilling().getVatNumber();
+        partyTaxScheme.getCompanyID().setValue(isMissingVatNumber(vatNumber)
+                ? getHardcodedValue(eInvCountry, "AccountingCustomerPartyVAT") : vatNumber);
 
         partyTaxScheme.setTaxScheme(new TaxSchemeType());
         partyTaxScheme.getTaxScheme().setID(new IDType());
@@ -1407,7 +1415,10 @@ OrderProductDownloadRepository orderProductDownloadRepository) {
             ExtensionContentType extensionContentPrice=new ExtensionContentType();
             com.salesmanager.core.business.services.tax.ecosio.vrbl.vertexinc.vrbl.extensioncomponent._1.PriceExtensionType priceExtention=new com.salesmanager.core.business.services.tax.ecosio.vrbl.vertexinc.vrbl.extensioncomponent._1.PriceExtensionType();
             priceExtention.setPriceAmountBeforeAllowanceCharge(new AmountType());
-            priceExtention.getPriceAmountBeforeAllowanceCharge().setValue(itemProduct.extendedPrice.multiply(currencyDetails.amount).divide(new BigDecimal(itemProduct.quantity.value)).setScale(new  Integer(getHardcodedValue(eInvCountry,"DecimalScale")), RoundingMode.HALF_UP));
+            BigDecimal unitPrice = itemProduct.extendedPrice.multiply(currencyDetails.amount)
+                    .divide(BigDecimal.valueOf(itemProduct.quantity.value),
+                            Integer.parseInt(getHardcodedValue(eInvCountry, "DecimalScale")), RoundingMode.HALF_UP);
+            priceExtention.getPriceAmountBeforeAllowanceCharge().setValue(unitPrice);
             priceExtention.getPriceAmountBeforeAllowanceCharge().setCurrencyID(currencyDetails.currency_code);
             extensionContentPrice.setAny(priceExtention);
             ublExtensionPrice.setExtensionContent(extensionContentPrice);
@@ -1415,7 +1426,7 @@ OrderProductDownloadRepository orderProductDownloadRepository) {
             invoiceLine.getPrice().setUBLExtensions(ublExtensionsPrice);
 
             invoiceLine.getPrice().setPriceAmount(new PriceAmountType());
-            invoiceLine.getPrice().getPriceAmount().setValue(itemProduct.extendedPrice.multiply(currencyDetails.amount).divide(new BigDecimal(itemProduct.quantity.value)).setScale(new  Integer(getHardcodedValue(eInvCountry,"DecimalScale")), RoundingMode.HALF_UP));
+            invoiceLine.getPrice().getPriceAmount().setValue(unitPrice);
             invoiceLine.getPrice().getPriceAmount().setCurrencyID(currencyDetails.currency_code);
 
 
@@ -1432,7 +1443,7 @@ OrderProductDownloadRepository orderProductDownloadRepository) {
             invoiceLine.getItemPriceExtension().getAmount().setCurrencyID(currencyDetails.currency_code);
 
 
-            for (VtxTaxItem tax :itemProduct.getTaxes()) {
+            for (VtxTaxItem tax : CollectionUtils.emptyIfNull(itemProduct.getTaxes())) {
                 TaxSubtotalType taxSubtotal = new TaxSubtotalType();
 
 
@@ -1480,9 +1491,12 @@ OrderProductDownloadRepository orderProductDownloadRepository) {
                 invoiceLine.getItem().getClassifiedTaxCategory().add(taxCategory);
                 taxSubtotal.setTaxCategory(taxCategory);
 
-                taxTotalItem.setRoundingAmount(new RoundingAmountType());
-                taxTotalItem.getRoundingAmount().setValue(BigDecimal.valueOf(itemProduct.fairMarketValue.doubleValue()).multiply(currencyDetails.amount).setScale(new Integer(getHardcodedValue(eInvCountry, "DecimalScale")), RoundingMode.HALF_UP));
-                taxTotalItem.getRoundingAmount().setCurrencyID(currencyDetails.currency_code);
+                if (itemProduct.fairMarketValue != null) {
+                    taxTotalItem.setRoundingAmount(new RoundingAmountType());
+                    taxTotalItem.getRoundingAmount().setValue(itemProduct.fairMarketValue.multiply(currencyDetails.amount)
+                            .setScale(Integer.parseInt(getHardcodedValue(eInvCountry, "DecimalScale")), RoundingMode.HALF_UP));
+                    taxTotalItem.getRoundingAmount().setCurrencyID(currencyDetails.currency_code);
+                }
 
                 taxTotalItem.setTaxAmount(new TaxAmountType());
                 taxTotalItem.getTaxAmount().setValue(taxableAmount.getValue().multiply(taxCategory.getPercent().getValue().divide(new BigDecimal(100))).setScale(new Integer(getHardcodedValue(eInvCountry, "DecimalScale")), RoundingMode.HALF_UP));
@@ -1498,7 +1512,9 @@ OrderProductDownloadRepository orderProductDownloadRepository) {
         legalMonetaryTotal.getLineExtensionAmount().setValue( legalMonetaryTotal.getLineExtensionAmount().getValue().add(invoiceLine.getLineExtensionAmount().getValue()));
         legalMonetaryTotal.getTaxExclusiveAmount().setValue( legalMonetaryTotal.getTaxExclusiveAmount().getValue().add(invoiceLine.getLineExtensionAmount().getValue()));
 
-        invoiceLine.getTaxTotal().add(taxTotalItem);
+        if (taxTotalItem.getTaxAmount() != null) {
+            invoiceLine.getTaxTotal().add(taxTotalItem);
+        }
         eInv.getInvoiceLine().add(invoiceLine);
         }
 
@@ -1518,22 +1534,10 @@ OrderProductDownloadRepository orderProductDownloadRepository) {
 
         /*prepare the XML*/
         String filename= "eInvXMLfile_"+eInv.getID().getValue()+"_"+eInvCountry+".xml";
-        File file = new File(filename);
-        JAXBContext jaxbContext = null;
+        File file = outputDirectory.resolve(filename).toFile();
         try {
-            jaxbContext = JAXBContext.newInstance(InvoiceType.class,
-                    UBLExtensionsType.class,
-                    InvoiceExtensionType.class,
-                    PaymentTermsExtensionType.class,
-                    com.salesmanager.core.business.services.tax.ecosio.vrbl.vertexinc.vrbl.extensioncomponent._1.PriceExtensionType.class);
-            Marshaller jaxbMarshaller = jaxbContext.createMarshaller();
-            jaxbMarshaller.setProperty(Marshaller.JAXB_FORMATTED_OUTPUT, true);
-
-            jaxbMarshaller.setProperty("com.sun.xml.bind.namespacePrefixMapper", new DefaultNamespacePrefixMapper());
-
-            com.salesmanager.core.business.services.tax.ecosio.vrbl.oasis.names.specification.ubl.schema.xsd.invoice_2.ObjectFactory Obj=new com.salesmanager.core.business.services.tax.ecosio.vrbl.oasis.names.specification.ubl.schema.xsd.invoice_2.ObjectFactory();
-            QName qName = new QName("urn:oasis:names:specification:ubl:schema:xsd:Invoice-2", "Invoice");
-            JAXBElement<InvoiceType> root = new JAXBElement<>(qName, InvoiceType.class, eInv);
+            Marshaller jaxbMarshaller = createInvoiceMarshaller();
+            JAXBElement<InvoiceType> root = new ObjectFactory().createInvoice(eInv);
 
             jaxbMarshaller.marshal(root, file);
             jaxbMarshaller.marshal(root, System.out);

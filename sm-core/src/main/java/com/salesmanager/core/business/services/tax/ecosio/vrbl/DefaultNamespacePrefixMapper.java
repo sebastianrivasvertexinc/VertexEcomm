@@ -1,6 +1,6 @@
 package com.salesmanager.core.business.services.tax.ecosio.vrbl;
 
-import com.sun.xml.bind.marshaller.NamespacePrefixMapper;
+import org.glassfish.jaxb.runtime.marshaller.NamespacePrefixMapper;
 
 import java.util.HashMap;
 import java.util.Map;
@@ -21,10 +21,6 @@ public class DefaultNamespacePrefixMapper extends NamespacePrefixMapper {
         namespaceMap.put("urn:vertexinc:vrbl:ExtensionComponent:", "vrbl");
     }
 
-    /* (non-Javadoc)
-     * Returning null when not found based on spec.
-     * @see com.sun.xml.bind.marshaller.NamespacePrefixMapper#getPreferredPrefix(java.lang.String, java.lang.String, boolean)
-     */
     @Override
     public String getPreferredPrefix(String namespaceUri, String suggestion, boolean requirePrefix) {
         return namespaceMap.getOrDefault(namespaceUri, suggestion);

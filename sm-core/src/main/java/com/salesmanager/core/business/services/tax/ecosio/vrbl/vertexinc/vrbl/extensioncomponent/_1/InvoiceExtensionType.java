@@ -11,7 +11,7 @@ package com.salesmanager.core.business.services.tax.ecosio.vrbl.vertexinc.vrbl.e
 import java.math.BigDecimal;
 import java.util.ArrayList;
 import java.util.List;
-import javax.xml.bind.annotation.*;
+import jakarta.xml.bind.annotation.*;
 
 
 /**
