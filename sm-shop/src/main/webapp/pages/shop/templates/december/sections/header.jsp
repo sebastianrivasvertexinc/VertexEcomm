@@ -45,69 +45,6 @@ response.setDateHeader ("Expires", -1);
     </ul>
 </script>
 
-<!-- Mini shopping cart JS template -->
-<script type="text/html" id="miniCartTemplate">
-
-                          {{#code}}
-            			  <li>
-              				<div class="cart-items">
-                				<ol class="items">
-                          {{#shoppingCartItems}}
-   
-                 			 			<li>
-                    					<div class="cart-img">
-										{{#image}}
-										<a href="#" class="product-image">
-											<img class="img-responsive" src="<c:out value="${pageContext.servletContext.contextPath}" />{{image}}">
-										</a>
-										{{/image}}
-										{{^image}}
-											&nbsp
-										{{/image}}
-										</div>
-                    					<div class="product-details">
-                      					<div class="close-icon"> <button productid="{{productId}}" class="close removeProductIcon" onclick="removeItemFromMinicart('{{id}}')"><i class="fa fa-times-circle"></i></a></div>
-                      					<p class="product-name"> <a href="#">{{name}}</a> </p> <strong>{{quantity}}</strong> x <span class="price text-primary">{{price}}</span> </div>
-                    					<!-- end product-details -->
-                  						</li>
-                  						<!-- end item -->
-
-						  				{{/shoppingCartItems}}
-               					 </ol>
-              				 </div>
-            			  </li>
-            			  <li>
-              				<div class="cart-footer"> 
-								<a href="#" class="pull-left"><s:message code="label.order.total" text="Total" />&nbsp;{{total}}</a>
-								<a href="#" onclick="viewShoppingCartPage();" class="pull-right"><i class="fa fa-shopping-basket mr-5"></i><s:message code="label.checkout" text="Checkout"/></a> 
-							</div>
-            			  </li>
-                          {{/code}}
-						  {{^code}}
-						  	<li>
-                          		<div class="cart-items">
-						  		<ol class="items">
-
-							<h5 style="text-align: center;color:#666666;margin-top:10px;margin-bottom:10px;"><s:message code="label.emptycart" text="Your Shopping cart is empty" /></h5>
-						    
-						  		</ol>
-						  		</div>
-						  	</li>
-							{{/code}}
-
-</script>
-
-<!-- mini cart label button template -->
-<script type="text/html" id="miniCartSummaryTemplate">
-		<!-- empty cart and full summary subTotal & quantity -->
-		{{^code}}
-			0
-		{{/code}}
-		{{#code}}
-           {{quantity}}
-		{{/code}}
-</script>
-
 <!-- dropdown js and hover -->
 <script type="text/javascript">
    ! function($, n, e) {
@@ -265,16 +202,11 @@ $(document).ready(function() {
         	<li class="dropdown" id="customerAccount"></li>
         </c:if>
         <c:if test="${requestScope.CONFIGS['allowPurchaseItems'] == true}">	
-        	<li class="dropdown">
-                <a href="#" class="dropdown-toggle" data-bs-toggle="dropdown" aria-expanded="false" aria-label="<s:message code="label.cart" text="Shopping cart"/>">
-                    <i class="fa fa-shopping-basket" aria-hidden="true"></i><span class="hidden-xs">
-                                <s:message code="label.cart" text="Shopping cart"/> <sup class="text-primary">(<span id="miniCartSummary"></span>)</sup>
-                            	</span>
+            <li>
+                <a href="<c:url value="/shop/cart/shoppingCart.html"/>" data-store-cart-trigger aria-haspopup="dialog" aria-controls="store-cart">
+                    <i class="fa fa-shopping-basket" aria-hidden="true"></i> <s:message code="label.cart" text="Shopping cart"/> <sup>(<span data-store-cart-count>0</span>)</sup>
                 </a>
-                <ul class="dropdown-menu cart w-250" role="menu" id="miniCartTemplate">
-                	<span id="miniCartDetails"></span>
-                </ul>
-        	</li>
+            </li>
         </c:if>
       </ul>
     </div>
@@ -408,3 +340,6 @@ $(document).ready(function() {
           </div>
         </nav>
 
+<c:if test="${requestScope.CONFIGS['allowPurchaseItems'] == true}">
+    <%@ include file="/WEB-INF/jspf/shop/cartDrawer.jspf" %>
+</c:if>

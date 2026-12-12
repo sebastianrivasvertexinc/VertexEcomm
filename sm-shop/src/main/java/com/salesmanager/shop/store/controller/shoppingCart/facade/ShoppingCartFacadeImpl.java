@@ -3,6 +3,7 @@
  */
 package com.salesmanager.shop.store.controller.shoppingCart.facade;
 
+import java.math.BigDecimal;
 import java.time.Instant;
 import java.time.LocalDate;
 import java.time.ZoneId;
@@ -637,15 +638,9 @@ public class ShoppingCartFacadeImpl
                     throw new CartModificationException( "Unknown entry number." );
                 }
 
-                entryToUpdate.getProduct();
-
                 LOG.info( "Updating cart entry quantity to" + newQuantity );
                 entryToUpdate.setQuantity( (int) newQuantity );
-                List<ProductAttribute> productAttributes = new ArrayList<ProductAttribute>();
-                productAttributes.addAll( entryToUpdate.getProduct().getAttributes() );
-                final FinalPrice finalPrice =
-                    productPriceUtils.getFinalProductPrice( entryToUpdate.getProduct(), productAttributes );
-                entryToUpdate.setItemPrice( finalPrice.getFinalPrice() );
+                entryToUpdate.setSubTotal(entryToUpdate.getItemPrice().multiply(BigDecimal.valueOf(newQuantity)));
                 shoppingCartService.saveOrUpdate( cartModel );
 
                 LOG.info( "Cart entry updated with desired quantity" );

@@ -40,25 +40,6 @@
 //-->
 </script>
 
-    <!-- mini shopping cart template -->
-    <script type="text/html" id="miniShoppingCartTemplate">
-		{{#shoppingCartItems}}
-			<tr id="{{productId}}" class="cart-product">
-				<td>
-			{{#image}}
-					<img width="40" src="{{contextPath}}{{image}}">
-			{{/image}}
-			{{^image}}
-					&nbsp
-			{{/image}}
-				</td>
-				<td>{{quantity}}</td>
-				<td>{{name}}</td>
-				<td>{{price}}</td>
-				<td><button productid="{{productId}}" class="close removeProductIcon" onclick="removeItemFromMinicart('{{id}}')">x</button></td>
-			</tr>
-		{{/shoppingCartItems}}
-	</script>
 	
 	<c:if test="${requestScope.CONFIGS['google_analytics_url'] != null}">	
 	<script type="text/javascript">
