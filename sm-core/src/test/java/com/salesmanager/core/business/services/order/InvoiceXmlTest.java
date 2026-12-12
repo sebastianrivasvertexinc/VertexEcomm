@@ -1,0 +1,197 @@
+package com.salesmanager.core.business.services.order;
+
+import com.salesmanager.core.business.repositories.order.OrderRepository;
+import com.salesmanager.core.business.repositories.order.orderproduct.OrderProductDownloadRepository;
+import com.salesmanager.core.business.services.tax.TaxServiceVtx;
+import com.salesmanager.core.business.services.tax.ecosio.vrbl.oasis.names.specification.ubl.schema.xsd.commonbasiccomponents_2.IDType;
+import com.salesmanager.core.business.services.tax.ecosio.vrbl.oasis.names.specification.ubl.schema.xsd.commonextensioncomponents_2.ExtensionContentType;
+import com.salesmanager.core.business.services.tax.ecosio.vrbl.oasis.names.specification.ubl.schema.xsd.commonextensioncomponents_2.UBLExtensionType;
+import com.salesmanager.core.business.services.tax.ecosio.vrbl.oasis.names.specification.ubl.schema.xsd.commonextensioncomponents_2.UBLExtensionsType;
+import com.salesmanager.core.business.services.tax.ecosio.vrbl.oasis.names.specification.ubl.schema.xsd.invoice_2.InvoiceType;
+import com.salesmanager.core.business.services.tax.ecosio.vrbl.oasis.names.specification.ubl.schema.xsd.invoice_2.ObjectFactory;
+import com.salesmanager.core.business.services.tax.ecosio.vrbl.vertexinc.vrbl.extensioncomponent._1.InvoiceExtensionType;
+import com.salesmanager.core.business.services.tax.taxamo.Invoice;
+import com.salesmanager.core.business.services.tax.vertex.LineItem;
+import com.salesmanager.core.business.services.tax.vertex.Product;
+import com.salesmanager.core.business.services.tax.vertex.Quantity;
+import com.salesmanager.core.business.services.tax.vertex.VtxTaxCalc;
+import com.salesmanager.core.business.services.tax.vertex.VtxTaxCalcResp;
+import com.salesmanager.core.business.services.tax.vertex.VtxTaxItem;
+import com.salesmanager.core.model.common.Billing;
+import com.salesmanager.core.model.customer.Customer;
+import com.salesmanager.core.model.merchant.MerchantStore;
+import com.salesmanager.core.model.order.Order;
+import com.salesmanager.core.model.reference.country.Country;
+import com.salesmanager.core.model.reference.currency.Currency;
+import com.salesmanager.core.model.tax.TaxConfiguration;
+import com.sun.net.httpserver.HttpExchange;
+import com.sun.net.httpserver.HttpServer;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.io.TempDir;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.NullSource;
+import org.junit.jupiter.params.provider.ValueSource;
+import org.springframework.test.util.ReflectionTestUtils;
+import org.w3c.dom.Element;
+
+import javax.xml.parsers.DocumentBuilderFactory;
+import java.io.IOException;
+import java.io.StringWriter;
+import java.math.BigDecimal;
+import java.net.InetSocketAddress;
+import java.nio.charset.StandardCharsets;
+import java.nio.file.Path;
+import java.util.ArrayList;
+import java.util.Date;
+import java.util.List;
+import java.util.concurrent.atomic.AtomicReference;
+
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.mockStatic;
+import static org.mockito.Mockito.when;
+
+class InvoiceXmlTest {
+    @TempDir
+    Path invoiceDirectory;
+
+    @Test
+    void marshalsInvoiceWithUblAndVrblPrefixes() throws Exception {
+        InvoiceType invoice = new InvoiceType();
+        IDType id = new IDType();
+        id.setValue("INV-1");
+        invoice.setID(id);
+
+        InvoiceExtensionType vrbl = new InvoiceExtensionType();
+        vrbl.setInvoiceSeries("WEB");
+        ExtensionContentType content = new ExtensionContentType();
+        content.setAny(vrbl);
+        UBLExtensionType extension = new UBLExtensionType();
+        extension.setExtensionContent(content);
+        UBLExtensionsType extensions = new UBLExtensionsType();
+        extensions.getUBLExtension().add(extension);
+        invoice.setUBLExtensions(extensions);
+
+        StringWriter output = new StringWriter();
+        OrderServiceImpl.createInvoiceMarshaller().marshal(new ObjectFactory().createInvoice(invoice), output);
+        String xml = output.toString();
+
+        assertTrue(xml.contains("<ubl:Invoice "), xml);
+        assertTrue(xml.contains("<cbc:ID>INV-1</cbc:ID>"), xml);
+        assertTrue(xml.contains("<cec:ExtensionContent>"), xml);
+        assertTrue(xml.contains("<vrbl:InvoiceExtension>"), xml);
+        assertTrue(xml.contains("<vrbl:InvoiceSeries>WEB</vrbl:InvoiceSeries>"), xml);
+    }
+
+    @ParameterizedTest
+    @NullSource
+    @ValueSource(strings = {" N/A ", "FR12345678901"})
+    void submitsFrenchInvoiceWithOptionalBuyerVatAndRoundedUnitPrice(String buyerVat) throws Exception {
+        HttpServer server = HttpServer.create(new InetSocketAddress("127.0.0.1", 0), 0);
+        AtomicReference<String> submission = new AtomicReference<>();
+        server.createContext("/taxamo-invoice.pdf", exchange -> respond(exchange, "%PDF-1.4"));
+        server.createContext("/auth", exchange -> respond(exchange,
+                "{\"access_token\":\"test-token\",\"expires_in\":300}"));
+        server.createContext("/invoices", exchange -> {
+            submission.set(new String(exchange.getRequestBody().readAllBytes(), StandardCharsets.UTF_8));
+            respond(exchange, "test-invoice-id");
+        });
+        server.start();
+        try (var countryConfig = mockStatic(HardcodedValueFetcher.class, invocation -> switch (
+                invocation.<String>getArgument(1)) {
+            case "AccountingCustomerPartyVAT" -> "FR_FALLBACK";
+            case "DecimalScale", "DecimalScalePercent" -> "2";
+            default -> "";
+        })) {
+            String baseUrl = "http://127.0.0.1:" + server.getAddress().getPort();
+            TaxConfiguration configuration = new TaxConfiguration();
+            configuration.setTaxAuthURL(baseUrl + "/auth");
+            configuration.setTaxEinvURL(baseUrl + "/invoices");
+            MerchantStore store = new MerchantStore();
+            store.setStorename("Test Store");
+            TaxServiceVtx taxService = mock(TaxServiceVtx.class);
+            when(taxService.getTaxConfiguration(store)).thenReturn(configuration);
+            Invoice conversion = new Invoice();
+            conversion.currency_code = "EUR";
+            conversion.amount = BigDecimal.ONE;
+            when(taxService.currencyConversion(store, "FR", "EUR", BigDecimal.ONE)).thenReturn(conversion);
+
+            OrderServiceImpl service = new OrderServiceImpl(mock(OrderRepository.class),
+                    mock(OrderProductDownloadRepository.class));
+            ReflectionTestUtils.setField(service, "taxService", taxService);
+            Order order = frenchOrder(store, buyerVat);
+            store.setCountry(order.getBilling().getCountry());
+            Customer customer = new Customer();
+            customer.setBilling(order.getBilling());
+
+            VtxTaxCalc tax = new VtxTaxCalc();
+            tax.data = new VtxTaxCalcResp();
+            LineItem merchandise = line("CB100", new BigDecimal("10"), 3);
+            VtxTaxItem vat = new VtxTaxItem();
+            vat.nominalRate = 0.20;
+            vat.taxable = 10;
+            merchandise.setTaxes(new ArrayList<>(List.of(vat)));
+            tax.data.getlineItems().add(merchandise);
+            tax.data.getlineItems().add(line("SHIPPING", BigDecimal.ZERO, 1));
+
+            assertEquals("test-invoice-id", service.createElectronicInvoice(order, customer, tax, store,
+                    baseUrl + "/taxamo-invoice", invoiceDirectory));
+            var invoice = DocumentBuilderFactory.newDefaultNSInstance().newDocumentBuilder()
+                    .parse(invoiceDirectory.resolve("eInvXMLfile_6250_FR.xml").toFile());
+            Element customerParty = (Element) invoice.getElementsByTagNameNS("*", "AccountingCustomerParty").item(0);
+            var companyIds = customerParty.getElementsByTagNameNS("*", "CompanyID");
+            String expectedVat = "FR12345678901".equals(buyerVat) ? buyerVat : "FR_FALLBACK";
+            assertEquals(expectedVat, companyIds.item(0).getTextContent());
+            assertEquals(expectedVat, companyIds.item(1).getTextContent());
+            assertEquals("3.33", invoice.getElementsByTagNameNS("*", "PriceAmount").item(0).getTextContent());
+            var invoiceLines = invoice.getElementsByTagNameNS("*", "InvoiceLine");
+            assertEquals(2, invoiceLines.getLength());
+            assertEquals(0, ((Element) invoiceLines.item(1)).getElementsByTagNameNS("*", "TaxTotal").getLength());
+            assertNotNull(submission.get());
+            assertTrue(submission.get().contains(expectedVat));
+        } finally {
+            server.stop(0);
+        }
+    }
+
+    private static Order frenchOrder(MerchantStore store, String buyerVat) {
+        Country france = new Country();
+        france.setIsoCode("FR");
+        Billing billing = new Billing();
+        billing.setCountry(france);
+        billing.setVatNumber(buyerVat);
+        billing.setFirstName("Test");
+        billing.setLastName("Customer");
+        Currency currency = new Currency();
+        currency.setCurrency(java.util.Currency.getInstance("EUR"));
+        Order order = new Order();
+        order.setId(6250L);
+        order.setCustomerId(50L);
+        order.setCustomerEmailAddress("invoice@example.test");
+        order.setBilling(billing);
+        order.setCurrency(currency);
+        order.setDatePurchased(new Date());
+        order.setMerchant(store);
+        return order;
+    }
+
+    private static LineItem line(String code, BigDecimal price, int quantity) {
+        LineItem line = new LineItem();
+        line.product = new Product();
+        line.product.productClass = code;
+        line.extendedPrice = price;
+        line.quantity = new Quantity();
+        line.quantity.value = quantity;
+        return line;
+    }
+
+    private static void respond(HttpExchange exchange, String body) throws IOException {
+        try (exchange) {
+            byte[] bytes = body.getBytes(StandardCharsets.UTF_8);
+            exchange.sendResponseHeaders(200, bytes.length);
+            exchange.getResponseBody().write(bytes);
+        }
+    }
+}
