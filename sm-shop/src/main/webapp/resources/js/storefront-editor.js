@@ -193,7 +193,9 @@
         options(fields.destination, {id: home, name: 'Homepage · Featured items'}, list, destination);
         options(fields.parent, {id: '', name: 'Top level'}, list, fields.parent.value);
         const library = catalog.ids.map(id => productRow(cards.get(id)));
+        const scrollTop = fields.catalog.scrollTop;
         fields.catalog.replaceChildren(...(library.length ? library : [node('p', 'No products match this search.')]));
+        fields.catalog.scrollTop = scrollTop;
         fields.moreProducts.hidden = !catalog.more;
 
         const page = memberPages.get(destination);
@@ -233,6 +235,7 @@
             catalog = {ids: [...new Set([...(append ? catalog.ids : []), ...ids])],
                 offset: offset + ids.length, more: result.more};
             render();
+            if (!append) fields.catalog.scrollTop = 0;
         } catch (error) {
             if (requestId === catalogRequest) status(error.message, true);
         } finally {

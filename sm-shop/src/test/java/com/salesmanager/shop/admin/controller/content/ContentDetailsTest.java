@@ -113,6 +113,19 @@ class ContentDetailsTest {
     }
 
     @Test
+    void listsPagesThatAreMissingTheAdminLanguage() throws Exception {
+        Content page = banner(ContentType.PAGE);
+        page.getDescriptions().getFirst().setLanguage(new Language("fr"));
+        page.getDescriptions().getFirst().setName("Bannière");
+        when(contentService.listByType(List.of(ContentType.PAGE), store)).thenReturn(List.of(page));
+
+        mvc.perform(post("/admin/content/page.html").param("contentType", "PAGE")
+                        .requestAttr("LANGUAGE", english).requestAttr(Constants.ADMIN_STORE, store))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.response.data[0].name").value("Bannière"));
+    }
+
+    @Test
     void rendersBothBoxPositionsWithTheSavedPositionSelected() throws Exception {
         Content box = banner(ContentType.BOX);
         box.setId(2L);

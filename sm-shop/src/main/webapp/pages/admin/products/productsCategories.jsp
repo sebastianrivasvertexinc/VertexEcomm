@@ -1,74 +1,35 @@
 <%@ taglib uri="jakarta.tags.core" prefix="c" %>
-<%@ taglib uri="jakarta.tags.functions" prefix="fn" %>
 <%@ taglib uri="http://www.springframework.org/tags" prefix="s" %>
 <%@ taglib uri="http://www.springframework.org/tags/form" prefix="form" %>
+<%@ taglib tagdir="/WEB-INF/tags" prefix="admin" %>
+<%@ page session="false" pageEncoding="UTF-8" %>
 
-<%@ page session="false" %>
-<div class="tabbable">
-   <jsp:include page="/common/adminTabs.jsp" />
-	<div class="tab-content">
-		<div class="tab-pane active" id="catalogue-section">
-           <div class="sm-ui-component">
-           
-           
-           			<c:if test="${product.id!=null && product.id>0}">
-						<c:set value="${product.id}" var="productId" scope="request"/>
-						<jsp:include page="/pages/admin/products/product-menu.jsp" />
-					</c:if>	
-           
-           
-				<h3>
-					<s:message code="label.product.category.association" text="Associate to categories" />
-				</h3>
-				
-				
-			
-			<c:url var="addCategory" value="/admin/products/addProductToCategories.html" />
-			<form:form method="POST" enctype="multipart/form-data" modelAttribute="product" action="${addCategory}">
-			<form:errors path="*" cssClass="alert alert-error" element="div" />
-			<div id="store.success" class="alert alert-success"	style="<c:choose><c:when test="${success!=null}">display:block;</c:when><c:otherwise>display:none;</c:otherwise></c:choose>">
-					<s:message code="message.success" text="Request successfull" />
-			</div>
-			<br/>
-			<strong><c:out value="${product.sku}"/></strong>
-			<br/><br/>
-			
-			<div class="control-group">
-				<label><s:message code="label.productedit.categoryname" text="Category"/></label>
-			  	<div class="controls">
-	                        		<form:select path="id">
-					  					<form:options items="${categories}" itemValue="category.id" itemLabel="descriptions[0].name"/>
-				       				</form:select>
-	                                <span class="help-inline"><form:errors path="id" cssClass="error" /></span>
-				</div>
-			</div>
-			
+<jsp:include page="/common/adminTabs.jsp" />
+<div class="catalogue-page">
+    <c:set value="${product.id}" var="productId" scope="request" />
+    <jsp:include page="/pages/admin/products/product-menu.jsp" />
 
-			<input type="hidden" name="productId" value="${product.id}">
-			<div class="form-actions">
-                  		<div class="pull-right">
-                  			<button type="submit" class="btn btn-success"><s:message code="label.generic.add" text="Add"/></button>
-                  		</div>
-            	 </div>
-			
-		  </form:form>
-				
-				
-				
-				<br />
-				<!-- Listing grid include -->
-				<c:set value="/admin/product-categories/paging.html?productId=${product.id}" var="pagingUrl" scope="request" />
-				<c:set value="/admin/product-categories/remove.html?productId=${product.id}" var="removeUrl" scope="request" />
-				<c:set value="/admin/products/displayProductToCategories.html?id=${product.id}" var="refreshUrl" scope="request" />
-				<c:set var="entityId" value="categoryId" scope="request"/>
-				<c:set var="componentTitleKey" value="label.categories.title" scope="request" />
-				<c:set var="canRemoveEntry" value="true" scope="request" />
-				<c:set var="gridHeader" value="/pages/admin/products/product-categories-gridHeader.jsp" scope="request"/>
-				<jsp:include page="/pages/admin/components/list.jsp"></jsp:include>
-				<!-- End listing grid include -->
-			
-
-		</div>
-	   </div>
-	</div>
-</div>	
+    <c:url var="addCategory" value="/admin/products/addProductToCategories.html" />
+    <form:form method="POST" enctype="multipart/form-data" modelAttribute="product" action="${addCategory}" cssClass="admin-page-card catalogue-form">
+        <h3>Assign category · <c:out value="${product.sku}" /></h3>
+        <form:errors path="*" cssClass="alert alert-danger" element="div" />
+        <c:if test="${not empty success}">
+            <p class="alert alert-success" role="status"><s:message code="message.success" text="Saved successfully" /></p>
+        </c:if>
+        <div class="catalogue-filters">
+            <div>
+                <label for="categorySelection"><s:message code="label.productedit.categoryname" text="Category" /></label>
+                <form:select id="categorySelection" cssClass="form-select" path="id">
+                    <form:options items="${categories}" itemValue="category.id" itemLabel="descriptions[0].name" />
+                </form:select>
+                <form:errors path="id" cssClass="error" />
+            </div>
+            <input type="hidden" name="productId" value="${product.id}">
+            <button type="submit" class="btn btn-primary"><s:message code="label.generic.add" text="Add" /></button>
+        </div>
+    </form:form>
+    <s:message code="label.categories.title" text="Categories" var="listTitle" />
+    <admin:catalogueList title="${listTitle}" endpoint="/admin/product-categories/paging.html?productId=${product.id}"
+                         remove="/admin/product-categories/remove.html?productId=${product.id}"
+                         entity="categoryId" columns="name:label.entity.name" />
+</div>

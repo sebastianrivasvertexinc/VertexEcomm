@@ -97,6 +97,18 @@ class SecurityAccessTest {
                     child.id());
             assertThat(members.products()).extracting(StorefrontEditorService.Card::id).containsExactly(bagId);
 
+            for (String path : List.of("/admin/products/editProduct.html", "/admin/products/attributes/list.html",
+                    "/admin/products/prices.html", "/admin/products/reviews.html", "/admin/products/images/list.html",
+                    "/admin/products/images/url/list.html", "/admin/products/product/keywords.html",
+                    "/admin/products/digitalProduct.html", "/admin/products/displayProductToCategories.html",
+                    "/admin/catalogue/related/list.html")) {
+                var page = admin.getForEntity(path + "?id={id}", String.class, bagId);
+                assertThat(page.getStatusCode()).as(path).isEqualTo(HttpStatus.OK);
+                assertThat(page.getBody()).as(path).contains("aria-label=\"Product management\"");
+            }
+            assertThat(admin.getForObject("/admin/products/attribute/createAttribute.html?productId={id}", String.class, bagId))
+                    .contains("Attribute and value", "Storefront behavior", "Price and weight");
+
             String storefront = http.getForObject("/services/public/DEFAULT/products/group/FEATURED_ITEM", String.class);
             JsonNode items = new ObjectMapper().readTree(storefront).path("products");
             assertThat(items.get(0).path("id").asText()).isEqualTo(toteId);
@@ -120,6 +132,58 @@ class SecurityAccessTest {
 
     @Autowired
     private DataSource dataSource;
+
+    @Test
+    void adminSavesAndEditsRichBannerContentAndShowsDuplicateCodeErrorsInTheEditor() {
+        var admin = http.withBasicAuth(ADMIN_USER, ADMIN_PASSWORD);
+        var jdbc = new JdbcTemplate(dataSource);
+        String code = "bannerImage-" + UUID.randomUUID();
+        String html = "<p>" + "Banner description. ".repeat(300) + "</p>"
+                + "<img src=\"/static/DEFAULT/banner.png\" alt=\"Banner\" data-example=\"remove-me\">";
+        var form = new LinkedMultiValueMap<String, String>();
+        form.add("code", code);
+        form.add("contentPosition", "LEFT");
+        form.add("visible", "true");
+        form.add("descriptions[0].language.code", "en");
+        form.add("descriptions[0].name", "Store banner");
+        form.add("descriptions[0].description", html);
+        String save = "/admin/content/boxes/save.html";
+        try {
+            var created = admin.postForEntity(save, form, String.class);
+            assertThat(created.getStatusCode()).withFailMessage(created.getBody()).isEqualTo(HttpStatus.OK);
+            Long id = jdbc.queryForObject("select CONTENT_ID from SALESMANAGER.CONTENT where CODE = ?", Long.class, code);
+            Long descriptionId = jdbc.queryForObject(
+                    "select DESCRIPTION_ID from SALESMANAGER.CONTENT_DESCRIPTION where CONTENT_ID = ?", Long.class, id);
+            String selectDescription =
+                    "select DESCRIPTION from SALESMANAGER.CONTENT_DESCRIPTION where CONTENT_ID = ?";
+            assertThat(jdbc.queryForObject(selectDescription, String.class, id))
+                    .contains("/static/DEFAULT/banner.png", "Banner description.").doesNotContain("data-example");
+
+            form.set("id", id.toString());
+            form.set("descriptions[0].id", descriptionId.toString());
+            form.set("descriptions[0].description", "<img src=\"/static/DEFAULT/banner-updated.png\" alt=\"Updated banner\">");
+            var updated = admin.postForEntity(save, form, String.class);
+            assertThat(updated.getStatusCode()).withFailMessage(updated.getBody()).isEqualTo(HttpStatus.OK);
+            assertThat(jdbc.queryForObject(selectDescription, String.class, id)).contains("/static/DEFAULT/banner-updated.png");
+
+            form.set("descriptions[0].description", "<p>" + "x".repeat(262_144) + "</p>");
+            var oversized = admin.postForEntity(save, form, String.class);
+            assertThat(oversized.getStatusCode()).isEqualTo(HttpStatus.OK);
+            assertThat(oversized.getBody()).contains("upload the file to the image library");
+            assertThat(jdbc.queryForObject(selectDescription, String.class, id)).contains("/static/DEFAULT/banner-updated.png");
+
+            form.remove("id");
+            form.remove("descriptions[0].id");
+            form.set("descriptions[0].description", html);
+            var duplicate = admin.postForEntity(save, form, String.class);
+            assertThat(duplicate.getStatusCode()).isEqualTo(HttpStatus.OK);
+            assertThat(duplicate.getBody()).contains("code.errors", code);
+        } finally {
+            jdbc.update("delete from SALESMANAGER.CONTENT_DESCRIPTION where CONTENT_ID in "
+                    + "(select CONTENT_ID from SALESMANAGER.CONTENT where CODE = ?)", code);
+            jdbc.update("delete from SALESMANAGER.CONTENT where CODE = ?", code);
+        }
+    }
 
     @Test
     void adminSavesChildUnderLegacyCategoriesWithMissingHierarchyMetadata() {
@@ -350,12 +414,21 @@ class SecurityAccessTest {
         for (String path : List.of("/admin/store/storeCreate.html", "/admin/store/storeBranding.html",
                 "/admin/users/displayUser.html", "/admin/users/password.html", "/admin/users/list.html",
                 "/admin/users/createUser.html", "/admin/options/options.html", "/admin/options/createOption.html",
-                "/admin/options/optionvalues.html", "/admin/products/groups/list.html")) {
+                "/admin/options/optionvalues.html", "/admin/options/createOptionValue.html",
+                "/admin/products/groups/list.html", "/admin/products/group/edit.html?id=TEST",
+                "/admin/categories/categories.html",
+                "/admin/categories/createCategory.html", "/admin/catalogue/manufacturer/list.html",
+                "/admin/catalogue/manufacturer/create.html", "/admin/content/pages/list.html",
+                "/admin/content/boxes/list.html", "/admin/content/pages/create.html", "/admin/content/boxes/create.html",
+                "/admin/content/contentImages.html", "/admin/content/static/contentFiles.html",
+                "/admin/content/fileBrowser.html")) {
             assertThat(admin.getForEntity(path, String.class).getStatusCode()).as(path).isEqualTo(HttpStatus.OK);
         }
         assertThat(admin.getForObject("/admin/products/products.html", String.class))
-                .contains("id=\"storefront-editor-link\"", "Manage catalogue",
-                        "class=\"admin-nav-link\" href=\"/admin/catalogue/featured/list.html\"");
+                .contains("id=\"storefront-editor-link\"", "Manage catalogue", "data-catalogue-list",
+                        "href=\"/admin/products/createProduct.html\"",
+                        "class=\"admin-nav-link\" href=\"/admin/catalogue/featured/list.html\"")
+                .doesNotContain("id=\"catalogue-categories-create-link\"", "isc.AdminCategoryTree.create");
         assertThat(admin.getForObject("/admin/catalogue/featured/list.html", String.class))
                 .contains("aria-current=\"page\"", "<title>Storefront Editor</title>",
                         "<h3 id=\"storefront-editor-title\">Storefront Editor</h3>",
@@ -363,6 +436,40 @@ class SecurityAccessTest {
                 .doesNotContain("storefront-product-form");
         assertThat(admin.getForObject("/admin/products/createProduct.html", String.class))
                 .contains("id=\"smart-categorization\"", "Smart Categorization");
+        assertThat(admin.getForObject("/admin/content/pages/list.html", String.class))
+                .contains("data-catalogue-list", "contentType=PAGE", "href=\"/admin/content/pages/create.html\"")
+                .doesNotContain("isc.ListGrid.create");
+        assertThat(admin.getForObject("/admin/content/fileBrowser.html", String.class))
+                .contains("data-pick-image=\"true\"", "Choose an image")
+                .doesNotContain("isc.TileGrid.create");
+    }
+
+    @Test
+    void contentLibraryUploadsAndListsAssets() throws Exception {
+        var admin = http.withBasicAuth(ADMIN_USER, ADMIN_PASSWORD);
+        String imageName = "banner " + UUID.randomUUID() + ".png";
+        String fileName = "guide " + UUID.randomUUID() + ".txt";
+        var png = new ByteArrayOutputStream();
+        ImageIO.write(new BufferedImage(2, 2, BufferedImage.TYPE_INT_RGB), "png", png);
+        try {
+            var form = new LinkedMultiValueMap<String, Object>();
+            form.add("file", upload(png.toByteArray(), imageName));
+            var image = postAdminMultipart("/admin/content/saveContentImages.html", form);
+            assertThat(image.getStatusCode()).isEqualTo(HttpStatus.OK);
+            assertThat(image.getBody()).contains("data-asset=\"picture\"", "alert-success");
+            String images = admin.postForObject("/admin/content/images/paging.html", null, String.class);
+            assertThat(images).contains(imageName, imageName.replace(" ", "%20"));
+
+            form.set("file", upload("Store guide".getBytes(java.nio.charset.StandardCharsets.UTF_8), fileName));
+            var file = postAdminMultipart("/admin/content/static/saveFiles.html", form);
+            assertThat(file.getStatusCode()).isEqualTo(HttpStatus.OK);
+            assertThat(file.getBody()).contains("data-asset=\"path\"", "alert-success");
+            String files = admin.postForObject("/admin/content/static/page.html", null, String.class);
+            assertThat(files).contains(fileName, fileName.replace(" ", "%20"));
+        } finally {
+            admin.postForEntity("/admin/content/removeImage.html?name={name}", null, String.class, imageName);
+            admin.postForEntity("/admin/content/static/removeFile.html?name={name}", null, String.class, fileName);
+        }
     }
 
     @Test

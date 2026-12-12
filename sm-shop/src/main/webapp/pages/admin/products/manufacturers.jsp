@@ -1,62 +1,18 @@
 <%@ taglib uri="jakarta.tags.core" prefix="c" %>
-<%@ taglib uri="jakarta.tags.functions" prefix="fn" %>
 <%@ taglib uri="http://www.springframework.org/tags" prefix="s" %>
-<%@ taglib uri="http://www.springframework.org/tags/form" prefix="form" %>
-<%@ page session="false" %>				
+<%@ taglib tagdir="/WEB-INF/tags" prefix="admin" %>
+<%@ page session="false" %>
 
-
-
-<div class="tabbable">
-
-					<jsp:include page="/common/adminTabs.jsp" />
-  					
-  					 <div class="tab-content">
-
-    					<div class="tab-pane active" id="catalogue-section">
-
-
-								
-								
-				<h3>
-						<s:message code="menu.manufacturer-list" text="Manufacturers" />
-				</h3>	
-				<br/>	
-
-
-
-				 <!-- Listing grid include -->
-				 <c:set value="/admin/catalogue/manufacturer/paging.html" var="pagingUrl" scope="request"/>
-				 <c:set value="/admin/catalogue/manufacturer/remove.html" var="removeUrl" scope="request"/>
-				 <c:set value="/admin/catalogue/manufacturer/edit.html" var="editUrl" scope="request"/>
-				 <c:set value="/admin/catalogue/manufacturer/list.html" var="afterRemoveUrl" scope="request"/>
-				 <c:set var="entityId" value="id" scope="request"/>
-				 <c:set var="componentTitleKey" value="menu.manufacturer-list" scope="request"/>
-				 <c:set var="gridHeader" value="/pages/admin/products/manufacturers-gridHeader.jsp" scope="request"/>
-				 <c:set var="canRemoveEntry" value="true" scope="request"/>
-
-            	 <jsp:include page="/pages/admin/components/list.jsp"></jsp:include> 
-				 <!-- End listing grid include -->
-
-
-			      			     
-            	 
-            	 
-	      			     
-      					</div>
-      					
-
-      			     
-      			     
-
-
-      			     
-      			     
-    
-
-
-   					</div>
-
-
-  					</div>
-
-				</div>		      			     
+<jsp:include page="/common/adminTabs.jsp" />
+<s:message code="menu.manufacturer-list" text="Manufacturers" var="listTitle" />
+<div class="catalogue-page">
+    <admin:catalogueList title="${listTitle}" endpoint="/admin/catalogue/manufacturer/paging.html"
+                         edit="/admin/catalogue/manufacturer/edit.html" remove="/admin/catalogue/manufacturer/remove.html"
+                         entity="id" columns="name:label.entity.name,code:label.entity.code,order:label.entity.order">
+        <jsp:attribute name="create">
+            <a class="btn btn-primary" href="<c:url value='/admin/catalogue/manufacturer/create.html' />">
+                <s:message code="label.manufacturer.create" text="Create manufacturer" />
+            </a>
+        </jsp:attribute>
+    </admin:catalogueList>
+</div>

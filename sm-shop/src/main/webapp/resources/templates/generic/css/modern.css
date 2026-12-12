@@ -33,6 +33,14 @@ header { background: #fff; }
 .mainmenu-area .mainmenu nav ul li ul { background: #fff; border: 1px solid var(--store-line); border-radius: 8px; box-shadow: var(--store-shadow); }
 .mainmenu-area .mainmenu nav ul li ul li a { color: var(--store-ink); }
 .mainmenu-area .mainmenu nav ul li ul li:hover > a { color: var(--store-plum); background: var(--store-wash); }
+
+.storefront-home-banner :is(p, figure):has(img) { margin: 0; }
+.storefront-home-banner a:has(img) { display: block; }
+.storefront-home-banner img {
+    display: block;
+    width: 100%;
+    height: auto;
+}
 .mobile-menu-area { background: var(--store-plum); }
 .shop-cart > a { color: var(--store-ink); font-weight: 700; }
 .shop-cart-hover { border: 1px solid var(--store-line); border-radius: var(--store-radius); box-shadow: var(--store-shadow); }

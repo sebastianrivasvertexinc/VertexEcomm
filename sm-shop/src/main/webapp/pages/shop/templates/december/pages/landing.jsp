@@ -24,15 +24,11 @@ response.setDateHeader ("Expires", -1);
 		</c:if>
 
 
-        <!-- home banner -->
-        <!-- slider-area-start -->
-		<c:choose>
-		<c:when test="${requestScope.CONTENT['bannerImage']!=null}">
-			<sm:pageContent contentCode="bannerImage"/>
-		</c:when>
-		<c:otherwise>
-		</c:otherwise>
-		</c:choose>
+		<c:if test="${requestScope.CONTENT['bannerImage']!=null}">
+			<div class="storefront-home-banner">
+				<sm:pageContent contentCode="bannerImage"/>
+			</div>
+		</c:if>
 
 		
 		<!-- home page - top category CUSTOM CONTENT in home page -->
@@ -139,5 +135,3 @@ response.setDateHeader ("Expires", -1);
 	       
           </script>
 		  <!--- END -->
-		
-		

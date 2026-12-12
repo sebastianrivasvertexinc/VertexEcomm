@@ -1,59 +1,18 @@
 <%@ taglib uri="jakarta.tags.core" prefix="c" %>
-<%@ taglib uri="jakarta.tags.functions" prefix="fn" %>
 <%@ taglib uri="http://www.springframework.org/tags" prefix="s" %>
-<%@ taglib uri="http://www.springframework.org/tags/form" prefix="form" %>
+<%@ taglib tagdir="/WEB-INF/tags" prefix="admin" %>
+<%@ page session="false" %>
 
-<%@ page session="false" %>				
-				
-
-
-
-<div class="tabbable">
-
- 					<jsp:include page="/common/adminTabs.jsp" />
-  					
-  					 <div class="tab-content">
-
-    					<div class="tab-pane active" id="catalogue-section">
-
-
-
-								<div class="sm-ui-component">
-								<h3><s:message code="label.categories.title" text="Categories" /></h3>	
-								<br/>
-								
-								
-								
-								
-				 <!-- Listing grid include -->
-				 <c:set value="/admin/categories/paging.html" var="pagingUrl" scope="request"/>
-				 <c:set value="/admin/categories/remove.html" var="removeUrl" scope="request"/>
-				 <c:set value="/admin/categories/editCategory.html" var="editUrl" scope="request"/>
-				 <c:set value="/admin/categories/categories.html" var="afterRemoveUrl" scope="request"/>
-				 <c:set var="entityId" value="categoryId" scope="request"/>
-				 <c:set var="componentTitleKey" value="label.categories.title" scope="request"/>
-				 <c:set var="gridHeader" value="/pages/admin/categories/categories-gridHeader.jsp" scope="request"/>
-				 <c:set var="canRemoveEntry" value="true" scope="request"/>
-
-            	 <jsp:include page="/pages/admin/components/list.jsp"></jsp:include> 
-				 <!-- End listing grid include -->
-			      			     
-			      			     
-      					</div>
-      					
-
-      			     
-      			     
-
-
-      			     
-      			     
-    
-
-
-   					</div>
-
-
-  					</div>
-
-				</div>		      			     
+<jsp:include page="/common/adminTabs.jsp" />
+<s:message code="label.categories.title" text="Categories" var="listTitle" />
+<div class="catalogue-page">
+    <admin:catalogueList title="${listTitle}" endpoint="/admin/categories/paging.html"
+                         edit="/admin/categories/editCategory.html" remove="/admin/categories/remove.html"
+                         entity="categoryId" columns="name:label.entity.name,code:label.entity.code,visible:label.entity.visible">
+        <jsp:attribute name="create">
+            <a class="btn btn-primary" href="<c:url value='/admin/categories/createCategory.html' />">
+                <s:message code="label.category.createcategory" text="Create category" />
+            </a>
+        </jsp:attribute>
+    </admin:catalogueList>
+</div>

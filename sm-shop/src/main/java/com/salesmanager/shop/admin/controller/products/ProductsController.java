@@ -97,7 +97,7 @@ public class ProductsController {
 			ProductCriteria criteria = new ProductCriteria();
 			
 			criteria.setStartIndex(startRow);
-			criteria.setMaxCount(endRow);
+			criteria.setMaxCount(Math.max(1, endRow - startRow));
 			
 			
 			if(!StringUtils.isBlank(categoryId) && !categoryId.equals("-1")) {

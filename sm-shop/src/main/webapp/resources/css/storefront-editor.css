@@ -67,7 +67,18 @@
 .storefront-editor-form > button { justify-self: start; }
 .storefront-editor-destination { display: grid; gap: 4px; }
 .storefront-editor-destination select { flex: 1 1 150px; width: auto; }
-.storefront-editor-products { display: grid; }
+.storefront-editor-products {
+    display: grid;
+    align-content: start;
+    max-block-size: clamp(15rem, 48dvh, 28rem);
+    overflow-y: auto;
+    scrollbar-gutter: stable;
+    padding-inline-end: 6px;
+}
+.storefront-editor-products:focus-visible {
+    outline: 2px solid var(--editor-accent);
+    outline-offset: 3px;
+}
 .storefront-editor-product {
     display: grid;
     grid-template-columns: 48px minmax(0, 1fr) auto;

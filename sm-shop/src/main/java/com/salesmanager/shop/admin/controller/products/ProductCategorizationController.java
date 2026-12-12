@@ -15,6 +15,7 @@ import org.springframework.http.ResponseEntity;
 import org.springframework.dao.DataAccessException;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.transaction.TransactionException;
+import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PostMapping;
@@ -54,11 +55,13 @@ public class ProductCategorizationController {
     }
 
     @GetMapping(value = "/saved.html", headers = "X-Requested-With=XMLHttpRequest")
+    @Transactional(readOnly = true)
     public ResponseEntity<JsonNode> saved(@RequestParam long productId,
                                           HttpServletRequest request) throws Exception {
         MerchantStore store = store(request);
         Product product = product(productId, store);
         ObjectNode result = records.read(product);
+        result.put("hasSavedAttributes", !product.getAttributes().isEmpty());
         recommendationJobs(request.getSession(false)).entrySet().stream()
                 .filter(entry -> {
                     RecommendationJob job = entry.getValue();

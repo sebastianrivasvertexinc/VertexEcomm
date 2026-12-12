@@ -166,6 +166,7 @@ public class ProductImagesController {
 						entry.put("picture", imagePath);
 						entry.put("name", image.getProductImage());
 						entry.put("id",image.getId());
+						entry.put("defaultImage", image.isDefaultImage());
 						entry.put("defaultImageCheckmark", image.isDefaultImage() ? "/resources/img/admin/checkmark_checked.png" : "/resources/img/admin/checkmark_unchecked.png");
 						
 						resp.addDataEntry(entry);
