@@ -31,7 +31,9 @@ response.setDateHeader ("Expires", -1);
      
         	 	<meta http-equiv="Content-Type" content="text/html; charset=UTF-8">
         	 	<meta charset="utf-8">
-    			<title><s:message code="label.storeadministration" text="Store administration" /></title>
+                <c:set var="isStorefrontEditor" value="${requestScope.jspLayoutBody eq '/pages/admin/products/featured.jsp'}" />
+                <title><s:message code="${isStorefrontEditor ? 'menu.catalogue-storefront-editor' : 'label.storeadministration'}"
+                                  text="${isStorefrontEditor ? 'Storefront Editor' : 'Store administration'}" /></title>
     			<meta name="viewport" content="width=device-width, initial-scale=1.0">
     			<meta name="description" content="">
     			<meta name="author" content="">

@@ -1,5 +1,7 @@
 package com.salesmanager.shop.store.controller.items.facade;
 
+import java.util.HashMap;
+import java.util.Comparator;
 import java.util.List;
 
 import com.salesmanager.core.model.catalog.product.Product;
@@ -41,6 +43,18 @@ public interface ProductItemsFacade {
 	 * @throws Exception
 	 */
 	ReadableProductList listItemsByIds(MerchantStore store, Language language, List<Long> ids, int startCount, int maxCount) throws Exception;
+
+	default ReadableProductList listItemsInOrder(MerchantStore store, Language language, List<Long> ids) throws Exception {
+		ReadableProductList list = listItemsByIds(store, language, ids, 0, 0);
+		var positions = new HashMap<Long, Integer>();
+		for (int i = 0; i < ids.size(); i++) {
+			positions.putIfAbsent(ids.get(i), i);
+		}
+		list.setProducts(list.getProducts().stream()
+				.sorted(Comparator.comparingInt(product -> positions.getOrDefault(product.getId(), Integer.MAX_VALUE)))
+				.toList());
+		return list;
+	}
 
 	
 	/**

@@ -181,8 +181,9 @@ public class ProductItemsRESTController extends BaseClass{
 					}
 				}
 				
-				ReadableProductList list = productItemsFacade.listItemsByIds(merchantStore, lang, ids, 0, 0);
-				return list;
+				return group.stream().anyMatch(relationship -> relationship.getFeaturedOrder() != null)
+						? productItemsFacade.listItemsInOrder(merchantStore, lang, ids)
+						: productItemsFacade.listItemsByIds(merchantStore, lang, ids, 0, 0);
 			}
 			
 			

@@ -423,13 +423,7 @@ $(function() {
 });
 
 function updateRestCalls(calls) {
-	var field = $('#restCalls');
-	if (!field.length) {
-		return;
-	}
-	field.val(calls && calls.length ? calls.map(function(call, index) {
-		return (index + 1) + '. ' + call;
-	}).join('\n\n') : 'No Vertex or Taxamo calls were recorded for this calculation.');
+	window.checkoutResponseDetails?.updateCalls(calls);
 }
 
 
@@ -582,7 +576,7 @@ function finishCheckoutQuote(request, order) {
 		return false;
 	}
 	pendingQuoteVersion = undefined;
-	updateCheckoutTaxNotes(order && order.taxNotes);
+	updateCheckoutTaxNotes(order && order.taxNotes, Boolean(order && !order.errorMessage));
 	if (order && (order.restCalls || !order.errorMessage)) {
 		updateRestCalls(order.restCalls);
 	}
@@ -600,8 +594,12 @@ function finishCheckoutQuote(request, order) {
 	return true;
 }
 
-function updateCheckoutTaxNotes(taxNotes) {
-	$('#checkoutTaxNotes').val(taxNotes || '');
+function updateCheckoutTaxNotes(taxNotes, complete) {
+	if (window.checkoutResponseDetails) {
+		window.checkoutResponseDetails.updateTaxes(taxNotes, complete);
+	} else {
+		$('#checkoutTaxNotes').val(taxNotes || '');
+	}
 }
 
 function setVatCheckState(state) {

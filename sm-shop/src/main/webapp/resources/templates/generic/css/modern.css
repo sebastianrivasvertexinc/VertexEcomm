@@ -297,19 +297,6 @@ section.products-grid .product { height: auto; min-height: 0; margin-bottom: 24p
     transform: rotate(45deg);
 }
 .rest-calls-panel[open] > summary::after { transform: rotate(225deg); }
-.rest-calls-panel textarea {
-    display: block;
-    width: calc(100% - 32px);
-    margin: 0 16px 12px;
-    padding: 12px;
-    color: var(--store-ink);
-    background: #fff;
-    font-size: 13px;
-    line-height: 1.6;
-    overflow-wrap: anywhere;
-    resize: vertical;
-}
-.rest-calls-panel textarea::placeholder { color: var(--store-muted); }
 .your-order, .checkout-box, .payment-method, .customer-address, .cart_totals {
     padding: 24px;
     background: #fff;
