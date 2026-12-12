@@ -5,6 +5,7 @@ import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.fasterxml.jackson.databind.node.ObjectNode;
 import com.salesmanager.core.model.catalog.product.Product;
+import com.salesmanager.core.model.catalog.product.description.ProductDescription;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -14,6 +15,7 @@ import jakarta.persistence.EntityManager;
 import jakarta.persistence.LockModeType;
 import jakarta.persistence.PersistenceContext;
 import java.time.Instant;
+import java.util.Date;
 
 @Service
 public class ProductCategorizationRecord {
@@ -64,15 +66,39 @@ public class ProductCategorizationRecord {
                     "O Series saved the mapping, but the Shopizer product changed before its category could be saved.");
         }
         String category = publication.path("category").asText();
-        product.getDescriptions().forEach(description -> description.setMetatagDescription(category));
+        Instant confirmedAt = Instant.now();
+        product.getDescriptions().forEach(description -> updateCategory(description, category, confirmedAt));
         ObjectNode confirmation = json.createObjectNode().put("sku", sku).put("categoryId", categoryId)
                 .put("category", category).put("mappingId", publication.path("mappingId").asText())
                 .put("qualifyingConditions", conditions).put("includeProductClass", !productClassCode.isEmpty())
                 .put("productClassCode", productClassCode)
                 .put("keptSkuMapping", publication.path("keptSkuMapping").asBoolean())
-                .put("confirmedAt", Instant.now().toString());
+                .put("confirmedAt", confirmedAt.toString());
         product.setSmartCategorizationConfirmation(confirmation.toString());
         return confirmation;
+    }
+
+    private void updateCategory(ProductDescription description, String category, Instant confirmedAt) {
+        if (category.equals(description.getMetatagDescription())) {
+            return;
+        }
+        if (description.getName() != null && !description.getName().isEmpty()) {
+            description.setMetatagDescription(category);
+            return;
+        }
+        // Imported translations can have a blank title. Save the tax category without revalidating that title.
+        entities.createQuery("""
+                        update ProductDescription d
+                        set d.metatagDescription = :category,
+                            d.auditSection.dateCreated = coalesce(d.auditSection.dateCreated, :updatedAt),
+                            d.auditSection.dateModified = :updatedAt
+                        where d.id = :id
+                        """)
+                .setParameter("category", category)
+                .setParameter("updatedAt", Date.from(confirmedAt))
+                .setParameter("id", description.getId())
+                .executeUpdate();
+        entities.refresh(description);
     }
 
     private JsonNode parse(String value) {

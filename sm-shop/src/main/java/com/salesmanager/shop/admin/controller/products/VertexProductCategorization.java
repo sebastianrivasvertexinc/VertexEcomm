@@ -159,12 +159,27 @@ public class VertexProductCategorization {
         ObjectNode result = json.createObjectNode().put("state", "complete").put("category", category)
                 .put("confidence", firstText(item, "confidence", "Confidence"))
                 .put("categoryId", firstText(item, "category_id", "categoryId"))
-                .put("reasoning", firstText(item, "Reasoning", "reasoning"));
+                .put("reasoning", "");
+        copyRecommendationDetail(item, result, "reasoning", "Reasoning", "reasoning");
+        copyRecommendationDetail(item, result, "sources", "Sources", "sources", "Source", "source");
+        copyRecommendationDetail(item, result, "sourceType", "Source Type", "sourceType", "source_type");
+        copyRecommendationDetail(item, result, "evidence", "Evidence", "evidence");
+        copyRecommendationDetail(item, result, "evidenceType", "Evidence Type", "evidenceType", "evidence_type");
         if (item.path("used_existing_mapping").isBoolean()) {
             result.put("usedExistingMapping", item.path("used_existing_mapping").asBoolean());
         }
         result.set("qualifyingConditions", qualifyingConditions(item));
         return result;
+    }
+
+    private static void copyRecommendationDetail(JsonNode item, ObjectNode result, String field, String... keys) {
+        for (String key : keys) {
+            JsonNode detail = item.path(key);
+            if ((detail.isTextual() && !detail.asText().isBlank()) || (detail.isContainerNode() && !detail.isEmpty())) {
+                result.set(field, detail);
+                return;
+            }
+        }
     }
 
     private ArrayNode qualifyingConditions(JsonNode item) {

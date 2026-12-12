@@ -32,6 +32,8 @@ class ContentCacheJavaCompatibilityTest {
             var assets = manager.getAssetCache();
             assets.folder("/assets/store/sku").put("image.png", image);
             assets.folder("assets/other/sku").put("image.png", image);
+            var secondManager = new StoreCacheManagerImpl(directory.resolve(".").toString(), "assets");
+            assertArrayEquals(image, secondManager.getAssetCache().folder("assets/store/sku").get("image.png"));
             cache.stop();
             VendorCacheManager.withSubject(() -> {
                 cache.start();
