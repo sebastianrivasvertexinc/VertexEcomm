@@ -5,6 +5,7 @@ import java.nio.file.Path;
 import java.security.PrivilegedAction;
 
 import org.infinispan.Cache;
+import org.infinispan.configuration.cache.Configuration;
 import org.infinispan.manager.EmbeddedCacheManager;
 
 public abstract class CacheManagerImpl implements CacheManager {
@@ -21,9 +22,19 @@ public abstract class CacheManagerImpl implements CacheManager {
           + " (see CMS cache upgrade in README.md)");
     }
     EmbeddedCacheManager manager = getManager();
-    manager.defineConfiguration(namedCache, CmsAssetCache.configuration(storeDirectory.toString()));
+    Configuration configuration = CmsAssetCache.configuration(storeDirectory.toAbsolutePath().normalize().toString());
     Cache<String, byte[]> cache = VendorCacheManager.withSubject(
-        (PrivilegedAction<Cache<String, byte[]>>) () -> manager.getCache(namedCache));
+        (PrivilegedAction<Cache<String, byte[]>>) () -> {
+          synchronized (manager) {
+            Configuration existing = manager.getCacheConfiguration(namedCache);
+            if (existing == null) {
+              manager.defineConfiguration(namedCache, configuration);
+            } else if (!existing.equals(configuration)) {
+              throw new IllegalStateException("CMS cache " + namedCache + " is already configured for a different store");
+            }
+            return manager.getCache(namedCache);
+          }
+        });
     assetCache = new CmsAssetCache(cache);
   }
 
