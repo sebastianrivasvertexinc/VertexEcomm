@@ -3,7 +3,7 @@
 <%@ page session="false" %>
 <c:url var="categorizationUrl" value="/admin/products/smart-categorization" />
 <c:url var="categorizationScript" value="/resources/js/product-smart-categorization.js">
-    <c:param name="v" value="22" />
+    <c:param name="v" value="23" />
 </c:url>
 <section class="smart-categorization" id="smart-categorization" data-url="${categorizationUrl}"
          data-store-id="<c:out value='${requestScope.ADMIN_STORE.id}'/>"
@@ -45,7 +45,7 @@
                 <p class="smart-categorization-suggestion" data-smart="recommendation" role="status" hidden></p>
                 <details class="smart-categorization-details" data-smart="recommendationDetails" hidden>
                     <summary>Recommendation Details</summary>
-                    <p data-smart="recommendationDetailText"></p>
+                    <div class="smart-response-content" data-smart="recommendationDetailText"></div>
                 </details>
                 <div class="alert alert-info" data-smart="jobStatus" hidden>
                     <span class="spinner-border spinner-border-sm" data-smart="jobSpinner" aria-hidden="true" hidden></span>
@@ -70,8 +70,8 @@
                         <span class="form-text" data-smart="hierarchyProgress" role="status"></span>
                     </div>
                     <details class="smart-categorization-details" data-smart="categoryDescription" hidden>
-                        <summary>Category Description</summary>
-                        <p data-smart="categoryDescriptionText"></p>
+                        <summary>Category Details</summary>
+                        <div class="smart-response-content" data-smart="categoryDescriptionText"></div>
                     </details>
                     <details class="smart-categorization-details" data-smart="categoryHierarchy" hidden>
                         <summary>Browse category hierarchy</summary>
@@ -111,7 +111,7 @@
         </div>
         <div class="smart-categorization-confirmation" data-smart="confirmation" role="status" hidden>
             <strong data-smart="confirmationCategory"></strong>
-            <div data-smart="confirmationDetails"></div>
+            <div class="smart-response-content" data-smart="confirmationDetails"></div>
         </div>
         <div class="alert" data-smart="status" role="status" aria-live="polite" hidden>
             <span data-smart="statusText"></span>

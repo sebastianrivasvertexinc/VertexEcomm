@@ -20,6 +20,7 @@
     var hierarchyBatch;
     var hierarchyView;
     var searchCategories = [];
+    var categoryOptions = new WeakMap();
     var pendingAction;
     var identifierType;
     var loadingIdentifierType = false;
@@ -80,7 +81,7 @@
     function addCategoryOption(category) {
         var label = category.name + (category.code && category.code !== category.name ? ' (' + category.code + ')' : '');
         var option = new Option(label, category.id);
-        option.dataset.description = category.description || '';
+        categoryOptions.set(option, category);
         fields.category.add(option);
     }
 
@@ -240,11 +241,12 @@
     }
 
     function reviewCategory() {
-        var selected = fields.category.selectedOptions[0];
-        var description = selected && selected.dataset.description;
-        fields.categoryDescriptionText.textContent = description || '';
+        var category = categoryOptions.get(fields.category.selectedOptions[0]);
+        var description = responseValue(category?.description);
+        var conditions = responseFields([['Qualifying conditions', category?.qualifyingConditions]]);
+        fields.categoryDescriptionText.replaceChildren(...[description, conditions].filter(Boolean));
         fields.categoryDescription.open = false;
-        fields.categoryDescription.hidden = !description;
+        fields.categoryDescription.hidden = !fields.categoryDescriptionText.childElementCount;
         fields.review.hidden = !fields.category.value;
         updateHierarchySelection();
         refreshControls();
@@ -328,16 +330,126 @@
         showRecommendation(result);
     }
 
+    function responseLabel(value) {
+        var label = value.replace(/([a-z])([A-Z])/g, '$1 $2').replace(/_+/g, ' ');
+        return label.charAt(0).toUpperCase() + label.slice(1);
+    }
+
+    function readableResponseCode(value) {
+        if (typeof value !== 'string') return value;
+        return value.split(/([,;]\s*)/).map(function (entry) {
+            return /^[a-z\d]+(?:_[a-z\d]+)+$/i.test(entry.trim()) ? entry.replace(/_/g, ' ') : entry;
+        }).join('');
+    }
+
+    function responseValue(value) {
+        if (value == null || (typeof value === 'string' && !value.trim())) return null;
+        if (Array.isArray(value)) {
+            var list = document.createElement('ul');
+            list.className = 'smart-response-list';
+            value.forEach(function (entry) {
+                var content = responseValue(entry);
+                if (!content) return;
+                var item = document.createElement('li');
+                item.appendChild(content);
+                list.appendChild(item);
+            });
+            return list.childElementCount ? list : null;
+        }
+        if (typeof value === 'object') {
+            return responseFields(Object.entries(value).map(function ([label, entry]) {
+                return [responseLabel(label), entry];
+            }));
+        }
+        var text = document.createElement('p');
+        text.className = 'smart-response-text';
+        text.textContent = String(value).trim();
+        return text;
+    }
+
+    function responseFields(entries) {
+        var list = document.createElement('dl');
+        list.className = 'smart-response-fields';
+        entries.forEach(function ([label, value]) {
+            if (/^(category|confidence|evidence type|sources?|source type|type)$/i.test(label)) {
+                value = Array.isArray(value) ? value.map(readableResponseCode) : readableResponseCode(value);
+            }
+            var content = responseValue(value);
+            if (!content) return;
+            var row = document.createElement('div');
+            var term = document.createElement('dt');
+            var detail = document.createElement('dd');
+            term.textContent = label;
+            detail.appendChild(content);
+            row.append(term, detail);
+            list.appendChild(row);
+        });
+        return list.childElementCount ? list : null;
+    }
+
+    function recommendationReasoning(reasoning) {
+        if (typeof reasoning !== 'string' || !reasoning.trim()) return responseValue(reasoning);
+
+        // Older results put taxonomy codes and evidence fields into one text value.
+        var fieldName = 'confidence|evidence(?:[ _]+types?)?|sources?(?:[ _]+types?)?';
+        var fieldPattern = new RegExp('(?:^|\\s)(' + fieldName + ')[ \\t]*:[ \\t]*', 'gi');
+        var endsInField = new RegExp('(?:^|\\s)(?:' + fieldName + ')\\s*:[^\\n]+$', 'i');
+        var categoryPattern = /(^|\s)([a-z\d]+(?:_[a-z\d]+)+)[ \t]*:[ \t]*/gi;
+        var sections = [];
+        var title;
+        var start = 0;
+        for (var match of reasoning.matchAll(categoryPattern)) {
+            var codeStart = match.index + match[1].length;
+            var beforeCode = reasoning.slice(start, codeStart);
+            var linePrefix = beforeCode.slice(beforeCode.lastIndexOf('\n') + 1);
+            if (!/^\s*$/.test(linePrefix) && !endsInField.test(beforeCode)) continue;
+            if (title || beforeCode.trim()) sections.push([title, beforeCode]);
+            title = responseLabel(match[2]);
+            start = match.index + match[0].length;
+        }
+        sections.push([title, reasoning.slice(start)]);
+
+        var list = document.createElement('ul');
+        list.className = 'smart-reasoning-list';
+        sections.forEach(function ([heading, body]) {
+            var item = document.createElement('li');
+            if (heading) {
+                var label = document.createElement('strong');
+                label.textContent = heading;
+                item.appendChild(label);
+            }
+            var matches = Array.from(body.matchAll(fieldPattern));
+            var prose = responseValue(body.slice(0, matches.length ? matches[0].index : body.length));
+            if (prose) item.appendChild(prose);
+            var details = responseFields(matches.map(function (field, index) {
+                var value = body.slice(field.index + field[0].length, matches[index + 1]?.index).trim();
+                return [responseLabel(field[1].toLowerCase()), value];
+            }));
+            if (details) item.appendChild(details);
+            if (item.childElementCount) list.appendChild(item);
+        });
+        return list.childElementCount ? list : responseValue(reasoning);
+    }
+
     function showRecommendation(result) {
         recommendation = result;
         fields.recommendation.hidden = false;
-        var details = [];
-        if (result.jobId) details.push('Vertex job ID: ' + result.jobId);
-        if (result.identifierType) details.push(result.identifierType + ': ' + result.identifier);
-        if (result.reasoning) details.push(result.reasoning);
-        if (result.completedAt) details.push('Completed ' + new Date(result.completedAt).toLocaleString());
-        fields.recommendationDetails.hidden = !details.length;
-        fields.recommendationDetailText.textContent = details.join(' · ');
+        var completedAt = result.completedAt ? new Date(result.completedAt) : null;
+        var jobDetails = responseFields([
+            [result.identifierType || 'Product identifier', result.identifier],
+            ['Completed', completedAt && !isNaN(completedAt) ? completedAt.toLocaleString() : null],
+            ['Vertex job ID', result.jobId]
+        ]);
+        var reasoning = recommendationReasoning(result.reasoning);
+        var evidence = responseFields([
+            ['Evidence', result.evidence],
+            ['Evidence type', result.evidenceType],
+            ['Sources', result.sources],
+            ['Source type', result.sourceType],
+            ['Qualifying conditions', result.qualifyingConditions]
+        ]);
+        fields.recommendationDetailText.replaceChildren(...[reasoning, evidence, jobDetails].filter(Boolean));
+        fields.recommendationDetails.hidden = !fields.recommendationDetailText.childElementCount;
         if (result.category) {
             var confidence = result.confidence;
             var number = Number(confidence);
@@ -346,7 +458,9 @@
                     .format(number > 1 ? number / 100 : number);
             }
             if (!fields.query.value.trim()) fields.query.value = result.category;
-            fields.recommendation.textContent = 'Suggested category: ' + result.category
+            var readableCategory = readableResponseCode(result.category);
+            var categoryLabel = readableCategory === result.category ? result.category : responseLabel(readableCategory);
+            fields.recommendation.textContent = 'Suggested category: ' + categoryLabel
                 + (confidence ? ' (' + confidence + ' confidence)' : '');
         } else {
             fields.recommendation.textContent = 'Vertex returned no category recommendation. Enter a category name or code under Vertex Tax Rules to continue.';
@@ -355,11 +469,13 @@
 
     function showConfirmation(confirmation) {
         fields.confirmationCategory.textContent = 'Published to ' + confirmation.category;
-        var details = ['SKU ' + confirmation.sku];
-        if (confirmation.productClassCode) details.push('Product Class ' + confirmation.productClassCode);
-        details.push('Mapping ID ' + confirmation.mappingId);
-        if (confirmation.keptSkuMapping) details.push('Original SKU-only mapping kept');
-        fields.confirmationDetails.textContent = details.join(' · ');
+        var details = responseFields([
+            ['SKU', confirmation.sku],
+            ['Product Class', confirmation.productClassCode],
+            ['Mapping ID', confirmation.mappingId],
+            ['Original SKU-only mapping', confirmation.keptSkuMapping ? 'Kept' : null]
+        ]);
+        fields.confirmationDetails.replaceChildren(...[details].filter(Boolean));
         fields.confirmation.hidden = false;
         if (confirmation.sku === skuInput.value.trim()) {
             fields.driverMode.value = confirmation.includeProductClass ? 'sku-and-name' : 'sku';

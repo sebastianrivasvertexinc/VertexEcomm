@@ -19,7 +19,7 @@
     <![endif]-->
 	<link href="<c:url value="/resources/css/shopizer-admin.css" />" rel="stylesheet">
     <c:url var="vertexAdminCss" value="/resources/css/vertex-admin.css">
-        <c:param name="v" value="10" />
+        <c:param name="v" value="11" />
     </c:url>
     <link href="${vertexAdminCss}" rel="stylesheet">
 

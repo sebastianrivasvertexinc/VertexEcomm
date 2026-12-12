@@ -334,6 +334,47 @@
     margin-top: 8px;
 }
 .smart-categorization-details p { line-height: 1.6; }
+.smart-response-content {
+    display: grid;
+    gap: 12px;
+    min-width: 0;
+    overflow-wrap: anywhere;
+}
+.smart-response-content .smart-response-text { white-space: pre-line; }
+.smart-response-fields,
+.smart-response-list,
+.smart-reasoning-list {
+    display: grid;
+    gap: 6px;
+    margin: 0;
+}
+.smart-response-fields > div {
+    display: grid;
+    grid-template-columns: minmax(0, 8rem) minmax(0, 1fr);
+    gap: 2px 12px;
+    align-items: baseline;
+}
+.smart-response-fields dt { font-size: .875rem; }
+.smart-response-fields dd { min-width: 0; margin: 0; }
+.smart-response-list { padding-inline-start: 1.25rem; }
+.smart-reasoning-list {
+    gap: 8px;
+    padding: 0;
+    list-style: none;
+}
+.smart-reasoning-list > li {
+    display: grid;
+    gap: 6px;
+    padding: 10px 12px;
+    border: 1px solid var(--admin-line);
+    border-radius: 8px;
+}
+.smart-reasoning-list .smart-response-fields {
+    padding-block-start: 8px;
+    border-block-start: 1px solid var(--admin-line);
+}
+.smart-categorization-confirmation .smart-response-content { margin-top: 6px; }
+.smart-categorization-confirmation .smart-response-text { color: inherit; }
 .smart-categorization-drivers {
     display: grid;
     gap: 6px;
@@ -375,7 +416,8 @@
 @media (max-width: 575.98px) {
     .smart-categorization-controls > *,
     .smart-categorization-actions > .btn { flex: 1 1 100%; }
-    .smart-categorization-drivers > div { grid-template-columns: 1fr; }
+    .smart-categorization-drivers > div,
+    .smart-response-fields > div { grid-template-columns: 1fr; }
 }
 .tax-configuration-card {
     margin: 24px 0;

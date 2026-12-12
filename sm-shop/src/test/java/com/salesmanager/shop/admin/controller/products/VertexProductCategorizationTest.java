@@ -110,6 +110,24 @@ public class VertexProductCategorizationTest {
     }
 
     @Test
+    void preservesStructuredReasoningAndMultipleSources() {
+        jobStatus = """
+                {"status":"COMPLETED","result":[{
+                  "Category":"Coffee and tea makers",
+                  "Reasoning":[{"category":"coffee_and_tea_makers","reason":"The product is an espresso machine."}],
+                  "Sources":["client_uploaded",{"type":"web_search","title":"Manufacturer specifications"}],
+                  "Evidence Type":"explicit"
+                }]}
+                """;
+        JsonNode result = vertex.recommendationStatus("DEMO", null, JOB);
+
+        assertEquals("coffee_and_tea_makers", result.at("/reasoning/0/category").asText());
+        assertEquals("client_uploaded", result.at("/sources/0").asText());
+        assertEquals("Manufacturer specifications", result.at("/sources/1/title").asText());
+        assertEquals("explicit", result.path("evidenceType").asText());
+    }
+
+    @Test
     void browsesWineAndItsSiblingsUnderTheParentCategoryWithoutPublishing() {
         JsonNode hierarchy = vertex.categoryHierarchy("DEMO", null, WINE, true);
         JsonNode categories = hierarchy.path("categories");
