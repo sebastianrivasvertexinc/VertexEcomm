@@ -6,21 +6,10 @@
 
 <c:if test="${fn:length(currentMenu.menus)>0}">
     <ul class="nav nav-tabs">
-        <c:if test="${currentMenu.code eq 'catalogue'}">
-            <sec:authorize access="hasRole('PRODUCTS') and fullyAuthenticated">
-                <c:set var="storefrontEditorClass" value="${storefrontEditorActive ? 'active' : ''}" />
-                <li class="nav-item ${storefrontEditorClass}">
-                    <a class="nav-link ${storefrontEditorClass}" id="storefront-editor-link"
-                       href="<c:url value="/admin/catalogue/featured/list.html" />"
-                       aria-current="${storefrontEditorActive ? 'page' : 'false'}">
-                        <s:message code="menu.catalogue-storefront-editor" text="Storefront Editor" />
-                    </a>
-                </li>
-            </sec:authorize>
-        </c:if>
         <c:forEach items="${currentMenu.menus}" var="menu">
             <sec:authorize access="hasRole('${menu.role}') and fullyAuthenticated">
-                <c:set var="activeClass" value="${!storefrontEditorActive && activeMenus[menu.code]!=null ? 'active' : ''}" />
+                <c:set var="isStorefrontEditorMenu" value="${menu.code eq 'catalogue-products-group'}" />
+                <c:set var="activeClass" value="${activeMenus[menu.code]!=null ? 'active' : ''}" />
                 <c:choose>
                     <c:when test="${empty menu.menus}">
                         <li class="nav-item ${activeClass}" id="${menu.code}-tab">
@@ -32,15 +21,20 @@
                     <c:otherwise>
                         <li class="nav-item dropdown ${activeClass}">
                             <a class="nav-link dropdown-toggle ${activeClass}" href="#" role="button" data-bs-toggle="dropdown" aria-expanded="false">
-                                <s:message code="menu.${menu.code}" text="${menu.code}" />
+                                <s:message code="${isStorefrontEditorMenu ? 'menu.catalogue-storefront-editor' : 'menu.'.concat(menu.code)}"
+                                           text="${isStorefrontEditorMenu ? 'Storefront Editor' : menu.code}" />
                             </a>
                             <ul class="dropdown-menu">
                                 <c:forEach items="${menu.menus}" var="submenu">
                                     <sec:authorize access="hasRole('${submenu.role}') and fullyAuthenticated">
+                                        <c:set var="isStorefrontEditorLink" value="${submenu.code eq 'catalogue-featured'}" />
+                                        <c:set var="submenuActive" value="${isStorefrontEditorLink ? storefrontEditorActive : activeMenus[submenu.code]!=null}" />
                                         <li>
-                                            <a class="dropdown-item ${activeMenus[submenu.code]!=null ? 'active' : ''}" href="<c:url value="${submenu.url}" />" id="${submenu.code}-link">
+                                            <a class="dropdown-item ${submenuActive ? 'active' : ''}" href="<c:url value="${submenu.url}" />"
+                                               id="${isStorefrontEditorLink ? 'storefront-editor-link' : submenu.code.concat('-link')}"
+                                               aria-current="${submenuActive ? 'page' : 'false'}">
                                                 <c:choose>
-                                                    <c:when test="${submenu.code eq 'catalogue-featured'}">
+                                                    <c:when test="${isStorefrontEditorLink}">
                                                         <s:message code="menu.catalogue-storefront-editor" text="Storefront Editor" />
                                                     </c:when>
                                                     <c:otherwise>
