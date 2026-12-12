@@ -179,30 +179,6 @@ response.setDateHeader ("Expires", -1);
 			$("#storeLanding-link").click(function() {
   				window.location='<c:url value="/admin/store/storeLanding.html" />';
 			});
-			$("#content-link").click(function() {
-  				window.location='<c:url value="/admin/content/contentImages.html" />';
-			});
-			$("#content-images-create-link").click(function() {
-  				window.location='<c:url value="/admin/content/createContentImages.html" />';
-			});
-			$("#content-pages-link").click(function() {
-  				window.location='<c:url value="/admin/content/pages/list.html" />';
-			});
-			$("#content-pages-create-link").click(function() {
-  				window.location='<c:url value="/admin/content/pages/create.html" />';
-			});
-			$("#content-boxes-link").click(function() {
-  				window.location='<c:url value="/admin/content/boxes/list.html" />';
-			});
-			$("#content-boxes-create-link").click(function() {
-  				window.location='<c:url value="/admin/content/boxes/create.html" />';
-			});
-			$("#content-files-link").click(function() {
-  				window.location='<c:url value="/admin/content/static/contentFiles.html" />';
-			});
-			$("#content-images-link").click(function() {
-  				window.location='<c:url value="/admin/content/contentImages.html" />';
-			});
 			$("#shipping-configs-link").click(function() {
   				window.location='<c:url value="/admin/shipping/shippingConfigs.html" />';
 			});

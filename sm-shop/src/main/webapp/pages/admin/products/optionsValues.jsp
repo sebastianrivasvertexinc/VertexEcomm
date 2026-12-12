@@ -1,64 +1,18 @@
 <%@ taglib uri="jakarta.tags.core" prefix="c" %>
-<%@ taglib uri="jakarta.tags.functions" prefix="fn" %>
 <%@ taglib uri="http://www.springframework.org/tags" prefix="s" %>
-<%@ taglib uri="http://www.springframework.org/tags/form" prefix="form" %>
-<%@ page session="false" %>				
-				
+<%@ taglib tagdir="/WEB-INF/tags" prefix="admin" %>
+<%@ page session="false" %>
 
-
-<div class="tabbable">
-
-					<jsp:include page="/common/adminTabs.jsp" />
-  					
-  					 <div class="tab-content">
-
-    					<div class="tab-pane active" id="catalogue-section">
-
-
-
-								<div class="sm-ui-component">	
-								
-								
-				<h3>
-						<s:message code="label.product.productoptionsvalues.title" text="Product options values" />
-				</h3>	
-				<br/>
-				
-				
-				
-				<!-- Listing grid include -->
-				 <c:set value="/admin/optionsvalues/paging.html" var="pagingUrl" scope="request"/>
-				 <c:set value="/admin/optionsvalues/remove.html" var="removeUrl" scope="request"/>
-				 <c:set value="/admin/options/editOptionValue.html" var="editUrl" scope="request"/>
-				 <c:set value="/admin/options/optionvalues.html" var="afterRemoveUrl" scope="request"/>
-				 <c:set var="entityId" value="optionValueId" scope="request"/>
-				 <c:set var="componentTitleKey" value="label.product.productoptionsvalues.list" scope="request"/>
-				 <c:set var="gridHeader" value="/pages/admin/products/optionsValues-gridHeader.jsp" scope="request"/>
-				 <c:set var="canRemoveEntry" value="true" scope="request"/>
-
-
-            	 <jsp:include page="/pages/admin/components/list.jsp"></jsp:include> 
-				 <!-- End listing grid include -->
-
-			      			     
-            	 
-            	 
-	      			     
-      					</div>
-      					
-
-      			     
-      			     
-
-
-      			     
-      			     
-    
-
-
-   					</div>
-
-
-  					</div>
-
-				</div>		      			     
+<jsp:include page="/common/adminTabs.jsp" />
+<s:message code="catalogue.option-values" text="Option values" var="listTitle" />
+<div class="catalogue-page">
+    <admin:catalogueList title="${listTitle}" endpoint="/admin/optionsvalues/paging.html"
+                         edit="/admin/options/editOptionValue.html" remove="/admin/optionsvalues/remove.html"
+                         entity="optionValueId" columns="name:label.entity.name,image:label.product.image:image">
+        <jsp:attribute name="create">
+            <a class="btn btn-primary" href="<c:url value='/admin/options/createOptionValue.html' />">
+                <s:message code="menu.catalogue-optionsvalues-create" text="Create option value" />
+            </a>
+        </jsp:attribute>
+    </admin:catalogueList>
+</div>

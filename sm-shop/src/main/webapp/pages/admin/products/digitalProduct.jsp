@@ -4,119 +4,63 @@
 <%@ taglib uri="http://www.springframework.org/tags/form" prefix="form"%>
 <%@ taglib uri="/WEB-INF/shopizer-tags.tld" prefix="sm" %>   
 
-<%@ page session="false"%>
+<%@ page session="false" pageEncoding="UTF-8" %>
 
 
 
-<script type="text/javascript">
-	
-	function removeFile(fileId){
-			$("#store.error").show();
-			$.ajax({
-			  type: 'POST',
-			  url: '<c:url value="/admin/products/product/removeDigitalProduct.html"/>?fileId=' + fileId,
-			  dataType: 'json',
-			  success: function(response){
-		
-					var status = isc.XMLTools.selectObjects(response, "/response/status");
-					if(status==0 || status ==9999) {
-						
-						//remove delete
-						$("#productControlRemove").html('');
-						$("#fileLink").hide();
-						//add field
-						$("#fileControl").html('<input class=\"input-file\" id=\"file\" name=\"file\" type=\"file\">');
-						$(".alert-success").show();
-						
-					} else {
-						
-						//display message
-						$(".alert-error").show();
-					}
-		
-			  
-			  },
-			  error: function(xhr, textStatus, errorThrown) {
-			  	alert('error ' + errorThrown);
-			  }
-			  
-			});
-	}
-	
+<script>
+    function removeFile(id, button) {
+        button.disabled = true;
+        $('#fileRemovalError').hide();
+        $.post('<c:url value="/admin/products/product/removeDigitalProduct.html" />', {fileId: id}, null, 'json')
+            .done(function (result) {
+                if (![0, 9999].includes(result.response.status)) {
+                    $('#fileRemovalError').show();
+                    return;
+                }
+                $('#productControlRemove').remove();
+                $('#fileControl').html('<label for="file">Downloadable file</label><input class="form-control" id="file" name="file" type="file" multiple>');
+                $(document.getElementById('store.success')).show();
+            })
+            .fail(function () { $('#fileRemovalError').show(); })
+            .always(function () { button.disabled = false; });
+    }
 </script>
-
-
-<div class="tabbable">
-
-
-	<jsp:include page="/common/adminTabs.jsp" />
-
-	<div class="tab-content">
-
-		<div class="tab-pane active" id="catalogue-section">
-		
-				<c:if test="${product.id!=null && product.id>0}">
-						<c:set value="${product.id}" var="productId" scope="request"/>
-						<jsp:include page="/pages/admin/products/product-menu.jsp" />
-				</c:if>	
-		
-				<h3>
-						<s:message code="label.product.digitalproduct" text="Digital product"/>
-				</h3>
-			    <br/>
-				<strong><c:out value="${product.sku}"/></strong>		
-				
-
-				<br/><br/>
-		
-				<c:url var="saveProductFile" value="/admin/products/product/saveDigitalProduct.html" />
-				<form:form method="POST" enctype="multipart/form-data" modelAttribute="productFiles" action="${saveProductFile}">
-
-					<form:errors path="*" cssClass="alert alert-error" element="div" />
-					<div id="store.success" class="alert alert-success"
-						style="<c:choose><c:when test="${success!=null}">display:block;</c:when><c:otherwise>display:none;</c:otherwise></c:choose>">
-						<s:message code="message.success" text="Request successfull" />
-					</div>
-					<input type="hidden" name="product.id" value="${product.id}" />
-
-					
-				
-					<!-- hidden when creating the product -->
-					<div class="control-group">
-						<label>
-							<s:message code="label.product.digitalproduct" text="Digital product"/>&nbsp;
-								<c:if test="${digitalProduct!=null}"><span id="productControlRemove"> - <a href="#" onClick="removeFile('${digitalProduct.id}')"><s:message code="label.generic.remove" text="Remove"/></a></span></c:if>
-						</label>
-						<div class="controls" id="fileControl">
-						
-									   <c:choose>
-				                        		<c:when test="${digitalProduct==null}">
-				                                    <input class="input-file" id="file" name="file" type="file" multiple="multiple">				                                
-				                                    <br/>
-				                                </c:when>
-				                                <c:otherwise>
-				                                	<a id="fileLink" href="<sm:adminProductDownload digitalProduct="${digitalProduct}" />">${digitalProduct.productFileName}</a>
-				                                </c:otherwise>
-			                            </c:choose>
-		
-						</div>
-					</div>
-					<div class="form-actions">
-						<div class="pull-right">
-							<button type="submit" class="btn btn-success">
-								<s:message code="button.label.submit2" text="Submit" />
-							</button>
-						</div>
-					</div>
-				</form:form>
-			</div>
-		</div>
-	</div>	
-				
-
-				
-				
-				
-				
-
-
+<jsp:include page="/common/adminTabs.jsp" />
+<div class="catalogue-page">
+    <c:set value="${product.id}" var="productId" scope="request" />
+    <jsp:include page="/pages/admin/products/product-menu.jsp" />
+    <c:url var="saveProductFile" value="/admin/products/product/saveDigitalProduct.html" />
+    <form:form method="POST" enctype="multipart/form-data" modelAttribute="productFiles" action="${saveProductFile}" cssClass="admin-page-card catalogue-form">
+        <h3><s:message code="label.product.digitalproduct" text="Digital product" /> · <c:out value="${product.sku}" /></h3>
+        <form:errors path="*" cssClass="alert alert-danger alert-error" element="div" />
+        <p id="store.success" class="alert alert-success" role="status" style="${empty success ? 'display:none' : ''}">
+            <s:message code="message.success" text="Saved successfully" />
+        </p>
+        <input type="hidden" name="product.id" value="${product.id}">
+        <p id="fileRemovalError" class="alert alert-danger" role="alert" style="display:none">
+            <s:message code="message.error" text="The file could not be removed" />
+        </p>
+        <div id="fileControl">
+            <c:choose>
+                <c:when test="${empty digitalProduct}">
+                    <label for="file">Downloadable file</label>
+                    <input class="form-control" id="file" name="file" type="file" multiple>
+                </c:when>
+                <c:otherwise>
+                    <a id="fileLink" href="<sm:adminProductDownload digitalProduct="${digitalProduct}" />"><c:out value="${digitalProduct.productFileName}" /></a>
+                </c:otherwise>
+            </c:choose>
+        </div>
+        <div class="admin-page-actions catalogue-heading">
+            <c:if test="${not empty digitalProduct}">
+                <div id="productControlRemove">
+                    <button type="button" class="btn btn-outline-danger" onclick="removeFile('${digitalProduct.id}', this)">
+                        <s:message code="label.generic.remove" text="Remove" />
+                    </button>
+                </div>
+            </c:if>
+            <button type="submit" class="btn btn-primary">Save file</button>
+        </div>
+    </form:form>
+</div>

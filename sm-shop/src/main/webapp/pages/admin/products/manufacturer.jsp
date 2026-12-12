@@ -97,116 +97,72 @@
 	
 </script>
 
-<div class="tabbable">
-
-		 <jsp:include page="/common/adminTabs.jsp" />
-  					
-		 <div class="tab-content">
-
-			<div class="tab-pane active" id="catalogue-section">
-				
-				<h3>
-					<c:choose>
-						<c:when test="${manufacturer.manufacturer.id!=null && manufacturer.manufacturer.id>0}">
-							<s:message code="label.manufacturer.edit" text="Edit Manufacturer" /> <c:out value="${product.product.sku}"/>
-						</c:when>
-						<c:otherwise>
-							<s:message code="label.manufacturer.create" text="Create a Manufacturer" />
-						</c:otherwise>
-					</c:choose>
-				</h3>
-				<br/><br/>
-								
-				<c:url var="manufacturerSave" value="/admin/catalogue/manufacturer/save.html"/>
- 
-				<form:form method="POST" enctype="multipart/form-data" modelAttribute="manufacturer" action="${manufacturerSave}" data-image-upload="true">
-
-      				<form:hidden path="manufacturer.id" /> 			
-      				
-
-                    <form:errors path="*" cssClass="alert alert-error" element="div" />
-                    <div id="store.success" class="alert alert-success" style="<c:choose><c:when test="${success!=null}">display:block;</c:when><c:otherwise>display:none;</c:otherwise></c:choose>"><s:message code="message.success" text="Request successfull"/></div>   
-                    <div id="store.error" class="alert alert-error" style="display:none;"><s:message code="message.error" text="An error occured"/></div>
-	
-		            <div class="control-group">
-                            <label><s:message code="label.entity.code" text="Code"/></label>
-	                        <div class="controls">
-	                        		<form:input cssClass="input-large highlight" path="code" onblur="validateCode()"/>
-	                                <span class="help-inline"><div id="checkCodeStatus" style="display:none;"></div><form:errors path="code" cssClass="error" /></span>
-	                        </div>
-                 	</div>
-					
-					<c:forEach items="${manufacturer.descriptions}" var="description" varStatus="counter">
-					           
-						<div class="control-group">
-	                        <label class="required"><s:message code="label.manufactureredit.manufacturername" text="Manufacturer Name"/> (<c:out value="${description.language.code}"/>)</label>
-	                        <div class="controls">
-	                                  <form:input cssClass="input-large highlight" id="name${counter.index}" path="descriptions[${counter.index}].name"/>
-	                                  <span  class="help-inline"><form:errors path="descriptions[${counter.index}].name" cssClass="error" /></span>
-	                        </div>
-	                  	</div> 
-
-						<div class="control-group">
-	                        <label><s:message code="label.manufactureredit.manufacturertitle" text="Manufacturer Title"/> (<c:out value="${description.language.code}"/>)</label>
-	                        <div class="controls">
-	                                  <form:input cssClass="input-large" id="title${counter.index}" path="descriptions[${counter.index}].title"/>
-	                                  <span  class="help-inline"><form:errors path="descriptions[${counter.index}].title" cssClass="error" /></span>
-	                        </div>
-	                  	</div> 
-
- 	                  	<div class="control-group">
-	                        <label><s:message code="label.manufactureredit.manufacturerurl" text="URL"/> (<c:out value="${description.language.code}"/>)</label>
-	                        <div class="controls">
-	                                  <form:input cssClass="input-large" id="url${counter.index}" path="descriptions[${counter.index}].url"/>
-	                                  <span  class="help-inline"><form:errors path="descriptions[${counter.index}].url" cssClass="error" /></span>
-	                        </div>
-	                  	</div>	
-
-	                    <div class="control-group">
-	                            <label for="descriptions${counter.index}.description" class="required"><s:message code="label.manufactureredit.manufacturerdescription" text="Manufacturer Description"/> (<c:out value="${description.language.code}"/>)</label>
-	                            <div class="controls">
-	                     	 
-                        <textarea rows="8" data-rich-text id="descriptions${counter.index}.description" name="descriptions[${counter.index}].description">
-	                        				<c:out value="${manufacturer.descriptions[counter.index].description}"/>
-	                        			 </textarea>
-	                            </div>	                  	
-	                              
-						</div>
-						 <form:hidden path="descriptions[${counter.index}].language.id" />
-                         <form:hidden path="descriptions[${counter.index}].language.code" />
-						 <form:hidden path="descriptions[${counter.index}].id" />
-	                  	                 		                  		                  	 
-                	</c:forEach>
-    <%--                              
-                 <div class="control-group">
-                        <label><s:message code="label.manufacturer.image" text="Image"/>&nbsp;<c:if test="${manufacturer.productImage.productImage!=null && manufacturer.productImage.productImage!=''}"><span id="imageControlRemove"> - <a href="#" onClick="removeImage('${manufacturer.productImage.id}')"><s:message code="label.generic.remove" text="Remove"/></a></span></c:if></label>
-                        <div class="controls" id="imageControl">
-                        		<c:choose>
-	                        		<c:when test="${manufacturer.productImage.productImage==null || manufacturer.productImage.productImage==''}">
-	                                    <input class="input-file" id="image" name="image" type="file">
-	                                </c:when>
-	                                <c:otherwise>
-	                                	<img src="<sm:manufacturerImage imageName="${manufacturer.productImage.productImage}" manufacturer="${manufacturer.manufacturer}"/>" width="200"/>
-	                                </c:otherwise>
-                                </c:choose>
-                        </div>
-                  </div>
-  --%>                                                 	      
-                 	<div class="control-group">
-                        <label><s:message code="label.manufactureredit.manufacturerorder" text="Order"/></label>
-                        <div class="controls">
-                                  <form:input id="order" cssClass="input-large" path="order"/>
-                                  <span  class="help-inline"><form:errors path="order" cssClass="error" /></span>
-                        </div>
-                  	</div> 	        
-            	 
-            	    <div class="form-actions">
-                            <div class="pull-right">
-                                    <button type="submit" class="btn btn-success"><s:message code="button.label.submit2" text="Submit"/></button>
-                            </div>
-                    </div>
-                   
-            	</form:form>
-          
+<jsp:include page="/common/adminTabs.jsp" />
+<c:url var="catalogueSave" value="/admin/catalogue/manufacturer/save.html" />
+<div class="catalogue-page">
+    <header class="catalogue-heading">
+        <h3>
+            <c:choose>
+                <c:when test="${manufacturer.manufacturer.id gt 0}"><s:message code="label.manufacturer.edit" text="Edit manufacturer" /></c:when>
+                <c:otherwise><s:message code="label.manufacturer.create" text="Create manufacturer" /></c:otherwise>
+            </c:choose>
+        </h3>
+        <a class="btn btn-outline-secondary" href="<c:url value='/admin/catalogue/manufacturer/list.html' />"><s:message code="menu.manufacturer-list" text="Manufacturers" /></a>
+    </header>
+    <form:form method="POST" modelAttribute="manufacturer" action="${catalogueSave}" cssClass="catalogue-form" enctype="multipart/form-data" data-image-upload="true">
+        <form:errors path="*" cssClass="alert alert-danger alert-error" element="div" />
+        <div id="store.success" class="alert alert-success" role="status" style="${empty success ? 'display:none' : ''}">
+            <s:message code="message.success" text="Saved successfully" />
+        </div>
+        <div id="store.error" class="alert alert-danger" role="alert" style="display:none">
+            <s:message code="message.error" text="The request could not be completed" />
+        </div>
+        <form:hidden path="manufacturer.id" />
+        <section class="admin-page-card">
+            <h4>Manufacturer settings</h4>
+            <div class="admin-page-fields">
+                <div>
+                    <label for="code"><s:message code="label.entity.code" text="Code" /></label>
+                    <form:input id="code" path="code" cssClass="form-control highlight" onblur="validateCode()" />
+                    <div id="checkCodeStatus" role="status" style="display:none"></div>
+                    <form:errors path="code" cssClass="error" />
+                </div>
+                <div>
+                    <label for="order"><s:message code="label.manufactureredit.manufacturerorder" text="Sort order" /></label>
+                    <form:input id="order" path="order" cssClass="form-control" />
+                    <form:errors path="order" cssClass="error" />
+                </div>
             </div>
-         </div>
+        </section>
+        <c:forEach items="${manufacturer.descriptions}" var="description" varStatus="counter">
+            <section class="admin-page-card">
+                <h4>Storefront content <span class="catalogue-language"><c:out value="${description.language.code}" /></span></h4>
+                <div class="admin-page-fields">
+                    <div>
+                        <label for="name${counter.index}"><s:message code="label.manufactureredit.manufacturername" text="Manufacturer name" /></label>
+                        <form:input id="name${counter.index}" path="descriptions[${counter.index}].name" cssClass="form-control highlight" />
+                        <form:errors path="descriptions[${counter.index}].name" cssClass="error" />
+                    </div>
+                    <div>
+                        <label for="title${counter.index}"><s:message code="label.manufactureredit.manufacturertitle" text="Manufacturer title" /></label>
+                        <form:input id="title${counter.index}" path="descriptions[${counter.index}].title" cssClass="form-control" />
+                        <form:errors path="descriptions[${counter.index}].title" cssClass="error" />
+                    </div>
+                    <div>
+                        <label for="url${counter.index}"><s:message code="label.manufactureredit.manufacturerurl" text="Website URL" /></label>
+                        <form:input id="url${counter.index}" path="descriptions[${counter.index}].url" cssClass="form-control" />
+                        <form:errors path="descriptions[${counter.index}].url" cssClass="error" />
+                    </div>
+                    <div class="admin-page-wide">
+                        <label for="descriptions${counter.index}.description"><s:message code="label.manufactureredit.manufacturerdescription" text="Manufacturer description" /></label>
+                        <textarea rows="8" data-rich-text id="descriptions${counter.index}.description" name="descriptions[${counter.index}].description"><c:out value="${description.description}"/></textarea>
+                    </div>
+                </div>
+            </section>
+            <form:hidden path="descriptions[${counter.index}].language.id" />
+            <form:hidden path="descriptions[${counter.index}].language.code" />
+            <form:hidden path="descriptions[${counter.index}].id" />
+        </c:forEach>
+        <div class="admin-page-actions"><button type="submit" class="btn btn-primary">Save changes</button></div>
+    </form:form>
+</div>

@@ -2,6 +2,7 @@ package com.salesmanager.shop.admin.controller.content;
 
 import java.io.ByteArrayInputStream;
 import java.net.URLConnection;
+import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
@@ -29,6 +30,8 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestMethod;
 import org.springframework.web.bind.annotation.ResponseBody;
 import org.springframework.web.multipart.MultipartFile;
+import org.springframework.web.util.UriUtils;
+import com.salesmanager.core.business.exception.ServiceException;
 
 import com.salesmanager.core.model.content.FileContentType;
 import com.salesmanager.core.model.content.InputContentFile;
@@ -61,6 +64,7 @@ public class StaticContentController {
 	public String getContentImages(Model model, HttpServletRequest request, HttpServletResponse response) throws Exception {
 
 		this.setMenu(model, request);
+		model.addAttribute("contentFiles", new ContentFiles());
 		return ControllerConstants.Tiles.ContentFiles.contentFiles;
 		
 	}
@@ -111,7 +115,7 @@ public class StaticContentController {
 
 					//filePath.append(storePath.toString()).append(filePathUtils.buildStaticFilePath(store,name));
 					
-					String filePath = imageUtils.buildStaticContentFilePath(store,name);
+					String filePath = imageUtils.buildStaticContentFilePath(store, UriUtils.encodePathSegment(name, StandardCharsets.UTF_8));
 
 					//String filePath = filePathUtils.buildStaticFileAbsolutePath(store, name);
 					
@@ -119,7 +123,7 @@ public class StaticContentController {
 					@SuppressWarnings("rawtypes")
 					Map entry = new HashMap();
 					entry.put("name", name);
-					entry.put("path", filePath.toString());
+					entry.put("path", filePath);
 					entry.put("mimeType", mimeType);
 					resp.addDataEntry(entry);
 
@@ -182,14 +186,18 @@ public class StaticContentController {
                 }
             }
             
-            if(CollectionUtils.isNotEmpty( contentFilesList )){
-            	contentService.addContentFiles( store.getCode(), contentFilesList );
-            }
-            else{
-                // show error message on UI
+        }
+        if (contentFilesList.isEmpty()) {
+            bindingResult.reject("content.upload.empty", "Choose at least one file to upload.");
+        } else {
+            try {
+                contentService.addContentFiles(store.getCode(), contentFilesList);
+                model.addAttribute("success", true);
+            } catch (ServiceException e) {
+                LOGGER.error("Could not save content files", e);
+                bindingResult.reject("content.upload.failed", "The files could not be saved. Try again.");
             }
         }
-        
         return ControllerConstants.Tiles.ContentFiles.contentFiles;
 	}
 	

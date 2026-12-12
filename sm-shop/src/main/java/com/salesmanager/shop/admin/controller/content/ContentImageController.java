@@ -1,6 +1,7 @@
 package com.salesmanager.shop.admin.controller.content;
 
 import com.salesmanager.core.business.services.content.ContentService;
+import com.salesmanager.core.business.exception.ServiceException;
 import com.salesmanager.core.business.utils.ajax.AjaxResponse;
 import com.salesmanager.core.model.content.FileContentType;
 import com.salesmanager.core.model.content.InputContentFile;
@@ -27,12 +28,14 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestMethod;
 import org.springframework.web.bind.annotation.ResponseBody;
 import org.springframework.web.multipart.MultipartFile;
+import org.springframework.web.util.UriUtils;
 
 import jakarta.inject.Inject;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 import jakarta.validation.Valid;
 import java.io.ByteArrayInputStream;
+import java.nio.charset.StandardCharsets;
 import java.util.*;
 
 /**
@@ -87,6 +90,7 @@ public class ContentImageController {
 	public String getContentImages(Model model, HttpServletRequest request, HttpServletResponse response) throws Exception {
 
 		this.setMenu(model, request);
+		model.addAttribute("contentFiles", new ContentFiles());
 		return ControllerConstants.Tiles.ContentImages.contentImages;
 		
 	}
@@ -111,7 +115,8 @@ public class ContentImageController {
 
 					@SuppressWarnings("rawtypes")
 					Map entry = new HashMap();
-					entry.put("picture", new StringBuilder().append(request.getContextPath()).append(imageUtils.buildStaticImageUtils(store, name)).toString());
+					entry.put("picture", imageUtils.buildStaticImageUtils(store,
+							UriUtils.encodePathSegment(name, StandardCharsets.UTF_8)));
 					
 					entry.put("name", name);
 					entry.put("id", name);
@@ -147,7 +152,7 @@ public class ContentImageController {
 	@RequestMapping(value="/admin/content/createContentImages.html", method=RequestMethod.GET)
     public String displayContentImagesCreate(final Model model, final HttpServletRequest request, final HttpServletResponse response) throws Exception {
       
-	    return ControllerConstants.Tiles.ContentImages.addContentImages;
+	    return "redirect:/admin/content/contentImages.html";
 
     }
 	
@@ -175,7 +180,7 @@ public class ContentImageController {
 		this.setMenu(model, request);
 	    if (bindingResult.hasErrors()) {
 	        LOGGER.info( "Found {} Validation errors", bindingResult.getErrorCount());
-	       return ControllerConstants.Tiles.ContentImages.addContentImages;
+	       return ControllerConstants.Tiles.ContentImages.contentImages;
 	       
         }
 	    final List<InputContentFile> contentImagesList=new ArrayList<InputContentFile>();
@@ -194,14 +199,18 @@ public class ContentImageController {
                 }
             }
             
-            if(CollectionUtils.isNotEmpty( contentImagesList )){
-                contentService.addContentFiles( store.getCode(), contentImagesList );
-            }
-            else{
-                // show error message on UI
+        }
+        if (contentImagesList.isEmpty()) {
+            bindingResult.reject("content.upload.empty", "Choose at least one image to upload.");
+        } else {
+            try {
+                contentService.addContentFiles(store.getCode(), contentImagesList);
+                model.addAttribute("success", true);
+            } catch (ServiceException e) {
+                LOGGER.error("Could not save content images", e);
+                bindingResult.reject("content.upload.failed", "The images could not be saved. Try again.");
             }
         }
-       
         return ControllerConstants.Tiles.ContentImages.contentImages;
 	}
 	

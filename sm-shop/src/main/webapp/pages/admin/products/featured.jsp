@@ -2,8 +2,8 @@
 <%@ taglib uri="http://www.springframework.org/tags" prefix="s" %>
 <%@ page session="false" %>
 <c:url var="editorUrl" value="/admin/catalogue/featured" />
-<c:url var="editorCss" value="/resources/css/storefront-editor.css"><c:param name="v" value="1" /></c:url>
-<c:url var="editorJs" value="/resources/js/storefront-editor.js"><c:param name="v" value="2" /></c:url>
+<c:url var="editorCss" value="/resources/css/storefront-editor.css"><c:param name="v" value="2" /></c:url>
+<c:url var="editorJs" value="/resources/js/storefront-editor.js"><c:param name="v" value="3" /></c:url>
 <c:url var="editProductUrl" value="/admin/products/editProduct.html" />
 <c:url var="newProductUrl" value="/admin/products/createProduct.html" />
 <link rel="stylesheet" href="${editorCss}">
@@ -28,7 +28,7 @@
         <div class="storefront-editor-layout">
             <section class="storefront-editor-panel">
                 <div class="storefront-editor-heading">
-                    <h4>Catalog products</h4>
+                    <h4 id="storefront-catalog-title">Catalog products</h4>
                     <a class="btn btn-outline-secondary btn-sm" data-editor="newProduct" href="${newProductUrl}"
                        target="_blank" rel="noopener" aria-label="New product (opens in a new tab)">New product</a>
                 </div>
@@ -40,7 +40,8 @@
                         <button class="btn btn-outline-secondary" type="submit">Search</button>
                     </div>
                 </form>
-                <div data-editor="catalog" class="storefront-editor-products"></div>
+                <div data-editor="catalog" class="storefront-editor-products" role="region"
+                     aria-labelledby="storefront-catalog-title" tabindex="0"></div>
                 <button class="btn btn-outline-secondary btn-sm" type="button" data-editor="moreProducts" hidden>Load more products</button>
             </section>
 

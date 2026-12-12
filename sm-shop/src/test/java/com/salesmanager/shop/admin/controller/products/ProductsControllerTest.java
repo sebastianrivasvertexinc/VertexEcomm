@@ -11,6 +11,7 @@ import com.salesmanager.core.model.merchant.MerchantStore;
 import com.salesmanager.core.model.reference.language.Language;
 import com.salesmanager.shop.constants.Constants;
 import org.junit.jupiter.api.Test;
+import org.mockito.ArgumentCaptor;
 import org.springframework.mock.web.MockHttpServletRequest;
 import org.springframework.mock.web.MockHttpServletResponse;
 
@@ -21,9 +22,32 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.same;
 import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 class ProductsControllerTest {
+
+    @Test
+    void pagingUsesTheRequestedRowRange() {
+        MerchantStore store = new MerchantStore();
+        Language language = new Language("en");
+        ProductsController controller = new ProductsController();
+        controller.productService = mock(ProductService.class);
+        when(controller.productService.listByStore(same(store), same(language), any(ProductCriteria.class)))
+                .thenReturn(new ProductList());
+
+        MockHttpServletRequest request = new MockHttpServletRequest();
+        request.setAttribute(Constants.ADMIN_STORE, store);
+        request.setAttribute("LANGUAGE", language);
+        request.setParameter("_startRow", "25");
+        request.setParameter("_endRow", "50");
+        controller.pageProducts(request, new MockHttpServletResponse());
+
+        var criteria = ArgumentCaptor.forClass(ProductCriteria.class);
+        verify(controller.productService).listByStore(same(store), same(language), criteria.capture());
+        assertEquals(25, criteria.getValue().getStartIndex());
+        assertEquals(25, criteria.getValue().getMaxCount());
+    }
 
     @Test
     void productGridPrefersTheAdminLanguageEvenWhenAnotherTranslationComesFirst() throws Exception {

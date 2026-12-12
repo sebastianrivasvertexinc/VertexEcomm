@@ -2,7 +2,7 @@
 <%@ taglib uri="jakarta.tags.functions" prefix="fn" %>
 <%@ taglib uri="http://www.springframework.org/tags" prefix="s" %>
 <%@ taglib uri="http://www.springframework.org/tags/form" prefix="form" %>
-<%@ page session="false" %>
+<%@ page session="false" pageEncoding="UTF-8" %>
 <script type="text/javascript">
 var priceFormatMessage = '<s:message code="message.price.cents" text="Wrong format" />';
 </script>				
@@ -56,159 +56,88 @@ var priceFormatMessage = '<s:message code="message.price.cents" text="Wrong form
 	});
 
 </script>
-<div class="tabbable">
 
-					<jsp:include page="/common/adminTabs.jsp" />
-  					
-  					 <div class="tab-content">
-
-    					<div class="tab-pane active" id="catalogue-section">
-
-
-
-								<div class="sm-ui-component">
-								
-				<c:if test="${product.id!=null && product.id>0}">
-						<c:set value="${product.id}" var="productId" scope="request"/>
-						<jsp:include page="/pages/admin/products/product-menu.jsp" />
-				</c:if>		
-								
-								
-				<h3>
-						<s:message code="label.product.price" text="Product price" />
-				</h3>
-				<br/>
-				<strong><c:out value="${product.sku}"/></strong>		
-				
-
-				<br/><br/>
-
-
-				<c:url var="saveProductPrice" value="/admin/products/price/save.html"/>
-
-
-				<form:form method="POST" modelAttribute="price" action="${saveProductPrice}">
-
-      							
-      				<form:errors path="*" cssClass="alert alert-error" element="div" />
-					<div id="store.success" class="alert alert-success" style="<c:choose><c:when test="${success!=null}">display:block;</c:when><c:otherwise>display:none;</c:otherwise></c:choose>"><s:message code="message.success" text="Request successfull"/></div>    
-
-					<div class="control-group">
-	                        <label class="required"><s:message code="label.product.price" text="Price"/></label>
-	                        <div class="controls">
-	                                    <form:input id="productPriceAmount" cssClass="highlight" path="priceText"/>
-	                                    <span id="help-price" class="help-inline"><form:errors path="priceText" cssClass="error" /></span>
-	                        </div>
-	                 </div>
-					
-					
-					 <div class="control-group">
-                        	<label><s:message code="label.product.price.default" text="Default price"/></label>
-                        	<div class="controls">
-                                    <form:checkbox path="price.defaultPrice" />
-                        	</div>
-                  	</div>
-                  	
-                  	<div class="control-group">
-                        <label><s:message code="label.product.price.code" text="Product price code"/></label>
-                        <div class="controls">
-                                    <form:input cssClass="highlight" path="price.code"/>
-                                    <span class="help-inline"><form:errors path="price.code" cssClass="error" /></span>
-                        </div>
+<jsp:include page="/common/adminTabs.jsp" />
+<c:url var="saveProductPrice" value="/admin/products/price/save.html" />
+<div class="catalogue-page">
+    <c:set value="${product.id}" var="productId" scope="request" />
+    <jsp:include page="/pages/admin/products/product-menu.jsp" />
+    <header class="catalogue-heading">
+        <h3><s:message code="label.product.price" text="Product price" /> · <c:out value="${product.sku}" /></h3>
+        <a class="btn btn-outline-secondary" href="<c:url value='/admin/products/prices.html?id=${product.id}' />">
+            <s:message code="label.product.prices" text="Product prices" />
+        </a>
+    </header>
+    <form:form method="POST" modelAttribute="price" action="${saveProductPrice}" cssClass="catalogue-form">
+        <form:errors path="*" cssClass="alert alert-danger" element="div" />
+        <c:if test="${not empty success}">
+            <p class="alert alert-success" role="status"><s:message code="message.success" text="Saved successfully" /></p>
+        </c:if>
+        <div class="admin-page-grid">
+            <section class="admin-page-card">
+                <h4>Base price</h4>
+                <div class="admin-page-fields">
+                    <div>
+                        <label for="productPriceAmount"><s:message code="label.product.price" text="Price" /></label>
+                        <form:input id="productPriceAmount" cssClass="form-control" path="priceText" />
+                        <span id="help-price"><form:errors path="priceText" cssClass="error" /></span>
                     </div>
-					
-					<c:forEach items="${price.descriptions}" var="description" varStatus="counter">
-
-                        <div class="control-group">
-
-                              <label class="required"><s:message code="label.product.price.name" text="Product price name"/> (<c:out value="${description.language.code}"/>)</label>
-                              <div class="controls">
-                                          <form:input cssClass="input-large highlight" id="name${counter.index}" path="descriptions[${counter.index}].name"/>
-                                          <span class="help-inline"><form:errors path="descriptions[${counter.index}].name" cssClass="error" /></span>
-                              </div>
-                       </div>
-                       
-                       <div class="control-group">
-
-                              <label><s:message code="label.product.price.appender" text="Product price appender"/> (<c:out value="${description.language.code}"/>)</label>
-                              <div class="controls">
-                                          <form:input cssClass="input-large highlight" id="priceAppender${counter.index}" path="descriptions[${counter.index}].priceAppender"/>
-                                          <span class="help-inline"><form:errors path="descriptions[${counter.index}].priceAppender" cssClass="error" /></span>
-                              </div>
-                       </div>	
-					
-					   <form:hidden path="descriptions[${counter.index}].language.id" />
-                       <form:hidden path="descriptions[${counter.index}].language.code" />
-					   <form:hidden path="descriptions[${counter.index}].id" />
-
-                  </c:forEach>
-                  
-                  
-                  <div class="control-group">
-	                        <label class="required"><s:message code="label.product.price.special" text="Special price"/></label>
-	                        <div class="controls">
-	                                    <form:input id="productSpecialPriceAmount" cssClass="" path="specialPriceText"/>
-	                                    <span id="help-special-price" class="help-inline"><form:errors path="specialPriceText" cssClass="error" /></span>
-	                        </div>
-	              </div>
-	              
-	              <div class="control-group">
-	                        <label><s:message code="label.product.price.special.startdate" text="Special start date"/></label>
-	                        <div class="controls">
-	                        		 <input name="productPriceSpecialStartDate" id="productPriceSpecialStartDate" value="${price.price.productPriceSpecialStartDate}" class="small" type="text" data-datepicker="datepicker"> 
-	                                 <span class="help-inline"><form:errors path="productPriceSpecialStartDate" cssClass="error" /></span>
-	                        </div>
-	              </div>
-					
-
-	              <div class="control-group">
-	                        <label><s:message code="label.product.price.special.enddate" text="Special end date"/></label>
-	                        <div class="controls">
-	                        		 <input name="productPriceSpecialEndDate" id="productPriceSpecialEndDate" value="${price.price.productPriceSpecialEndDate}" class="small" type="text" data-datepicker="datepicker"> 
-	                                 <span class="help-inline"><form:errors path="productPriceSpecialEndDate" cssClass="error" /></span>
-	                        </div>
-	              </div>
-
-				  <!-- default one time -->
-				  <form:hidden path="price.productPriceType" />
-                  <form:hidden path="price.id" />
-                  <form:hidden path="productAvailability.region" />
-                  <form:hidden path="productAvailability.id" />
-                  <form:hidden path="product.id" />
-			
-			      <div class="form-actions">
-
-                  		<div class="pull-right">
-
-                  			<button type="submit" class="btn btn-success"><s:message code="button.label.submit" text="Submit"/></button>
-                  			
-                  		</div>
-            	 </div>
- 
-            	 </form:form>
-            	 
-            	 
-            	 <br/>
-            	 
-
-            	 
-            	 
-	      			     
-      					</div>
-      					
-
-      			     
-      			     
-
-
-      			     
-      			     
-    
-
-
-   					</div>
-
-
-  					</div>
-
-				</div>		      			     
+                    <div>
+                        <label for="priceCode"><s:message code="label.product.price.code" text="Price code" /></label>
+                        <form:input id="priceCode" cssClass="form-control" path="price.code" />
+                        <span id="priceCodeError"><form:errors path="price.code" cssClass="error" /></span>
+                    </div>
+                    <label class="catalogue-check" for="defaultPrice"><form:checkbox id="defaultPrice" path="price.defaultPrice" />
+                        <s:message code="label.product.price.default" text="Default price" />
+                    </label>
+                </div>
+            </section>
+            <section class="admin-page-card">
+                <h4>Special pricing</h4>
+                <div class="admin-page-fields">
+                    <div>
+                        <label for="productSpecialPriceAmount"><s:message code="label.product.price.special" text="Special price" /></label>
+                        <form:input id="productSpecialPriceAmount" cssClass="form-control" path="specialPriceText" />
+                        <span id="help-special-price"><form:errors path="specialPriceText" cssClass="error" /></span>
+                    </div>
+                    <div>
+                        <label for="productPriceSpecialStartDate"><s:message code="label.product.price.special.startdate" text="Start date" /></label>
+                        <input name="productPriceSpecialStartDate" id="productPriceSpecialStartDate" value="<c:out value='${price.price.productPriceSpecialStartDate}' />" class="form-control" type="text" data-datepicker="datepicker">
+                        <form:errors path="productPriceSpecialStartDate" cssClass="error" />
+                    </div>
+                    <div>
+                        <label for="productPriceSpecialEndDate"><s:message code="label.product.price.special.enddate" text="End date" /></label>
+                        <input name="productPriceSpecialEndDate" id="productPriceSpecialEndDate" value="<c:out value='${price.price.productPriceSpecialEndDate}' />" class="form-control" type="text" data-datepicker="datepicker">
+                        <form:errors path="productPriceSpecialEndDate" cssClass="error" />
+                    </div>
+                </div>
+            </section>
+        </div>
+        <c:forEach items="${price.descriptions}" var="description" varStatus="counter">
+            <section class="admin-page-card">
+                <h4>Price labels <span class="catalogue-language"><c:out value="${description.language.code}" /></span></h4>
+                <div class="admin-page-fields">
+                    <div>
+                        <label for="name${counter.index}"><s:message code="label.product.price.name" text="Price name" /></label>
+                        <form:input id="name${counter.index}" cssClass="form-control" path="descriptions[${counter.index}].name" />
+                        <span id="name${counter.index}Error"><form:errors path="descriptions[${counter.index}].name" cssClass="error" /></span>
+                    </div>
+                    <div>
+                        <label for="priceAppender${counter.index}"><s:message code="label.product.price.appender" text="Price appender" /></label>
+                        <form:input id="priceAppender${counter.index}" cssClass="form-control" path="descriptions[${counter.index}].priceAppender" />
+                        <span id="priceAppender${counter.index}Error"><form:errors path="descriptions[${counter.index}].priceAppender" cssClass="error" /></span>
+                    </div>
+                </div>
+                <form:hidden path="descriptions[${counter.index}].language.id" />
+                <form:hidden path="descriptions[${counter.index}].language.code" />
+                <form:hidden path="descriptions[${counter.index}].id" />
+            </section>
+        </c:forEach>
+        <form:hidden path="price.productPriceType" />
+        <form:hidden path="price.id" />
+        <form:hidden path="productAvailability.region" />
+        <form:hidden path="productAvailability.id" />
+        <form:hidden path="product.id" />
+        <div class="admin-page-actions"><button type="submit" class="btn btn-primary">Save price</button></div>
+    </form:form>
+</div>

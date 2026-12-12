@@ -13,6 +13,7 @@
     var titleInput = form.querySelector('#name0');
     var descriptionInput = form.querySelector('[name="descriptions[0].description"]');
     var productId = form.elements.namedItem('product.id').value;
+    var missingSavedAttributes = !Number(productId);
     var savedSku = skuInput.value.trim();
     var savedTitle = titleInput.value.trim();
     var recommendation;
@@ -28,15 +29,29 @@
     var pollInterval = 15000;
     var pollWindow = 10 * 60 * 1000;
 
+    function descriptionEditor() {
+        return descriptionInput && window.Jodit?.instances[descriptionInput.id];
+    }
+
+    function productDescription() {
+        var description = descriptionEditor()?.value ?? descriptionInput?.value ?? '';
+        return new DOMParser().parseFromString(description, 'text/html').body.textContent.trim();
+    }
+
     function productInput() {
-        var editor = descriptionInput && window.Jodit?.instances[descriptionInput.id];
-        var description = editor?.value ?? descriptionInput?.value ?? '';
         return {
             sku: skuInput.value.trim(),
             title: titleInput.value.trim(),
             identifier: fields.identifier.value.trim(),
-            description: new DOMParser().parseFromString(description, 'text/html').body.textContent.trim()
+            description: productDescription()
         };
+    }
+
+    function refreshProductDetailsWarning() {
+        if (!fields.enabled.checked) return;
+        fields.descriptionWarning.hidden = !!productDescription();
+        fields.attributesWarning.hidden = !missingSavedAttributes;
+        fields.productDetailsWarning.hidden = fields.descriptionWarning.hidden && fields.attributesWarning.hidden;
     }
 
     function status(message, state) {
@@ -487,6 +502,8 @@
         if (!Number(productId)) return;
         try {
             var saved = await send('saved', undefined, '?productId=' + encodeURIComponent(productId));
+            missingSavedAttributes = saved.hasSavedAttributes === false;
+            refreshProductDetailsWarning();
             if (!saved.recommendation && !saved.confirmation && !saved.pendingJob) {
                 return;
             }
@@ -556,6 +573,7 @@
     });
 
     async function toggleWorkflow() {
+        refreshProductDetailsWarning();
         fields.workflow.hidden = !fields.enabled.checked;
         if (!fields.enabled.checked || identifierType || loadingIdentifierType) return;
         loadingIdentifierType = true;
@@ -670,6 +688,8 @@
     });
     skuInput.addEventListener('input', refreshControls);
     titleInput.addEventListener('input', refreshControls);
+    descriptionInput?.addEventListener('input', refreshProductDetailsWarning);
+    descriptionEditor()?.events.on('change', refreshProductDetailsWarning);
     refreshControls();
     loadSavedCategorization();
 }());

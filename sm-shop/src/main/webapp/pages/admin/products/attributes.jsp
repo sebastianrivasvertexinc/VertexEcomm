@@ -1,74 +1,22 @@
 <%@ taglib uri="jakarta.tags.core" prefix="c" %>
-<%@ taglib uri="jakarta.tags.functions" prefix="fn" %>
 <%@ taglib uri="http://www.springframework.org/tags" prefix="s" %>
-<%@ taglib uri="http://www.springframework.org/tags/form" prefix="form" %>
-<%@ page session="false" %>				
-				
+<%@ taglib tagdir="/WEB-INF/tags" prefix="admin" %>
+<%@ page session="false" pageEncoding="UTF-8" %>
 
-
-<div class="tabbable">
-
-					<jsp:include page="/common/adminTabs.jsp" />
-  					
-  					 <div class="tab-content">
-
-    					<div class="tab-pane active" id="catalogue-section">
-
-
-
-								<div class="sm-ui-component">	
-								
-								
-
-				
-									<c:if test="${product.id!=null && product.id>0}">
-										<c:set value="${product.id}" var="productId" scope="request"/>
-										<jsp:include page="/pages/admin/products/product-menu.jsp" />
-									</c:if>
-									
-				<h3><s:message code="label.product.attributes" text="Product attributes" /></h3> 
-				<br/>
-				<strong><c:out value="${product.sku}"/></strong>			
-
-				<br/>	
-				<a href="<c:url value="/admin/products/attribute/createAttribute.html?productId=${product.id}"/>"><s:message code="label.product.attribute.create" text="Create product attribute" /></a>	
-				<br/><br/>
-
-				 <!-- Listing grid include -->
-				 <c:set value="/admin/products/attributes/page.html?productId=${product.id}" var="pagingUrl" scope="request"/>
-				 <c:set value="/admin/attributes/attribute/remove.html" var="removeUrl" scope="request"/>
-				 <c:set value="/admin/products/attributes/editAttribute.html" var="editUrl" scope="request"/>
-				 <c:set value="/admin/products/attributes/list.html?id=${product.id}" var="afterRemoveUrl" scope="request"/>
-				 <c:set var="entityId" value="attributeId" scope="request"/>
-				 <c:set var="appendQueryStringToEdit" value="productId=${product.id}" scope="request"/>
-				 <c:set var="groupByEntity" value="attribute" scope="request"/>
-				 <c:set var="componentTitleKey" value="label.product.attributes" scope="request"/>
-				 <c:set var="gridHeader" value="/pages/admin/products/attributes-gridHeader.jsp" scope="request"/>
-				 <c:set var="canRemoveEntry" value="true" scope="request"/>
-
-            	 <jsp:include page="/pages/admin/components/list.jsp"></jsp:include> 
-				 <!-- End listing grid include -->
-
-
-			      			     
-            	 
-            	 
-	      			     
-      					</div>
-      					
-
-      			     
-      			     
-
-
-      			     
-      			     
-    
-
-
-   					</div>
-
-
-  					</div>
-
-				</div>		      			     
+<jsp:include page="/common/adminTabs.jsp" />
+<div class="catalogue-page">
+    <c:set value="${product.id}" var="productId" scope="request" />
+    <jsp:include page="/pages/admin/products/product-menu.jsp" />
+    <s:message code="label.product.attributes" text="Product attributes" var="listTitle" />
+    <admin:catalogueList title="${listTitle} · ${product.sku}"
+                         endpoint="/admin/products/attributes/page.html?productId=${product.id}"
+                         edit="/admin/products/attributes/editAttribute.html" editQuery="productId=${product.id}"
+                         remove="/admin/attributes/attribute/remove.html" entity="attributeId" groupBy="attribute"
+                         columns="value:label.product.productoptiosvalue.title,display:label.generic.displayonly,price:label.generic.price,order:label.entity.order">
+        <jsp:attribute name="create">
+            <a class="btn btn-primary" href="<c:url value='/admin/products/attribute/createAttribute.html?productId=${product.id}' />">
+                <s:message code="label.product.attribute.create" text="Create product attribute" />
+            </a>
+        </jsp:attribute>
+    </admin:catalogueList>
+</div>

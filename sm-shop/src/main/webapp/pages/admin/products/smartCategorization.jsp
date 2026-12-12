@@ -3,7 +3,7 @@
 <%@ page session="false" %>
 <c:url var="categorizationUrl" value="/admin/products/smart-categorization" />
 <c:url var="categorizationScript" value="/resources/js/product-smart-categorization.js">
-    <c:param name="v" value="23" />
+    <c:param name="v" value="24" />
 </c:url>
 <section class="smart-categorization" id="smart-categorization" data-url="${categorizationUrl}"
          data-store-id="<c:out value='${requestScope.ADMIN_STORE.id}'/>"
@@ -25,6 +25,11 @@
     </div>
     <div id="smart-categorization-workflow" data-smart="workflow" hidden>
         <input type="hidden" name="smartCategorizationJobId" data-smart="jobId" value="<c:out value='${param.smartCategorizationJobId}' />">
+        <div class="alert alert-warning" data-smart="productDetailsWarning" role="status" hidden>
+            Smart Categorization recommendations may be limited when product details are incomplete.
+            <span data-smart="descriptionWarning" hidden>Add a product description.</span>
+            <span data-smart="attributesWarning" hidden>Save your product attributes before requesting a recommendation.</span>
+        </div>
         <div class="smart-categorization-grid">
             <section class="smart-categorization-card" aria-labelledby="smart-recommendation-heading">
                 <h5 id="smart-recommendation-heading">Vertex Recommendation</h5>

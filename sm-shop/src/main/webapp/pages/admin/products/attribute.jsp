@@ -2,7 +2,7 @@
 <%@ taglib uri="jakarta.tags.functions" prefix="fn" %>
 <%@ taglib uri="http://www.springframework.org/tags" prefix="s" %>
 <%@ taglib uri="http://www.springframework.org/tags/form" prefix="form" %>
-<%@ page session="false" %>				
+<%@ page session="false" pageEncoding="UTF-8" %>
 <script type="text/javascript">
 var priceFormatMessage = '<s:message code="message.price.cents" text="Wrong format" />';
 </script>				
@@ -18,14 +18,10 @@ $(document).ready(function() {
 	$('#productPriceAmount').numeric({allow:"."});
 	$('#order').numeric();
 	$('#weight').numeric({allow:"."});
-	$("#productOption").change(function() {
-		if($('#displayOnly').attr('checked')) {
-			checkReadOnlyAttribute($(this).val());
-		}
-	})
-	
 	var optionId = $('#productOption').find(":selected").val();
-	checkReadOnlyAttribute(optionId);
+	if (optionId) {
+		checkReadOnlyAttribute(optionId);
+	}
 	
 	$( "#productOption" ).change(function() {
 		checkReadOnlyAttribute($(this).val());
@@ -75,190 +71,106 @@ function checkReadOnlyAttribute(optionId){
 	
 </script>
 
-
-
-<div class="tabbable">
-
-					<jsp:include page="/common/adminTabs.jsp" />
-  					
-  					 <div class="tab-content">
-
-    					<div class="tab-pane active" id="catalogue-section">
-
-
-
-								<div class="sm-ui-component">	
-								<c:if test="${product.id!=null && product.id>0}">
-									<c:set value="${product.id}" var="productId" scope="request"/>
-									<jsp:include page="/pages/admin/products/product-menu.jsp" />
-								</c:if>		
-								
-								
-				<h3>
-						<s:message code="label.product.attribute" text="Attribute" />
-				</h3>
-				<br/>
-				<strong><c:out value="${product.sku}"/></strong>		
-				
-
-				<br/><br/>
-								
-
-
-
-				<c:url var="attributeSave" value="/admin/attributes/attribute/save.html"/>
-
-
-				<form:form method="POST" modelAttribute="attribute" action="${attributeSave}">
-
-      							
-      				<form:errors path="*" cssClass="alert alert-error" element="div" />
-					<div id="store.success" class="alert alert-success" style="<c:choose><c:when test="${success!=null}">display:block;</c:when><c:otherwise>display:none;</c:otherwise></c:choose>"><s:message code="message.success" text="Request successfull"/></div>    
-						
-						
-						
-			    <div class="control-group">
-                        <label><s:message code="label.product.attribute.option.name" text="Option / attribute name"/></label>
-                        <div class="controls">    
-	                        <div class="controls">		
-	                        		<form:select cssClass="highlight" id="productOption" path="productOption.id">
-					  					<form:options items="${options}" itemValue="id" itemLabel="descriptionsSettoList[0].name"/>
-				       				</form:select>
-	                                <span class="help-inline"><form:errors path="productOption.id" cssClass="error" /></span>
-	                        </div>
+<jsp:include page="/common/adminTabs.jsp" />
+<c:url var="attributeSave" value="/admin/attributes/attribute/save.html" />
+<div class="catalogue-page">
+    <c:if test="${product.id gt 0}">
+        <c:set value="${product.id}" var="productId" scope="request" />
+        <jsp:include page="/pages/admin/products/product-menu.jsp" />
+    </c:if>
+    <header class="catalogue-heading">
+        <h3><s:message code="label.product.attribute" text="Attribute" /> · <c:out value="${product.sku}" /></h3>
+        <a class="btn btn-outline-secondary" href="<c:url value='/admin/products/attributes/list.html?id=${product.id}' />">
+            <s:message code="label.product.attributes" text="Product attributes" />
+        </a>
+    </header>
+    <form:form method="POST" modelAttribute="attribute" action="${attributeSave}" cssClass="catalogue-form">
+        <form:errors path="*" cssClass="alert alert-danger alert-error" element="div" />
+        <c:if test="${not empty success}">
+            <p class="alert alert-success" role="status"><s:message code="message.success" text="Attribute saved" /></p>
+        </c:if>
+        <section class="admin-page-card">
+            <h4>Attribute and value</h4>
+            <div class="admin-page-fields">
+                <div>
+                    <label for="productOption"><s:message code="label.product.attribute.option.name" text="Option or attribute name" /></label>
+                    <form:select cssClass="form-select highlight" id="productOption" path="productOption.id">
+                        <form:options items="${options}" itemValue="id" itemLabel="descriptionsSettoList[0].name" />
+                    </form:select>
+                    <form:errors path="productOption.id" cssClass="error" />
+                </div>
+                <div id="optionValue" style="${attribute.productOption.productOptionType eq 'text' ? 'display:none' : ''}">
+                    <label for="selectedOptionValue"><s:message code="label.product.productoptiosvalue.title" text="Option value" /></label>
+                    <form:select cssClass="form-select highlight" id="selectedOptionValue" path="productOptionValue.id">
+                        <form:options items="${optionsValues}" itemValue="id" itemLabel="descriptionsSettoList[0].name" />
+                    </form:select>
+                    <form:errors path="productOptionValue.id" cssClass="error" />
+                </div>
+            </div>
+            <div id="attributeValueText" style="${attribute.productOption.productOptionType eq 'text' ? '' : 'display:none'}">
+                <div class="admin-page-fields">
+                    <c:forEach items="${attribute.productOptionValue.descriptionsSettoList}" var="description" varStatus="counter">
+                        <div>
+                            <label for="name${counter.index}">
+                                <s:message code="label.product.attribute.value" text="Attribute value" /> (<c:out value="${description.language.code}" />)
+                            </label>
+                            <form:input cssClass="form-control" id="name${counter.index}" path="productOptionValue.descriptionsList[${counter.index}].description" />
+                            <form:errors path="productOptionValue.descriptionsList[${counter.index}].description" cssClass="error" />
+                            <form:hidden path="productOptionValue.descriptionsList[${counter.index}].language.code" />
+                            <form:hidden path="productOptionValue.descriptionsList[${counter.index}].language.id" />
+                            <form:hidden path="productOptionValue.descriptionsList[${counter.index}].id" />
                         </div>
-                 </div>	
-
-                 <div class="control-group">
-                        <label><s:message code="label.product.attribute.display" text="Display only"/></label>
-                        <div class="controls">
-                                    <form:checkbox id="displayOnly" path="attributeDisplayOnly"/>
-                                    <span class="help-inline"><form:errors path="attributeDisplayOnly" cssClass="error" /></span>
-                        </div>
-                  </div>
-
-                  
-                 <div class="control-group" id="optionValue" style="display:<c:choose><c:when test="${attribute.productOption.productOptionType=='text'}">none;</c:when><c:otherwise>block;</c:otherwise></c:choose>">
-                        <label><s:message code="label.product.productoptiosvalue.title" text="Option value name"/></label>
-                        <div class="controls">    
-	                        <div class="controls">		
-	                        		<form:select cssClass="highlight" path="productOptionValue.id">
-					  					<form:options items="${optionsValues}" itemValue="id" itemLabel="descriptionsSettoList[0].name"/>
-				       				</form:select>
-	                                <span class="help-inline"><form:errors path="productOptionValue.id" cssClass="error" /></span>
-	                        </div>
-                        </div>
-                 </div>		
-                 
-                 
-                 <div class="control-group" id="attributeValueText" style="display:<c:choose><c:when test="${attribute.productOption.productOptionType=='text'}">block;</c:when><c:otherwise>none;</c:otherwise></c:choose>">
-                 <c:forEach items="${attribute.productOptionValue.descriptionsSettoList}" var="description" varStatus="counter">
-	                  
-		                 
-		                        <label class="required"><s:message code="label.product.attribute.value" text="Attribute value"/> (<c:out value="${description.language.code}"/>)</label>
-		                        <div class="controls">
-		                        			<form:input cssClass="input-xlarge" id="name${counter.index}" path="productOptionValue.descriptionsList[${counter.index}].description"/>
-		                        			<span class="help-inline"><form:errors path="productOptionValue.descriptionsList[${counter.index}].description" cssClass="error" /></span>
-		                        </div>
-		                  
-		                  		<form:hidden path="productOptionValue.descriptionsList[${counter.index}].language.code" />
-		                  		<form:hidden path="productOptionValue.descriptionsList[${counter.index}].language.id" />
-		                  		<form:hidden path="productOptionValue.descriptionsList[${counter.index}].id" />
-		                  		<form:hidden path="productOptionValue.id" />
-		                  		<form:hidden path="productOptionValue.code" />
-	                  
-	               </c:forEach>
-                   </div>
-
-						
-				 <div class="control-group">
-                        <label><s:message code="label.product.productoptions.price" text="Price"/></label>
-                        <div class="controls">
-                                    <form:input id="productPriceAmount" cssClass="highlight" path="attributePrice"/>
-                                    <span id="help-price" class="help-inline"><form:errors path="attributePrice" cssClass="error" /></span>
-                        </div>
-                  </div>
-                  
-                  
-                  <div class="control-group">
-                        <label class="required"><s:message code="label.entity.order" text="Order"/></label>
-                        <div class="controls">
-                                    <form:input id="order" cssClass="highlight" path="attributeSortOrder"/>
-                                    <span class="help-inline"><form:errors path="attributeSortOrder" cssClass="error" /></span>
-
-                        </div>
-                  </div>	
-
-
-
-                  
-                  <div class="control-group">
-                        <label><s:message code="label.product.attribute.default" text="Default"/></label>
-                        <div class="controls">
-                                    <form:checkbox path="attributeDefault"/>	
-                                    <span class="help-inline"><form:errors path="attributeDefault" cssClass="error" /></span>
-                        </div>
-                  </div>
-                  
-                 <div class="control-group">
-                        <label><s:message code="label.product.attribute.required" text="Required"/></label>
-                        <div class="controls">
-                                   	<form:checkbox path="attributeRequired"/>
-                                    <span class="help-inline"><form:errors path="attributeRequired" cssClass="error" /></span>
-                        </div>
-                  </div>
-                  
-
-                  
-                  <div class="control-group">
-                        <label class="required"><s:message code="label.product.attribute.otherweight" text="Additional weight"/></label>
-                        <div class="controls">
-                                    <form:input id="weight" cssClass="highlight" path="attributeAdditionalWeight"/>
-                                    <span class="help-inline"><form:errors path="attributeAdditionalWeight" cssClass="error" /></span>
-
-                        </div>
-                  </div>                 
-
-
-
-                  <form:hidden path="id" />
-                  <form:hidden path="product.id" />
-			
-			      <div class="form-actions">
-
-                  		<div class="pull-right">
-
-                  			<button type="submit" class="btn btn-success"><s:message code="button.label.submit" text="Submit"/></button>
-                  			
-
-                  		</div>
-
-            	 </div>
- 
-            	 </form:form>
-            	 
-            	 
-            	 <br/>
-            	 
-
-            	 
-            	 
-	      			     
-      					</div>
-      					
-
-      			     
-      			     
-
-
-      			     
-      			     
-    
-
-
-   					</div>
-
-
-  					</div>
-
-				</div>		      			     
+                    </c:forEach>
+                </div>
+            </div>
+        </section>
+        <div class="admin-page-grid">
+            <section class="admin-page-card">
+                <h4>Storefront behavior</h4>
+                <div class="admin-page-fields">
+                    <div>
+                        <label class="catalogue-check" for="displayOnly"><form:checkbox id="displayOnly" path="attributeDisplayOnly" />
+                            <s:message code="label.product.attribute.display" text="Display only" />
+                        </label>
+                        <form:errors path="attributeDisplayOnly" cssClass="error" />
+                    </div>
+                    <div>
+                        <label class="catalogue-check" for="attributeDefault"><form:checkbox id="attributeDefault" path="attributeDefault" />
+                            <s:message code="label.product.attribute.default" text="Default" />
+                        </label>
+                        <form:errors path="attributeDefault" cssClass="error" />
+                    </div>
+                    <div>
+                        <label class="catalogue-check" for="attributeRequired"><form:checkbox id="attributeRequired" path="attributeRequired" />
+                            <s:message code="label.product.attribute.required" text="Required" />
+                        </label>
+                        <form:errors path="attributeRequired" cssClass="error" />
+                    </div>
+                    <div>
+                        <label for="order"><s:message code="label.entity.order" text="Sort order" /></label>
+                        <form:input id="order" cssClass="form-control highlight" path="attributeSortOrder" />
+                        <form:errors path="attributeSortOrder" cssClass="error" />
+                    </div>
+                </div>
+            </section>
+            <section class="admin-page-card">
+                <h4>Price and weight</h4>
+                <div class="admin-page-fields">
+                    <div>
+                        <label for="productPriceAmount"><s:message code="label.product.productoptions.price" text="Price" /></label>
+                        <form:input id="productPriceAmount" cssClass="form-control highlight" path="attributePrice" />
+                        <span id="help-price"><form:errors path="attributePrice" cssClass="error" /></span>
+                    </div>
+                    <div>
+                        <label for="weight"><s:message code="label.product.attribute.otherweight" text="Additional weight" /></label>
+                        <form:input id="weight" cssClass="form-control highlight" path="attributeAdditionalWeight" />
+                        <form:errors path="attributeAdditionalWeight" cssClass="error" />
+                    </div>
+                </div>
+            </section>
+        </div>
+        <form:hidden path="id" />
+        <form:hidden path="product.id" />
+        <div class="admin-page-actions"><button type="submit" class="btn btn-primary">Save attribute</button></div>
+    </form:form>
+</div>

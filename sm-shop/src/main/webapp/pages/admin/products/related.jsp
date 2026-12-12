@@ -1,84 +1,26 @@
 <%@ taglib uri="jakarta.tags.core" prefix="c" %>
-<%@ taglib uri="jakarta.tags.functions" prefix="fn" %>
 <%@ taglib uri="http://www.springframework.org/tags" prefix="s" %>
-<%@ taglib uri="http://www.springframework.org/tags/form" prefix="form" %>
+<%@ taglib tagdir="/WEB-INF/tags" prefix="admin" %>
+<%@ page session="false" pageEncoding="UTF-8" %>
 
-<%@ page session="false" %>				
-				
-<script>
-	
-
-	
-</script>
-
-
-<div class="tabbable">
-
-  					
-					<jsp:include page="/common/adminTabs.jsp" />
-
-
-
-  					<div class="tab-content">
-
-    					<div class="tab-pane active" id="catalogue-section">
-
-								
-								
-
-
-								<div class="sm-ui-component">
-								
-				<c:if test="${product.id!=null && product.id>0}">
-						<c:set value="${product.id}" var="productId" scope="request"/>
-						<jsp:include page="/pages/admin/products/product-menu.jsp" />
-				</c:if>	
-												
-				
-				<h3><s:message code="label.product.related.title" text="Related items" /></h3> 
-				<br/>
-				<strong><c:out value="${product.sku}"/></strong>			
-				
-					
-				<br/>
-				<div class="alert alert-info">
-					<s:message code="label.product.related.meassage" text="Drag and drop product from product list to related items box"/>
-				</div>			
-		
-      			<!-- Listing grid include -->
-				 <c:set value="/admin/products/paging.html" var="pagingUrl" scope="request"/>
-				 <c:set value="/admin/catalogue/related/paging.html?productId=${productId}" var="containerFetchUrl" scope="request"/>
-				 <c:set value="/admin/catalogue/related/removeItem.html?baseProductId=${productId}" var="containerRemoveUrl" scope="request"/>
-				 <c:set value="RELATED" var="removeEntity" scope="request"/>
-				 <c:set value="/admin/catalogue/related/addItem.html?baseProductId=${productId}" var="containerAddUrl" scope="request"/>
-				 <c:set value="/admin/catalogue/related/update.html" var="containerUpdateUrl" scope="request"/>
-				 <c:set value="/admin/products/editProduct.html" var="editUrl" scope="request"/>
-				 <c:set value="/admin/catalogue/related/list.html?id=${productId}" var="reloadUrl" scope="request"/>
-				 <c:set var="componentTitleKey" value="label.product.related.title" scope="request"/>
-				 <!-- same headers than featured -->
-				 <c:set var="gridHeader" value="/pages/admin/products/featured-gridHeader.jsp" scope="request"/>
-				 <c:set var="gridHeaderContainer" value="/pages/admin/products/featured-gridHeader.jsp" scope="request"/>
-				 <c:set var="canRemoveEntry" value="true" scope="request"/>
-
-            	 <jsp:include page="/pages/admin/components/product-container.jsp"></jsp:include> 
-				 <!-- End listing grid include -->
-
-
-      					</div>
-      					
-
-      			     
-      			     
-
-
-      			     
-      			     
-    
-
-
-   					</div>
-
-
-  					</div>
-
-				</div>
+<jsp:include page="/common/adminTabs.jsp" />
+<div class="catalogue-page">
+    <c:set value="${product.id}" var="productId" scope="request" />
+    <jsp:include page="/pages/admin/products/product-menu.jsp" />
+    <header class="catalogue-heading">
+        <h3><s:message code="label.product.related.title" text="Related items" /> · <c:out value="${product.sku}" /></h3>
+    </header>
+    <div class="admin-page-grid catalogue-group" data-catalogue-group>
+        <admin:catalogueList title="Find products" endpoint="/admin/products/paging.html"
+                             add="/admin/catalogue/related/addItem.html?baseProductId=${product.id}"
+                             addLabel="Add related item" exclude="${product.id}"
+                             entity="productId" columns="name:label.entity.name,sku:label.product.sku" paged="true">
+            <jsp:attribute name="filters">
+                <%@ include file="/pages/admin/products/catalogueProductFilters.jspf" %>
+            </jsp:attribute>
+        </admin:catalogueList>
+        <admin:catalogueList title="Related products" endpoint="/admin/catalogue/related/paging.html?productId=${product.id}"
+                             remove="/admin/catalogue/related/removeItem.html?baseProductId=${product.id}"
+                             edit="/admin/products/editProduct.html" entity="productId" columns="name:label.entity.name,sku:label.product.sku" />
+    </div>
+</div>

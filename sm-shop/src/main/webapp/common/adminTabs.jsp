@@ -24,13 +24,25 @@
                     <c:forEach items="${currentMenu.menus}" var="section">
                         <sec:authorize access="hasRole('${section.role}') and fullyAuthenticated">
                             <c:forEach items="${section.menus}" var="entry">
-                                <c:if test="${entry.code ne 'catalogue-featured' and entry.code ne 'catalogue-products-create'}">
+                                <c:if test="${entry.code ne 'catalogue-featured' and not fn:endsWith(entry.code, '-create')}">
                                     <sec:authorize access="hasRole('${entry.role}') and fullyAuthenticated">
                                         <li>
                                             <a class="dropdown-item" href="<c:url value="${entry.url}" />" id="${entry.code}-link">
                                                 <c:choose>
                                                     <c:when test="${entry.code eq 'catalogue'}">
-                                                        <s:message code="menu.catalogue-all-products" text="All products" />
+                                                        <s:message code="menu.catalogue-products" text="Products" />
+                                                    </c:when>
+                                                    <c:when test="${entry.code eq 'catalogue-categories-list'}">
+                                                        <s:message code="menu.catalogue-categories" text="Categories" />
+                                                    </c:when>
+                                                    <c:when test="${entry.code eq 'catalogue-options-list'}">
+                                                        <s:message code="menu.catalogue-options" text="Options" />
+                                                    </c:when>
+                                                    <c:when test="${entry.code eq 'catalogue-optionsvalues-list'}">
+                                                        <s:message code="catalogue.option-values" text="Option values" />
+                                                    </c:when>
+                                                    <c:when test="${entry.code eq 'catalogue-products-custom-group'}">
+                                                        <s:message code="catalogue.custom-groups" text="Custom groups" />
                                                     </c:when>
                                                     <c:otherwise>
                                                         <s:message code="menu.${entry.code}" text="${entry.code}" />
@@ -46,9 +58,11 @@
                 </ul>
             </li>
         </ul>
+        <jsp:include page="/common/adminLists.jsp" />
     </sec:authorize>
 </c:when>
 <c:when test="${fn:length(currentMenu.menus)>0}">
+    <c:if test="${currentMenu.code eq 'content'}"><jsp:include page="/common/adminLists.jsp" /></c:if>
     <ul class="nav nav-tabs">
         <c:forEach items="${currentMenu.menus}" var="menu">
             <sec:authorize access="hasRole('${menu.role}') and fullyAuthenticated">

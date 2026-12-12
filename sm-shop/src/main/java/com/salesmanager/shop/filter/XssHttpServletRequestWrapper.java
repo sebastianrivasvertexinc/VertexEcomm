@@ -49,7 +49,8 @@ public class XssHttpServletRequestWrapper extends HttpServletRequestWrapper {
 
     private String sanitizeParameter(String parameter, String value) {
         if (adminContentSave && CONTENT_DESCRIPTION.matcher(parameter).matches()) {
-            return SanitizeUtils.getSafeAdminContent(value);
+            // The content form binder sanitizes rich text and can report errors on the form field.
+            return value;
         }
         return SanitizeUtils.getSafeString(value);
     }

@@ -43,7 +43,7 @@ public class ContentBoxesController {
 
 	@InitBinder("content")
 	void bindContent(WebDataBinder binder) {
-		binder.setDisallowedFields("contentType");
+		ContentForm.bind(binder);
 	}
 	
 	@ModelAttribute("boxPositions")
@@ -119,17 +119,7 @@ public class ContentBoxesController {
 			return "redirect:/admin/content/boxes/list.html";
 		}
 		
-		List<Language> languages = store.getLanguages();
-		
-		List<ContentDescription> descriptions = new ArrayList<ContentDescription>();
-		for(Language l : languages) {
-			for(ContentDescription description : content.getDescriptions()) {
-				if(description.getLanguage().getCode().equals(l.getCode())) {
-					descriptions.add(description);
-				}
-			}
-		}
-		content.setDescriptions(descriptions);
+		ContentForm.setEditorLanguages(content, store);
 		
 		model.addAttribute("content",content);
 		
@@ -151,7 +141,7 @@ public class ContentBoxesController {
 		
 		MerchantStore store = (MerchantStore)request.getAttribute(Constants.ADMIN_STORE);
 		
-		if (result.hasErrors()) {
+		if (result.hasErrors() || ContentForm.rejectDuplicateCode(content, store, result, contentService)) {
 			return ControllerConstants.Tiles.Content.contentPagesDetails;
 		}
 		

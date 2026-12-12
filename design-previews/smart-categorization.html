@@ -24,6 +24,7 @@
         <input type="hidden" name="product.id" value="1">
         <input type="hidden" id="sku" value="WINE-750">
         <input type="hidden" id="name0" value="Bottled Wine">
+        <input type="hidden" name="descriptions[0].description" value="750 mL bottle of wine">
         <section class="smart-categorization" id="smart-categorization" data-url="/preview/smart-categorization"
          aria-labelledby="smart-categorization-title">
     <div class="smart-categorization-header">
@@ -37,6 +38,11 @@
     </div>
     <div id="smart-categorization-workflow" data-smart="workflow" hidden>
         <input type="hidden" name="smartCategorizationJobId" data-smart="jobId" value="">
+        <div class="alert alert-warning" data-smart="productDetailsWarning" role="status" hidden>
+            Smart Categorization recommendations may be limited when product details are incomplete.
+            <span data-smart="descriptionWarning" hidden>Add a product description.</span>
+            <span data-smart="attributesWarning" hidden>Save your product attributes before requesting a recommendation.</span>
+        </div>
         <div class="smart-categorization-grid">
             <section class="smart-categorization-card" aria-labelledby="smart-recommendation-heading">
                 <h5 id="smart-recommendation-heading">Vertex Recommendation</h5>
@@ -152,7 +158,7 @@
         });
         switch (endpoint) {
             case 'saved.html':
-                return reply({confirmation: mapping});
+                return reply({confirmation: mapping, hasSavedAttributes: false});
             case 'identifier.html':
                 return reply({type: 'SKU'});
             case 'categories.html':

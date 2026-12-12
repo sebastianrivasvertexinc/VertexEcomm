@@ -7,129 +7,90 @@
 
 
 
-<script type="text/javascript">
-	
-	function removeImage(id){
-			$("#store.error").show();
-			$.ajax({
-			  type: 'POST',
-			  url: '<c:url value="/admin/optionsvalues/removeImage.html"/>',
-			  dataType: 'json',
-			  data: 'optionId=' + id,
-			  success: function(response){
-		
-					var status = isc.XMLTools.selectObjects(response, "/response/status");
-					if(status==0 || status ==9999) {
-						
-						//remove delete
-						$("#imageControlRemove").html('');
-						//add field
-						$("#imageControl").html('<input class=\"input-file\" id=\"image\" name=\"image\" type=\"file\">');
-						$(".alert-success").show();
-						
-					} else {
-						
-						//display message
-						$(".alert-error").show();
-					}
-		
-			  
-			  },
-			  error: function(xhr, textStatus, errorThrown) {
-			  	alert('error ' + errorThrown);
-			  }
-			  
-			});
-	}
-	
+<script>
+    function removeImage(id, button) {
+        button.disabled = true;
+        const error = $(document.getElementById('store.error')).hide();
+        $.post('<c:url value="/admin/optionsvalues/removeImage.html" />', {optionId: id}, null, 'json')
+            .done(function (result) {
+                if (![0, 9999].includes(result.response.status)) {
+                    error.show();
+                    return;
+                }
+                $('#imageControlRemove').remove();
+                $('#productOptionValueImage').val('');
+                $('#imageControl').html('<label for="image">Upload an image</label><input class="form-control" id="image" name="image" type="file">');
+                $(document.getElementById('store.success')).show();
+            })
+            .fail(function () { error.show(); })
+            .always(function () { button.disabled = false; });
+    }
 </script>
-		
-				
 
-
-<div class="tabbable">
-
-		<jsp:include page="/common/adminTabs.jsp" />		
-  		<div class="tab-content">
-    		<div class="tab-pane active" id="catalogue-section">
-			<div class="sm-ui-component">	
-
-				<h3>
-					<c:choose>
-						<c:when test="${optionValue.id!=null && optionValue.id>0}">
-								<s:message code="label.product.productoptionvalue.edit.title" text="Edit option value" /> 
-						</c:when>
-						<c:otherwise>
-								<s:message code="label.product.productoptionvalue.create.title" text="Create option value" />
-						</c:otherwise>
-					</c:choose>
-				</h3>
-				<br/>
-
-				<c:url var="optionSave" value="/admin/options/saveOptionValue.html"/>
-
-
-				<form:form method="POST" enctype="multipart/form-data" modelAttribute="optionValue" action="${optionSave}">
-
-      							
-      				<form:errors path="*" cssClass="alert alert-error" element="div" />
-					<div id="store.success" class="alert alert-success" style="<c:choose><c:when test="${success!=null}">display:block;</c:when><c:otherwise>display:none;</c:otherwise></c:choose>"><s:message code="message.success" text="Request successfull"/></div>    
-				
-				
-				 <div class="control-group">
-                        <label><s:message code="label.entity.code" text="Option value code"/></label>
-                        <div class="controls">
-                                    <form:input cssClass="highlight" id="code" path="code"/>
-                                    <span class="help-inline"><form:errors path="code" cssClass="error" /></span>
+<jsp:include page="/common/adminTabs.jsp" />
+<c:url var="catalogueSave" value="/admin/options/saveOptionValue.html" />
+<div class="catalogue-page">
+    <header class="catalogue-heading">
+        <h3>
+            <c:choose>
+                <c:when test="${optionValue.id gt 0}"><s:message code="label.product.productoptionvalue.edit.title" text="Edit option value" /></c:when>
+                <c:otherwise><s:message code="label.product.productoptionvalue.create.title" text="Create option value" /></c:otherwise>
+            </c:choose>
+        </h3>
+        <a class="btn btn-outline-secondary" href="<c:url value='/admin/options/optionvalues.html' />"><s:message code="catalogue.option-values" text="Option values" /></a>
+    </header>
+    <form:form method="POST" modelAttribute="optionValue" action="${catalogueSave}" cssClass="catalogue-form" enctype="multipart/form-data">
+        <form:errors path="*" cssClass="alert alert-danger alert-error" element="div" />
+        <div id="store.success" class="alert alert-success" role="status" style="${empty success ? 'display:none' : ''}">
+            <s:message code="message.success" text="Saved successfully" />
+        </div>
+        <div id="store.error" class="alert alert-danger" role="alert" style="display:none">
+            <s:message code="message.error" text="The request could not be completed" />
+        </div>
+        <div class="admin-page-grid">
+            <section class="admin-page-card">
+                <h4>Value details</h4>
+                <div class="admin-page-fields">
+                    <div>
+                        <label for="code"><s:message code="label.entity.code" text="Option value code" /></label>
+                        <form:input id="code" path="code" cssClass="form-control highlight" />
+                        <form:errors path="code" cssClass="error" />
+                    </div>
+                    <c:forEach items="${optionValue.descriptionsSettoList}" var="description" varStatus="counter">
+                        <div>
+                            <label for="name${counter.index}"><s:message code="label.product.productoptions.name" text="Value name" /> (<c:out value="${description.language.code}" />)</label>
+                            <form:input id="name${counter.index}" path="descriptionsList[${counter.index}].name" cssClass="form-control" />
+                            <form:errors path="descriptionsList[${counter.index}].name" cssClass="error" />
+                            <form:hidden path="descriptionsList[${counter.index}].language.code" />
+                            <form:hidden path="descriptionsList[${counter.index}].id" />
                         </div>
-                  </div>
-							
-                 <c:forEach items="${optionValue.descriptionsSettoList}" var="description" varStatus="counter">
-                  
-	                 <div class="control-group">
-	                        <label class="required"><s:message code="label.product.productoptions.name" text="Option name"/> (<c:out value="${description.language.code}"/>)</label>
-	                        <div class="controls">
-	                        			<form:input cssClass="highlight" id="name${counter.index}" path="descriptionsList[${counter.index}].name"/>
-	                        			<span class="help-inline"><form:errors path="descriptionsList[${counter.index}].name" cssClass="error" /></span>
-	                        </div>
-	
-	                  </div>
-	
-	                  
-	                  <form:hidden path="descriptionsList[${counter.index}].language.code" />
-	                  <form:hidden path="descriptionsList[${counter.index}].id" />
-                  
-                  </c:forEach>
-                  
-
-                 <div class="control-group">
-                        <label><s:message code="label.product.image" text="Image"/>&nbsp;<c:if test="${optionValue.productOptionValueImage!=null && optionValue.productOptionValueImage!=''}"><span id="imageControlRemove"> - <a href="#" onClick="removeImage('${optionValue.id}')"><s:message code="label.generic.remove" text="Remove"/></a></span></c:if></label>
-                        <div class="controls" id="imageControl">
-                        		<c:choose>
-	                        		<c:when test="${optionValue.productOptionValueImage==null || optionValue.productOptionValueImage==''}">
-	                                    <input class="input-file" id="image" name="image" type="file">
-	                                </c:when>
-	                                <c:otherwise>
-	                                	<img src="<c:url value=""/><sm:contentImage imageName="${optionValue.productOptionValueImage}" imageType="PROPERTY"/>" width="80">
-	                                </c:otherwise>
-                                </c:choose>
-                        </div>
-                  </div>
-                  <form:hidden path="productOptionValueImage" />
-                  <form:hidden path="id" />
-			
-			      <div class="form-actions">
-                  		<div class="pull-right">
-                  			<button type="submit" class="btn btn-success"><s:message code="button.label.submit" text="Submit"/></button>
-                  		</div>
-            	 </div>
- 
-            	 </form:form>
-            	 
-            	 
-            	 <br/>
-
-      		</div>
-   			</div>
-  		</div>
-</div>		      			     
+                    </c:forEach>
+                </div>
+            </section>
+            <section class="admin-page-card">
+                <h4>Image</h4>
+                <div id="imageControl">
+                    <c:choose>
+                        <c:when test="${empty optionValue.productOptionValueImage}">
+                            <label for="image">Upload an image</label>
+                            <input class="form-control" id="image" name="image" type="file">
+                        </c:when>
+                        <c:otherwise>
+                            <img src="<c:url value=""/><sm:contentImage imageName="${optionValue.productOptionValueImage}" imageType="PROPERTY"/>" width="80" alt="">
+                        </c:otherwise>
+                    </c:choose>
+                </div>
+                <c:if test="${not empty optionValue.productOptionValueImage}">
+                    <div id="imageControlRemove">
+                        <button class="btn btn-outline-danger btn-sm" type="button" onclick="removeImage('${optionValue.id}', this)">
+                            <s:message code="label.generic.remove" text="Remove image" />
+                        </button>
+                    </div>
+                </c:if>
+            </section>
+        </div>
+        <form:hidden path="productOptionValueImage" />
+        <form:hidden path="id" />
+        <div class="admin-page-actions"><button type="submit" class="btn btn-primary">Save changes</button></div>
+    </form:form>
+</div>

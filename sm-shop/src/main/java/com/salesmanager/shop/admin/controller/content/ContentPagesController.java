@@ -123,17 +123,7 @@ public class ContentPagesController {
 			return "redirect:/admin/content/pages/list.html";
 		}
 		
-		List<Language> languages = store.getLanguages();
-		
-		List<ContentDescription> descriptions = new ArrayList<ContentDescription>();
-		for(Language l : languages) {
-			for(ContentDescription description : content.getDescriptions()) {
-				if(description.getLanguage().getCode().equals(l.getCode())) {
-					descriptions.add(description);
-				}
-			}
-		}
-		content.setDescriptions(descriptions);
+		ContentForm.setEditorLanguages(content, store);
 		model.addAttribute("content",content);
 		
 		List<ProductRelationship> relationships = productRelationshipService.getGroups(store);
@@ -215,27 +205,25 @@ public class ContentPagesController {
 			if(ContentType.BOX.name().equals(contentType)) {
 				cType = ContentType.BOX;
 			} 
-			List<Content> contentList = contentService.listByType(cType, store, language);
+			List<Content> contentList = contentService.listByType(List.of(cType), store);
 			
 			if(contentList!=null) {
 
 				for(Content content : contentList) {
 					
 					List<ContentDescription> descriptions = content.getDescriptions();
-					ContentDescription description = descriptions.get(0);
-					for(ContentDescription desc : descriptions) {
-						if(desc.getLanguage().getCode().equals(language.getCode())) {
-							description = desc;
-							break;
-						}
-					}
+					String name = descriptions.stream()
+							.filter(description -> language != null && language.getCode().equals(description.getLanguage().getCode()))
+							.findFirst().or(() -> descriptions.stream().findFirst())
+							.map(ContentDescription::getName).orElse(content.getCode());
 					
 
 					@SuppressWarnings("rawtypes")
 					Map entry = new HashMap();
 					entry.put("id", content.getId());
 					entry.put("code", content.getCode());
-					entry.put("name", description.getName());
+					entry.put("name", name);
+					entry.put("visible", content.isVisible());
 					resp.addDataEntry(entry);
 
 				}
@@ -258,7 +246,7 @@ public class ContentPagesController {
 	
 	@InitBinder("content")
 	void bindContent(WebDataBinder binder) {
-		binder.setDisallowedFields("contentType");
+		ContentForm.bind(binder);
 	}
 
 	@PreAuthorize("hasRole('CONTENT')")
@@ -269,7 +257,7 @@ public class ContentPagesController {
 		
 		MerchantStore store = (MerchantStore)request.getAttribute(Constants.ADMIN_STORE);
 		
-		if (result.hasErrors()) {
+		if (result.hasErrors() || ContentForm.rejectDuplicateCode(content, store, result, contentService)) {
 			return ControllerConstants.Tiles.Content.contentPagesDetails;
 		}
 		
