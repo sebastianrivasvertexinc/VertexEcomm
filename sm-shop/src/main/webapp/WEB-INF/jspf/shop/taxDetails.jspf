@@ -1,5 +1,12 @@
 <div class="checkout-tax-details checkout-form-list">
-    <label for="checkoutTaxNotes"><s:message code="label.order.tax.details" text="Tax details"/></label>
+    <h4 id="checkoutTaxDetailsLabel" class="checkout-response-title"><s:message code="label.order.tax.details" text="Tax details"/></h4>
     <s:message code="label.order.tax.details.placeholder" text="Tax details will appear here when available." var="taxDetailsPlaceholder" htmlEscape="true"/>
-    <textarea id="checkoutTaxNotes" class="form-control" rows="4" readonly="readonly" placeholder="${taxDetailsPlaceholder}"><c:out value="${order.orderTotalSummary.taxNotes}"/></textarea>
+    <textarea id="checkoutTaxNotes" class="form-control" rows="4" readonly="readonly"
+              aria-labelledby="checkoutTaxDetailsLabel" placeholder="${taxDetailsPlaceholder}"><c:out value="${order.orderTotalSummary.taxNotes}"/></textarea>
+    <p id="checkoutTaxUpdate" class="checkout-response-status" role="status" hidden></p>
+    <div id="checkoutTaxBreakdown" class="checkout-response-list" role="region" aria-labelledby="checkoutTaxDetailsLabel" hidden></div>
 </div>
+<c:url value="/resources/css/checkout-response-details.css" var="checkoutResponseCss"><c:param name="v" value="1"/></c:url>
+<c:url value="/resources/js/checkout-response-details.js" var="checkoutResponseScript"><c:param name="v" value="1"/></c:url>
+<link rel="stylesheet" href="${checkoutResponseCss}">
+<script defer src="${checkoutResponseScript}"></script>

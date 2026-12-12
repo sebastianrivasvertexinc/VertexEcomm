@@ -1,5 +1,6 @@
 package com.salesmanager.core.business.services.catalog.product.relationship;
 
+import java.util.Comparator;
 import java.util.List;
 
 import jakarta.inject.Inject;
@@ -113,7 +114,7 @@ public class ProductRelationshipServiceImpl extends
 	
 	@Override
 	public List<ProductRelationship> getByType(MerchantStore store, ProductRelationshipType type, Language language) throws ServiceException {
-		return productRelationshipRepository.getByType(store, type.name(), language);
+		return getByGroup(store, type.name(), language);
 	}
 	
 	@Override
@@ -133,7 +134,15 @@ public class ProductRelationshipServiceImpl extends
 	@Override
 	public List<ProductRelationship> getByGroup(MerchantStore store, String groupName, Language language) throws ServiceException {
 
-		return productRelationshipRepository.getByType(store, groupName, language);
+		List<ProductRelationship> relationships = productRelationshipRepository.getByType(store, groupName, language);
+		if (ProductRelationshipType.FEATURED_ITEM.name().equals(groupName)
+				&& relationships.stream().anyMatch(relationship -> relationship.getFeaturedOrder() != null)) {
+			return relationships.stream()
+					.sorted(Comparator.comparing(ProductRelationship::getFeaturedOrder, Comparator.nullsLast(Integer::compareTo))
+							.thenComparing(ProductRelationship::getId))
+					.toList();
+		}
+		return relationships;
 
 	}
 	

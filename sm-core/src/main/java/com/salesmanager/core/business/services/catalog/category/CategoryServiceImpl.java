@@ -57,24 +57,8 @@ public class CategoryServiceImpl extends SalesManagerEntityServiceImpl<Long, Cat
   }
 
   public void create(Category category) throws ServiceException {
-
-    super.create(category);
-    StringBuilder lineage = new StringBuilder();
     Category parent = category.getParent();
-    if (parent != null && parent.getId() != null && parent.getId() != 0) {
-      //get parent category
-      Category p = this.getById(parent.getId());
-
-      lineage.append(p.getLineage()).append(category.getId()).append("/");
-      category.setDepth(p.getDepth() + 1);
-    } else {
-      lineage.append("/").append(category.getId()).append("/");
-      category.setDepth(0);
-    }
-    category.setLineage(lineage.toString());
-    super.update(category);
-
-
+    addChild(parent != null && parent.getId() != null && parent.getId() > 0 ? parent : null, category);
   }
 
   @Override
@@ -308,54 +292,60 @@ public class CategoryServiceImpl extends SalesManagerEntityServiceImpl<Long, Cat
 
 	@Override
 	public void addChild(Category parent, Category child) throws ServiceException {
-
 		if (child == null || child.getMerchantStore() == null) {
 			throw new ServiceException("Child category and merchant store should not be null");
 		}
-
-		try {
-
-			if (parent == null) {
-
-				// assign to root
-				child.setParent(null);
-				child.setDepth(0);
-				// child.setLineage(new
-				// StringBuilder().append("/").append(child.getId()).append("/").toString());
-				child.setLineage(new StringBuilder().append("/").append(child.getId()).append("/").toString());
-
-			} else {
-
-				Category p = getById(parent.getId(), parent.getMerchantStore().getId());// parent
-
-				String lineage = p.getLineage();
-				int depth = p.getDepth();
-
-				child.setParent(p);
-				child.setDepth(depth + 1);
-				child.setLineage(new StringBuilder().append(lineage).append(Constants.SLASH).append(child.getId())
-						.append(Constants.SLASH).toString());
-
-			}
-
-			update(child);
-			StringBuilder childLineage = new StringBuilder();
-			childLineage.append(child.getLineage()).append(child.getId()).append("/");
-			List<Category> subCategories = getListByLineage(child.getMerchantStore(), childLineage.toString());
-
-			// ajust all sub categories lineages
-			if (subCategories != null && subCategories.size() > 0) {
-				for (Category subCategory : subCategories) {
-					if (!child.getId().equals(subCategory.getId())) {
-						addChild(child, subCategory);
-					}
-				}
-
-			}
-		} catch (Exception e) {
-			throw new ServiceException(e);
+		Integer storeId = child.getMerchantStore().getId();
+		Category storedParent = null;
+		if (parent != null) {
+			storedParent = categoryRepository.findByIdAndMerchantStoreId(parent.getId(), storeId)
+					.orElseThrow(() -> new ServiceException("Parent category was not found in this store"));
 		}
 
+		// Parent links are authoritative when a legacy row is missing hierarchy metadata.
+		List<Category> ancestors = new ArrayList<>();
+		Set<Long> visited = new HashSet<>();
+		visited.add(child.getId());
+		for (Category ancestor = storedParent; ancestor != null; ancestor = ancestor.getParent()) {
+			if (!visited.add(ancestor.getId()) || !storeId.equals(ancestor.getMerchantStore().getId())) {
+				throw new ServiceException("Invalid category hierarchy");
+			}
+			ancestors.add(ancestor);
+		}
+		Collections.reverse(ancestors);
+		String parentLineage = Constants.SLASH;
+		for (int depth = 0; depth < ancestors.size(); depth++) {
+			Category ancestor = ancestors.get(depth);
+			String lineage = ancestor.getLineage();
+			if (lineage == null || lineage.isBlank()) {
+				lineage = parentLineage + ancestor.getId() + Constants.SLASH;
+				ancestor.setLineage(lineage);
+			}
+			if (ancestor.getDepth() == null) {
+				ancestor.setDepth(depth);
+			}
+			parentLineage = lineage.endsWith(Constants.SLASH) ? lineage : lineage + Constants.SLASH;
+		}
+
+		child.setParent(storedParent);
+		child.setDepth(ancestors.size());
+		boolean newCategory = child.getId() == null || child.getId() == 0;
+		if (newCategory) {
+			super.create(child);
+		}
+		child.setLineage(parentLineage + child.getId() + Constants.SLASH);
+		super.update(child);
+		if (!newCategory) {
+			updateDescendantPositions(child, storeId);
+		}
+	}
+
+	private void updateDescendantPositions(Category parent, Integer storeId) {
+		for (Category child : categoryRepository.findAllByParentIdAndMerchantStoreId(parent.getId(), storeId)) {
+			child.setDepth(parent.getDepth() + 1);
+			child.setLineage(parent.getLineage() + child.getId() + Constants.SLASH);
+			updateDescendantPositions(child, storeId);
+		}
 	}
 
 	@Override

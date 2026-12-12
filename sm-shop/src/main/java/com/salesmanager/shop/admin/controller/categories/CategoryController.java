@@ -151,23 +151,13 @@ public class CategoryController {
         if (result.hasErrors()) {
             return "catalogue-categories-category";
         }
-        //check parent
-        if(category.getCategory().getParent()!=null) {
-            if(category.getCategory().getParent().getId()==-1) {//this is a root category
-                category.getCategory().setParent(null);
-                category.getCategory().setLineage("/" + category.getCategory().getId() + "/");
-                category.getCategory().setDepth(0);
-            }
+        Category submittedCategory = category.getCategory();
+        Category parent = submittedCategory.getParent();
+        if (parent != null && (parent.getId() == null || parent.getId() == -1)) {
+            parent = null;
         }
-        category.getCategory().getAuditSection().setModifiedBy(request.getRemoteUser());
-        categoryService.saveOrUpdate(category.getCategory());
-        //ajust lineage and depth
-        if(category.getCategory().getParent()!=null && category.getCategory().getParent().getId()!=-1) {
-            Category parent = new Category();
-            parent.setId(category.getCategory().getParent().getId());
-            parent.setMerchantStore(store);
-            categoryService.addChild(parent, category.getCategory());
-        }
+        submittedCategory.getAuditSection().setModifiedBy(request.getRemoteUser());
+        categoryService.addChild(parent, submittedCategory);
         //get parent categories
         List<Category> categories = categoryService.listByStore(store,language);
         List<com.salesmanager.shop.admin.model.catalog.Category> readableCategories = CategoryUtils.readableCategoryListConverter(categories, language);

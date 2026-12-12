@@ -1,11 +1,10 @@
 package com.salesmanager.shop.admin.controller.products;
 
-import com.salesmanager.core.business.services.catalog.category.CategoryService;
+import com.salesmanager.core.business.exception.ServiceException;
 import com.salesmanager.core.business.services.catalog.product.ProductService;
 import com.salesmanager.core.business.services.catalog.product.relationship.ProductRelationshipService;
 import com.salesmanager.core.business.utils.ajax.AjaxPageableResponse;
 import com.salesmanager.core.business.utils.ajax.AjaxResponse;
-import com.salesmanager.core.model.catalog.category.Category;
 import com.salesmanager.core.model.catalog.product.Product;
 import com.salesmanager.core.model.catalog.product.description.ProductDescription;
 import com.salesmanager.core.model.catalog.product.relationship.ProductRelationship;
@@ -14,10 +13,10 @@ import com.salesmanager.core.model.merchant.MerchantStore;
 import com.salesmanager.core.model.reference.language.Language;
 import com.salesmanager.shop.admin.model.web.Menu;
 import com.salesmanager.shop.constants.Constants;
-import com.salesmanager.shop.utils.CategoryUtils;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.http.HttpHeaders;
+import org.springframework.http.CacheControl;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
@@ -27,10 +26,17 @@ import org.springframework.ui.Model;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestMethod;
 import org.springframework.web.bind.annotation.ResponseBody;
+import org.springframework.web.bind.annotation.ExceptionHandler;
+import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.RequestBody;
+import org.springframework.web.bind.annotation.RequestParam;
+import org.springframework.web.server.ResponseStatusException;
 
 import jakarta.inject.Inject;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
+import jakarta.validation.Valid;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
@@ -43,7 +49,7 @@ public class FeaturedItemsController {
 	private static final Logger LOGGER = LoggerFactory.getLogger(FeaturedItemsController.class);
 	
 	@Inject
-	CategoryService categoryService;
+	StorefrontEditorService editor;
 	
 	@Inject
 	ProductService productService;
@@ -58,15 +64,49 @@ public class FeaturedItemsController {
 		
 		setMenu(model,request);
 		
-		Language language = (Language)request.getAttribute("LANGUAGE");
-		MerchantStore store = (MerchantStore)request.getAttribute(Constants.ADMIN_STORE);
-		
-		List<Category> categories = categoryService.listByStore(store,language);
-		List<com.salesmanager.shop.admin.model.catalog.Category> readableCategories = CategoryUtils.readableCategoryListConverter(categories, language);
-		
-		model.addAttribute("categories", readableCategories);
 		return "admin-catalogue-featured";
 		
+	}
+
+	@PreAuthorize("hasRole('PRODUCTS')")
+	@GetMapping(value = "/admin/catalogue/featured/layout.html", produces = MediaType.APPLICATION_JSON_VALUE)
+	@ResponseBody
+	public ResponseEntity<StorefrontEditorService.Layout> layout(HttpServletRequest request) {
+		return ResponseEntity.ok().cacheControl(CacheControl.noStore())
+				.body(editor.layout(editorStore(request), (Language) request.getAttribute("LANGUAGE")));
+	}
+
+	@PreAuthorize("hasRole('PRODUCTS')")
+	@GetMapping(value = "/admin/catalogue/featured/products.html", produces = MediaType.APPLICATION_JSON_VALUE)
+	@ResponseBody
+	public ResponseEntity<StorefrontEditorService.ProductPage> editorProducts(
+			@RequestParam(defaultValue = "") String query, @RequestParam(defaultValue = "0") int offset,
+			@RequestParam(required = false) Long categoryId, HttpServletRequest request) {
+		return ResponseEntity.ok().cacheControl(CacheControl.noStore())
+				.body(editor.products(editorStore(request), (Language) request.getAttribute("LANGUAGE"), query, offset, categoryId));
+	}
+
+	@PreAuthorize("hasRole('PRODUCTS')")
+	@PostMapping(value = "/admin/catalogue/featured/publish.html", consumes = MediaType.APPLICATION_JSON_VALUE,
+			produces = MediaType.APPLICATION_JSON_VALUE, headers = "X-Requested-With=XMLHttpRequest")
+	@ResponseBody
+	public StorefrontEditorService.Layout publish(@Valid @RequestBody StorefrontEditorService.Publish changes,
+												 HttpServletRequest request) throws ServiceException {
+		return editor.publish(editorStore(request), (Language) request.getAttribute("LANGUAGE"), changes);
+	}
+
+	@ExceptionHandler(ResponseStatusException.class)
+	@ResponseBody
+	public ResponseEntity<Map<String, String>> editorError(ResponseStatusException failure) {
+		return ResponseEntity.status(failure.getStatusCode()).body(Map.of("message", failure.getReason()));
+	}
+
+	private MerchantStore editorStore(HttpServletRequest request) {
+		MerchantStore store = (MerchantStore) request.getAttribute(Constants.ADMIN_STORE);
+		if (store == null) {
+			throw new ResponseStatusException(HttpStatus.FORBIDDEN, "Select a store to open the storefront editor.");
+		}
+		return store;
 	}
 	
 	

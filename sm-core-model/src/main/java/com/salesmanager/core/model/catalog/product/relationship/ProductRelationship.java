@@ -44,6 +44,17 @@ public class ProductRelationship extends SalesManagerEntity<Long, ProductRelatio
 	
 	@Column(name="ACTIVE")
 	private boolean active = true;
+
+	@Column(name="FEATURED_ORDER")
+	private Integer featuredOrder;
+
+	public Integer getFeaturedOrder() {
+		return featuredOrder;
+	}
+
+	public void setFeaturedOrder(Integer featuredOrder) {
+		this.featuredOrder = featuredOrder;
+	}
 	
 	public Product getProduct() {
 		return product;

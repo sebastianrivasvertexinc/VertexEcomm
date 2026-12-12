@@ -134,6 +134,11 @@ public class ProductItemsFacadeImpl implements ProductItemsFacade {
 				ids.add(product.getId());
 			}
 			
+			if (groups.stream().anyMatch(relationship -> relationship.getFeaturedOrder() != null)) {
+				ReadableProductList ordered = listItemsInOrder(store, language, ids);
+				ordered.setTotalPages(1);
+				return ordered;
+			}
 			ReadableProductList list = listItemsByIds(store, language, ids, 0, 0);
 			List<ReadableProduct> prds = list.getProducts().stream().sorted(Comparator.comparing(ReadableProduct::getSortOrder)).collect(Collectors.toList());
 			list.setProducts(prds);

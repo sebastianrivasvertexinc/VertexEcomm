@@ -591,7 +591,11 @@ function shippingQuotes(){
 			} 
 			$('#summaryRows').append(subTotalsRendered);
 			$('#totalRow').html(totalRendred);
-			$('#checkoutTaxNotes').val(response.taxNotes || '');
+			if (window.checkoutResponseDetails) {
+				window.checkoutResponseDetails.updateTaxes(response.taxNotes, !response.errorMessage);
+			} else {
+				$('#checkoutTaxNotes').val(response.taxNotes || '');
+			}
 			formValid = isFormValid();
 			
 			//if(formValid && response.shippingSummary!=null) {
@@ -811,7 +815,11 @@ function calculateTotal(){
 			//console.log(rendered);
 			$('#summaryRows').append(subTotalsRendered);
 			$('#totalRow').html(totalRendred);
-			$('#checkoutTaxNotes').val(response.taxNotes || '');
+			if (window.checkoutResponseDetails) {
+				window.checkoutResponseDetails.updateTaxes(response.taxNotes, !response.errorMessage);
+			} else {
+				$('#checkoutTaxNotes').val(response.taxNotes || '');
+			}
 			formValid = isFormValid();
 			validateConfirmShipping(response);
 	  },

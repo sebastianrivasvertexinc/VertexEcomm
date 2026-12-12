@@ -10,6 +10,10 @@ import com.salesmanager.core.model.catalog.category.Category;
 
 
 public interface CategoryRepository extends JpaRepository<Category, Long>, CategoryRepositoryCustom {
+
+	Optional<Category> findByIdAndMerchantStoreId(Long categoryId, Integer storeId);
+
+	List<Category> findAllByParentIdAndMerchantStoreId(Long parentId, Integer storeId);
 	
 
 	@Query("select c from Category c left join fetch c.descriptions cd join fetch cd.language cdl join fetch c.merchantStore cm where cd.seUrl like ?2 and cm.id = ?1 order by c.sortOrder asc")

@@ -5,6 +5,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.salesmanager.core.business.services.search.SearchService;
+import com.salesmanager.shop.admin.controller.products.StorefrontEditorService;
 import com.salesmanager.shop.application.ShopApplication;
 import com.salesmanager.shop.model.customer.PersistableCustomer;
 import com.salesmanager.shop.model.customer.address.Address;
@@ -21,6 +22,7 @@ import java.util.Arrays;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
+import javax.sql.DataSource;
 import javax.imageio.ImageIO;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -34,6 +36,7 @@ import org.springframework.http.HttpMethod;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
+import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.util.LinkedMultiValueMap;
 
@@ -51,6 +54,141 @@ class SecurityAccessTest {
 
     @Autowired
     private TestRestTemplate http;
+
+    @Test
+    void storefrontEditorPublishesCategoriesProductsAndHomepageOrderTogether() throws Exception {
+        String base = "/admin/catalogue/featured/";
+        var admin = http.withBasicAuth(ADMIN_USER, ADMIN_PASSWORD);
+        assertThat(admin.getForObject(base + "list.html", String.class)).contains("Storefront Editor", "Revert changes");
+        var original = admin.getForObject(base + "layout.html", StorefrontEditorService.Layout.class);
+        List<String> originalOrder = original.featured().stream().map(StorefrontEditorService.Card::id).toList();
+        String suffix = UUID.randomUUID().toString().substring(0, 8);
+        String parentName = "Editor accessories " + suffix;
+        String childName = "Editor bags " + suffix;
+        var order = new java.util.ArrayList<>(List.of("product-2", "product-1"));
+        order.addAll(originalOrder);
+        var publish = new StorefrontEditorService.Publish(originalOrder, order,
+                List.of(new StorefrontEditorService.CategoryDraft("category-1", parentName, null),
+                        new StorefrontEditorService.CategoryDraft("category-2", childName, "category-1")),
+                List.of(new StorefrontEditorService.ProductDraft("product-1", "Editor bag", "BAG_" + suffix,
+                                new java.math.BigDecimal("24.00"), 10, true),
+                        new StorefrontEditorService.ProductDraft("product-2", "Editor tote", "TOTE_" + suffix,
+                                new java.math.BigDecimal("19.00"), 5, true)),
+                List.of(new StorefrontEditorService.Placement("category-2", "product-1", false, true)), List.of());
+        HttpHeaders headers = new HttpHeaders();
+        headers.setContentType(MediaType.APPLICATION_JSON);
+        headers.set("X-Requested-With", "XMLHttpRequest");
+        var response = admin.postForEntity(base + "publish.html", new HttpEntity<>(publish, headers), String.class);
+        assertThat(response.getStatusCode()).withFailMessage(response.getBody()).isEqualTo(HttpStatus.OK);
+        var published = new ObjectMapper().readValue(response.getBody(), StorefrontEditorService.Layout.class);
+        String toteId = published.featured().get(0).id();
+        String bagId = published.featured().get(1).id();
+        String parentId = published.categories().stream().filter(category -> category.name().equals(parentName))
+                .findFirst().orElseThrow().id();
+        var child = published.categories().stream().filter(category -> category.name().equals(childName))
+                .findFirst().orElseThrow();
+        try {
+            assertThat(child.parentId()).isEqualTo(parentId);
+            assertThat(child.productCount()).isEqualTo(1);
+            var catalog = admin.getForObject(base + "products.html?query={sku}", StorefrontEditorService.ProductPage.class,
+                    "BAG_" + suffix);
+            assertThat(catalog.products()).extracting(StorefrontEditorService.Card::id).containsExactly(bagId);
+            var members = admin.getForObject(base + "products.html?categoryId={id}", StorefrontEditorService.ProductPage.class,
+                    child.id());
+            assertThat(members.products()).extracting(StorefrontEditorService.Card::id).containsExactly(bagId);
+
+            String storefront = http.getForObject("/services/public/DEFAULT/products/group/FEATURED_ITEM", String.class);
+            JsonNode items = new ObjectMapper().readTree(storefront).path("products");
+            assertThat(items.get(0).path("id").asText()).isEqualTo(toteId);
+            assertThat(items.get(1).path("id").asText()).isEqualTo(bagId);
+
+            var blockedRemoval = new StorefrontEditorService.Publish(null, null, List.of(), List.of(), List.of(),
+                    List.of(child.id()));
+            assertThat(admin.postForEntity(base + "publish.html", new HttpEntity<>(blockedRemoval, headers), String.class)
+                    .getStatusCode()).isEqualTo(HttpStatus.CONFLICT);
+        } finally {
+            var restore = new StorefrontEditorService.Publish(published.featured().stream()
+                    .map(StorefrontEditorService.Card::id).toList(), originalOrder, List.of(), List.of(),
+                    List.of(new StorefrontEditorService.Placement(child.id(), bagId, true, false)), List.of(child.id(), parentId));
+            var restored = admin.postForEntity(base + "publish.html", new HttpEntity<>(restore, headers), String.class);
+            assertThat(restored.getStatusCode()).withFailMessage(restored.getBody()).isEqualTo(HttpStatus.OK);
+            for (String id : List.of(bagId, toteId)) {
+                admin.postForEntity("/admin/products/remove.html?productId={id}", null, String.class, id);
+            }
+        }
+    }
+
+    @Autowired
+    private DataSource dataSource;
+
+    @Test
+    void adminSavesChildUnderLegacyCategoriesWithMissingHierarchyMetadata() {
+        var jdbc = new JdbcTemplate(dataSource);
+        String prefix = "hierarchy-" + UUID.randomUUID();
+        String rootCode = prefix + "-root";
+        String parentCode = prefix + "-parent";
+        String childCode = prefix + "-child";
+        String leafCode = prefix + "-leaf";
+        try {
+            saveAdminCategory(rootCode, -1L, null, null);
+            Long rootId = jdbc.queryForObject("select CATEGORY_ID from SALESMANAGER.CATEGORY where CODE = ?",
+                    Long.class, rootCode);
+            saveAdminCategory(parentCode, rootId, null, null);
+            Long parentId = jdbc.queryForObject("select CATEGORY_ID from SALESMANAGER.CATEGORY where CODE = ?",
+                    Long.class, parentCode);
+            saveAdminCategory(childCode, rootId, null, null);
+            Long childId = jdbc.queryForObject("select CATEGORY_ID from SALESMANAGER.CATEGORY where CODE = ?",
+                    Long.class, childCode);
+            Long descriptionId = jdbc.queryForObject(
+                    "select DESCRIPTION_ID from SALESMANAGER.CATEGORY_DESCRIPTION where CATEGORY_ID = ?",
+                    Long.class, childId);
+            saveAdminCategory(leafCode, childId, null, null);
+            jdbc.update("update SALESMANAGER.CATEGORY set DEPTH = null, LINEAGE = null where CATEGORY_ID in (?, ?)",
+                    rootId, parentId);
+
+            saveAdminCategory(childCode, parentId, childId, descriptionId);
+
+            var child = jdbc.queryForMap(
+                    "select PARENT_ID, DEPTH, LINEAGE from SALESMANAGER.CATEGORY where CATEGORY_ID = ?", childId);
+            String childLineage = "/" + rootId + "/" + parentId + "/" + childId + "/";
+            assertThat(child.get("PARENT_ID")).isEqualTo(parentId);
+            assertThat(child.get("DEPTH")).isEqualTo(2);
+            assertThat(child.get("LINEAGE")).isEqualTo(childLineage);
+            var leaf = jdbc.queryForMap(
+                    "select CATEGORY_ID, DEPTH, LINEAGE from SALESMANAGER.CATEGORY where CODE = ?", leafCode);
+            assertThat(leaf.get("DEPTH")).isEqualTo(3);
+            assertThat(leaf.get("LINEAGE")).isEqualTo(childLineage + leaf.get("CATEGORY_ID") + "/");
+            assertThat(jdbc.queryForObject("select DEPTH from SALESMANAGER.CATEGORY where CATEGORY_ID = ?",
+                    Integer.class, parentId)).isEqualTo(1);
+            assertThat(jdbc.queryForObject("select DEPTH from SALESMANAGER.CATEGORY where CATEGORY_ID = ?",
+                    Integer.class, rootId)).isZero();
+        } finally {
+            for (String code : List.of(leafCode, childCode, parentCode, rootCode)) {
+                jdbc.update("delete from SALESMANAGER.CATEGORY_DESCRIPTION where CATEGORY_ID in "
+                        + "(select CATEGORY_ID from SALESMANAGER.CATEGORY where CODE = ?)", code);
+                jdbc.update("delete from SALESMANAGER.CATEGORY where CODE = ?", code);
+            }
+        }
+    }
+
+    private void saveAdminCategory(String code, Long parentId, Long categoryId, Long descriptionId) {
+        var form = new LinkedMultiValueMap<String, String>();
+        form.add("category.code", code);
+        form.add("category.parent.id", parentId.toString());
+        form.add("category.visible", "true");
+        form.add("descriptions[0].language.code", "en");
+        form.add("descriptions[0].name", code);
+        form.add("descriptions[0].seUrl", code);
+        if (categoryId != null) {
+            form.add("category.id", categoryId.toString());
+            form.add("descriptions[0].id", descriptionId.toString());
+        }
+        HttpHeaders headers = new HttpHeaders();
+        headers.setContentType(MediaType.APPLICATION_FORM_URLENCODED);
+        ResponseEntity<String> response = http.withBasicAuth(ADMIN_USER, ADMIN_PASSWORD)
+                .postForEntity("/admin/categories/save.html", new HttpEntity<>(form, headers), String.class);
+        assertThat(response.getStatusCode()).isEqualTo(HttpStatus.OK);
+    }
 
     @Test
     void productEditorAcceptsAnUploadAboveTheOldTransportLimit() throws Exception {
@@ -215,6 +353,11 @@ class SecurityAccessTest {
                 "/admin/options/optionvalues.html", "/admin/products/groups/list.html")) {
             assertThat(admin.getForEntity(path, String.class).getStatusCode()).as(path).isEqualTo(HttpStatus.OK);
         }
+        assertThat(admin.getForObject("/admin/products/products.html", String.class))
+                .contains("id=\"storefront-editor-link\"", "/admin/catalogue/featured/list.html", "Storefront Editor");
+        assertThat(admin.getForObject("/admin/catalogue/featured/list.html", String.class))
+                .contains("aria-current=\"page\"", "<title>Storefront Editor</title>",
+                        "<h3 id=\"storefront-editor-title\">Storefront Editor</h3>");
     }
 
     @Test
