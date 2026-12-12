@@ -32,21 +32,11 @@ response.setDateHeader ("Expires", -1);
 					</ul>
 					
 
-					<c:if test="${not fn:contains(requestScope['jakarta.servlet.forward.servlet_path'], 'order') && not fn:contains(requestScope['jakarta.servlet.forward.servlet_path'], 'cart')}">
-					<!-- not displayed in checkout (order) and cart -->
- 					<div id="miniCart" style="padding-top: 8px;padding-bottom:10px;" class="btn-group pull-right">
-            					&nbsp;&nbsp;&nbsp;
-            					<i class="icon-shopping-cart icon-black"></i>
-                                <a style="box-shadow:none;color:FF8C00;" href="#" data-bs-toggle="dropdown" class="open noboxshadow dropdown-toggle" id="open-cart"><s:message code="label.mycart" text="My cart"/></a>
-								<jsp:include page="/pages/shop/common/cart/minicartinfo.jsp" />
-            				
-		            			<ul class="dropdown-menu minicart" id="minicartComponent">
-		              				<li>
-										<jsp:include page="/pages/shop/common/cart/minicart.jsp" />
-		              				</li>	
-		            			</ul>
-					</div>
-					</c:if>
+					<c:if test="${requestScope.CONFIGS['allowPurchaseItems'] == true}">
+                        <div class="btn-group pull-right">
+                            <a class="btn" href="<c:url value="/shop/cart/shoppingCart.html"/>" data-store-cart-trigger aria-haspopup="dialog" aria-controls="store-cart"><i class="icon-shopping-cart" aria-hidden="true"></i> <s:message code="label.cart" text="Shopping cart"/> (<span data-store-cart-count>0</span>)</a>
+                        </div>
+                    </c:if>
 					
 					<!-- If display customer section -->
 					<c:if test="${requestScope.CONFIGS['displayCustomerSection'] == true}">
@@ -119,4 +109,7 @@ response.setDateHeader ("Expires", -1);
 
 			</div>
 			<!-- End main menu -->
-			
+
+<c:if test="${requestScope.CONFIGS['allowPurchaseItems'] == true}">
+    <%@ include file="/WEB-INF/jspf/shop/cartDrawer.jspf" %>
+</c:if>

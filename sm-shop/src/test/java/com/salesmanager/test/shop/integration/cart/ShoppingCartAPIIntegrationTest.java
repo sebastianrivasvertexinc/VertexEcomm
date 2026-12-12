@@ -6,6 +6,7 @@ import static org.junit.Assert.assertNotNull;
 import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertThat;
 import static org.springframework.http.HttpStatus.CREATED;
+import static org.springframework.http.HttpStatus.CONFLICT;
 import static org.springframework.http.HttpStatus.NOT_FOUND;
 import static org.springframework.http.HttpStatus.NO_CONTENT;
 import static org.springframework.http.HttpStatus.OK;
@@ -20,16 +21,22 @@ import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.test.context.SpringBootTest.WebEnvironment;
 import org.springframework.boot.resttestclient.TestRestTemplate;
 import org.springframework.http.HttpEntity;
+import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpMethod;
+import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.context.junit.jupiter.SpringExtension;
+import org.springframework.util.LinkedMultiValueMap;
+import org.springframework.util.MultiValueMap;
 
 import com.salesmanager.core.business.services.search.SearchService;
 import com.salesmanager.shop.application.ShopApplication;
 import com.salesmanager.shop.model.catalog.product.ReadableProduct;
 import com.salesmanager.shop.model.shoppingcart.PersistableShoppingCartItem;
 import com.salesmanager.shop.model.shoppingcart.ReadableShoppingCart;
+import com.salesmanager.shop.model.shoppingcart.ShoppingCartData;
+import com.salesmanager.shop.model.shoppingcart.ShoppingCartItem;
 import com.salesmanager.test.shop.common.ServicesTestSupport;
 
 @SpringBootTest(classes = ShopApplication.class, webEnvironment = WebEnvironment.RANDOM_PORT)
@@ -42,6 +49,59 @@ public class ShoppingCartAPIIntegrationTest extends ServicesTestSupport {
     private TestRestTemplate testRestTemplate;
 
     private static CartTestBean data = new CartTestBean();
+
+    @Test
+    void drawerUpdatesQuantityAndRemovesLastItem() throws Exception {
+        ReadableProduct product = sampleProduct("drawerCart");
+        ShoppingCartItem item = new ShoppingCartItem();
+        item.setProductId(product.getId());
+        item.setQuantity(1);
+        ResponseEntity<ShoppingCartData> added = testRestTemplate.postForEntity(
+                "/shop/cart/addShoppingCartItem", item, ShoppingCartData.class);
+        assertEquals(OK, added.getStatusCode());
+        ShoppingCartData cart = added.getBody();
+        assertNotNull(cart);
+        assertEquals(1, cart.getQuantity());
+
+        HttpHeaders headers = new HttpHeaders();
+        headers.setContentType(MediaType.APPLICATION_FORM_URLENCODED);
+        MultiValueMap<String, String> form = new LinkedMultiValueMap<>();
+        form.add("shoppingCartCode", cart.getCode());
+        form.add("lineItemId", cart.getShoppingCartItems().getFirst().getId().toString());
+        form.add("quantity", "2");
+        String updateUrl = "/shop/cart/updateMiniCartItem";
+        assertEquals(CONFLICT, testRestTemplate.postForEntity(updateUrl, new HttpEntity<>(form, headers),
+                ShoppingCartData.class).getStatusCode());
+
+        String sessionCookie = added.getHeaders().getValuesAsList(HttpHeaders.SET_COOKIE).stream()
+                .filter(cookie -> cookie.startsWith("JSESSIONID="))
+                .findFirst().orElseThrow();
+        headers.add(HttpHeaders.COOKIE, sessionCookie.split(";", 2)[0]);
+        ResponseEntity<ShoppingCartData> updated = testRestTemplate.postForEntity(
+                updateUrl, new HttpEntity<>(form, headers), ShoppingCartData.class);
+        assertEquals(OK, updated.getStatusCode());
+        assertNotNull(updated.getBody());
+        ShoppingCartData updatedCart = updated.getBody();
+        assertEquals(2, updatedCart.getQuantity());
+        assertEquals(updatedCart.getSubTotal(), updatedCart.getShoppingCartItems().getFirst().getSubTotal());
+        String displayUrl = "/shop/cart/displayMiniCartByCode?shoppingCartCode=" + cart.getCode();
+        ShoppingCartData reloaded = testRestTemplate.exchange(
+                displayUrl, HttpMethod.GET, new HttpEntity<>(headers), ShoppingCartData.class).getBody();
+        assertNotNull(reloaded);
+        assertEquals(2, reloaded.getQuantity());
+
+        form.set("quantity", "0");
+        ResponseEntity<ShoppingCartData> removed = testRestTemplate.postForEntity(
+                updateUrl, new HttpEntity<>(form, headers), ShoppingCartData.class);
+        assertEquals(OK, removed.getStatusCode());
+        assertNotNull(removed.getBody());
+        assertEquals(0, removed.getBody().getQuantity());
+        assertNull(removed.getBody().getCode());
+        ShoppingCartData emptyCart = testRestTemplate.exchange(
+                displayUrl, HttpMethod.GET, new HttpEntity<>(headers), ShoppingCartData.class).getBody();
+        assertNotNull(emptyCart);
+        assertEquals(0, emptyCart.getQuantity());
+    }
 
 
     /**

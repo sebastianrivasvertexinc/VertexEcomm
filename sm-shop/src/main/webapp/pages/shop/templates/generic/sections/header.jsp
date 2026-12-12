@@ -59,52 +59,6 @@ response.setDateHeader ("Expires", -1);
 			</script>
 </script>
 
-<!-- Mini shopping cart JS template -->
-<script type="text/html" id="miniCartTemplate">
-                          {{#code}}
-                          {{#shoppingCartItems}}
-                          <li>
-									<div class="cart-img">
-											{{#image}}
-												<img src="<c:out value="${pageContext.servletContext.contextPath}" />{{image}}">
-											{{/image}}
-											{{^image}}
-												&nbsp
-											{{/image}}
-									</div>	
-									<div class="cart-content">
-											<h4><a href="#">{{quantity}} x {{name}}</a></h4>
-											<span class="cart-price">{{price}}</span>
-									</div>
-									<div class="cart-del">
-											<button productid="{{productId}}" class="close removeProductIcon" onclick="removeItemFromMinicart('{{id}}')"><i class="fa fa-times-circle"></i></a>
-									</div>			
-							</li>
-                            {{/shoppingCartItems}}
-                            <li>&nbsp;</li>
-							<li class="total-price"><s:message code="label.order.total" text="Total" />&nbsp;{{total}}</li>
-							<li class="checkout-bg">
-									<a href="#" onclick="viewShoppingCartPage();"><s:message code="label.checkout" text="Checkout"/><i class="fa fa-angle-right"></i></a>
-							</li>
-                            {{/code}}
-							{{^code}}
-							<h4 style="text-align: center;color:#666666;margin-top:10px;margin-bottom:10px;"><s:message code="label.emptycart" text="Your Shopping cart is empty" /></h4>
-						    {{/code}}
-
-</script>
-
-<!-- mini cart label button template -->
-<script type="text/html" id="miniCartSummaryTemplate">
-		<!-- empty cart and full summary subTotal & quantity -->
-		{{^code}}
-		<a href="#"><span class="lnr lnr-cart"></span><s:message code="label.cart" text="Shopping cart"/> (0)</a>
-		{{/code}}
-		{{#code}}
-		<a href="#"><span class="lnr lnr-cart"></span><s:message code="label.cart" text="Shopping cart"/> <font color="red"><strong>({{quantity}})</strong></font></a>
-		{{/code}}
-</script>
-
-
 <!-- header-start -->
 		<header>
 			<div class="header-top-area ptb-10 hidden-xs">
@@ -206,10 +160,7 @@ response.setDateHeader ("Expires", -1);
 						    <!-- Shopping cart -->
 						    <c:if test="${requestScope.CONFIGS['allowPurchaseItems'] == true}">						    						
 								<div class="header-bottom-right">
-									<div class="shop-cart" id="miniCartSummary"></div>
-									<div class="shop-cart-hover fix">
-									<ul id="miniCartDetails"></ul>
-									</div>
+									<div class="shop-cart"><a href="<c:url value="/shop/cart/shoppingCart.html"/>" data-store-cart-trigger aria-haspopup="dialog" aria-controls="store-cart"><span class="lnr lnr-cart" aria-hidden="true"></span><s:message code="label.cart" text="Shopping cart"/> (<span data-store-cart-count>0</span>)</a></div>
 								</div>
 							</c:if>
 						</div>
@@ -218,3 +169,7 @@ response.setDateHeader ("Expires", -1);
 			</div>
 		</header>
 		<!-- header-end -->
+
+<c:if test="${requestScope.CONFIGS['allowPurchaseItems'] == true}">
+    <%@ include file="/WEB-INF/jspf/shop/cartDrawer.jspf" %>
+</c:if>

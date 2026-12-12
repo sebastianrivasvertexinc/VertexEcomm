@@ -106,62 +106,6 @@ $(document).ready(function() {
 
 </script>
 
-<!-- Mini shopping cart JS template -->
-<script type="text/html" id="miniCartTemplate">
-							<li>
-								{{#code}}
-								<table class="minicart table table-hover">
-									<thead>
-										<tr>
-											<!-- not responsive -->
-											<th class="no-responsive">&nbsp;</th>
-											<!-- responsive -->
-											<th class="cart-product"><s:message code="label.generic.name" text="Name"/></th>
-											<th class="cart-amount"><s:message code="label.order.total" text="Total"/></th>
-											<th>&nbsp;</th>
-										</tr>
-									</thead>
-									
-									<tbody>
-										{{#shoppingCartItems}}
-										<tr id="{{productId}}" class="cart-product">
-											<td class="cartImage no-responsive">
-											{{#image}}
-												<img width="40" src="<c:out value="${pageContext.servletContext.contextPath}" />{{image}}">
-											{{/image}}
-											{{^image}}
-												&nbsp
-											{{/image}}
-											</td>
-											<td class="cart-product" width="50%">{{quantity}} {{name}}</td>
-											<td class="cart-amount">{{price}}</td>
-											<td><button productid="{{productId}}" class="close removeProductIcon" onclick="removeItemFromMinicart('{{id}}')">x</button></td>
-										</tr>
-										{{/shoppingCartItems}}
-									</tbody>
-								</table>
-								<div class="panel-body text-right">	
-									    <a href="#" onclick="viewShoppingCartPage();" class="btn btn-group btn-success btn-minicart"><s:message code="label.checkout" text="Checkout"/></a>
-								</div>
-								{{/code}}
-								{{^code}}
-								<h4 style="text-align: center;color:#666666"><s:message code="label.emptycart" text="Your Shopping cart is empty" /></h4>
-								{{/code}}
-							</li>
-</script>
-
-<!-- mini cart label button template -->
-<script type="text/html" id="miniCartSummaryTemplate">
-		<!-- empty cart and full summary subTotal & quantity -->
-		{{^code}}
-		<span class="no-responsive uppercase"><s:message code="label.cart" text="Shopping cart"/></span> (0)
-		{{/code}}
-		{{#code}}
-		<span class="no-responsive uppercase"><s:message code="label.cart" text="Shopping cart"/></span> <font color="red"><strong>({{quantity}})</strong></font>
-		{{/code}}
-</script>
-
-
 <!-- Customer account menu logged in customer -->
 <script type="text/html" id="customerLoggedInAccountTemplate">
 		<button type="button" class="btn dropdown-toggle" data-bs-toggle="dropdown"><i class="fa fa-user no-desktop"></i> <span class="uppercase"><s:message code="label.generic.welcome" text="Welcome" /> <span class="no-responsive">{{firstName}}</span></span></button>
@@ -294,10 +238,8 @@ $(document).ready(function() {
                                         
                                         <!-- Shopping cart menu populated by JS -->
                                         <c:if test="${requestScope.CONFIGS['allowPurchaseItems'] == true}">
-                                        <div id="miniCart" class="btn-group dropdown">
-                                            <button id="open-cart" type="button" class="btn dropdown-toggle" data-bs-toggle="dropdown"><i class="fa fa-shopping-cart"></i> <span id="miniCartSummary"></span></button>
-                                        	<!-- miniCartDetails id required to add cart content from html template -->
-                                            <ul id="miniCartDetails" class="dropdown-menu dropdown-menu-end dropdown-animation cart"></ul>
+                                        <div class="btn-group">
+                                            <a class="btn" href="<c:url value="/shop/cart/shoppingCart.html"/>" data-store-cart-trigger aria-haspopup="dialog" aria-controls="store-cart"><i class="fa fa-shopping-cart" aria-hidden="true"></i> <s:message code="label.cart" text="Shopping cart"/> (<span data-store-cart-count>0</span>)</a>
                                         </div>
                                         </c:if>
 								</div>
@@ -350,3 +292,7 @@ $(document).ready(function() {
 							<!-- header-left end -->
 
 						</div>
+
+<c:if test="${requestScope.CONFIGS['allowPurchaseItems'] == true}">
+    <%@ include file="/WEB-INF/jspf/shop/cartDrawer.jspf" %>
+</c:if>
