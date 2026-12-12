@@ -75,7 +75,7 @@
 "menu":{
 "code":"catalogue",
 "icon":"icon-tags", 
-"url":"/admin/products/products.html", 
+"url":"/admin/catalogue/featured/list.html",
 "role":"PRODUCTS",
 "order":3,
 "menus":[

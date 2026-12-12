@@ -4,11 +4,54 @@
 <%@ taglib uri="http://www.springframework.org/security/tags" prefix="sec" %>
 <%@ page session="false" %>
 
-<c:if test="${fn:length(currentMenu.menus)>0}">
+<c:choose>
+<c:when test="${currentMenu.code eq 'catalogue'}">
+    <sec:authorize access="hasRole('PRODUCTS') and fullyAuthenticated">
+        <ul class="nav nav-tabs">
+            <li class="nav-item ${storefrontEditorActive ? 'active' : ''}">
+                <a class="nav-link ${storefrontEditorActive ? 'active' : ''}" id="storefront-editor-link"
+                   href="<c:url value="/admin/catalogue/featured/list.html" />"
+                   aria-current="${storefrontEditorActive ? 'page' : 'false'}">
+                    <s:message code="menu.catalogue-storefront-editor" text="Storefront Editor" />
+                </a>
+            </li>
+            <li class="nav-item dropdown ${storefrontEditorActive ? '' : 'active'}">
+                <a class="nav-link dropdown-toggle ${storefrontEditorActive ? '' : 'active'}" href="#" role="button"
+                   data-bs-toggle="dropdown" aria-expanded="false">
+                    <s:message code="menu.catalogue-manage" text="Manage catalogue" />
+                </a>
+                <ul class="dropdown-menu">
+                    <c:forEach items="${currentMenu.menus}" var="section">
+                        <sec:authorize access="hasRole('${section.role}') and fullyAuthenticated">
+                            <c:forEach items="${section.menus}" var="entry">
+                                <c:if test="${entry.code ne 'catalogue-featured' and entry.code ne 'catalogue-products-create'}">
+                                    <sec:authorize access="hasRole('${entry.role}') and fullyAuthenticated">
+                                        <li>
+                                            <a class="dropdown-item" href="<c:url value="${entry.url}" />" id="${entry.code}-link">
+                                                <c:choose>
+                                                    <c:when test="${entry.code eq 'catalogue'}">
+                                                        <s:message code="menu.catalogue-all-products" text="All products" />
+                                                    </c:when>
+                                                    <c:otherwise>
+                                                        <s:message code="menu.${entry.code}" text="${entry.code}" />
+                                                    </c:otherwise>
+                                                </c:choose>
+                                            </a>
+                                        </li>
+                                    </sec:authorize>
+                                </c:if>
+                            </c:forEach>
+                        </sec:authorize>
+                    </c:forEach>
+                </ul>
+            </li>
+        </ul>
+    </sec:authorize>
+</c:when>
+<c:when test="${fn:length(currentMenu.menus)>0}">
     <ul class="nav nav-tabs">
         <c:forEach items="${currentMenu.menus}" var="menu">
             <sec:authorize access="hasRole('${menu.role}') and fullyAuthenticated">
-                <c:set var="isStorefrontEditorMenu" value="${menu.code eq 'catalogue-products-group'}" />
                 <c:set var="activeClass" value="${activeMenus[menu.code]!=null ? 'active' : ''}" />
                 <c:choose>
                     <c:when test="${empty menu.menus}">
@@ -21,26 +64,14 @@
                     <c:otherwise>
                         <li class="nav-item dropdown ${activeClass}">
                             <a class="nav-link dropdown-toggle ${activeClass}" href="#" role="button" data-bs-toggle="dropdown" aria-expanded="false">
-                                <s:message code="${isStorefrontEditorMenu ? 'menu.catalogue-storefront-editor' : 'menu.'.concat(menu.code)}"
-                                           text="${isStorefrontEditorMenu ? 'Storefront Editor' : menu.code}" />
+                                <s:message code="menu.${menu.code}" text="${menu.code}" />
                             </a>
                             <ul class="dropdown-menu">
                                 <c:forEach items="${menu.menus}" var="submenu">
                                     <sec:authorize access="hasRole('${submenu.role}') and fullyAuthenticated">
-                                        <c:set var="isStorefrontEditorLink" value="${submenu.code eq 'catalogue-featured'}" />
-                                        <c:set var="submenuActive" value="${isStorefrontEditorLink ? storefrontEditorActive : activeMenus[submenu.code]!=null}" />
                                         <li>
-                                            <a class="dropdown-item ${submenuActive ? 'active' : ''}" href="<c:url value="${submenu.url}" />"
-                                               id="${isStorefrontEditorLink ? 'storefront-editor-link' : submenu.code.concat('-link')}"
-                                               aria-current="${submenuActive ? 'page' : 'false'}">
-                                                <c:choose>
-                                                    <c:when test="${isStorefrontEditorLink}">
-                                                        <s:message code="menu.catalogue-storefront-editor" text="Storefront Editor" />
-                                                    </c:when>
-                                                    <c:otherwise>
-                                                        <s:message code="menu.${submenu.code}" text="${submenu.code}" />
-                                                    </c:otherwise>
-                                                </c:choose>
+                                            <a class="dropdown-item ${activeMenus[submenu.code]!=null ? 'active' : ''}" href="<c:url value="${submenu.url}" />" id="${submenu.code}-link">
+                                                <s:message code="menu.${submenu.code}" text="${submenu.code}" />
                                             </a>
                                         </li>
                                     </sec:authorize>
@@ -52,4 +83,5 @@
             </sec:authorize>
         </c:forEach>
     </ul>
-</c:if>
+</c:when>
+</c:choose>

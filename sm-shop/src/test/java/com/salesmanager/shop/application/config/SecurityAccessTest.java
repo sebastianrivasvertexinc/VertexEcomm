@@ -354,10 +354,15 @@ class SecurityAccessTest {
             assertThat(admin.getForEntity(path, String.class).getStatusCode()).as(path).isEqualTo(HttpStatus.OK);
         }
         assertThat(admin.getForObject("/admin/products/products.html", String.class))
-                .contains("id=\"storefront-editor-link\"", "/admin/catalogue/featured/list.html", "Storefront Editor");
+                .contains("id=\"storefront-editor-link\"", "Manage catalogue",
+                        "class=\"admin-nav-link\" href=\"/admin/catalogue/featured/list.html\"");
         assertThat(admin.getForObject("/admin/catalogue/featured/list.html", String.class))
                 .contains("aria-current=\"page\"", "<title>Storefront Editor</title>",
-                        "<h3 id=\"storefront-editor-title\">Storefront Editor</h3>");
+                        "<h3 id=\"storefront-editor-title\">Storefront Editor</h3>",
+                        "href=\"/admin/products/createProduct.html\"", "target=\"_blank\"", "New category")
+                .doesNotContain("storefront-product-form");
+        assertThat(admin.getForObject("/admin/products/createProduct.html", String.class))
+                .contains("id=\"smart-categorization\"", "Smart Categorization");
     }
 
     @Test

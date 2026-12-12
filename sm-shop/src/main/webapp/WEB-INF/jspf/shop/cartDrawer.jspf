@@ -1,0 +1,69 @@
+<%@ taglib uri="jakarta.tags.core" prefix="c" %>
+<%@ taglib uri="http://www.springframework.org/tags" prefix="s" %>
+
+<dialog id="store-cart" class="store-cart" aria-labelledby="store-cart-title"
+        data-shop-url="<c:url value="/shop/"/>"
+        data-load-error="<s:message code="message.cart.drawer.load" text="Could not load your cart." htmlEscape="true"/>"
+        data-update-error="<s:message code="message.cart.drawer.update" text="Could not update your cart. Please try again." htmlEscape="true"/>">
+    <div class="store-cart-panel">
+        <header class="store-cart-header">
+            <h2 id="store-cart-title"><s:message code="label.cart" text="Shopping cart"/></h2>
+            <button type="button" class="store-cart-close" data-cart-close autofocus
+                    aria-label="<s:message code="button.label.close" text="Close cart" htmlEscape="true"/>">&times;</button>
+        </header>
+        <div class="store-cart-body">
+            <p data-cart-notice role="status" aria-live="polite" hidden></p>
+            <button type="button" class="store-cart-retry" data-cart-retry hidden><s:message code="button.label.cart.reload" text="Reload cart"/></button>
+            <p data-cart-loading hidden><s:message code="label.loading" text="Loading…"/></p>
+            <p data-cart-empty hidden><s:message code="label.emptycart" text="No items in your shopping cart"/></p>
+            <table class="store-cart-table" data-cart-table hidden>
+                <thead>
+                    <tr>
+                        <th scope="col"><s:message code="label.generic.item.title" text="Item"/></th>
+                        <th scope="col"><s:message code="label.order.total" text="Total"/></th>
+                    </tr>
+                </thead>
+                <tbody data-cart-items></tbody>
+            </table>
+        </div>
+        <footer class="store-cart-footer">
+            <div class="store-cart-subtotal" data-cart-totals hidden>
+                <span><s:message code="order.total.subtotal" text="Subtotal"/></span>
+                <strong data-cart-subtotal></strong>
+            </div>
+            <a class="store-cart-checkout" data-cart-checkout href="<c:url value="/shop/order/checkout.html"/>" hidden>
+                <s:message code="label.checkout" text="Checkout"/>
+            </a>
+            <button type="button" class="store-cart-continue" data-cart-continue>
+                <s:message code="button.label.continue" text="Continue shopping"/>
+            </button>
+        </footer>
+    </div>
+    <template data-cart-row>
+        <tr>
+            <td>
+                <div class="store-cart-product">
+                    <span class="store-cart-image" aria-hidden="true">
+                        <i class="fa fa-picture-o"></i>
+                        <img alt="" width="48" height="48" hidden>
+                    </span>
+                    <div class="store-cart-product-details">
+                        <strong data-cart-name></strong>
+                        <ul data-cart-options class="store-cart-options" hidden></ul>
+                        <div class="store-cart-actions">
+                            <div class="store-cart-quantity" role="group">
+                                <button type="button" data-cart-step="-1"
+                                        aria-label="<s:message code="label.cart.quantity.decrease" text="Decrease quantity" htmlEscape="true"/>">&minus;</button>
+                                <span data-cart-quantity></span>
+                                <button type="button" data-cart-step="1"
+                                        aria-label="<s:message code="label.cart.quantity.increase" text="Increase quantity" htmlEscape="true"/>">+</button>
+                            </div>
+                            <button type="button" data-cart-remove><s:message code="label.generic.remove" text="Remove"/></button>
+                        </div>
+                    </div>
+                </div>
+            </td>
+            <td data-cart-line-total></td>
+        </tr>
+    </template>
+</dialog>

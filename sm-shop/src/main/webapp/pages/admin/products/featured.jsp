@@ -3,8 +3,9 @@
 <%@ page session="false" %>
 <c:url var="editorUrl" value="/admin/catalogue/featured" />
 <c:url var="editorCss" value="/resources/css/storefront-editor.css"><c:param name="v" value="1" /></c:url>
-<c:url var="editorJs" value="/resources/js/storefront-editor.js"><c:param name="v" value="1" /></c:url>
+<c:url var="editorJs" value="/resources/js/storefront-editor.js"><c:param name="v" value="2" /></c:url>
 <c:url var="editProductUrl" value="/admin/products/editProduct.html" />
+<c:url var="newProductUrl" value="/admin/products/createProduct.html" />
 <link rel="stylesheet" href="${editorCss}">
 
 <c:set var="storefrontEditorActive" value="${true}" scope="request" />
@@ -28,20 +29,9 @@
             <section class="storefront-editor-panel">
                 <div class="storefront-editor-heading">
                     <h4>Catalog products</h4>
-                    <button class="btn btn-outline-secondary btn-sm" data-editor="newProduct" type="button"
-                            aria-expanded="false" aria-controls="storefront-product-form">New product</button>
+                    <a class="btn btn-outline-secondary btn-sm" data-editor="newProduct" href="${newProductUrl}"
+                       target="_blank" rel="noopener" aria-label="New product (opens in a new tab)">New product</a>
                 </div>
-                <form id="storefront-product-form" class="storefront-editor-form" data-editor="productForm" hidden>
-                    <label>Product name <input name="name" class="form-control" maxlength="120" required></label>
-                    <label>SKU <input name="sku" class="form-control" maxlength="40" pattern="[A-Za-z0-9_]+" required></label>
-                    <div class="storefront-editor-form-row">
-                        <label>Price <input name="price" class="form-control" type="number" min="0" max="9999999999.99" step=".01" required></label>
-                        <label>Stock <input name="quantity" class="form-control" type="number" min="0" max="2147483647" value="0" required></label>
-                    </div>
-                    <label>Shop category <select class="form-select" name="category" data-editor="productCategory"></select></label>
-                    <label class="storefront-editor-checkbox"><input name="available" type="checkbox" checked> Available to shoppers when published</label>
-                    <button class="btn btn-outline-secondary btn-sm" type="submit">Keep product draft</button>
-                </form>
                 <form class="storefront-editor-search" data-editor="searchForm">
                     <label for="storefront-product-search">Find a product</label>
                     <div>
