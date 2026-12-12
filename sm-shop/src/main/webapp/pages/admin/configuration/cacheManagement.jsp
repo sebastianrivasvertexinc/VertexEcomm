@@ -1,106 +1,71 @@
-<%@ taglib uri="http://java.sun.com/jsp/jstl/core" prefix="c" %>
-<%@ taglib uri="http://java.sun.com/jsp/jstl/functions" prefix="fn" %>
+<%@ taglib uri="jakarta.tags.core" prefix="c" %>
 <%@ taglib uri="http://www.springframework.org/tags" prefix="s" %>
-<%@ taglib uri="http://www.springframework.org/tags/form" prefix="form" %>
+<%@ page session="false" %>
 
-<%@ page session="false" %>		
+<jsp:include page="/common/adminTabs.jsp" />
+<c:url var="clearCache" value="/admin/cache/clear.html" />
+<c:url var="reloadCache" value="/admin/cache/cacheManagement.html" />
 
-    <script src="<c:url value="/resources/js/jquery.showLoading.min.js" />"></script>
-	<link href="<c:url value="/resources/css/showLoading.css" />" rel="stylesheet">		
-				
+<section class="admin-page" id="cache-management" aria-labelledby="cache-heading">
+    <h3 id="cache-heading"><s:message code="menu.cache" text="Cache management" /></h3>
+    <div class="alert alert-danger d-none" role="alert"><s:message code="message.error" text="An error occurred" /></div>
+    <div class="admin-page-card">
+        <c:choose>
+            <c:when test="${empty keys}">
+                <p class="mb-0"><s:message code="label.cache.empty" text="No cache entries for this store." /></p>
+            </c:when>
+            <c:otherwise>
+                <div class="admin-table-scroll">
+                    <table class="table table-hover">
+                        <tbody>
+                            <c:forEach items="${keys}" var="key">
+                                <tr>
+                                    <th scope="row"><c:out value="${key}" /></th>
+                                    <td class="text-end">
+                                        <button type="button" class="btn btn-outline-secondary" data-clear-cache
+                                                data-cache-key="<c:out value='${key}' />"><s:message code="button.label.clear" text="Clear" /></button>
+                                    </td>
+                                </tr>
+                            </c:forEach>
+                        </tbody>
+                    </table>
+                </div>
+            </c:otherwise>
+        </c:choose>
+        <div class="admin-page-actions">
+            <button type="button" class="btn btn-outline-secondary" data-clear-cache><s:message code="button.label.clear.all" text="Clear all" /></button>
+        </div>
+    </div>
+</section>
+
 <script>
-    $(function() {
+    $('#cache-management').on('click', '[data-clear-cache]', function () {
+        var cachePage = $('#cache-management');
+        var buttons = cachePage.find('[data-clear-cache]');
+        var error = cachePage.find('[role="alert"]');
+        var cacheKey = $(this).attr('data-cache-key');
 
-        $(".clear-cache").click(function() {
-        	$(".alert-error").hide();
-        	$(".alert-success").hide();
-			$('.tab-content').showLoading();
-            var cacheKey = $(this).attr('id');
-            clearCache(cacheKey);
-            return false;
-        });
-    });
+        buttons.prop('disabled', true);
+        error.addClass('d-none');
+        cachePage.attr('aria-busy', 'true').showLoading();
 
-    
-    function clearCache(cacheKey) {
+        function showError() {
+            cachePage.hideLoading().attr('aria-busy', 'false');
+            buttons.prop('disabled', false);
+            error.removeClass('d-none');
+        }
 
-    	var url = '<c:url value="/admin/cache/clear.html"/>';
-    	if(cacheKey!=null) {
-    		url = url + '?cacheKey=' + cacheKey;
-    	}
-    	
         $.ajax({
-            'type': 'POST',
-            'url': url,
-            'contentType': 'application/json',
-            'dataType': 'json',
-            'success': function(result) {
-               $('.tab-content').hideLoading();
-               var response = result.response.status;
-               if (response==9999) {
-               		$(".alert-success").show();
-               		window.location='<c:url value="/admin/cache/cacheManagement.html" />';
-               } else {
-					$(".alert-error").show();
-               }
+            type: 'POST',
+            url: '${clearCache}',
+            data: cacheKey === undefined ? undefined : {cacheKey: cacheKey},
+            dataType: 'json'
+        }).done(function (result) {
+            if (result.response.status == 9999) {
+                window.location = '${reloadCache}';
+            } else {
+                showError();
             }
-        });
-    }
-    
-    $(function() {
-
-        $(".clear-all-cache").click(function() {
-        	$(".alert-error").hide();
-        	$(".alert-success").hide();
-			$('.tab-content').showLoading();
-			clearCache(null);
-            return false;
-        });
+        }).fail(showError);
     });
-    
-    
 </script>
-
-
-<div class="tabbable">
-
-  					
- 					<jsp:include page="/common/adminTabs.jsp" />
-  					
-  					 <div class="tab-content">
-  					
-  					
-  					<div class="tab-pane active" id="admin-cache">
-
-
-							<div class="sm-ui-component">
-								<h3><s:message code="menu.cache" text="Cache management" /></h3>	
-							<br/>
-							
-							<div id="store.success" class="alert alert-success" style="<c:choose><c:when test="${success!=null}">display:block;</c:when><c:otherwise>display:none;</c:otherwise></c:choose>"><s:message code="message.success" text="Request successfull"/></div>   
-	                        <div id="store.error" class="alert alert-error" style="display:none;"><s:message code="message.error" text="An error occured"/></div>
-							<table class="table table-hover">	
-							<c:forEach items="${keys}" var="key">
-								<tr>
-								<td><label>${key}</label></td>
-								<td>
-								<form class="form-inline">
-								      <button id="${key}" type="submit" class="btn clear-cache"><s:message code="button.label.clear" text="Clear" /></button>
-								      <br/>
-								</form>
-								</td>
-								</tr>
-							</c:forEach>
-								<tr>
-									<td><s:message code="button.label.clear.all" text="Clear all"/></td>
-									<td><button type="submit" class="btn clear-all-cache"><s:message code="button.label.clear" text="Clear" /></button></td>
-								</tr>
-							</table>
-
-   					</div>
-
-
-  					</div>
-
-				</div>
-			</div>

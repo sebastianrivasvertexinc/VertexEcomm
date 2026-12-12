@@ -1,52 +1,33 @@
-<%@ taglib uri="http://java.sun.com/jsp/jstl/core" prefix="c" %>
-<%@ taglib uri="http://java.sun.com/jsp/jstl/functions" prefix="fn" %>
+<%@ taglib uri="jakarta.tags.core" prefix="c" %>
 <%@ taglib uri="http://www.springframework.org/tags" prefix="s" %>
 <%@ taglib uri="http://www.springframework.org/tags/form" prefix="form" %>
+<%@ page session="false" %>
 
-<%@ page session="false" %>				
-				
-<script>
-	
+<jsp:include page="/common/adminTabs.jsp" />
+<c:url var="saveConfiguration" value="/admin/configuration/saveConfiguration.html" />
 
-	
-</script>
+<form:form method="POST" modelAttribute="configuration" action="${saveConfiguration}" cssClass="admin-page">
+    <h3><s:message code="menu.accounts-conf" text="Accounts configuration" /></h3>
+    <form:errors path="*" cssClass="alert alert-danger" element="div" />
+    <c:if test="${success != null}">
+        <div class="alert alert-success" role="status"><s:message code="message.success" text="Settings saved" /></div>
+    </c:if>
 
+    <div class="admin-page-card admin-page-fields">
+        <c:forEach var="merchantConfig" items="${configuration.merchantConfigs}" varStatus="counter">
+            <div>
+                <label class="form-label" for="merchant-config-${counter.index}">
+                    <s:message code="label.configuration.${merchantConfig.key}" text="${merchantConfig.key}" />
+                </label>
+                <form:input id="merchant-config-${counter.index}" path="merchantConfigs[${counter.index}].value" cssClass="form-control" />
+                <form:hidden path="merchantConfigs[${counter.index}].key" />
+                <form:hidden path="merchantConfigs[${counter.index}].id" />
+                <form:errors path="merchantConfigs[${counter.index}].key" cssClass="error" />
+            </div>
+        </c:forEach>
+    </div>
 
-<div class="tabbable">
-	<jsp:include page="/common/adminTabs.jsp" />
-		<div class="tab-content">
-  			<div class="tab-pane active" id="accounts-conf">
-				<div class="sm-ui-component">
-					<h3><s:message code="label.configuration.options" text="Configuration options" /></h3>	
-					<br/>
-						<c:url var="saveAccountsConfiguration" value="/admin/configuration/saveConfiguration.html"/>
-							<form:form method="POST" modelAttribute="configuration" action="${saveAccountsConfiguration}">
-								<form:errors path="*"  cssClass="alert alert-error" element="div" />
-									<div id="store.success" class="alert alert-success" style="<c:choose><c:when test="${success!=null}">display:block;</c:when><c:otherwise>display:none;</c:otherwise></c:choose>"><s:message code="message.success" text="Request successfull"/></div>
-									<c:forEach var="merchantConfig" items="${configuration.merchantConfigs}" varStatus="counter"> 
-
-		                        		
-		                        	   <div class="control-group">
-	                        				<label><s:message code="label.configuration.${merchantConfig.key}" text="** Label for [label.configuration.${merchantConfig.key}] not found **" /> &nbsp;:&nbsp;</label>
-					                        <div class="controls">
-					                        		<form:input  path="merchantConfigs[${counter.index}].value" />
-											        <form:hidden  path="merchantConfigs[${counter.index}].key" />
-											        <form:hidden  path="merchantConfigs[${counter.index}].id" />
-					                                <span class="help-inline"><form:errors path="merchantConfigs[${counter.index}].key" cssClass="error" /></span>
-					                        </div>
-	                  				   </div>
-		                        		
-		                        		
-	                        		</c:forEach>
-
-	                        		<div class="form-actions">
-                  						<div class="pull-right">
-                  							<button type="submit" class="btn btn-success"><s:message code="button.label.submit" text="Submit"/></button>
-                  						</div>
-            	 					</div>
-					                  
-
-            	 			</form:form>
-   		</div>
-   	</div>
-</div>
+    <div class="admin-page-actions">
+        <button type="submit" class="btn btn-success"><s:message code="button.label.submit" text="Save" /></button>
+    </div>
+</form:form>

@@ -1,0 +1,51 @@
+<tbody id="summaryRows">
+    <c:forEach items="${cart.shoppingCartItems}" var="shoppingCartItem">
+        <tr class="cart_item">
+            <td class="product-name">
+                <div class="summary-product">
+                    <span class="summary-thumbnail" aria-hidden="true">
+                        <i class="fa fa-picture-o"></i>
+                        <c:if test="${not empty shoppingCartItem.image}">
+                            <c:url value="${shoppingCartItem.image}" var="checkoutImageUrl"/>
+                            <img src="<c:out value="${checkoutImageUrl}"/>" alt="" width="48" height="48"/>
+                        </c:if>
+                    </span>
+                    <div class="summary-product-details">
+                        <strong><c:out value="${shoppingCartItem.name}"/></strong>
+                        <div class="summary-product-meta">
+                            <s:message code="label.quantity" text="Quantity"/> <c:out value="${shoppingCartItem.quantity}"/>
+                        </div>
+                        <c:if test="${not empty shoppingCartItem.shoppingCartAttributes}">
+                            <ul class="summary-product-meta">
+                                <c:forEach items="${shoppingCartItem.shoppingCartAttributes}" var="option">
+                                    <li><c:out value="${option.optionName}"/> &middot; <c:out value="${option.optionValue}"/></li>
+                                </c:forEach>
+                            </ul>
+                        </c:if>
+                    </div>
+                </div>
+            </td>
+            <td class="summary-amount"><c:out value="${shoppingCartItem.subTotal}"/></td>
+        </tr>
+    </c:forEach>
+</tbody>
+<tbody id="checkoutSubtotals">
+    <c:forEach items="${order.orderTotalSummary.totals}" var="total">
+        <c:if test="${total.orderTotalCode ne 'order.total.total' and total.orderTotalCode ne 'order.total.total.local'}">
+            <c:set var="discounted" value="${total.orderTotalCode eq 'order.total.discount'}"/>
+            <tr data-total-text="<c:out value="${total.text}"/>" class="cart-subtotal subt">
+                <th scope="row">
+                    <c:choose>
+                        <c:when test="${discounted}">
+                            <s:message code="label.generic.rebate" text="Rebate"/>&nbsp;-&nbsp;<c:out value="${total.text}"/>
+                        </c:when>
+                        <c:otherwise>
+                            <s:message code="${total.orderTotalCode}" text="${total.orderTotalCode}" htmlEscape="true"/>
+                        </c:otherwise>
+                    </c:choose>
+                </th>
+                <td class="summary-amount${discounted ? ' summary-discount' : ''}"><c:if test="${discounted}">&minus;</c:if><sm:monetary value="${total.value}"/></td>
+            </tr>
+        </c:if>
+    </c:forEach>
+</tbody>

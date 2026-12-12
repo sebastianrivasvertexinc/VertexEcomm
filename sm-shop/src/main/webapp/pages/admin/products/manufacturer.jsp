@@ -1,5 +1,5 @@
-<%@ taglib uri="http://java.sun.com/jsp/jstl/core" prefix="c" %>
-<%@ taglib uri="http://java.sun.com/jsp/jstl/functions" prefix="fn" %>
+<%@ taglib uri="jakarta.tags.core" prefix="c" %>
+<%@ taglib uri="jakarta.tags.functions" prefix="fn" %>
 <%@ taglib uri="http://www.springframework.org/tags" prefix="s" %>
 <%@ taglib uri="http://www.springframework.org/tags/form" prefix="form" %>
 <%@ taglib uri="/WEB-INF/shopizer-tags.tld" prefix="sm" %>			
@@ -9,7 +9,8 @@
 
 <link href="<c:url value="/resources/css/bootstrap/css/datepicker.css" />" rel="stylesheet"></link>
 <script src="<c:url value="/resources/js/bootstrap/bootstrap-datepicker.js" />"></script>
-<script src="<c:url value="/resources/js/ckeditor/ckeditor.js" />"></script>
+
+<jsp:include page="/common/adminRichText.jsp"/>
 <script src="<c:url value="/resources/js/jquery.formatCurrency-1.4.0.js" />"></script>
 <script src="<c:url value="/resources/js/jquery.alphanumeric.pack.js" />"></script>
 <script src="<c:url value="/resources/js/adminFunctions.js" />"></script>
@@ -118,7 +119,7 @@
 								
 				<c:url var="manufacturerSave" value="/admin/catalogue/manufacturer/save.html"/>
  
-				<form:form method="POST" modelAttribute="manufacturer" action="${manufacturerSave}">
+				<form:form method="POST" enctype="multipart/form-data" modelAttribute="manufacturer" action="${manufacturerSave}" data-image-upload="true">
 
       				<form:hidden path="manufacturer.id" /> 			
       				
@@ -162,42 +163,13 @@
 	                  	</div>	
 
 	                    <div class="control-group">
-	                            <label class="required"><s:message code="label.manufactureredit.manufacturerdescription" text="Manufacturer Description"/> (<c:out value="${description.language.code}"/>)</label>
+	                            <label for="descriptions${counter.index}.description" class="required"><s:message code="label.manufactureredit.manufacturerdescription" text="Manufacturer Description"/> (<c:out value="${description.language.code}"/>)</label>
 	                            <div class="controls">
 	                     	 
-	                        			 <textarea cols="30" id="descriptions${counter.index}.description" name="descriptions[${counter.index}].description">
+                        <textarea rows="8" data-rich-text id="descriptions${counter.index}.description" name="descriptions[${counter.index}].description">
 	                        				<c:out value="${manufacturer.descriptions[counter.index].description}"/>
 	                        			 </textarea>
 	                            </div>	                  	
-	                            <script type="text/javascript">
-						//<![CDATA[
-
-									CKEDITOR.replace('descriptions[${counter.index}].description',
-									{
-										skin : 'office2003',
-										toolbar : 
-										[
-											['Source','-','Save','NewPage','Preview'], 
-											['Cut','Copy','Paste','PasteText','-','Print'], 
-											['Undo','Redo','-','Find','-','SelectAll','RemoveFormat'], '/', 
-											['Bold','Italic','Underline','Strike','-','Subscript','Superscript'], 
-											['NumberedList','BulletedList','-','Outdent','Indent','Blockquote'], 
-											['JustifyLeft','JustifyCenter','JustifyRight','JustifyBlock'], 
-											['Link','Unlink','Anchor'], 
-											['Image','Flash','Table','HorizontalRule','SpecialChar','PageBreak'], '/', 
-											['Styles','Format','Font','FontSize'], ['TextColor','BGColor'], 
-											['Maximize', 'ShowBlocks'] 
-										],
-										
-										filebrowserWindowWidth : '720',
-		        						filebrowserWindowHeight : '740',
-										filebrowserImageBrowseUrl :    '<c:url value="/admin/content/fileBrowser.html"/>'
-										
-		
-									});
-
-						//]]>
-								</script>  
 	                              
 						</div>
 						 <form:hidden path="descriptions[${counter.index}].language.id" />
@@ -238,4 +210,3 @@
           
             </div>
          </div>
-                    

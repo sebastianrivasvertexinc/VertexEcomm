@@ -21,46 +21,38 @@ public class SanitizeUtils {
             '^', '%','$','(', ')', '{', '}', '<', '>', '[',
             ']', '`', '\'', '~','\\', '?','\'');
     
-    private final static String POLICY_FILE = "antisamy-slashdot.xml";
-    
-    private static Policy policy = null;
-    
-    static { 
-		try {
-			ClassLoader loader = Policy.class.getClassLoader();
-	        InputStream configStream = loader.getResourceAsStream(POLICY_FILE);
-			policy = Policy.getInstance(configStream);
-	        
-		} catch (Exception e) {
-			throw new ServiceRuntimeException(e);
-		}
-    } 
+    private static final Policy DEFAULT_POLICY = loadPolicy("antisamy-slashdot.xml");
+    private static final Policy ADMIN_CONTENT_POLICY = loadPolicy("antisamy-admin-content.xml");
+
+    private static Policy loadPolicy(String name) {
+        try (InputStream config = SanitizeUtils.class.getResourceAsStream("/" + name)) {
+            return Policy.getInstance(config);
+        } catch (Exception e) {
+            throw new ServiceRuntimeException(e);
+        }
+    }
 
     private SanitizeUtils() {
         //Utility class
     }
     
     public static String getSafeString(String value) {
-
-		try {
-
-			if(policy == null) {
-				throw new ServiceRuntimeException("Error in " + SanitizeUtils.class.getName() + " html sanitize utils is null");		}
-
-	        AntiSamy as = new AntiSamy();
-	        CleanResults cr = as.scan(value, policy);
-	        
-	        return cr.getCleanHTML();
-	        
-		} catch (Exception e) {
-			throw new ServiceRuntimeException(e);
-		}
-
-
-    	
+        return sanitize(value, DEFAULT_POLICY);
     }
-    
-    
+
+    public static String getSafeAdminContent(String value) {
+        return sanitize(value, ADMIN_CONTENT_POLICY);
+    }
+
+    private static String sanitize(String value, Policy policy) {
+        try {
+            CleanResults result = new AntiSamy().scan(value, policy);
+            return result.getCleanHTML();
+        } catch (Exception e) {
+            throw new ServiceRuntimeException(e);
+        }
+    }
+
     public static String getSafeRequestParamString(String value) {
 
     StringBuilder safe = new StringBuilder();

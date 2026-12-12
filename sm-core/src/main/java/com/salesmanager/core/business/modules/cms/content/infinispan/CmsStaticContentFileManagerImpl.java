@@ -13,10 +13,8 @@ import java.util.Collections;
 import java.util.List;
 import java.util.Optional;
 
-import javax.annotation.PostConstruct;
+import jakarta.annotation.PostConstruct;
 import org.apache.commons.io.IOUtils;
-import org.infinispan.tree.Fqn;
-import org.infinispan.tree.Node;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
@@ -25,6 +23,7 @@ import com.salesmanager.core.business.exception.ServiceException;
 import com.salesmanager.core.business.modules.cms.content.ContentAssetsManager;
 import com.salesmanager.core.business.modules.cms.impl.CMSManager;
 import com.salesmanager.core.business.modules.cms.impl.CacheManager;
+import com.salesmanager.core.business.modules.cms.impl.CmsAssetCache.Folder;
 import com.salesmanager.core.model.content.FileContentType;
 import com.salesmanager.core.model.content.InputContentFile;
 import com.salesmanager.core.model.content.OutputContentFile;
@@ -108,16 +107,16 @@ public class CmsStaticContentFileManagerImpl
 	@Override
 	public void addFile(final String merchantStoreCode, Optional<String>path, final InputContentFile inputStaticContentData)
 			throws ServiceException {
-		if (cacheManager.getTreeCache() == null) {
-			LOGGER.error("Unable to find cacheManager.getTreeCache() in Infinispan..");
+		if (cacheManager.getAssetCache() == null) {
+			LOGGER.error("Unable to find cacheManager.getAssetCache() in Infinispan..");
 			throw new ServiceException(
-					"CmsStaticContentFileManagerInfinispanImpl has a null cacheManager.getTreeCache()");
+					"CmsStaticContentFileManagerInfinispanImpl has a null cacheManager.getAssetCache()");
 		}
 		try {
 
 			String nodePath = this.getNodePath(merchantStoreCode, inputStaticContentData.getFileContentType());
 
-			final Node<String, Object> merchantNode = this.getNode(nodePath);
+			final Folder merchantNode = this.getNode(nodePath);
 
 			merchantNode.put(inputStaticContentData.getFileName(),
 					IOUtils.toByteArray(inputStaticContentData.getFile()));
@@ -156,17 +155,17 @@ public class CmsStaticContentFileManagerImpl
 	@Override
 	public void addFiles(final String merchantStoreCode, Optional<String> path, final List<InputContentFile> inputStaticContentDataList)
 			throws ServiceException {
-		if (cacheManager.getTreeCache() == null) {
-			LOGGER.error("Unable to find cacheManager.getTreeCache() in Infinispan..");
+		if (cacheManager.getAssetCache() == null) {
+			LOGGER.error("Unable to find cacheManager.getAssetCache() in Infinispan..");
 			throw new ServiceException(
-					"CmsStaticContentFileManagerInfinispanImpl has a null cacheManager.getTreeCache()");
+					"CmsStaticContentFileManagerInfinispanImpl has a null cacheManager.getAssetCache()");
 		}
 		try {
 
 			for (final InputContentFile inputStaticContentData : inputStaticContentDataList) {
 
 				String nodePath = this.getNodePath(merchantStoreCode, inputStaticContentData.getFileContentType());
-				final Node<String, Object> merchantNode = this.getNode(nodePath);
+				final Folder merchantNode = this.getNode(nodePath);
 				merchantNode.put(inputStaticContentData.getFileName(),
 						IOUtils.toByteArray(inputStaticContentData.getFile()));
 
@@ -198,8 +197,8 @@ public class CmsStaticContentFileManagerImpl
 	public OutputContentFile getFile(final String merchantStoreCode, Optional<String> path, final FileContentType fileContentType,
 			final String contentFileName) throws ServiceException {
 
-		if (cacheManager.getTreeCache() == null) {
-			throw new ServiceException("CmsStaticContentFileManagerInfinispan has a null cacheManager.getTreeCache()");
+		if (cacheManager.getAssetCache() == null) {
+			throw new ServiceException("CmsStaticContentFileManagerInfinispan has a null cacheManager.getAssetCache()");
 		}
 		OutputContentFile outputStaticContentData = new OutputContentFile();
 		InputStream input = null;
@@ -207,9 +206,9 @@ public class CmsStaticContentFileManagerImpl
 
 			String nodePath = this.getNodePath(merchantStoreCode, fileContentType);
 
-			final Node<String, Object> merchantNode = this.getNode(nodePath);
+			final Folder merchantNode = this.getNode(nodePath);
 
-			final byte[] fileBytes = (byte[]) merchantNode.get(contentFileName);
+			final byte[] fileBytes = merchantNode.get(contentFileName);
 
 			if (fileBytes == null) {
 				LOGGER.warn("file byte is null, no file found");
@@ -237,8 +236,8 @@ public class CmsStaticContentFileManagerImpl
 	public List<OutputContentFile> getFiles(final String merchantStoreCode, Optional<String> path, final FileContentType staticContentType)
 			throws ServiceException {
 
-		if (cacheManager.getTreeCache() == null) {
-			throw new ServiceException("CmsStaticContentFileManagerInfinispan has a null cacheManager.getTreeCache()");
+		if (cacheManager.getAssetCache() == null) {
+			throw new ServiceException("CmsStaticContentFileManagerInfinispan has a null cacheManager.getAssetCache()");
 		}
 		List<OutputContentFile> images = new ArrayList<OutputContentFile>();
 		try {
@@ -246,11 +245,11 @@ public class CmsStaticContentFileManagerImpl
 			FileNameMap fileNameMap = URLConnection.getFileNameMap();
 			String nodePath = this.getNodePath(merchantStoreCode, staticContentType);
 
-			final Node<String, Object> merchantNode = this.getNode(nodePath);
+			final Folder merchantNode = this.getNode(nodePath);
 
-			for (String key : merchantNode.getKeys()) {
+			for (String key : merchantNode.fileNames()) {
 
-				byte[] imageBytes = (byte[]) merchantNode.get(key);
+				byte[] imageBytes = merchantNode.get(key);
 
 				OutputContentFile contentImage = new OutputContentFile();
 
@@ -281,14 +280,14 @@ public class CmsStaticContentFileManagerImpl
 	public void removeFile(final String merchantStoreCode, final FileContentType staticContentType,
 			final String fileName, Optional<String> path) throws ServiceException {
 
-		if (cacheManager.getTreeCache() == null) {
-			throw new ServiceException("CmsStaticContentFileManagerInfinispan has a null cacheManager.getTreeCache()");
+		if (cacheManager.getAssetCache() == null) {
+			throw new ServiceException("CmsStaticContentFileManagerInfinispan has a null cacheManager.getAssetCache()");
 		}
 
 		try {
 
 			String nodePath = this.getNodePath(merchantStoreCode, staticContentType);
-			final Node<String, Object> merchantNode = this.getNode(nodePath);
+			final Folder merchantNode = this.getNode(nodePath);
 
 			merchantNode.remove(fileName);
 
@@ -307,16 +306,16 @@ public class CmsStaticContentFileManagerImpl
 	public void removeFiles(final String merchantStoreCode, Optional<String> path) throws ServiceException {
 
 		LOGGER.info("Removing all images for {} merchant ", merchantStoreCode);
-		if (cacheManager.getTreeCache() == null) {
-			LOGGER.error("Unable to find cacheManager.getTreeCache() in Infinispan..");
-			throw new ServiceException("CmsImageFileManagerInfinispan has a null cacheManager.getTreeCache()");
+		if (cacheManager.getAssetCache() == null) {
+			LOGGER.error("Unable to find cacheManager.getAssetCache() in Infinispan..");
+			throw new ServiceException("CmsImageFileManagerInfinispan has a null cacheManager.getAssetCache()");
 		}
 
 		try {
 
 			final StringBuilder merchantPath = new StringBuilder();
 			merchantPath.append(getRootName()).append(merchantStoreCode);
-			cacheManager.getTreeCache().getRoot().remove(merchantPath.toString());
+			cacheManager.getAssetCache().folder(merchantPath.toString()).removeAll();
 
 		} catch (final Exception e) {
 			LOGGER.error("Error while deleting content image for {} merchant ", merchantStoreCode);
@@ -325,24 +324,12 @@ public class CmsStaticContentFileManagerImpl
 
 	}
 
-	@SuppressWarnings({ "unchecked" })
-	private Node<String, Object> getNode(final String node) {
+	private Folder getNode(final String node) {
 		LOGGER.debug("Fetching node for store {} from Infinispan", node);
 		final StringBuilder merchantPath = new StringBuilder();
 		merchantPath.append(getRootName()).append(node);
 
-		Fqn contentFilesFqn = Fqn.fromString(merchantPath.toString());
-
-		Node<String, Object> nd = cacheManager.getTreeCache().getRoot().getChild(contentFilesFqn);
-
-		if (nd == null) {
-
-			cacheManager.getTreeCache().getRoot().addChild(contentFilesFqn);
-			nd = cacheManager.getTreeCache().getRoot().getChild(contentFilesFqn);
-
-		}
-
-		return nd;
+		return cacheManager.getAssetCache().folder(merchantPath.toString());
 
 	}
 
@@ -394,20 +381,21 @@ public class CmsStaticContentFileManagerImpl
 	public List<String> getFileNames(final String merchantStoreCode, Optional<String> path, final FileContentType staticContentType)
 			throws ServiceException {
 
-		if (cacheManager.getTreeCache() == null) {
-			throw new ServiceException("CmsStaticContentFileManagerInfinispan has a null cacheManager.getTreeCache()");
+		if (cacheManager.getAssetCache() == null) {
+			throw new ServiceException("CmsStaticContentFileManagerInfinispan has a null cacheManager.getAssetCache()");
 		}
 
 		try {
 
 			String nodePath = this.getNodePath(merchantStoreCode, staticContentType);
-			final Node<String, Object> objectNode = this.getNode(nodePath);
+			final Folder objectNode = this.getNode(nodePath);
 
-			if (objectNode.getKeys().isEmpty()) {
+			var names = objectNode.fileNames();
+			if (names.isEmpty()) {
 				LOGGER.warn("Unable to find content attribute for given merchant");
 				return Collections.emptyList();
 			}
-			return new ArrayList<String>(objectNode.getKeys());
+			return new ArrayList<>(names);
 
 		} catch (final Exception e) {
 			LOGGER.error("Error while fetching file for {} merchant ", merchantStoreCode);
@@ -424,7 +412,6 @@ public class CmsStaticContentFileManagerImpl
 		return rootName;
 	}
 
-	@SuppressWarnings("unchecked")
 	@Override
 	public void addFolder(String merchantStoreCode, String folderName, Optional<String> path) throws ServiceException {
 		
@@ -437,23 +424,8 @@ public class CmsStaticContentFileManagerImpl
 		path.ifPresent(appender::append);
 		
 		
-		//Put logic in a method
-		
-		Fqn folderFqn = Fqn.fromString(appender.toString());
-
-		Node<String, Object> nd = cacheManager.getTreeCache().getRoot().getChild(folderFqn);
-
-		if (nd == null) {
-
-			cacheManager.getTreeCache().getRoot().addChild(folderFqn);
-			nd = cacheManager.getTreeCache().getRoot().getChild(folderFqn);
-
-		}
-		
 		appender.append(Constants.SLASH).append(folderName);
-		
-		Fqn newFolderFqn = Fqn.fromString(appender.toString());
-		cacheManager.getTreeCache().getRoot().addChild(newFolderFqn);
+		cacheManager.getAssetCache().folder(appender.toString()).create();
 
 	}
 

@@ -1,146 +1,59 @@
-<%@ taglib uri="http://java.sun.com/jsp/jstl/core" prefix="c" %>
-<%@ taglib uri="http://java.sun.com/jsp/jstl/functions" prefix="fn" %>
+<%@ taglib uri="jakarta.tags.core" prefix="c" %>
 <%@ taglib uri="http://www.springframework.org/tags" prefix="s" %>
 <%@ taglib uri="http://www.springframework.org/tags/form" prefix="form" %>
-
 <%@ page session="false" %>
 
+<jsp:include page="/common/adminRichText.jsp" />
+<jsp:include page="/common/adminTabs.jsp" />
+<c:url var="saveLanding" value="/admin/store/saveLanding.html" />
 
-<script src="<c:url value="/resources/js/ckeditor/ckeditor.js" />"></script>
+<form:form method="POST" modelAttribute="storeLanding" action="${saveLanding}" cssClass="admin-page">
+    <h3><s:message code="label.storefront.landingpage" text="Landing page information" /></h3>
+    <form:errors path="*" cssClass="alert alert-danger" element="div" />
+    <c:if test="${success != null}">
+        <div class="alert alert-success" role="status"><s:message code="message.success" text="Settings saved" /></div>
+    </c:if>
 
+    <c:forEach items="${storeLanding.descriptions}" var="description" varStatus="counter">
+        <section class="admin-page-card" aria-labelledby="store-language-${counter.index}">
+            <h4 id="store-language-${counter.index}">
+                <s:message code="label.generic.language" text="Language" /> (<c:out value="${description.language.code}" />)
+            </h4>
+            <div class="admin-page-fields">
+                <div class="admin-page-wide">
+                    <label class="form-label" for="title${counter.index}">
+                        <s:message code="label.storefront.landingpage.title" text="Title" />
+                    </label>
+                    <form:input id="title${counter.index}" cssClass="form-control" path="descriptions[${counter.index}].title" />
+                    <form:errors path="descriptions[${counter.index}].title" cssClass="error" />
+                </div>
+                <div>
+                    <label class="form-label" for="description${counter.index}">
+                        <s:message code="label.storefront.metatags.description" text="Tags description" />
+                    </label>
+                    <form:textarea id="description${counter.index}" cssClass="form-control" path="descriptions[${counter.index}].description" rows="5" />
+                    <form:errors path="descriptions[${counter.index}].description" cssClass="error" />
+                </div>
+                <div>
+                    <label class="form-label" for="keywords${counter.index}">
+                        <s:message code="label.storefront.metatags.keywords" text="Keywords" />
+                    </label>
+                    <form:textarea id="keywords${counter.index}" cssClass="form-control" path="descriptions[${counter.index}].keywords" rows="5" />
+                    <form:errors path="descriptions[${counter.index}].keywords" cssClass="error" />
+                </div>
+                <div class="admin-page-wide">
+                    <label class="form-label" for="landing-content-${counter.index}">
+                        <s:message code="label.storefront.storetext" text="Page content" />
+                    </label>
+                    <textarea id="landing-content-${counter.index}" class="form-control" rows="8" data-rich-text
+                              name="descriptions[${counter.index}].homePageContent"><c:out value="${description.homePageContent}" /></textarea>
+                </div>
+            </div>
+            <form:hidden path="descriptions[${counter.index}].language.code" />
+        </section>
+    </c:forEach>
 
-<script>
-
-
-
-
-</script>
-
-
-<div class="tabbable">
-
-
-				<jsp:include page="/common/adminTabs.jsp" />
-				
-				<h3><s:message code="label.storefront.landingpage" text="Landing page information" /></h3>	
-				<br/>
-
-
-				<c:url var="merchant" value="/admin/store/saveLanding.html"/>
-
-
-				<form:form method="POST" modelAttribute="storeLanding" action="${merchant}">
-				
-					<form:errors path="*" cssClass="alert alert-error" element="div" />
-					<div id="store.success" class="alert alert-success" style="<c:choose><c:when test="${success!=null}">display:block;</c:when><c:otherwise>display:none;</c:otherwise></c:choose>"><s:message code="message.success" text="Request successfull"/></div>    
-				
-				
-					<c:forEach items="${storeLanding.descriptions}" var="description" varStatus="counter">
-					
-
-						<!-- Title -->
-		      			<div class="control-group">
-		                        <label><s:message code="label.storefront.landingpage.title" text="Title"/> (<c:out value="${description.language.code}"/>)</label>
-		                        <div class="controls">
-		                        		<form:input id="title${counter.index}" cssClass="input-large highlight" path="descriptions[${counter.index}].title" />
-		                                    <span class="help-inline"><form:errors path="descriptions[${counter.index}].title" cssClass="error" /></span>
-		                        </div>
-		                  </div>
-		                  
-		                  <!-- Description -->
-		                  <div class="control-group">
-		                        <label><s:message code="label.storefront.metatags.description" text="Tags description"/> (<c:out value="${description.language.code}"/>)</label>
-		                        <div class="controls">
-		                        			<form:textarea id="description${counter.index}" cssClass="span6" path="descriptions[${counter.index}].description" rows="5" />
-		                                    <span class="help-inline"><form:errors path="descriptions[${counter.index}].description" cssClass="error" /></span>
-		                        </div>
-		                  </div>
-		                  
-		                  
-		                  
-		                  
-		                  <!-- Keywords -->
-		                  <div class="control-group">
-		                        <label><s:message code="label.storefront.metatags.keywords" text="Keywords"/> (<c:out value="${description.language.code}"/>)</label>
-		                        <div class="controls">
-		                                    <form:textarea id="keywords${counter.index}" cssClass="span6" path="descriptions[${counter.index}].keywords" rows="5"/>
-		                                    <span class="help-inline"><form:errors path="descriptions[${counter.index}].keywords" cssClass="error" /></span>
-		                        </div>
-		                  </div>
-		                  
-		                  
-		                  <!-- Content -->
-		                 <div class="control-group">
-                        	<label><s:message code="label.storefront.storetext" text="Page content"/> (<c:out value="${description.language.code}"/>)</label>
-                        	<div class="controls">
-                        
-
-                        
-		                        <textarea cols="30" id="descriptions[${counter.index}].homePageContent" class="ckeditor" name="descriptions[${counter.index}].homePageContent">
-		                        		<c:out value="${description.homePageContent}" escapeXml="true"/>
-		                        </textarea>
-
-
-                        	</div>
-                        
-                        <script type="text/javascript">
-						//<![CDATA[
-
-							CKEDITOR.replace('descriptions[${counter.index}].homePageContent',
-							{
-								skin : 'office2003',
-								toolbar : 
-								[
-									['Source','-','Save','NewPage','Preview'], 
-									['Cut','Copy','Paste','PasteText','-','Print'], 
-									['Undo','Redo','-','Find','-','SelectAll','RemoveFormat'], '/', 
-									['Bold','Italic','Underline','Strike','-','Subscript','Superscript'], 
-									['NumberedList','BulletedList','-','Outdent','Indent','Blockquote'], 
-									['JustifyLeft','JustifyCenter','JustifyRight','JustifyBlock'], 
-									['Link','Unlink','Anchor'], 
-									['Image','Flash','Table','HorizontalRule','SpecialChar','PageBreak'], '/', 
-									['Styles','Format','Font','FontSize'], ['TextColor','BGColor'], 
-									['Maximize', 'ShowBlocks'] 
-								],
-								
-								filebrowserWindowWidth : '720',
-        						filebrowserWindowHeight : '740',
-								filebrowserImageBrowseUrl :    '<c:url value="/admin/content/fileBrowser.html"/>'
-								
-
-							});
-
-						//]]>
-						</script>
-
-                  </div>
-		                  
-		                  
-
-		                  <form:hidden path="descriptions[${counter.index}].language.code" />
-	                  
-	                  
-	                  </c:forEach>
-
-
-				      <div class="form-actions">
-	                  		<div class="pull-right">
-	                  			<button type="submit" class="btn btn-success"><s:message code="button.label.submit2" text="Submit"/></button>
-	                  		</div>
-	            	 </div>
-
-
-      					
-				</form:form>
-				
-				
-				
-				
-
-				
-				
-				
-				
-
-
-</div>
+    <div class="admin-page-actions">
+        <button type="submit" class="btn btn-success"><s:message code="button.label.submit" text="Save" /></button>
+    </div>
+</form:form>

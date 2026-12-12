@@ -20,6 +20,9 @@ public class ReadableShopOrder extends ReadableOrder implements Serializable {
 	private List<ReadableOrderTotal> subTotals;//order calculation	
 	private String grandTotal;//grand total - order calculation
 	private String grandTotalLocal; // grand total - order calculation local currency
+	private List<String> restCalls;
+	private Boolean vatNumberValid;
+	private String taxNotes;
 	
 
 	public String getErrorMessage() {
@@ -52,5 +55,29 @@ public class ReadableShopOrder extends ReadableOrder implements Serializable {
 	}
 	public void setGrandTotalLocal(String grandTotalLocal) {
 		this.grandTotalLocal = grandTotalLocal;
+	}
+
+	public List<String> getRestCalls() {
+		return restCalls;
+	}
+
+	public void setRestCalls(List<String> restCalls) {
+		this.restCalls = restCalls;
+	}
+
+	public Boolean getVatNumberValid() {
+		return vatNumberValid;
+	}
+
+	public void setVatNumberValid(Boolean vatNumberValid) {
+		this.vatNumberValid = vatNumberValid;
+	}
+
+	public String getTaxNotes() {
+		return taxNotes;
+	}
+
+	public void setTaxNotes(String taxNotes) {
+		this.taxNotes = taxNotes;
 	}
 }

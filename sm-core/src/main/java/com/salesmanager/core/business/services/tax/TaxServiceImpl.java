@@ -9,7 +9,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.TreeMap;
 
-import javax.inject.Inject;
+import jakarta.inject.Inject;
 
 import org.apache.commons.lang3.StringUtils;
 import org.springframework.stereotype.Service;
@@ -64,7 +64,7 @@ public class TaxServiceImpl
 			try {
 				taxConfiguration = mapper.readValue(value, TaxConfiguration.class);
 			} catch(Exception e) {
-				throw new ServiceException("Cannot parse json string " + value);
+				throw new ServiceException("Cannot parse tax configuration");
 			}
 		}
 		return taxConfiguration;

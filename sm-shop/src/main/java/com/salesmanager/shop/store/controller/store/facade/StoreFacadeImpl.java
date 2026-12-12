@@ -6,12 +6,12 @@ import java.util.List;
 import java.util.Optional;
 import java.util.stream.Collectors;
 
-import javax.inject.Inject;
-import javax.servlet.http.HttpServletRequest;
+import jakarta.inject.Inject;
+import jakarta.servlet.http.HttpServletRequest;
 
 import org.apache.commons.collections4.CollectionUtils;
 import org.apache.commons.lang3.Validate;
-import org.drools.core.util.StringUtils;
+import org.apache.commons.lang3.StringUtils;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -23,9 +23,7 @@ import com.salesmanager.core.business.exception.ConversionException;
 import com.salesmanager.core.business.exception.ServiceException;
 import com.salesmanager.core.business.services.content.ContentService;
 import com.salesmanager.core.business.services.merchant.MerchantStoreService;
-import com.salesmanager.core.business.services.reference.country.CountryService;
 import com.salesmanager.core.business.services.reference.language.LanguageService;
-import com.salesmanager.core.business.services.reference.zone.ZoneService;
 import com.salesmanager.core.business.services.system.MerchantConfigurationService;
 import com.salesmanager.core.constants.MeasureUnit;
 import com.salesmanager.core.model.common.GenericEntityList;
@@ -83,7 +81,7 @@ public class StoreFacadeImpl implements StoreFacade {
 	@Override
 	public MerchantStore getByCode(HttpServletRequest request) {
 		String code = request.getParameter("store");
-		if (StringUtils.isEmpty(code)) {
+		if (StringUtils.isBlank(code)) {
 			code = com.salesmanager.core.business.constants.Constants.DEFAULT_STORE;
 		}
 		return get(code);
@@ -304,7 +302,7 @@ public class StoreFacadeImpl implements StoreFacade {
 		MerchantStore mStore = getMerchantStoreByCode(code);
 
 		ReadableBrand readableBrand = new ReadableBrand();
-		if (!StringUtils.isEmpty(mStore.getStoreLogo())) {
+		if (!StringUtils.isBlank(mStore.getStoreLogo())) {
 			String imagePath = imageUtils.buildStoreLogoFilePath(mStore);
 			ReadableImage image = createReadableImage(mStore.getStoreLogo(), imagePath);
 			readableBrand.setLogo(image);
@@ -367,7 +365,7 @@ public class StoreFacadeImpl implements StoreFacade {
 
 		try {
 			updateMerchantStore(store);
-			if (!StringUtils.isEmpty(image)) {
+			if (!StringUtils.isBlank(image)) {
 				contentService.removeFile(store.getCode(), image);
 			}
 		} catch (ServiceException e) {
@@ -417,7 +415,7 @@ public class StoreFacadeImpl implements StoreFacade {
 		try {
 			for (MerchantConfiguration mConfigs : configurations) {
 				mConfigs.setMerchantStore(mStore);
-				if (!StringUtils.isEmpty(mConfigs.getValue())) {
+				if (!StringUtils.isBlank(mConfigs.getValue())) {
 					mConfigs.setMerchantConfigurationType(MerchantConfigurationType.SOCIAL);
 					merchantConfigurationService.saveOrUpdate(mConfigs);
 				} else {// remove if submited blank and exists

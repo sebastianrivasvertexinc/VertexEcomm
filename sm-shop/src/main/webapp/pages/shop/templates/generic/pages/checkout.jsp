@@ -5,8 +5,8 @@ response.setHeader("Pragma","no-cache");
 response.setDateHeader ("Expires", -1);
 %>
 
-<%@ taglib uri="http://java.sun.com/jsp/jstl/core" prefix="c" %>
-<%@ taglib uri="http://java.sun.com/jsp/jstl/functions" prefix="fn" %>
+<%@ taglib uri="jakarta.tags.core" prefix="c" %>
+<%@ taglib uri="jakarta.tags.functions" prefix="fn" %>
 <%@ taglib uri="http://www.springframework.org/tags" prefix="s" %>
 <%@ taglib uri="http://www.springframework.org/tags/form" prefix="form" %>
 <%@ taglib uri="http://www.springframework.org/security/tags" prefix="sec" %>
@@ -22,7 +22,10 @@ response.setDateHeader ("Expires", -1);
 <c:set var="creditCardInformationsPage" value="creditCardInformations-v2" scope="request"/>
 
 <!-- generic checkout script -->
-<script src="<c:url value="/resources/js/shop-checkout.js" />"></script>
+<c:url value="/resources/js/shop-checkout.js" var="checkoutScriptUrl">
+	<c:param name="v" value="checkout-review"/>
+</c:url>
+<script src="${checkoutScriptUrl}"></script>
 
 <!-- 
 Templates definition
@@ -30,21 +33,22 @@ Templates definition
  
  <!-- subtotals template -->
 <script type="text/html" id="subTotalsTemplate">
-		{{#subTotals}}
-			<tr id="cart-subtotal-{{code}}" class="cart-subtotal subt"> 									
-				<td class="order-total-label">{{#discounted}}<s:message code="label.generic.rebate" text="Rebate" />&nbsp;-&nbsp;{{text}}{{/discounted}}{{^discounted}}{{title}}{{/discounted}}</td> 
-				<td class="order-total-label"><strong>{{#discounted}}<font color="red">-{{total}}</font>{{/discounted}}{{^discounted}}{{total}}{{/discounted}}</strong></td> 
-			</tr>
-		{{/subTotals}}
+    {{#subTotals}}
+    <tr data-total-text="{{text}}" class="cart-subtotal subt">
+        <th scope="row">{{#discounted}}<s:message code="label.generic.rebate" text="Rebate" />&nbsp;-&nbsp;{{text}}{{/discounted}}{{^discounted}}{{title}}{{/discounted}}</th>
+        <td class="summary-amount{{#discounted}} summary-discount{{/discounted}}">{{#discounted}}&minus;{{/discounted}}{{total}}</td>
+    </tr>
+    {{/subTotals}}
 </script>
 
-<!-- total template -->
 <script type="text/html" id="totalTemplate">
-		<th><s:message code="order.total.total" text="Total"/></th>
-		<td><strong><span class="amount grand-total">{{grandTotal}}</td>
+    <span class="amount grand-total">{{grandTotal}}</span>
 </script>
 
-											
+<script type="text/html" id="totalLocalTemplate">
+    <span class="amount">{{currency}} {{grandTotalLocal}}</span>
+</script>
+
 <!-- shipping template -->
 <script type="text/html" id="shippingTemplate">
 			<table id="shippingOptions">
@@ -140,7 +144,7 @@ $(document).ready(function() {
 		- lang code
 		- callback
 		**/
-		getZones('#billingStateList','#billingStateProvince','<c:out value="${order.customer.billing.country}" />','<c:out value="${order.customer.billing.zone}" />', '<c:out value="${order.customer.billing.zone}" />', '${requestScope.LANGUAGE.code}', validateForm); 
+		getZones('#billingStateList','#billingStateProvince','<c:out value="${order.customer.billing.country}" />','<c:out value="${order.customer.billing.zone}" />', '<c:out value="${order.customer.billing.stateProvince}" />', '${requestScope.LANGUAGE.code}', validateForm);
 	</c:if>
 	
 	<c:if test="${order.customer.delivery.stateProvince!=null && order.customer.delivery.stateProvince!=''}">  
@@ -153,20 +157,30 @@ $(document).ready(function() {
 		$('#deliveryStateList').show();          
 		$('#deliveryStateProvince').hide();
 		//populate zones
-		getZones('#deliveryStateList','#deliveryStateProvince','<c:out value="${order.customer.delivery.country}" />','<c:out value="${order.customer.billing.zone}" />', '<c:out value="${order.customer.billing.zone}" />', '${requestScope.LANGUAGE.code}', validateForm);
+		getZones('#deliveryStateList','#deliveryStateProvince','<c:out value="${order.customer.delivery.country}" />','<c:out value="${order.customer.delivery.zone}" />', '<c:out value="${order.customer.delivery.stateProvince}" />', '${requestScope.LANGUAGE.code}', validateForm);
 	</c:if>
 
 	//when the list of country changes in the billing section
 	$(".billing-country-list").change(function() {
 		//populate zones
-		getZones('#billingStateList','#billingStateProvince',$(this).val(),'<c:out value="${order.customer.billing.zone}" />', '<c:out value="${order.customer.billing.zone}" />', '${requestScope.LANGUAGE.code}', countryListChanged);
-		setCountrySettings('billing',$(this).val());
+		var countryCode = $(this).val();
+		var matchesSavedCountry = countryCode === '<c:out value="${order.customer.billing.country}" />';
+		getZones('#billingStateList', '#billingStateProvince', countryCode,
+			matchesSavedCountry ? '<c:out value="${order.customer.billing.zone}" />' : '',
+			matchesSavedCountry ? '<c:out value="${order.customer.billing.stateProvince}" />' : '',
+			'${requestScope.LANGUAGE.code}', countryListChanged);
+		setCountrySettings('billing', countryCode);
     })
     
     //when the list of country changes in the shipping section
     $(".shipping-country-list").change(function() {
-		getZones('#deliveryStateList','#deliveryStateProvince',$(this).val(),'<c:out value="${order.customer.delivery.zone}" />', '<c:out value="${order.customer.delivery.zone}" />', '${requestScope.LANGUAGE.code}', countryListChanged);
-		setCountrySettings('delivery',$(this).val());
+		var countryCode = $(this).val();
+		var matchesSavedCountry = countryCode === '<c:out value="${order.customer.delivery.country}" />';
+		getZones('#deliveryStateList', '#deliveryStateProvince', countryCode,
+			matchesSavedCountry ? '<c:out value="${order.customer.delivery.zone}" />' : '',
+			matchesSavedCountry ? '<c:out value="${order.customer.delivery.stateProvince}" />' : '',
+			'${requestScope.LANGUAGE.code}', countryListChanged);
+		setCountrySettings('delivery', countryCode);
     })
 
 
@@ -208,6 +222,9 @@ function validateForm() {
 }
 
 function isFormValid() {
+	if (isCheckoutQuotePending()) {
+		return false;
+	}
 	$(formErrorMessageId).hide();//reset error message
 	var $inputs = $(checkoutFormId).find(':input');
 	var valid = true;
@@ -277,6 +294,9 @@ function isCheckoutFieldValid(field) {
 	var validateField = true;
 	var fieldId = field.prop('id');
 	var value = field.val();
+	if (fieldId === 'customer.password' && !$('#cbox').is(':checked')) {
+		return true; // The optional account password is only required after opting in.
+	}
 	if (fieldId.indexOf("creditcard") >= 0) {
 		validateField = false;	//ignore credit card number field
 	}
@@ -348,7 +368,7 @@ function showErrorMessage(message) {
 	
 	$(formErrorMessageId).addClass('alert-error alert-danger');
 	$(formErrorMessageId).removeClass('alert-success');
-	$(formErrorMessageId).html('<!--<img src="<c:url value="/resources/img/icon_error.png"/>" width="40"/>&nbsp;--><strong><font color="red">' + message + '</font></strong>');
+	$(formErrorMessageId).text(message);
 	$(formErrorMessageId).show();
 	
 }
@@ -357,7 +377,7 @@ function showResponseErrorMessage(message) {
 	
 	$('#checkoutError').addClass('alert');
 	$('#checkoutError').addClass('alert-error alert-danger');
-	$('#checkoutError').html(message);
+	$('#checkoutError').text(message);
 	
 }
 
@@ -401,35 +421,24 @@ function bindActions() {
     	shippingQuotes(shippingQuotesUrl,useDistanceWindow);	
     })
     
-    $("#shippingStateList").change(function() {
+    $("#deliveryStateList").change(function() {
     	shippingQuotes(shippingQuotesUrl,useDistanceWindow);		
     })
     
-    $("input[id=billingPostalCode]").on('blur input', function() {
-		if (!$('#shipToDeliveryAddress').is(':checked')) {
-			shippingQuotes(shippingQuotesUrl,useDistanceWindow);
-		}
-     });
-    
-	
-     $("input[id=deliveryPostalCode]").on('blur input', function() {
-		if ($('#shipToDeliveryAddress').is(':checked')) {
-			shippingQuotes(shippingQuotesUrl,useDistanceWindow);
-		}
-     });
+    $("#billingPostalCode, #billingStateProvince").on('input', scheduleAddressQuote);
+    $("#checkoutTaxDateOverride").on('change', scheduleAddressQuote);
+    $("#deliveryPostalCode, #deliveryStateProvince").on('input', function() {
+        if ($('#shipToDeliveryAddress').is(':checked')) {
+            scheduleAddressQuote();
+        }
+    });
      
-     $("#customer.emailAddress").on('blur input', function() {
-  		if (!$('#shipToDeliveryAddress').is(':checked')) {
-  			shippingQuotes(shippingQuotesUrl,useDistanceWindow);
-  		}
-       });
-     
-     $(".paymentMethodSelected").click(function() { 
-    	 var paymentClicked = $(this).attr("name");
-    	 //console.log('Selected payment' + paymentClicked);
-    	 setPaymentModule(paymentClicked);
-    	 isFormValid();
-     });
+    document.querySelectorAll('.paymentMethodSelected').forEach(function (tab) {
+        tab.addEventListener('shown.bs.tab', function () {
+            setPaymentModule(tab.dataset.paymentModule);
+            isFormValid();
+        });
+    });
     
     //shipping / billing decision checkbox
     $("#shipToDeliveryAddress").click(function() {
@@ -443,6 +452,9 @@ function bindActions() {
 		e.preventDefault();//do not submit form
 		formValid = isFormValid();
 		resetErrorMessage();
+		if (!formValid) {
+			return false;
+		}
 		setCountrySettings('billing',$('.billing-country-list').val());
 		setCountrySettings('delivery',$('.shipping-country-list').val());
 		//$('#submitOrder').disable();
@@ -456,7 +468,7 @@ function bindActions() {
 		}
 		
 		showSMLoading('#pageContainer');
-		var paymentSelection = $('#paymentModule').val();
+		var paymentSelection = $('#paymentModule').val() || '';
 		log('Selection-> ' + paymentSelection);
 		if(paymentSelection.indexOf('paypal') >= 0 || paymentSelection.indexOf('PAYPAL') >= 0) {
 
@@ -539,7 +551,7 @@ function initPayment(paymentSelection) {
 						//query for the field
 						var f = $(document.getElementById('error-'+fieldName));
 						if(f) {
-							f.html(message);
+							f.text(message);
 						}
 						globalMessage = globalMessage + message + '<br/>';
 						
@@ -569,7 +581,7 @@ function initPayment(paymentSelection) {
 
 		<!-- page-title-wrapper-end -->
 		<!-- entry-header-area start -->
-		<div class="entry-header-area ptb-40">
+		<div class="entry-header-area checkout-heading">
 			<div class="container">
 				<div class="row">
 					<div class="col-md-12">
@@ -582,7 +594,7 @@ function initPayment(paymentSelection) {
 		</div>
 		<!-- entry-header-area end -->
 		<!-- coupon-area start -->
-		<div class="coupon-area">
+		<div class="coupon-area checkout-sign-in">
 			<div class="container">
 				<div class="row">
 					<div class="col-md-12">
@@ -617,9 +629,19 @@ function initPayment(paymentSelection) {
    					<c:set var="commitUrl" value="${pageContext.request.contextPath}/shop/order/commitOrder.html"/>
    					<form:form autocomplete="off" id="checkoutForm" method="POST" enctype="multipart/form-data" modelAttribute="order" action="${commitUrl}">
 						<input type="hidden" id="useDistanceWindow" name="useDistanceWindow" value="<c:out value="${shippingMetaData.useDistanceModule}"/>">
-						<div class="col-lg-6 col-md-6">
+						<div class="checkout-layout">
+						<div class="checkout-details">
 							<div class="checkbox-form">						
-								<h3><s:message code="label.customer.billinginformation" text="Billing information"/></h3>
+								<div class="checkout-billing-heading">
+									<h3><s:message code="label.customer.billinginformation" text="Billing information"/></h3>
+									<c:if test="${taxDateOverrideEnabled}">
+										<div class="checkout-tax-date">
+											<label for="checkoutTaxDateOverride"><s:message code="label.checkout.tax.date.override" text="Tax date override"/></label>
+											<form:input type="date" id="checkoutTaxDateOverride" path="taxDateOverride" />
+											<form:errors path="taxDateOverride" cssClass="error" />
+										</div>
+									</c:if>
+								</div>
 								<div class="row">
 									<div class="col-md-6">
 										<div class="checkout-form-list">
@@ -688,7 +710,7 @@ function initPayment(paymentSelection) {
 									</div>
 									<div class="col-md-6">
 										<div class="checkout-form-list zone-select">
-											<label><s:message code="label.generic.stateprovince" text="State / Province"/> <span class="required">*</span></label>										
+											<label for="billingStateList"><s:message code="label.generic.stateprovince" text="State / Province"/> <span class="required">*</span></label>
 											<form:select cssClass="zone-list" id="billingStateList" path="customer.billing.zone"/>
 											<s:message code="NotEmpty.customer.billing.stateProvince" text="State / Province is required" var="msgStateProvince"/>
 											<form:input  class="${cssClass}" id="billingStateProvince"  maxlength="100" name="billingStateProvince" path="customer.billing.stateProvince" title="${msgStateProvince}" disabled="${fieldDisabled}"/>
@@ -792,7 +814,7 @@ function initPayment(paymentSelection) {
 									</div>
 									<div class="col-md-6">
 										<div class="checkout-form-list zone-select">
-											<label><s:message code="label.customer.shipping.zone" text="Shipping state / province"/> <span class="required">*</span></label>										
+											<label for="deliveryStateList"><s:message code="label.customer.shipping.zone" text="Shipping state / province"/> <span class="required">*</span></label>
 											<form:select cssClass="zone-list" id="deliveryStateList" path="customer.delivery.zone"/>
 											<s:message code="NotEmpty.customer.shipping.stateProvince" text="Shipping State / Province is required" var="msgShippingState"/>
 											<form:input  class="required" id="deliveryStateProvince"  maxlength="100" name="shippingStateProvince" path="customer.delivery.stateProvince" title="${msgShippingState}"/>
@@ -817,66 +839,32 @@ function initPayment(paymentSelection) {
 								</div>
 								</c:if>													
 							</div>
+							<%@ include file="/WEB-INF/jspf/shop/taxDetails.jspf" %>
+							<details class="rest-calls-panel">
+								<summary id="restCallsLabel"><s:message code="label.order.rest.calls" text="REST calls"/></summary>
+								<textarea id="restCalls" rows="8" readonly="readonly" aria-labelledby="restCallsLabel" aria-live="polite" placeholder="Tax service calls will appear here when the order total is calculated."><c:if test="${not empty order.orderTotalSummary.restCalls}"><c:forEach items="${order.orderTotalSummary.restCalls}" var="restCall" varStatus="restCallStatus"><c:out value="${restCallStatus.count}"/>. <c:out value="${restCall}"/><c:if test="${not restCallStatus.last}">&#10;&#10;</c:if></c:forEach></c:if></textarea>
+							</details>
 						</div>	
-						<div class="col-lg-6 col-md-6">
-							<div class="your-order">
-								<h3><s:message code="label.order.summary" text="Order summary" /></h3>
-								<div class="your-order-table table-responsive">
+						<div class="checkout-summary">
+							<section class="your-order" aria-labelledby="orderSummaryTitle">
+								<h3 id="orderSummaryTitle"><s:message code="label.order.summary" text="Order summary" /></h3>
+								<div class="your-order-table">
 									<table id="summary-table"><!-- requires summary-table -->
 										<thead>
 											<tr>
-												<th class="product-name"><s:message code="label.order.item" text="Item" /></th>
-												<th class="product-total"><s:message code="label.order.total" text="Total" /></th>
+												<th scope="col" class="product-name"><s:message code="label.order.item" text="Item" /></th>
+												<th scope="col" class="summary-amount"><s:message code="label.order.total" text="Total" /></th>
 											</tr>							
 										</thead>
-										<tbody id="summaryRows">
-											<c:forEach items="${cart.shoppingCartItems}" var="shoppingCartItem">
-											<tr class="cart_item">
-												<td class="product-name">
-													${shoppingCartItem.name} <strong class="product-quantity"> x ${shoppingCartItem.quantity}</strong>
-													<c:if test="${fn:length(shoppingCartItem.shoppingCartAttributes)>0}">
-													<br/>
-														<ul>
-														<c:forEach items="${shoppingCartItem.shoppingCartAttributes}" var="option">
-															<li>${option.optionName} - ${option.optionValue}</li>
-														</c:forEach>
-														</ul>
-													</c:if>
-												</td>
-												<td class="product-total">
-													<span class="amount">${shoppingCartItem.subTotal}</span>
-												</td>
-											</tr>
-											</c:forEach>
-										</tbody>
+										<%@ include file="/pages/shop/templates/generic/pages/checkout-summary-rows.jspf" %>
 										<tfoot>
-											<!-- subtotals -->
-											<c:forEach items="${order.orderTotalSummary.totals}" var="total">
-												<c:if test="${total.orderTotalCode!='order.total.total'}">
-												<tr id="cart-subtotal-${total.orderTotalCode}" class="cart-subtotal subt"> 
-														<td class="order-total-label">
-														<c:choose>
-																<c:when test="${total.orderTotalCode=='order.total.discount'}">
-																<s:message code="label.generic.rebate" text="Rebate"/>&nbsp;-&nbsp;<s:message code="${total.text}" text="${total.text}"/>
-																</c:when>
-																<c:otherwise>
-																	<s:message code="${total.orderTotalCode}" text="${total.orderTotalCode}"/>
-																</c:otherwise>
-														</c:choose>
-														</td> 
-														<td><strong><c:choose><c:when test="${total.orderTotalCode=='order.total.discount'}"><font color="red">- <sm:monetary value="${total.value}" /></span></c:when><c:otherwise><sm:monetary value="${total.value}" /></c:otherwise></c:choose></strong></td> 
-												</tr> 
-												</c:if>
-											</c:forEach>
-											
-											<!-- Shipping box THIS IS ALL BROKEN -->
+											<!-- Shipping options -->
 											<c:if test="${shippingQuote!=null}">
 											<tr class="shipping">
-												<td class="order-total-label" style="border:none !important;">
-													<s:message code="label.shipping.fees" text="Shipping fees" />
+												<td class="shipping-methods" colspan="2">
+													<div class="shipping-methods-label"><s:message code="label.shipping.fees" text="Shipping fees" /></div>
 													<input type="hidden" id="shippingModule" name="shippingModule" value="${shippingQuote.shippingModuleCode}">
-												</td>
-												<td id="shippingSection" style="border:none !important;">
+												<div id="shippingSection">
 													<c:choose>
 								        			<c:when test="${fn:length(shippingQuote.shippingOptions)>0}">
 								       				<c:if test="${shippingQuote.shippingReturnCode=='NO_POSTAL_CODE'}">
@@ -922,7 +910,7 @@ function initPayment(paymentSelection) {
 											       					<c:otherwise>
 											       						<c:choose>
 											       							<c:when test="${shippingQuote.shippingReturnCode=='NO_POSTAL_CODE'}">
-											       								<div id="shippingSection" class="control-group"> 
+																									<div class="control-group">
 											       								<strong>
 											       									<font color="orange"><s:message code="label.shipping.nopostalcode" text="A shipping quote will be available after filling the postal code"/></font>
 											       								</strong>
@@ -940,6 +928,7 @@ function initPayment(paymentSelection) {
 								       					</c:choose>
 													</c:otherwise>
 								        			</c:choose>
+												</div>
 												</td>
 											</tr>
 											<tr class="shipping">
@@ -950,26 +939,34 @@ function initPayment(paymentSelection) {
 											</tr>
 											</c:if>
 											
-											<tr id="totalRow" class="total-box order-total">
-												<th><s:message code="order.total.total" text="Total"/></th>
-												<td><strong><span class="amount grand-total"><sm:monetary value="${order.orderTotalSummary.total}"/></td>
-											</tr>						
+                                            <tr id="totalRow" class="total-box order-total">
+                                                <th scope="row"><s:message code="order.total.total" text="Total"/></th>
+                                                <td class="summary-amount" id="orderGrandTotal" aria-live="polite" aria-atomic="true">
+                                                    <span class="amount grand-total"><sm:monetary value="${order.orderTotalSummary.total}"/></span>
+                                                </td>
+                                            </tr>
+                                            <tr id="totalLocalRow" class="cart-subtotal"<c:if test="${empty order.orderTotalSummary.totalLocal or empty order.orderTotalSummary.currency or order.customer.billing.country == 'US'}"> hidden</c:if>>
+                                                <th scope="row"><s:message code="order.total.total" text="Total"/> (<s:message code="order.total.currency.warning" text="Indicative"/>)</th>
+                                                <td class="summary-amount" id="orderLocalAmount"><c:if test="${not empty order.orderTotalSummary.totalLocal and not empty order.orderTotalSummary.currency}"><span class="amount"><c:out value="${order.orderTotalSummary.currency}"/> <c:out value="${order.orderTotalSummary.totalLocal.toPlainString()}"/></span></c:if></td>
+                                            </tr>
 										</tfoot>
 									</table>
 								</div>
+							</section>
 						<!-- Payments -->
 						<c:if test="${fn:length(paymentMethods)>0}">
 							<div class="payment-method">
+								<h3><s:message code="label.payment.module.title" text="Payment method"/></h3>
 								<ul class="nav nav-tabs" role="tablist">
 									<c:forEach items="${paymentMethods}" var="paymentMethod">
 
 										<li role="presentation"
-											class="<c:choose><c:when test="${order.paymentMethodType!=null && order.paymentMethodType==paymentMethod.paymentType}">active</c:when><c:otherwise><c:if test="${order.paymentMethodType==null && paymentMethod.defaultSelected==true}">active</c:if></c:otherwise></c:choose>">
+											class="nav-item <c:choose><c:when test="${order.paymentMethodType!=null && order.paymentMethodType==paymentMethod.paymentType}">active</c:when><c:otherwise><c:if test="${order.paymentMethodType==null && paymentMethod.defaultSelected==true}">active</c:if></c:otherwise></c:choose>">
 											<a href="#${paymentMethod.paymentType}"
-											class="paymentMethodSelected"
-											name="${paymentMethod.paymentMethodCode}"
-											aria-controls="#${paymentMethod.paymentType}" role="tab"
-											data-toggle="tab"> 
+											class="nav-link paymentMethodSelected <c:choose><c:when test="${order.paymentMethodType!=null && order.paymentMethodType==paymentMethod.paymentType}">active</c:when><c:otherwise><c:if test="${order.paymentMethodType==null && paymentMethod.defaultSelected==true}">active</c:if></c:otherwise></c:choose>"
+											data-payment-module="${paymentMethod.paymentMethodCode}"
+											aria-controls="${paymentMethod.paymentType}" role="tab"
+											data-bs-toggle="tab">
 
 														<h5>
 															<s:message
@@ -1078,7 +1075,7 @@ function initPayment(paymentSelection) {
 								</div>
 							</div>
 						</c:if>
-					</div>
+						</div>
 						</div>
 					</form:form>
 				</div>

@@ -6,19 +6,20 @@ import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
-import javax.inject.Inject;
-import javax.servlet.http.HttpServletRequest;
-import javax.servlet.http.HttpServletResponse;
+import jakarta.inject.Inject;
+import jakarta.servlet.http.HttpServletRequest;
+import jakarta.servlet.http.HttpServletResponse;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
-import org.springframework.web.servlet.handler.HandlerInterceptorAdapter;
+import org.springframework.boot.servlet.autoconfigure.MultipartProperties;
+import org.springframework.web.servlet.HandlerInterceptor;
 import com.fasterxml.jackson.core.JsonParseException;
 import com.fasterxml.jackson.databind.JsonMappingException;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.salesmanager.core.business.services.merchant.MerchantStoreService;
-import com.salesmanager.core.business.services.reference.language.LanguageService;
 import com.salesmanager.core.business.services.user.UserService;
 import com.salesmanager.core.business.utils.CacheUtils;
+import com.salesmanager.core.business.utils.CoreConfiguration;
 import com.salesmanager.core.model.merchant.MerchantStore;
 import com.salesmanager.core.model.reference.language.Language;
 import com.salesmanager.core.model.user.User;
@@ -27,7 +28,7 @@ import com.salesmanager.shop.constants.Constants;
 import com.salesmanager.shop.utils.LanguageUtils;
 
 
-public class AdminFilter extends HandlerInterceptorAdapter {
+public class AdminFilter implements HandlerInterceptor {
 	
 
 	private static final Logger LOGGER = LoggerFactory.getLogger(AdminFilter.class);
@@ -43,6 +44,12 @@ public class AdminFilter extends HandlerInterceptorAdapter {
 	
 	@Inject
 	private LanguageUtils languageUtils;
+
+	@Inject
+	private MultipartProperties multipartProperties;
+
+	@Inject
+	private CoreConfiguration coreConfiguration;
 	
 	public boolean preHandle(
             HttpServletRequest request,
@@ -50,6 +57,9 @@ public class AdminFilter extends HandlerInterceptorAdapter {
             Object handler) throws Exception {
 		
 		request.setCharacterEncoding("UTF-8");
+		request.setAttribute("adminUploadFileBytes", multipartProperties.getMaxFileSize().toBytes());
+		request.setAttribute("adminUploadRequestBytes", multipartProperties.getMaxRequestSize().toBytes());
+		request.setAttribute("adminImageUploadBytes", coreConfiguration.getProperty("PRODUCT_IMAGE_MAX_SIZE"));
 		@SuppressWarnings("unchecked")
 		Map<String,Menu> menus = (Map<String,Menu>) cache.getFromCache("MENUMAP");
 		

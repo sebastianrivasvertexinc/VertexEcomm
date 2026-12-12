@@ -1,6 +1,5 @@
 package com.salesmanager.core.business.modules.integration.shipping.impl;
 
-import java.io.IOException;
 import java.io.Reader;
 import java.io.StringReader;
 import java.math.BigDecimal;
@@ -12,12 +11,11 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 
-import javax.inject.Inject;
+import jakarta.inject.Inject;
 
 import org.apache.commons.digester.Digester;
 import org.apache.commons.lang3.StringUtils;
 import org.apache.http.HttpEntity;
-import org.apache.http.HttpResponse;
 import org.apache.http.client.ClientProtocolException;
 import org.apache.http.client.ResponseHandler;
 import org.apache.http.client.methods.HttpGet;
@@ -57,6 +55,12 @@ import com.salesmanager.core.modules.integration.shipping.model.ShippingQuoteMod
 public class USPSShippingQuote implements ShippingQuoteModule {
 	
 	private static final Logger LOGGER = LoggerFactory.getLogger(USPSShippingQuote.class);
+
+	// The domestic Web Tools rate request uses five-digit origin and destination ZIP codes.
+	static String rateZipCode(String postalCode) {
+		String zip = DataUtils.trimPostalCode(postalCode);
+		return zip.matches("[0-9]{9}") ? zip.substring(0, 5) : zip;
+	}
 
 	
 	@Inject
@@ -345,12 +349,10 @@ public class USPSShippingQuote implements ShippingQuoteModule {
 				xmldatabuffer.append("ALL");
 				xmldatabuffer.append("</Service>");
 				xmldatabuffer.append("<ZipOrigination>");
-				xmldatabuffer.append(DataUtils
-						.trimPostalCode(store.getStorepostalcode()));
+				xmldatabuffer.append(rateZipCode(store.getStorepostalcode()));
 				xmldatabuffer.append("</ZipOrigination>");
 				xmldatabuffer.append("<ZipDestination>");
-				xmldatabuffer.append(DataUtils
-						.trimPostalCode(delivery.getPostalCode()));
+				xmldatabuffer.append(rateZipCode(delivery.getPostalCode()));
 				xmldatabuffer.append("</ZipDestination>");
 				xmldatabuffer.append("<Pounds>");
 				xmldatabuffer.append(pounds);

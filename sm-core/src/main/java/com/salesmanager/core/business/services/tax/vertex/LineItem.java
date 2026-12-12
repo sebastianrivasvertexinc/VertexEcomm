@@ -6,6 +6,7 @@ public class LineItem{
     public Customer customer;
     public String deliveryTerm;
     public BigDecimal extendedPrice;
+    public BigDecimal fairMarketValue;
     public BigDecimal totalTax;
    // public double fairMarketValue;
     public FlexibleFields flexibleFields;
@@ -28,4 +29,6 @@ public class LineItem{
   //  public double totalTax;
     public String transactionType;
     public BigDecimal unitPrice;
+    public Quantity volume;
+    public Quantity weight;
 }

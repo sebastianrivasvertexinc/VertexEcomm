@@ -1,0 +1,174 @@
+/* Layout and form conventions used by existing Shopizer templates. */
+.row-fluid {
+    --shopizer-span-gutter: 1.25rem;
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--shopizer-span-gutter);
+    width: 100%;
+}
+.span1 { --shopizer-span: 1; }
+.span2 { --shopizer-span: 2; }
+.span3 { --shopizer-span: 3; }
+.span4 { --shopizer-span: 4; }
+.span5 { --shopizer-span: 5; }
+.span6 { --shopizer-span: 6; }
+.span7 { --shopizer-span: 7; }
+.span8 { --shopizer-span: 8; }
+.span9 { --shopizer-span: 9; }
+.span10 { --shopizer-span: 10; }
+.span11 { --shopizer-span: 11; }
+.span12 { --shopizer-span: 12; }
+.row-fluid > :is(.span1, .span2, .span3, .span4, .span5, .span6, .span7, .span8, .span9, .span10, .span11, .span12) {
+    flex: 0 0 calc((100% + var(--shopizer-span-gutter)) * var(--shopizer-span) / 12 - var(--shopizer-span-gutter));
+    min-width: 0;
+}
+.row-fluid > .offset1 { margin-inline-start: calc((100% + var(--shopizer-span-gutter)) / 12); }
+.thumbnails { --shopizer-span-gutter: 1rem; display: flex; flex-wrap: wrap; gap: var(--shopizer-span-gutter); padding: 0; list-style: none; }
+.thumbnails > :is(.span2, .span3, .span4, .span6, .span12) {
+    flex: 0 0 calc((100% + var(--shopizer-span-gutter)) * var(--shopizer-span) / 12 - var(--shopizer-span-gutter));
+    min-width: 0;
+}
+.thumbnail { display: block; max-width: 100%; }
+.pull-left { float: left; }
+.pull-right { float: right; }
+.img-responsive { max-width: 100%; height: auto; }
+.hide { display: none; }
+.hidden { display: none !important; }
+.nav-stacked { flex-direction: column; }
+.nav > li > a:not(.nav-link) { display: block; padding: var(--bs-nav-link-padding-y) var(--bs-nav-link-padding-x); }
+.dropdown-menu > li > a:not(.dropdown-item) {
+    display: block;
+    padding: var(--bs-dropdown-item-padding-y) var(--bs-dropdown-item-padding-x);
+    color: var(--bs-dropdown-link-color);
+    text-decoration: none;
+}
+.dropdown-menu > li > a:not(.dropdown-item):is(:hover, :focus-visible) {
+    background: var(--bs-dropdown-link-hover-bg);
+    color: var(--bs-dropdown-link-hover-color);
+}
+.dropdown-toggle:has(> .caret, > .fa-angle-down)::after { display: none; }
+.caret {
+    display: inline-block;
+    margin-inline-start: .25em;
+    vertical-align: .15em;
+    border: .3em solid transparent;
+    border-top-color: currentColor;
+    border-bottom: 0;
+}
+.btn-group > .dropdown-menu { min-width: max(var(--bs-dropdown-min-width), 100%); }
+.navbar-toggle { padding: .4rem .6rem; border: 1px solid currentColor; border-radius: .35rem; background: transparent; }
+.navbar-toggle .icon-bar { display: block; width: 1.2rem; height: 2px; margin-block: 3px; background: currentColor; }
+.navbar-collapse.collapse.show { display: block; }
+.affix { position: fixed; }
+.control-group { margin-bottom: 1rem; }
+.control-group > label { display: block; margin-bottom: .25rem; }
+.control-group .controls { min-width: 0; }
+.control-group .controls > :is(input, select, textarea):not([type="hidden"], [type="checkbox"], [type="radio"], [type="file"], [class~="form-control"]) {
+    padding: .375rem .75rem;
+    color: var(--bs-body-color);
+    background-color: var(--bs-body-bg);
+    border: var(--bs-border-width) solid var(--bs-border-color);
+    border-radius: var(--bs-border-radius);
+}
+.form-inline { display: flex; flex-wrap: wrap; align-items: center; gap: .5rem; }
+.form-actions { display: flow-root; margin-block: 1rem; }
+.help-inline { display: inline-block; margin-inline-start: .375rem; }
+.help-block { display: block; margin-block: .25rem; color: var(--bs-secondary-color); }
+.input-mini { width: 4rem; }
+.input-small { width: 6rem; }
+.input-medium { width: 10rem; }
+.input-large { width: 14rem; }
+.input-xlarge { width: 18rem; }
+.input-xxlarge { width: 28rem; }
+:is(.input-mini, .input-small, .input-medium, .input-large, .input-xlarge, .input-xxlarge) { max-width: 100%; }
+.input-append, .input-prepend { display: inline-flex; align-items: stretch; max-width: 100%; }
+.input-append > input, .input-prepend > input { min-width: 0; }
+.add-on { display: inline-grid; place-items: center; padding-inline: .4rem; }
+.well { padding: 1rem; margin-block: 1rem; border: 1px solid var(--bs-border-color); border-radius: var(--bs-border-radius); }
+.btn-default { --bs-btn-color: var(--bs-body-color); --bs-btn-border-color: var(--bs-border-color); --bs-btn-hover-bg: var(--bs-tertiary-bg); }
+.btn-large { --bs-btn-padding-y: .5rem; --bs-btn-padding-x: 1rem; --bs-btn-font-size: 1.125rem; }
+.alert-error {
+    --bs-alert-color: var(--bs-danger-text-emphasis);
+    --bs-alert-bg: var(--bs-danger-bg-subtle);
+    --bs-alert-border-color: var(--bs-danger-border-subtle);
+}
+.pagination > li > a { display: block; padding: .375rem .75rem; }
+.pagination > .active > a { font-weight: bold; }
+.sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+
+@media (max-width: 767px) {
+    .row-fluid > :is(.span1, .span2, .span3, .span4, .span5, .span6, .span7, .span8, .span9, .span10, .span11, .span12) { flex-basis: 100%; }
+    .thumbnails > :is(.span2, .span3, .span4, .span6) { flex-basis: calc((100% - var(--shopizer-span-gutter)) / 2); }
+    .row-fluid > .offset1 { margin-inline-start: 0; }
+    .hidden-xs, .hidden-phone { display: none !important; }
+}
+@media (min-width: 768px) and (max-width: 991px) {
+    .hidden-sm { display: none !important; }
+}
+@media (min-width: 992px) and (max-width: 1199px) {
+    .hidden-md { display: none !important; }
+}
+@media (min-width: 1200px) {
+    .hidden-lg { display: none !important; }
+}
+
+/* Shopizer templates still use the bundled Glyphicons sprite. */
+:is(.sm, .bootstrap-storefront) [class^="icon-"],
+:is(.sm, .bootstrap-storefront) [class*=" icon-"] {
+  display: inline-block;
+  width: 14px;
+  height: 14px;
+  line-height: 14px;
+  vertical-align: text-top;
+  background-image: url("bootstrap/img/glyphicons-halflings.png");
+  background-position: 14px 14px;
+  background-repeat: no-repeat;
+}
+:is(.sm, .bootstrap-storefront) .icon-white {
+  background-image: url("bootstrap/img/glyphicons-halflings-white.png");
+}
+:is(.sm, .bootstrap-storefront) .icon-user {
+  background-position: -168px 0;
+}
+:is(.sm, .bootstrap-storefront) .icon-th {
+  background-position: -240px 0;
+}
+:is(.sm, .bootstrap-storefront) .icon-cog {
+  background-position: -432px 0;
+}
+:is(.sm, .bootstrap-storefront) .icon-trash {
+  background-position: -456px 0;
+}
+:is(.sm, .bootstrap-storefront) .icon-home {
+  background-position: 0 -24px;
+}
+:is(.sm, .bootstrap-storefront) .icon-file {
+  background-position: -24px -24px;
+}
+:is(.sm, .bootstrap-storefront) .icon-tags {
+  background-position: -25px -48px;
+}
+:is(.sm, .bootstrap-storefront) .icon-book {
+  background-position: -48px -48px;
+}
+:is(.sm, .bootstrap-storefront) .icon-font {
+  background-position: -144px -48px;
+}
+:is(.sm, .bootstrap-storefront) .icon-pencil {
+  background-position: 0 -72px;
+}
+:is(.sm, .bootstrap-storefront) .icon-info-sign {
+  background-position: -120px -96px;
+}
+:is(.sm, .bootstrap-storefront) .icon-plane {
+  background-position: -168px -120px;
+}
+:is(.sm, .bootstrap-storefront) .icon-calendar {
+  background-position: -192px -120px;
+}
+:is(.sm, .bootstrap-storefront) .icon-shopping-cart {
+  background-position: -360px -120px;
+}
+:is(.sm, .bootstrap-storefront) .icon-wrench {
+  background-position: -360px -144px;
+}

@@ -1,11 +1,10 @@
 package com.salesmanager.core.business.services.system;
 
 import java.util.HashMap;
-import java.util.Iterator;
 import java.util.List;
 import java.util.Map;
 
-import javax.inject.Inject;
+import jakarta.inject.Inject;
 
 import org.json.simple.JSONArray;
 import org.json.simple.JSONValue;

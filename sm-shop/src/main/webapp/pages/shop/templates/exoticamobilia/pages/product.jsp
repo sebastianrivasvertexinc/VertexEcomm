@@ -5,11 +5,11 @@ response.setHeader("Pragma","no-cache");
 response.setDateHeader ("Expires", -1);
 %>
 
-<%@ taglib uri="http://java.sun.com/jsp/jstl/core" prefix="c" %>
-<%@ taglib uri="http://java.sun.com/jsp/jstl/functions" prefix="fn" %>
+<%@ taglib uri="jakarta.tags.core" prefix="c" %>
+<%@ taglib uri="jakarta.tags.functions" prefix="fn" %>
 <%@ taglib uri="http://www.springframework.org/tags" prefix="s" %>
 <%@ taglib uri="http://www.springframework.org/tags/form" prefix="form" %>
-<%@ taglib uri="http://java.sun.com/jsp/jstl/fmt" prefix="fmt" %>
+<%@ taglib uri="jakarta.tags.fmt" prefix="fmt" %>
 <%@ taglib uri="/WEB-INF/shopizer-tags.tld" prefix="sm" %> 
  
 <%@page contentType="text/html"%>
@@ -47,14 +47,14 @@ response.setDateHeader ("Expires", -1);
 							<div class="col-md-4">
 								
 								<ul role="tablist" class="nav nav-pills white space-top">
-									<li class="active">
-										<a title="images" data-toggle="tab" role="tab" href="#product-images">
+									<li>
+										<a class="nav-link active" title="images" data-bs-toggle="tab" role="tab" href="#product-images">
 											<i class="fa fa-camera pr-5"></i> <s:message code="label.generic.pictures" text="Pictures" />
 										</a>
 									</li>
 									<c:if test="${requestScope.VIDEO_URL!=null}">
 									<li>
-										<a title="video" data-toggle="tab" role="tab" href="#product-video">
+										<a class="nav-link" title="video" data-bs-toggle="tab" role="tab" href="#product-video">
 											<i class="fa fa-video-camera pr-5"></i> <s:message code="label.generic.videos" text="Videos" />
 										</a>
 									</li>
@@ -76,7 +76,7 @@ response.setDateHeader ("Expires", -1);
 											<div id="imageGallery" class="row">
 												<c:forEach items="${product.images}" var="thumbnail">	
 													<c:if test="${thumbnail.imageType==0}">
-													<div class="col-xs-6 col-md-3">
+													<div class="col-6 col-md-3">
 														<c:choose>
 															<c:when test="${thumbnail.externalUrl==null}">
 																<a href="javascript:;"" class="detailsThumbImg thumbImg thumbnail" imgId="im-<c:out value="${thumbnail.id}"/>" title="<c:out value="${thumbnail.imageName}"/>" rel="<c:url value="${thumbnail.imageUrl}"/>"><img height="100" src="<c:url value="${thumbnail.imageUrl}"/>"  alt="<c:url value="${thumbnail.imageName}"/>" ></a>
@@ -95,8 +95,8 @@ response.setDateHeader ("Expires", -1);
 									
 									<c:if test="${requestScope.VIDEO_URL!=null}">
 									<div class="tab-pane" id="product-video">
-										<div class="embed-responsive embed-responsive-16by9">
-											    <iframe class="embed-responsive-item" height="350" src="<c:out value="${requestScope.VIDEO_URL}"/>"></iframe>
+										<div class="ratio ratio-16x9">
+											    <iframe height="350" src="<c:out value="${requestScope.VIDEO_URL}"/>"></iframe>
 
 										</div>
 									</div>
@@ -142,13 +142,13 @@ response.setDateHeader ("Expires", -1);
 											<div class="productItem tabs-style-2">
 												<!-- Nav tabs -->
 												<ul role="tablist" class="nav nav-tabs">
-													<li class="active"><a data-toggle="tab" role="tab" href="#h2tab1" aria-expanded="true"><i class="fa fa-file-text-o pr-5"></i><s:message code="label.productedit.productdesc" text="Product description" /></a></li>
-													<li class=""><a data-toggle="tab" role="tab" href="#h2tab2" aria-expanded="false"><i class="fa fa-files-o pr-5"></i><s:message code="label.product.attribute.specifications" text="Specifications" /></a></li>
-													<li class=""><a data-toggle="tab" role="tab" href="#h2tab3"><i class="fa fa-star pr-5"></i><s:message code="label.product.customer.reviews" text="Customer reviews" /></a></li>
+													<li><a class="nav-link active" data-bs-toggle="tab" role="tab" href="#h2tab1" aria-selected="true"><i class="fa fa-file-text-o pr-5"></i><s:message code="label.productedit.productdesc" text="Product description" /></a></li>
+													<li><a class="nav-link" data-bs-toggle="tab" role="tab" href="#h2tab2" aria-selected="false"><i class="fa fa-files-o pr-5"></i><s:message code="label.product.attribute.specifications" text="Specifications" /></a></li>
+													<li><a class="nav-link" data-bs-toggle="tab" role="tab" href="#h2tab3"><i class="fa fa-star pr-5"></i><s:message code="label.product.customer.reviews" text="Customer reviews" /></a></li>
 												</ul>
 												<!-- Tab panes -->
 												<div class="tab-content padding-top-clear padding-bottom-clear">
-													<div id="h2tab1" class="tab-pane fade  active in">
+													<div id="h2tab1" class="tab-pane fade show active">
 														<h4 class="space-top"></h4>
 														
 														<c:out value="${product.description.description}" escapeXml="false"/>

@@ -1,12 +1,17 @@
 package com.salesmanager.core.business.services.tax;
 
+import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
+import com.fasterxml.jackson.databind.node.ObjectNode;
 import com.google.gson.Gson;
 import com.salesmanager.core.business.exception.ServiceException;
+import com.salesmanager.core.business.services.catalog.product.ProductService;
 import com.salesmanager.core.business.services.system.MerchantConfigurationService;
 import com.salesmanager.core.business.services.tax.taxamo.*;
 import com.salesmanager.core.business.services.tax.vertex.*;
+import com.salesmanager.core.model.catalog.product.Product.TaxMeasurementUnit;
 import com.salesmanager.core.model.catalog.product.description.ProductDescription;
+import com.salesmanager.core.model.common.Billing;
 import com.salesmanager.core.model.customer.Customer;
 import com.salesmanager.core.model.merchant.MerchantStore;
 import com.salesmanager.core.model.order.Order;
@@ -21,16 +26,24 @@ import com.salesmanager.core.model.shipping.ShippingSummary;
 import com.salesmanager.core.model.shoppingcart.ShoppingCartItem;
 import com.salesmanager.core.model.system.MerchantConfiguration;
 import com.salesmanager.core.model.tax.TaxConfiguration;
-import com.squareup.okhttp.*;
+import com.salesmanager.core.business.services.common.IntegrationHttpClient;
+import org.apache.hc.client5.http.classic.methods.HttpGet;
+import org.apache.hc.client5.http.classic.methods.HttpPost;
+import org.apache.hc.client5.http.entity.UrlEncodedFormEntity;
+import org.apache.hc.core5.http.ContentType;
+import org.apache.hc.core5.http.ParseException;
+import org.apache.hc.core5.http.io.entity.EntityUtils;
+import org.apache.hc.core5.http.io.entity.StringEntity;
+import org.apache.hc.core5.http.message.BasicNameValuePair;
 import org.apache.commons.lang3.StringUtils;
 import org.springframework.stereotype.Service;
 
-import javax.inject.Inject;
+import jakarta.inject.Inject;
 import java.io.IOException;
 import java.math.BigDecimal;
-import java.math.RoundingMode;
-import java.text.DateFormat;
-import java.text.SimpleDateFormat;
+import java.net.URLEncoder;
+import java.nio.charset.StandardCharsets;
+import java.time.LocalDate;
 import java.util.*;
 
 @Service("taxServiceVtx")
@@ -39,13 +52,12 @@ public class  TaxServiceVtxImpl
 	
 	private final static String TAX_CONFIGURATION = "TAX_CONFIG";
 	private final static String DEFAULT_TAX_CLASS = "DEFAULT";
+	private static final BigDecimal KILOGRAMS_PER_POUND = new BigDecimal("0.45359237");
 
-	private String client_Id = "";
-	private String client_secret = "";
-	private String calc_url = "";
-	private String taxamoValidationURL  = "";
-	private String taxamoAuthToken = "";
-	private String authenticationURL = "";
+	private final ObjectMapper mapper = new ObjectMapper();
+	private final Gson gson = new Gson();
+	private final ThreadLocal<List<String>> restCalls = ThreadLocal.withInitial(ArrayList::new);
+
 	@Inject
 	private MerchantConfigurationService merchantConfigurationService;
 	
@@ -54,6 +66,9 @@ public class  TaxServiceVtxImpl
 	
 	@Inject
 	private TaxClassService taxClassService;
+
+	@Inject
+	private ProductService productService;
 	
 	@Override
 	public TaxConfiguration getTaxConfiguration(MerchantStore store) throws ServiceException {
@@ -65,11 +80,10 @@ public class  TaxServiceVtxImpl
 		if(configuration!=null) {
 			String value = configuration.getValue();
 			
-			ObjectMapper mapper = new ObjectMapper();
 			try {
 				taxConfiguration = mapper.readValue(value, TaxConfiguration.class);
 			} catch(Exception e) {
-				throw new ServiceException("Cannot parse json string " + value);
+				throw new ServiceException("Cannot parse tax configuration");
 			}
 		}
 
@@ -98,33 +112,32 @@ public class  TaxServiceVtxImpl
 
 	@Override
 	public VtxTaxCalc calculateTax(OrderSummary orderSummary, Customer customer, MerchantStore store, Language language) throws ServiceException {
+		restCalls.get().clear();
 
 
-		if(customer==null) {
+		if (customer == null || customer.getBilling() == null) {
+			return null;
+		}
+		customer.getBilling().setIsVatValid(null);
+		if (customer.getBilling().getCountry() == null) {
 			return null;
 		}
 
 		//set all the config information
-		TaxConfiguration taxConfiguration = taxService.getTaxConfiguration(store);
+		TaxConfiguration taxConfiguration = getTaxConfiguration(store);
 		if(taxConfiguration == null) {
 		throw new ServiceException("error getting taxConfig in Vertex Tax Calculation");
 		}
 
-		this.client_Id = taxConfiguration.getTaxCalcClientId();
-		this.client_secret = taxConfiguration.getTaxCalcClientSecret();
-		this.calc_url = taxConfiguration.getTaxCalcURL();
-		this.taxamoValidationURL = taxConfiguration.getTaxamoValidationURL();
-		this.taxamoAuthToken = taxConfiguration.getTaxamoAuthToken();
-		this.authenticationURL = taxConfiguration.getTaxAuthURL();
 
 
 		//List<TaxItem> taxLines = new ArrayList<TaxItem>();
 		List<ShoppingCartItem> items = orderSummary.getProducts();
-		Boolean validVAT=false;
 		if(items==null) {
 			return null;
 		}
 
+		boolean validVAT = validateBillingVat(customer.getBilling(), taxConfiguration);
 
 		Country country = customer.getBilling().getCountry();
 		Zone zone = customer.getBilling().getZone();
@@ -140,47 +153,18 @@ public class  TaxServiceVtxImpl
 		VtxTaxCalcReq calcRequest=new VtxTaxCalcReq();
 		String 	accessToken = "";
 		try {
-			accessToken = getAuthentication(this.client_Id, this.client_secret, this.authenticationURL);
-			Date date = Calendar.getInstance().getTime();
-			DateFormat dateFormat = new SimpleDateFormat("YYYY-MM-dd");
-			String strDate = dateFormat.format(date);
-			calcRequest.setDocumentDate(strDate);
+			accessToken = getAuthentication(taxConfiguration.getTaxCalcClientId(), taxConfiguration.getTaxCalcClientSecret(), taxConfiguration.getTaxAuthURL());
+			calcRequest.setDocumentDate(taxDocumentDate(orderSummary.getTaxDateOverride()));
 			calcRequest.setSaleMessageType("QUOTATION");
 			calcRequest.setTransactionType("SALE");
 			Seller seller = new Seller();
 			seller.company=store.getStorename();
 
-			PhysicalOrigin physicalOrigin= new PhysicalOrigin();
-			if 	(!StringUtils.isBlank(store.getStorecity()))
-				physicalOrigin.city=store.getStorecity();
-			if 	(store.getZone().getCode()!=null)
-				physicalOrigin.mainDivision=store.getZone().getCode();
-			if 	(!StringUtils.isBlank(store.getStoreaddress()))
-				physicalOrigin.streetAddress1=store.getStoreaddress();
-			if 	(!StringUtils.isBlank(store.getCountry().getIsoCode()))
-				physicalOrigin.country= store.getCountry().getIsoCode();
-			if	(!StringUtils.isBlank(store.getStorepostalcode()))
-				physicalOrigin.postalCode=store.getStorepostalcode();
-
-		//	seller.physicalOrigin=physicalOrigin;//TODO, need to find a way to allow this value to be an option from the UI
 			calcRequest.setSeller(seller);
 
 			com.salesmanager.core.business.services.tax.vertex.Customer cust = new com.salesmanager.core.business.services.tax.vertex.Customer();
 			CustomerCode custCode=new CustomerCode();
 			custCode.value	=customer.getEmailAddress();
-
-			if	(!StringUtils.isBlank(customer.getBilling().getVatNumber()))
-			try {
-				validVAT = doVatValidation(customer.getBilling().getVatNumber(), store);
-				customer.getBilling().setIsVatValid(String.valueOf(validVAT)); //setting VAT is true or false and storing
-			}
-			catch (Exception e)
-			{
-				//If it fails on Service don't worry about error yet...
-			}
-
-
-
 
 			cust.customerCode=custCode;
 		/*	if (validVAT==Boolean.TRUE)//TODO need to make sure this logic is valid for US
@@ -188,8 +172,7 @@ public class  TaxServiceVtxImpl
 			Destination destination= new Destination();
 			if	(!StringUtils.isBlank(customer.getBilling().getCity()))
 				destination.city=customer.getBilling().getCity();
-			if 	(!StringUtils.isBlank(customer.getBilling().getState()))
-				destination.mainDivision=customer.getBilling().getState();
+			destination.mainDivision = zone == null ? stateProvince : zone.getCode();
 			if 	(!StringUtils.isBlank(customer.getBilling().getAddress()))
 				destination.streetAddress1=customer.getBilling().getAddress();
 			if 	(!StringUtils.isBlank(customer.getBilling().getCountry().getIsoCode()))
@@ -200,17 +183,17 @@ public class  TaxServiceVtxImpl
 
 			cust.taxRegistrations = new ArrayList<TaxRegistration>();
 			TaxRegistration tr = new TaxRegistration();
-			if (validVAT){ // only set when VAT is valid.
+			if (validVAT) {
 				tr.setTaxRegistrationNumber(customer.getBilling().getVatNumber()); //modified to get VAT number from front page
 				tr.setIsoCountryCode(customer.getBilling().getCountry().getIsoCode());
 				cust.customerCode.isBusinessIndicator=true;
+				cust.taxRegistrations.add(tr)		;
 			}
-			cust.taxRegistrations.add(tr)		;
+
 
 			calcRequest.setCustomer(cust);
 
 			ArrayList<LineItem> itemsVtx=new ArrayList<LineItem>();
-			int i = 0; // to use for iteration for Product Descriptions to handle language
 
 			for (ShoppingCartItem it :orderSummary.getProducts())
 			{
@@ -219,14 +202,16 @@ public class  TaxServiceVtxImpl
 				itVtx.unitPrice=it.getItemPrice();
 				itVtx.quantity=new Quantity();
 				itVtx.quantity.value=it.getQuantity();
+				setProductMeasurement(itVtx, it.getProduct());
+
 				itVtx.product=new Product();
 
 				// to Resolve issue of Hibernate / DB2 data not being sorted with languages, test store language then apply
 				// correct language product in Object
 
-				for(ProductDescription desc : orderSummary.getProducts().get(i).getProduct().getDescriptions())
+				for(ProductDescription desc : it.getProduct().getDescriptions())
 				{
-					if(language.getCode() == desc.getLanguage().getCode())
+					if(Objects.equals(language.getCode(), desc.getLanguage().getCode()))
 					{
 						itVtx.product.productClass=desc.getName();
 					}
@@ -239,15 +224,10 @@ public class  TaxServiceVtxImpl
 
 			itemsVtx.add(itVtx);
 
-				i++;
 			}
 
 			//ADD SHIPPING
-			BigDecimal shippingAmnt = new BigDecimal(0);
-			if(shippingAmnt==null) {
-				shippingAmnt = new BigDecimal(0);
-				shippingAmnt.setScale(2, RoundingMode.HALF_UP);
-			}
+			BigDecimal shippingAmnt = BigDecimal.ZERO;
 			ShippingSummary shippingSummary = orderSummary.getShippingSummary();
 			if(shippingSummary!=null && shippingSummary.getShipping()!=null && shippingSummary.getShipping().doubleValue()>0) {
 				shippingAmnt = shippingAmnt.add(shippingSummary.getShipping());
@@ -268,7 +248,7 @@ public class  TaxServiceVtxImpl
 
 			calcRequest.setLineItems(itemsVtx);
 
-			vtxEngineCalculation=this.doCalculation(calcRequest,accessToken, this.calc_url);
+			vtxEngineCalculation=doCalculation(calcRequest, accessToken, taxConfiguration.getTaxCalcURL());
 		} catch (IOException e) {
 			throw new RuntimeException(e);
 		}
@@ -284,24 +264,20 @@ public class  TaxServiceVtxImpl
 
 
 	}
-	public ArrayList<LineItem> commitTax(Order order, Customer customer, MerchantStore store, OrderTotalSummary summary)throws ServiceException {
+	public VtxTaxCalc commitTax(Order order, Customer customer, MerchantStore store, OrderTotalSummary summary)throws ServiceException {
+		if (customer == null || customer.getBilling() == null || customer.getBilling().getCountry() == null) {
+			return null;
+		}
 
 		//set all the config information
-		TaxConfiguration taxConfiguration = taxService.getTaxConfiguration(store);
+		TaxConfiguration taxConfiguration = getTaxConfiguration(store);
 		if(taxConfiguration == null) {
 			throw new ServiceException("error getting taxConfig in Vertex Tax Calculation");
 		}
 
-		this.client_Id = taxConfiguration.getTaxCalcClientId();
-		this.client_secret = taxConfiguration.getTaxCalcClientSecret();
-		this.calc_url = taxConfiguration.getTaxCalcURL();
-		this.taxamoValidationURL = taxConfiguration.getTaxamoValidationURL();
-		this.taxamoAuthToken = taxConfiguration.getTaxamoAuthToken();
-		this.authenticationURL = taxConfiguration.getTaxAuthURL();
 
 
 		Set<OrderProduct> items = order.getOrderProducts();
-		Boolean validVAT=false;
 		if(items==null) {
 			return null;
 		}
@@ -318,29 +294,13 @@ public class  TaxServiceVtxImpl
 		VtxTaxCalcReq calcRequest=new VtxTaxCalcReq();
 		String 	accessToken = "";
 		try {
-			accessToken = getAuthentication(this.client_Id, this.client_secret, this.authenticationURL);
-			Date date = Calendar.getInstance().getTime();
-			DateFormat dateFormat = new SimpleDateFormat("YYYY-MM-dd");
-			String strDate = dateFormat.format(date);
-			calcRequest.setDocumentDate(strDate);
+			accessToken = getAuthentication(taxConfiguration.getTaxCalcClientId(), taxConfiguration.getTaxCalcClientSecret(), taxConfiguration.getTaxAuthURL());
+			calcRequest.setDocumentDate(taxDocumentDate(summary.getTaxDateOverride()));
 			calcRequest.setSaleMessageType("INVOICE");
 			calcRequest.setTransactionType("SALE");
 			Seller seller = new Seller();
 			seller.company=store.getStorename();
 
-			PhysicalOrigin physicalOrigin= new PhysicalOrigin();
-			if 	(!StringUtils.isBlank(store.getStorecity()))
-				physicalOrigin.city=store.getStorecity();
-			if 	(store.getZone().getCode()!=null)
-				physicalOrigin.mainDivision=store.getZone().getCode();
-			if 	(!StringUtils.isBlank(store.getStoreaddress()))
-				physicalOrigin.streetAddress1=store.getStoreaddress();
-			if 	(!StringUtils.isBlank(store.getCountry().getIsoCode()))
-				physicalOrigin.country= store.getCountry().getIsoCode();
-			if	(!StringUtils.isBlank(store.getStorepostalcode()))
-				physicalOrigin.postalCode=store.getStorepostalcode();
-
-		//	seller.physicalOrigin=physicalOrigin; //TODO need to add a logic for ship from, now the value is null.
 			calcRequest.setSeller(seller);
 
 			com.salesmanager.core.business.services.tax.vertex.Customer cust = new com.salesmanager.core.business.services.tax.vertex.Customer();
@@ -349,24 +309,12 @@ public class  TaxServiceVtxImpl
 
 
 
-			if	(!StringUtils.isBlank(customer.getBilling().getVatNumber())) // perform VAT ID Validation if it is not valid do not add it to the registration.
-				try {
-					validVAT = doVatValidation(customer.getBilling().getVatNumber(), store);
-					customer.getBilling().setIsVatValid(String.valueOf(validVAT)); //setting VAT is true or false and storing
-				}
-				catch (Exception e)
-				{
-					//If it fails on Service don't worry about error yet...
-				}
-
-
-
+			boolean validVAT = validateBillingVat(customer.getBilling(), taxConfiguration);
 			cust.customerCode=custCode;
 			Destination destination= new Destination();
 			if	(!StringUtils.isBlank(customer.getBilling().getCity()))
 				destination.city=customer.getBilling().getCity();
-			if 	(!StringUtils.isBlank(customer.getBilling().getState()))
-				destination.mainDivision=customer.getBilling().getState();
+			destination.mainDivision = zone == null ? stateProvince : zone.getCode();
 			if 	(!StringUtils.isBlank(customer.getBilling().getAddress()))
 				destination.streetAddress1=customer.getBilling().getAddress();
 			if 	(!StringUtils.isBlank(customer.getBilling().getCountry().getIsoCode()))
@@ -377,12 +325,13 @@ public class  TaxServiceVtxImpl
 
 			cust.taxRegistrations = new ArrayList<TaxRegistration>();
 			TaxRegistration tr = new TaxRegistration();
-			if(validVAT){
+			if (validVAT) {
 				tr.setTaxRegistrationNumber(customer.getBilling().getVatNumber()); //modified to get VAT number from front page
 				tr.setIsoCountryCode(customer.getBilling().getCountry().getIsoCode());
 				cust.customerCode.isBusinessIndicator=true;
+				cust.taxRegistrations.add(tr);
 			}
-			cust.taxRegistrations.add(tr)		;
+
 			calcRequest.setCustomer(cust);
 
 			ArrayList<LineItem> itemsVtx=new ArrayList<LineItem>();
@@ -395,8 +344,12 @@ public class  TaxServiceVtxImpl
 				itVtx.quantity=new Quantity();
 				itVtx.quantity.value=it.getProductQuantity();
 				itVtx.product=new Product();
-				if (it.getSku()!=null)
+				if (it.getSku()!=null) {
 					itVtx.product.value= it.getSku();
+					var product = productService.getByCode(it.getSku(), store);
+					setProductMeasurement(itVtx, product);
+
+				}
 				if (it.getProductName()!=null)
 					itVtx.product.productClass=it.getProductName();
 				itemsVtx.add(itVtx);
@@ -421,7 +374,7 @@ public class  TaxServiceVtxImpl
 
 			calcRequest.setLineItems(itemsVtx);
 
-			vtxEngineCalculation=this.doCalculation(calcRequest,accessToken, this.calc_url);
+			vtxEngineCalculation=doCalculation(calcRequest, accessToken, taxConfiguration.getTaxCalcURL());
 		} catch (IOException e) {
 			throw new RuntimeException(e);
 		}
@@ -433,27 +386,22 @@ public class  TaxServiceVtxImpl
 			return null;
 		}
 
-		return vtxEngineCalculation.data.getlineItems();
+		return vtxEngineCalculation;
 	}
 
 	@Override
 	public Invoice currencyConversion(MerchantStore store, String destCurrency,String zone, BigDecimal grandTotal) throws ServiceException{
 
-		TaxConfiguration taxConfiguration = taxService.getTaxConfiguration(store);
+		TaxConfiguration taxConfiguration = getTaxConfiguration(store);
 		if(taxConfiguration == null) {
 			throw new ServiceException("error getting taxConfig in Vertex Tax Calculation");
 		}
 
-		this.taxamoValidationURL = taxConfiguration.getTaxamoValidationURL();
-		this.taxamoAuthToken = taxConfiguration.getTaxamoAuthToken();
 
 		// Don't want to throw exception back since we're overriding createInvoice, so ignore exception
-		Gson gson = new Gson();
 		TaxamoRequest taxamoRequest=new TaxamoRequest();
-		OkHttpClient client = new OkHttpClient();
-		MediaType mediaType = MediaType.parse("application/json");
 
-		taxamoRequest.setPrivate_token(taxamoAuthToken);
+		taxamoRequest.setPrivate_token(taxConfiguration.getTaxamoAuthToken());
 		TransactionRequest trans =new TransactionRequest();
 		trans.setForce_country_code(destCurrency);
 		trans.setCurrency_code(store.getCurrency().getCode());
@@ -476,100 +424,206 @@ public class  TaxServiceVtxImpl
 
 		taxamoRequest.setTransaction(trans);
 		String jsonDataReq=gson.toJson(taxamoRequest, TaxamoRequest.class);
-		RequestBody body = RequestBody.create(mediaType, jsonDataReq);
-
-		Request request = new Request.Builder()
-				.url(taxamoValidationURL + "/transactions")
-				.method("POST", body)
-				.addHeader("Content-Type", "application/json")
-				.build();
-		Response response = null;
+		String endpoint = taxConfiguration.getTaxamoValidationURL() + "/transactions";
+		HttpPost request = new HttpPost(endpoint);
+		request.setEntity(new StringEntity(jsonDataReq, ContentType.APPLICATION_JSON));
 		try {
-			response = client.newCall(request).execute();
-		} catch (IOException e) {
-			throw new RuntimeException(e);
-		}
-
-		TaxamoResponse taxamoResponse= new TaxamoResponse();
-		String jsonData = null;
-		try {
-			jsonData = response.body().string();
-		} catch (IOException e) {
-			throw new RuntimeException(e);
-		}
-
-		taxamoResponse=gson.fromJson(jsonData,TaxamoResponse.class);
-		if (taxamoResponse.getTransaction().getAdditional_currencies()!=null)
+			return IntegrationHttpClient.CLIENT.execute(request, response -> {
+				String responseBody = response.getEntity() == null ? ""
+						: EntityUtils.toString(response.getEntity(), StandardCharsets.UTF_8);
+				recordRestCall("Taxamo currency conversion", "POST", endpoint, response.getCode());
+				if (response.getCode() < 200 || response.getCode() >= 300) {
+					return null;
+				}
+				TaxamoResponse taxamoResponse = gson.fromJson(responseBody, TaxamoResponse.class);
+				if (taxamoResponse == null || taxamoResponse.getTransaction() == null
+						|| taxamoResponse.getTransaction().getAdditional_currencies() == null) {
+					return null;
+				}
 				return taxamoResponse.getTransaction().getAdditional_currencies().invoice;
-		else
-				return null;
+			});
+		} catch (IOException e) {
+			recordRestCall("Taxamo currency conversion", "POST", endpoint, 0);
+			throw new RuntimeException(e);
+		}
 	}
 
-	;
-	@Inject
-	private TaxService taxService = null;
-	private Boolean doVatValidation(String taxRegistrationNumber, MerchantStore store) throws Exception {
+	private void setProductMeasurement(LineItem line, com.salesmanager.core.model.catalog.product.Product product) {
+		BigDecimal value = product == null ? null : product.getProductWeight();
+		if (value == null || value.signum() <= 0) {
+			return;
+		}
 
-
-		Gson gson = new Gson();
-		OkHttpClient client = new OkHttpClient();
-		MediaType mediaType = MediaType.parse("application/json");
-		RequestBody body = RequestBody.create(mediaType, "");
-		Request request = new Request.Builder()
-				.url(this.taxamoValidationURL + "/tax/vat_numbers/"+taxRegistrationNumber+"/validate")
-				.get()
-				.addHeader("Content-Type", "application/json")
-				.addHeader("Private-Token", this.taxamoAuthToken)
-				.build();
-
-		Response response = client.newCall(request).execute();
-		VatValidate taxamovatvalidate=new VatValidate();
-		String jsonData = response.body().string();
-
-		taxamovatvalidate=gson.fromJson(jsonData,VatValidate.class);
-		System.out.println(jsonData);
-		return taxamovatvalidate.getBuyer_tax_number_valid();
+		Quantity measurement = new Quantity();
+		if (product.getTaxMeasurementUnit() == TaxMeasurementUnit.POUNDS) {
+			measurement.unitOfMeasure = "KG";
+			measurement.value = value.multiply(KILOGRAMS_PER_POUND).doubleValue();
+			line.weight = measurement;
+		} else {
+			measurement.unitOfMeasure = "FO";
+			measurement.value = value.doubleValue();
+			line.volume = measurement;
+		}
 	}
 
-	public static String getAuthentication(String client_Id, String client_secret, String auth_url) throws IOException {
-
-		OkHttpClient client = new OkHttpClient();
-		MediaType mediaType = MediaType.parse("application/x-www-form-urlencoded");
-		RequestBody body = RequestBody.create(mediaType, "client_id=" + client_Id + "&client_secret=" + client_secret +"&grant_type=client_credentials&scope=calc-rest-api");
-		Request request = new Request.Builder()
-				//.url("https://auth.vertexsmb.com/identity/connect/token")//TODO: david add this to tha admin console as "Vertex Autentication URL"
-				.url(auth_url)
-				.method("POST", body)
-				.addHeader("Content-Type", "application/x-www-form-urlencoded")
-				.build();
-		Response response = client.newCall(request).execute();
-
-		Map<String, Object> responseMap = new ObjectMapper().readValue(response.body().byteStream(), HashMap.class);
-		// Read the value of the "access_token" key from the hashmap
-		String accessToken = (String) responseMap.get("access_token");
-		return accessToken;
-
+	private String taxDocumentDate(LocalDate override) {
+		return (override == null ? LocalDate.now() : override).toString();
 	}
 
-	public static VtxTaxCalc doCalculation(VtxTaxCalcReq calcRequest, String accessToken, String calc_url) throws IOException {
-		Gson gson = new Gson();
-		OkHttpClient client = new OkHttpClient();
-		MediaType mediaType = MediaType.parse("application/json");
+	private boolean validateBillingVat(Billing billing, TaxConfiguration taxConfiguration) {
+		billing.setIsVatValid(null);
+		String country = billing.getCountry().getIsoCode();
+		String number = StringUtils.trimToEmpty(billing.getVatNumber());
+		if (StringUtils.isBlank(country) || "US".equals(country)
+				|| StringUtils.isBlank(billing.getCompany()) || number.isEmpty()) {
+			return false;
+		}
+		Boolean valid = doVatValidation(number, taxConfiguration);
+		billing.setIsVatValid(valid == null ? null : valid.toString());
+		return Boolean.TRUE.equals(valid);
+	}
+
+	private Boolean doVatValidation(String taxRegistrationNumber, TaxConfiguration taxConfiguration) {
+		String taxamoValidationURL = taxConfiguration.getTaxamoValidationURL();
+		String taxamoAuthToken = taxConfiguration.getTaxamoAuthToken();
+		String service = "Taxamo VAT validation";
+		String endpoint = taxamoValidationURL + "/tax/vat_numbers/[REDACTED]/validate";
+		if (StringUtils.isBlank(taxamoValidationURL) || StringUtils.isBlank(taxamoAuthToken)) {
+			recordRestCall(service, "GET", endpoint, 0, "", "VAT validation service is not configured");
+			return null;
+		}
+
+		int status = 0;
+		try {
+			String encodedNumber = URLEncoder.encode(taxRegistrationNumber, "UTF-8").replace("+", "%20");
+			HttpGet request = new HttpGet(taxamoValidationURL + "/tax/vat_numbers/" + encodedNumber + "/validate");
+			request.setHeader("Content-Type", "application/json");
+			request.setHeader("Private-Token", taxamoAuthToken);
+			JsonNode result;
+			try (var response = IntegrationHttpClient.CLIENT.executeOpen(null, request, null)) {
+				status = response.getCode();
+				result = response.getEntity() == null ? null : mapper.readTree(response.getEntity().getContent());
+			}
+			ObjectNode details = mapper.createObjectNode();
+			Boolean valid = null;
+			if (result != null) {
+				JsonNode validNumber = result.path("buyer_tax_number_valid");
+				if (status >= 200 && status < 300 && validNumber.isBoolean()) {
+					valid = validNumber.booleanValue();
+					details.put("buyer_tax_number_valid", valid);
+				}
+				JsonNode formatValid = result.path("buyer_tax_number_format_valid");
+				if (formatValid.isBoolean()) {
+					details.set("buyer_tax_number_format_valid", formatValid);
+				}
+				String country = result.path("billing_country_code").asText();
+				if (country.matches("[A-Z]{2}")) {
+					details.put("billing_country_code", country);
+				}
+				for (String key : Arrays.asList("message", "warnings")) {
+					if (result.path(key).isTextual()) {
+						String message = result.path(key).asText()
+								.replace(taxRegistrationNumber, "[REDACTED]")
+								.replace(encodedNumber, "[REDACTED]")
+								.replace(taxamoAuthToken, "[REDACTED]");
+						String normalizedNumber = result.path("buyer_tax_number_normalized").asText();
+						if (!normalizedNumber.isEmpty()) {
+							message = message.replace(normalizedNumber, "[REDACTED]");
+						}
+						details.put(key, message.substring(0, Math.min(message.length(), 500)));
+					}
+				}
+			}
+			if (valid == null) {
+				details.put("status", "VAT validation unavailable");
+			}
+			recordRestCall(service, "GET", endpoint, status, "", details.toString());
+			return valid;
+		} catch (IOException | IllegalArgumentException e) {
+			recordRestCall(service, "GET", endpoint, status, "", "VAT validation response unavailable");
+			return null;
+		}
+	}
+
+	public String getAuthentication(String clientId, String clientSecret, String authUrl) throws IOException {
+		if (StringUtils.isAnyBlank(clientId, clientSecret, authUrl)) {
+			throw new IOException("Vertex authentication is not configured");
+		}
+		HttpPost request = new HttpPost(authUrl);
+		request.setEntity(new UrlEncodedFormEntity(List.of(
+				new BasicNameValuePair("client_id", clientId),
+				new BasicNameValuePair("client_secret", clientSecret),
+				new BasicNameValuePair("grant_type", "client_credentials")), StandardCharsets.UTF_8));
+		int status = 0;
+		try (var response = IntegrationHttpClient.CLIENT.executeOpen(null, request, null)) {
+			status = response.getCode();
+			recordRestCall("Vertex authentication", "POST", authUrl, status);
+			if (status < 200 || status >= 300 || response.getEntity() == null) {
+				throw new IOException("Vertex authentication failed with HTTP " + status);
+			}
+			JsonNode payload = mapper.readTree(response.getEntity().getContent());
+			String token = payload == null ? "" : payload.path("access_token").asText();
+			if (StringUtils.isBlank(token)) {
+				throw new IOException("Vertex authentication response did not contain an access token");
+			}
+			return token;
+		} catch (IOException e) {
+			if (status == 0) {
+				recordRestCall("Vertex authentication", "POST", authUrl, 0);
+			}
+			throw e;
+		}
+	}
+
+	public VtxTaxCalc doCalculation(VtxTaxCalcReq calcRequest, String accessToken, String calc_url) throws IOException {
 		String jsonDataReq=gson.toJson(calcRequest,VtxTaxCalcReq.class);
-		RequestBody body = RequestBody.create(mediaType, jsonDataReq);
+		HttpPost request = new HttpPost(calc_url);
+		request.setEntity(new StringEntity(jsonDataReq, ContentType.APPLICATION_JSON));
+		request.setHeader("Authorization", "Bearer " + accessToken);
+		int status;
+		String responseBody;
+		try (var response = IntegrationHttpClient.CLIENT.executeOpen(null, request, null)) {
+			status = response.getCode();
+			responseBody = response.getEntity() == null ? ""
+					: EntityUtils.toString(response.getEntity(), StandardCharsets.UTF_8);
+		} catch (IOException | ParseException e) {
+			recordRestCall("Vertex tax calculation", "POST", calc_url, 0);
+			if (e instanceof IOException ioException) {
+				throw ioException;
+			}
+			throw new IOException(e);
+		}
+		if (status < 200 || status >= 300) {
+			recordRestCall("Vertex tax calculation", "POST", calc_url, status);
+			throw new IOException("Vertex tax calculation failed with HTTP " + status);
+		}
+		recordRestCall("Vertex tax calculation", "POST", calc_url, status, jsonDataReq, responseBody);
+		return gson.fromJson(responseBody, VtxTaxCalc.class);
+	}
 
-		Request request = new Request.Builder()
-				.url(calc_url )
-				.method("POST", body)
-				.addHeader("Content-Type", "application/json")
-				.addHeader("Authorization", "Bearer "+accessToken)
-				.build();
-		Response response = client.newCall(request).execute();;
+	@Override
+	public List<String> getRestCalls() {
+		return new ArrayList<>(restCalls.get());
+	}
 
-		String jsonData = response.body().string();
+	private void recordRestCall(String service, String method, String endpoint, int status) {
+		recordRestCall(service, method, endpoint, status, "", "");
+	}
 
-		VtxTaxCalc vtx = gson.fromJson(jsonData,VtxTaxCalc.class);
-		return vtx;
+	private void recordRestCall(String service, String method, String endpoint, int status, String request, String response) {
+		String safeEndpoint = endpoint == null ? "" : endpoint.replaceAll("[?#].*$", "")
+				.replaceFirst("(://)[^/@]+@", "$1[REDACTED]@");
+		String outcome = status > 0 ? "HTTP " + status : "NO RESPONSE";
+		restCalls.get().add(service + " - " + method + " " + safeEndpoint + " - " + outcome
+				+ "\nRequest:\n" + redactSecrets(request) + "\nResponse:\n" + redactSecrets(response));
+	}
+
+	private String redactSecrets(String value) {
+		if (value == null || value.isEmpty()) return "(empty)";
+		return value
+				.replaceAll("(?i)(\"(?:access_token|refresh_token|id_token|client_id|client_secret|private_token|private-token|authorization|password|api[_-]?key|taxRegistrationNumber|buyer_tax_number(?:_normalized)?)\"\\s*:\\s*\")[^\"]*", "$1[REDACTED]")
+				.replaceAll("(?i)(client_secret|private_token|access_token|authorization|password|api[_-]?key)=([^&\\s]+)", "$1=[REDACTED]")
+				.replaceAll("(?i)(Bearer\\s+)[A-Za-z0-9._~+/=-]+", "$1[REDACTED]");
 	}
 
 
