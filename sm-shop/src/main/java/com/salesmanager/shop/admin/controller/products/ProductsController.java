@@ -174,9 +174,7 @@ public class ProductsController {
 					Map entry = new HashMap();
 					entry.put("productId", product.getId());
 					
-					ProductDescription description = product.getDescriptions().iterator().next();
-					
-					entry.put("name", description.getName());
+					entry.put("name", displayName(product, language, store.getDefaultLanguage()));
 					entry.put("sku", product.getSku());
 					entry.put("available", product.isAvailable());
 					resp.addDataEntry(entry);
@@ -199,6 +197,28 @@ public class ProductsController {
 		return new ResponseEntity<String>(returnString,HttpStatus.OK);
 
 
+	}
+
+	private String displayName(Product product, Language language, Language defaultLanguage) {
+		Set<ProductDescription> descriptions = product.getDescriptions();
+		if (descriptions == null) {
+			return product.getSku();
+		}
+
+		// The description set is unordered, so a reload can put a blank translation first.
+		// Prefer a nonblank name in the admin language, then the store default.
+		return descriptions.stream()
+				.filter(description -> StringUtils.isNotBlank(description.getName()))
+				.min(Comparator.comparing((ProductDescription description) -> !isLanguage(description, language))
+						.thenComparing(description -> !isLanguage(description, defaultLanguage))
+						.thenComparing(ProductDescription::getName))
+				.map(ProductDescription::getName)
+				.orElse(product.getSku());
+	}
+
+	private boolean isLanguage(ProductDescription description, Language language) {
+		return language != null && description.getLanguage() != null
+				&& Objects.equals(description.getLanguage().getCode(), language.getCode());
 	}
 	
 	@PreAuthorize("hasRole('PRODUCTS')")
