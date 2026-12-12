@@ -36,6 +36,12 @@ public class VertexProductCategorizationTest {
     private static final String PRODUCT_CLASS = "00000000-0000-4000-8000-000000000004";
     private static final String MAPPING = "00000000-0000-4000-8000-000000000005";
     private static final String NEW_CATEGORY = "00000000-0000-4000-8000-000000000006";
+    private static final String ALCOHOL = "00000000-0000-4000-8000-000000000007";
+    private static final String WINE = "00000000-0000-4000-8000-000000000008";
+    private static final String BEER = "00000000-0000-4000-8000-000000000009";
+    private static final String OLD_CATEGORY = "00000000-0000-4000-8000-000000000010";
+    private static final String STILL_WINE = "00000000-0000-4000-8000-000000000011";
+    private static final String RED_WINE = "00000000-0000-4000-8000-000000000012";
     private static final String JOB = "5f5a7f86-6e8d-4c1a-a2c7-9d8b7e6f5a4b";
     private static final String RESULTS = "[{\"Category\":\"Children's supplements\",\"Confidence\":0.98,"
             + "\"qualifying_conditions\":[{\"label\":\"Sold as a dietary supplement\"}]}]";
@@ -104,17 +110,33 @@ public class VertexProductCategorizationTest {
     }
 
     @Test
-    public void requestsQualifyingConditionEvaluationWithoutCreatingAnotherJob() {
-        environment.setProperty("VERTEX_SMART_CATEGORIZATION_IDENTIFIER_TYPE", "GTIN");
-        JsonNode result = vertex.evaluateConditions("DEMO", null, "CB100", "Carbonated Soft Drink", "", "49000028904");
-        JsonNode request = categorizationRequests.getFirst();
-
-        assertTrue(request.path("enableQC").asBoolean());
-        assertEquals("GTIN", request.path("uniqueIdentifierType").asText());
-        assertEquals("49000028904", request.at("/products/0/productUniqueId").asText());
-        assertEquals("Carbonated Soft Drinks", result.path("category").asText());
-        assertEquals("Condition returned by Vertex", result.at("/qualifyingConditions/0").asText());
+    void browsesWineAndItsSiblingsUnderTheParentCategoryWithoutPublishing() {
+        JsonNode hierarchy = vertex.categoryHierarchy("DEMO", null, WINE, true);
+        JsonNode categories = hierarchy.path("categories");
+        assertEquals(3, categories.size());
+        assertEquals(ALCOHOL, categories.get(0).path("id").asText());
+        assertEquals(BEER, categories.get(1).path("id").asText());
+        assertEquals(ALCOHOL, categories.get(1).path("parentCategoryId").asText());
+        assertEquals(WINE, categories.get(2).path("id").asText());
+        assertEquals(ALCOHOL, categories.get(2).path("parentCategoryId").asText());
+        assertTrue(categories.get(2).path("qualifyingConditions").isEmpty());
+        assertTrue(driverRequests.isEmpty());
         assertEquals(0, mappingAttempts);
+    }
+
+    @Test
+    void readsGrandchildrenOnLaterPagesAndVerifiesLeafCategories() {
+        JsonNode branch = vertex.categoryHierarchy("DEMO", null, WINE, false);
+        assertEquals(WINE, branch.path("rootId").asText());
+        assertEquals(3, branch.path("categories").size());
+        assertEquals(STILL_WINE, branch.at("/categories/1/id").asText());
+        assertEquals(WINE, branch.at("/categories/1/parentCategoryId").asText());
+        assertEquals(RED_WINE, branch.at("/categories/2/id").asText());
+        assertEquals(STILL_WINE, branch.at("/categories/2/parentCategoryId").asText());
+
+        JsonNode leaf = vertex.categoryHierarchy("DEMO", null, RED_WINE, false);
+        assertEquals(1, leaf.path("categories").size());
+        assertEquals(RED_WINE, leaf.at("/categories/0/id").asText());
     }
 
     @Test
@@ -430,12 +452,6 @@ public class VertexProductCategorizationTest {
             categorizationRequests.add(json.readTree(body(request)));
             return response(startJobCode, startJobCode == 200 ? "{\"id\":\"" + JOB + "\"}" : startJobError);
         }
-        if (path.endsWith("/categorize/sync")) {
-            assertTrue(post);
-            categorizationRequests.add(json.readTree(body(request)));
-            return response(200, "[{\"Category\":\"Carbonated Soft Drinks\","
-                    + "\"qualifyingConditions\":[{\"label\":\"Condition returned by Vertex\"}]}]");
-        }
         if (path.endsWith("/categorize/status/" + JOB)) {
             assertEquals("GET", request.method());
             assertEquals("Bearer fixture", request.headers().firstValue("Authorization").orElse(""));
@@ -453,6 +469,48 @@ public class VertexProductCategorizationTest {
         }
         if (path.endsWith("/taxability-categories/" + NEW_CATEGORY)) {
             return response(200, json.createObjectNode().put("id", NEW_CATEGORY).put("name", "Dietary Supplements").toString());
+        }
+        if (path.endsWith("/taxability-categories/" + WINE)) {
+            assertFalse(post);
+            return response(200, json.createObjectNode().put("id", WINE).put("name", "Wine")
+                    .put("parentCategoryId", ALCOHOL).toString());
+        }
+        if (path.endsWith("/taxability-categories/" + ALCOHOL + "/hierarchy")) {
+            assertFalse(post);
+            var hierarchy = json.createObjectNode().put("truncated", false);
+            var categories = hierarchy.putArray("categories");
+            categories.addObject().put("id", ALCOHOL).put("name", "Alcoholic Beverages");
+            categories.addObject().put("id", BEER).put("name", "Beer/Malt Beverages").put("parentCategoryId", ALCOHOL);
+            categories.addObject().put("id", OLD_CATEGORY).put("name", "Expired category")
+                    .put("parentCategoryId", ALCOHOL).put("endDate", "2020-01-01");
+            return response(200, hierarchy.toString());
+        }
+        if (path.endsWith("/taxability-categories/" + WINE + "/hierarchy")) {
+            assertFalse(post);
+            String query = request.uri().getQuery();
+            assertTrue(query.contains("$top=500"));
+            var hierarchy = json.createObjectNode();
+            var categories = hierarchy.putArray("categories");
+            if (query.contains("$skip=0")) {
+                hierarchy.put("truncated", true);
+                categories.addObject().put("id", WINE).put("name", "Wine").put("parentCategoryId", ALCOHOL);
+                categories.addObject().put("id", STILL_WINE).put("name", "Still Wine").put("parentCategoryId", WINE);
+            } else {
+                assertTrue(query.contains("$skip=2"));
+                hierarchy.put("truncated", false);
+                categories.addObject().put("id", RED_WINE).put("name", "Red Wine").put("parentCategoryId", STILL_WINE);
+            }
+            return response(200, hierarchy.toString());
+        }
+        if (path.endsWith("/taxability-categories/" + RED_WINE)) {
+            return response(200, json.createObjectNode().put("id", RED_WINE).put("name", "Red Wine")
+                    .put("parentCategoryId", STILL_WINE).toString());
+        }
+        if (path.endsWith("/taxability-categories/" + RED_WINE + "/hierarchy")) {
+            var hierarchy = json.createObjectNode().put("truncated", false);
+            hierarchy.putArray("categories").addObject().put("id", RED_WINE).put("name", "Red Wine")
+                    .put("parentCategoryId", STILL_WINE);
+            return response(200, hierarchy.toString());
         }
         if (path.endsWith("/taxpayers/" + TAXPAYER)) {
             return response(taxpayerStatus, taxpayerStatus == 200

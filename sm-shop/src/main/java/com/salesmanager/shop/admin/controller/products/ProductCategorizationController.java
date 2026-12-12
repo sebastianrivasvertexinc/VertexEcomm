@@ -45,7 +45,8 @@ public class ProductCategorizationController {
     private final ProductCategorizationRecord records;
 
     public ProductCategorizationController(ProductService products, VertexProductCategorization vertex,
-                                           TaxService taxService, ProductCategorizationRecord records) {
+                                           TaxService taxService,
+                                           ProductCategorizationRecord records) {
         this.products = products;
         this.vertex = vertex;
         this.taxService = taxService;
@@ -200,13 +201,14 @@ public class ProductCategorizationController {
                 required(input, "query", "category name or code", 256));
     }
 
-    @PostMapping(value = "/evaluate-conditions.html", consumes = MediaType.APPLICATION_JSON_VALUE,
-            headers = "X-Requested-With=XMLHttpRequest")
-    public JsonNode evaluateConditions(@RequestBody JsonNode input, HttpServletRequest request) throws Exception {
+    @GetMapping(value = "/category-hierarchy.html", headers = "X-Requested-With=XMLHttpRequest")
+    public ResponseEntity<JsonNode> categoryHierarchy(@RequestParam String categoryId,
+                                                       @RequestParam(defaultValue = "true") boolean includeParent,
+                                                       HttpServletRequest request) throws Exception {
+        validateCategoryId(categoryId);
         MerchantStore store = store(request);
-        return vertex.evaluateConditions(store.getCode(), recommendationSettings(store),
-                input.path("sku").asText("").strip(), required(input, "title", "product name", 128),
-                input.path("description").asText("").strip(), input.path("identifier").asText("").strip());
+        return ResponseEntity.ok().cacheControl(CacheControl.noStore()).body(
+                vertex.categoryHierarchy(store.getCode(), taxService.getTaxConfiguration(store), categoryId, includeParent));
     }
 
     @PostMapping(value = "/publish.html", consumes = MediaType.APPLICATION_JSON_VALUE,
@@ -221,27 +223,28 @@ public class ProductCategorizationController {
                     "Save the current SKU and product name before publishing to O Series.");
         }
         String categoryId = required(input, "categoryId", "taxability category", 36);
-        if (!VertexProductCategorization.isUuid(categoryId)) {
-            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Select a valid O Series taxability category.");
-        }
+        validateCategoryId(categoryId);
         boolean includeProductClass = input.path("includeProductClass").asBoolean();
         if (includeProductClass && title.length() > 40) {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "The product class code can have at most 40 characters.");
         }
-        String conditions = input.path("qualifyingConditions").asText("").strip();
-        if (conditions.length() > 960) {
-            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Keep the qualifying condition notes under 960 characters.");
-        }
-        ObjectNode publication = vertex.publish(store.getCode(), taxService.getTaxConfiguration(store), categoryId,
-                product.getSku(), title, includeProductClass, conditions);
+        TaxConfiguration settings = taxService.getTaxConfiguration(store);
+        ObjectNode publication = vertex.publish(store.getCode(), settings, categoryId,
+                product.getSku(), title, includeProductClass, "");
         try {
             publication.set("confirmation", records.confirm(product.getId(), store.getId(), sku, categoryId,
-                    publication, conditions, includeProductClass ? title : ""));
+                    publication, "", includeProductClass ? title : ""));
         } catch (DataAccessException | TransactionException failure) {
             throw new ResponseStatusException(HttpStatus.SERVICE_UNAVAILABLE,
                     "O Series saved the mapping. Shopizer could not save the Vertex Tax Category. Retry this selection.", failure);
         }
         return publication;
+    }
+
+    private static void validateCategoryId(String categoryId) {
+        if (!VertexProductCategorization.isUuid(categoryId)) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Select a valid O Series taxability category.");
+        }
     }
 
     private Product product(long id, MerchantStore store) throws Exception {

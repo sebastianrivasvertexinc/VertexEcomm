@@ -16,11 +16,10 @@
     var savedSku = skuInput.value.trim();
     var savedTitle = titleInput.value.trim();
     var recommendation;
-    var recommendedProduct;
-    var conditionEvaluation;
-    var categoryReview = 0;
-    var loadingConditions = false;
-    var reviewedProduct;
+    var hierarchyRequest;
+    var hierarchyBatch;
+    var hierarchyView;
+    var searchCategories = [];
     var pendingAction;
     var identifierType;
     var loadingIdentifierType = false;
@@ -29,8 +28,8 @@
     var pollWindow = 10 * 60 * 1000;
 
     function productInput() {
-        var editor = window.CKEDITOR && window.CKEDITOR.instances[descriptionInput.name];
-        var description = editor ? editor.getData() : descriptionInput.value;
+        var editor = descriptionInput && window.Jodit?.instances[descriptionInput.id];
+        var description = editor?.value ?? descriptionInput?.value ?? '';
         return {
             sku: skuInput.value.trim(),
             title: titleInput.value.trim(),
@@ -75,75 +74,180 @@
         fields.recommendSpinner.hidden = pendingAction !== 'recommend';
         fields.searchSpinner.hidden = pendingAction !== 'categories';
         fields.publishSpinner.hidden = pendingAction !== 'publish';
-        fields.conditionSpinner.hidden = !loadingConditions;
-        fields.publish.disabled = busy || loadingConditions || !saved || !categorySelected;
+        fields.publish.disabled = busy || !saved || !categorySelected;
     }
 
-    function matchesCategory(selected, name) {
-        return !!(selected && selected.dataset.name && name)
-            && selected.dataset.name.trim().toLowerCase() === name.trim().toLowerCase();
+    function addCategoryOption(category) {
+        var label = category.name + (category.code && category.code !== category.name ? ' (' + category.code + ')' : '');
+        var option = new Option(label, category.id);
+        option.dataset.description = category.description || '';
+        fields.category.add(option);
     }
 
-    function renderConditions(conditions) {
-        fields.conditions.textContent = '';
-        fields.conditionSummary.textContent = conditions.length
-            ? 'Select the conditions that apply to this product.'
-            : 'Condition details are unavailable for this selection. Review Vertex Tax Content and add any applicable notes below.';
-        conditions.forEach(function (condition) {
-            var label = document.createElement('label');
-            var checkbox = document.createElement('input');
-            label.className = 'smart-categorization-check';
-            checkbox.type = 'checkbox';
-            checkbox.value = condition;
-            label.append(checkbox, document.createTextNode(condition));
-            fields.conditions.appendChild(label);
+    function updateHierarchySelection() {
+        var selected = fields.category.value;
+        fields.categoryHierarchy.hidden = !selected;
+        var buttons = Array.from(fields.hierarchyTree.querySelectorAll('button'));
+        if (!buttons.some(function (button) { return button.value === selected; })) {
+            hierarchyRequest = null;
+            hierarchyView = null;
+            fields.categoryHierarchy.open = false;
+            fields.hierarchyTree.replaceChildren();
+            fields.hierarchyStatus.textContent = '';
+            fields.hierarchyParent.hidden = true;
+        } else {
+            buttons.forEach(function (button) {
+                button.setAttribute('aria-pressed', String(button.value === selected));
+            });
+        }
+    }
+
+    function renderHierarchy(categories, selected) {
+        var ids = new Set(categories.map(function (category) { return category.id.toLowerCase(); }));
+        var branches = new Map();
+        var visited = new Set();
+        categories.forEach(function (category) {
+            var parent = (category.parentCategoryId || '').toLowerCase();
+            var key = ids.has(parent) ? parent : '';
+            if (!branches.has(key)) branches.set(key, []);
+            branches.get(key).push(category);
         });
+
+        function addBranch(list, category) {
+            var id = category.id.toLowerCase();
+            if (visited.has(id)) return;
+            visited.add(id);
+            var item = document.createElement('li');
+            var button = document.createElement('button');
+            button.type = 'button';
+            button.value = Array.from(fields.category.options).find(function (option) {
+                return option.value.toLowerCase() === id;
+            })?.value || category.id;
+            button.textContent = category.name;
+            button.setAttribute('aria-pressed', String(button.value === selected));
+            button.addEventListener('click', function () {
+                if (pendingAction || fields.category.value === button.value) return;
+                if (!Array.from(fields.category.options).some(function (option) { return option.value === button.value; })) {
+                    addCategoryOption(category);
+                }
+                fields.category.value = button.value;
+                status('');
+                reviewCategory();
+            });
+            item.appendChild(button);
+            var children = branches.get(id);
+            if (children && children.length) {
+                var childList = document.createElement('ul');
+                children.forEach(function (child) { addBranch(childList, child); });
+                if (childList.childElementCount) item.appendChild(childList);
+            } else {
+                var leaf = document.createElement('small');
+                leaf.className = 'smart-category-leaf';
+                leaf.textContent = 'No subcategories';
+                item.appendChild(leaf);
+            }
+            list.appendChild(item);
+        }
+
+        var tree = document.createElement('ul');
+        (branches.get('') || []).forEach(function (category) { addBranch(tree, category); });
+        categories.forEach(function (category) { addBranch(tree, category); });
+        fields.hierarchyTree.replaceChildren(tree);
     }
 
-    async function reviewCategory() {
-        var review = ++categoryReview;
+    function cachedHierarchy(id, includeParent, batch) {
+        var key = id.toLowerCase() + ':' + includeParent;
+        if (batch.loads.has(key)) return batch.loads.get(key);
+        var storageKey = 'shopizer-vertex-hierarchy-v1:' + tile.dataset.storeId + ':' + key;
+        var saved;
+        if (!batch.refresh && tile.dataset.storeId) {
+            try {
+                saved = JSON.parse(localStorage.getItem(storageKey));
+            } catch (ignored) {
+                // Browsers can disable local storage.
+            }
+        }
+        var load = saved && saved.checkedAt && Array.isArray(saved.categories) ? Promise.resolve(saved)
+            : send('category-hierarchy', undefined, '?categoryId=' + encodeURIComponent(id) + '&includeParent=' + includeParent)
+                .then(function (result) {
+                    result.checkedAt = Date.now();
+                    if (tile.dataset.storeId && hierarchyBatch === batch) {
+                        try {
+                            localStorage.setItem(storageKey, JSON.stringify(result));
+                        } catch (ignored) {
+                            // Keep using the in-page result when storage is unavailable or full.
+                        }
+                    }
+                    return result;
+                })
+                .catch(function (error) {
+                    batch.loads.delete(key);
+                    throw error;
+                });
+        batch.loads.set(key, load);
+        return load;
+    }
+
+    async function loadHierarchy(view) {
+        if (!fields.categoryHierarchy.open || !fields.category.value || !hierarchyBatch) return;
+        if (hierarchyView && (hierarchyView.id !== view.id || hierarchyView.includeParent !== view.includeParent)) {
+            fields.hierarchyTree.replaceChildren();
+            fields.hierarchyParent.hidden = true;
+        }
+        hierarchyView = view;
+        var loading = cachedHierarchy(view.id, view.includeParent, hierarchyBatch);
+        hierarchyRequest = loading;
+        fields.hierarchyStatus.textContent = 'Loading the O Series category hierarchy…';
+        try {
+            var result = await loading;
+            if (hierarchyRequest !== loading || hierarchyView !== view) return;
+            renderHierarchy(result.categories, fields.category.value);
+            fields.hierarchyStatus.textContent = 'Last checked ' + new Date(result.checkedAt).toLocaleString();
+            fields.hierarchyParent.hidden = !view.includeParent && !result.parentCategoryId;
+            fields.hierarchyParent.textContent = view.includeParent ? 'Browse selected category' : 'Browse parent branch';
+        } catch (error) {
+            if (hierarchyRequest !== loading) return;
+            fields.hierarchyStatus.textContent = error.message
+                + (fields.hierarchyTree.childElementCount ? ' Showing the previous result.' : '');
+        } finally {
+            if (hierarchyRequest === loading) hierarchyRequest = null;
+        }
+    }
+
+    async function mapSearchHierarchies(refresh) {
+        var batch = {loads: new Map(), refresh: refresh};
+        hierarchyBatch = batch;
+        fields.refreshHierarchy.disabled = true;
+        fields.hierarchyProgress.textContent = refresh ? 'Checking for updates…' : 'Checking subcategories…';
+        if (fields.categoryHierarchy.open) {
+            loadHierarchy(hierarchyView || {id: fields.category.value, includeParent: false});
+        }
+        var completed = 0;
+        for (var category of searchCategories) {
+            if (hierarchyBatch !== batch) return;
+            try {
+                await cachedHierarchy(category.id, false, batch);
+                completed++;
+            } catch (ignored) {
+                // Keep other search results available if one branch fails.
+            }
+        }
+        if (hierarchyBatch !== batch) return;
+        fields.refreshHierarchy.disabled = false;
+        fields.hierarchyProgress.textContent = completed === searchCategories.length
+            ? (refresh ? 'Category trees refreshed.' : 'Category trees ready.')
+            : 'Mapped ' + completed + ' of ' + searchCategories.length + ' categories. Check for updates to retry.';
+    }
+
+    function reviewCategory() {
         var selected = fields.category.selectedOptions[0];
         var description = selected && selected.dataset.description;
         fields.categoryDescriptionText.textContent = description || '';
         fields.categoryDescription.open = false;
         fields.categoryDescription.hidden = !description;
         fields.review.hidden = !fields.category.value;
-        fields.notes.value = '';
-        var product = fields.category.value ? productInput() : null;
-        reviewedProduct = product && JSON.stringify(product);
-        var recommendationMatches = recommendation && matchesCategory(selected, recommendation.category)
-            && recommendedProduct === reviewedProduct;
-        var conditions = (selected && selected.qualifyingConditions) || [];
-        if (recommendationMatches) {
-            conditions = Array.from(new Set(conditions.concat(recommendation.qualifyingConditions || [])));
-        }
-        loadingConditions = !conditions.length && !!recommendationMatches;
-        if (loadingConditions) {
-            fields.conditions.textContent = '';
-            fields.conditionSummary.textContent = 'Checking qualifying conditions with Vertex…';
-        } else {
-            renderConditions(conditions);
-        }
+        updateHierarchySelection();
         refreshControls();
-        if (!loadingConditions) return;
-
-        var evaluation = conditionEvaluation || (conditionEvaluation = send('evaluate-conditions', product));
-        try {
-            var result = await evaluation;
-            if (review !== categoryReview) return;
-            renderConditions(reviewedProduct === JSON.stringify(productInput())
-                && matchesCategory(selected, result.category) ? result.qualifyingConditions || [] : []);
-        } catch (error) {
-            if (conditionEvaluation === evaluation) conditionEvaluation = null;
-            if (review === categoryReview) {
-                fields.conditionSummary.textContent = 'Vertex could not evaluate qualifying conditions. Review Vertex Tax Content and add any applicable notes below.';
-            }
-        } finally {
-            if (review === categoryReview) {
-                loadingConditions = false;
-                refreshControls();
-            }
-        }
     }
 
     async function send(action, data, query) {
@@ -186,6 +290,9 @@
     }
 
     function clearCategory() {
+        searchCategories = [];
+        hierarchyBatch = null;
+        fields.hierarchyProgress.textContent = '';
         fields.category.textContent = '';
         fields.results.hidden = true;
         reviewCategory();
@@ -218,20 +325,15 @@
         }
         showJobStatus('');
         fields.jobId.value = job.id;
-        showRecommendation(result, job.product);
+        showRecommendation(result);
     }
 
-    function showRecommendation(result, product) {
+    function showRecommendation(result) {
         recommendation = result;
-        recommendedProduct = product;
-        conditionEvaluation = null;
         fields.recommendation.hidden = false;
         var details = [];
         if (result.jobId) details.push('Vertex job ID: ' + result.jobId);
         if (result.identifierType) details.push(result.identifierType + ': ' + result.identifier);
-        if (result.qualifyingConditions && result.qualifyingConditions.length) {
-            details.push('Qualifying conditions: ' + result.qualifyingConditions.join(', '));
-        }
         if (result.reasoning) details.push(result.reasoning);
         if (result.completedAt) details.push('Completed ' + new Date(result.completedAt).toLocaleString());
         fields.recommendationDetails.hidden = !details.length;
@@ -269,21 +371,28 @@
         if (!Number(productId)) return;
         try {
             var saved = await send('saved', undefined, '?productId=' + encodeURIComponent(productId));
-            if (!saved.recommendation && !saved.confirmation && !saved.pendingJob) return;
+            if (!saved.recommendation && !saved.confirmation && !saved.pendingJob) {
+                return;
+            }
             fields.enabled.checked = true;
             await toggleWorkflow();
-            if (saved.confirmation && fields.confirmation.hidden) showConfirmation(saved.confirmation);
+            if (saved.confirmation && fields.confirmation.hidden) {
+                var confirmation = saved.confirmation;
+                showConfirmation(confirmation);
+                if (confirmation.sku === savedSku) {
+                    if (!fields.category.options.length) {
+                        addCategoryOption({id: confirmation.categoryId, name: confirmation.category});
+                        fields.results.hidden = false;
+                        reviewCategory();
+                    }
+                }
+            }
             if (saved.recommendation && !recommendation && !pendingJob) {
                 var restored = saved.recommendation;
                 if (identifierType === restored.identifierType && identifierType !== 'SKU' && !fields.identifier.value) {
                     fields.identifier.value = restored.identifier;
                 }
-                var product = productInput();
-                var snapshot = restored.sku === product.sku && restored.title === product.title
-                    && restored.description === product.description
-                    && (restored.identifierType === 'SKU' || restored.identifier === product.identifier)
-                    ? JSON.stringify(product) : null;
-                showRecommendation(restored, snapshot);
+                showRecommendation(restored);
             }
             if (saved.pendingJob && !pendingJob && !pendingAction) {
                 var job = saved.pendingJob;
@@ -372,8 +481,6 @@
             return;
         }
         recommendation = null;
-        recommendedProduct = null;
-        conditionEvaluation = null;
         fields.jobId.value = '';
         fields.recommendation.hidden = true;
         fields.recommendationDetails.hidden = true;
@@ -386,17 +493,12 @@
     fields.search.addEventListener('click', function () {
         var query = fields.query.value.trim();
         clearCategory();
-        request('categories', {query: query}, 'Looking up O Series categoriesâ€¦', function (results) {
+        request('categories', {query: query}, 'Looking up O Series categories…', function (results) {
             fields.category.add(new Option('Select a category', ''));
-            results.forEach(function (result) {
-                var label = result.name + (result.code && result.code !== result.name ? ' (' + result.code + ')' : '');
-                var option = new Option(label, result.id);
-                option.dataset.name = result.name;
-                option.dataset.description = result.description || '';
-                option.qualifyingConditions = result.qualifyingConditions;
-                fields.category.add(option);
-            });
+            results.forEach(addCategoryOption);
             fields.results.hidden = results.length === 0;
+            searchCategories = results;
+            if (results.length) mapSearchHierarchies(false);
             if (results.length === 1) {
                 fields.category.value = results[0].id;
                 reviewCategory();
@@ -416,27 +518,26 @@
         status('');
         reviewCategory();
     });
+    fields.refreshHierarchy.addEventListener('click', function () { mapSearchHierarchies(true); });
+    fields.categoryHierarchy.addEventListener('toggle', function () {
+        if (fields.categoryHierarchy.open && !fields.hierarchyTree.childElementCount) {
+            loadHierarchy(hierarchyView || {id: fields.category.value, includeParent: false});
+        }
+    });
+    fields.hierarchyParent.addEventListener('click', function () {
+        if (hierarchyRequest || !hierarchyView) return;
+        loadHierarchy({id: fields.category.value, includeParent: !hierarchyView.includeParent});
+    });
     fields.driverMode.addEventListener('change', refreshControls);
     fields.publish.addEventListener('click', function () {
         var product = productInput();
-        if (reviewedProduct !== JSON.stringify(product)
-            && fields.conditions.childElementCount) {
-            reviewCategory();
-            status('Product details changed. Review the qualifying conditions again before publishing.', 'error');
-            return;
-        }
-        var conditions = Array.from(fields.conditions.querySelectorAll('input:checked'), function (input) {
-            return input.value;
-        });
-        conditions.push(fields.notes.value.trim());
         request('publish', {
             productId: productId,
             sku: product.sku,
             title: product.title,
             categoryId: fields.category.value,
-            includeProductClass: fields.driverMode.value === 'sku-and-name',
-            qualifyingConditions: conditions.filter(Boolean).join('\n')
-        }, 'Publishing taxability drivers and mappingâ€¦', function (result) {
+            includeProductClass: fields.driverMode.value === 'sku-and-name'
+        }, 'Publishing taxability drivers and mapping…', function (result) {
             var outcome = result.action === 'updated' ? 'Updated the mapping to '
                 : result.alreadyMapped ? 'Already mapped to ' : 'Published to ';
             if (result.confirmation) {

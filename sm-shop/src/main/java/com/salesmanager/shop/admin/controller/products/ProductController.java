@@ -410,6 +410,7 @@ public class ProductController {
 			newProduct.setProductHeight(product.getProduct().getProductHeight());
 			newProduct.setProductLength(product.getProduct().getProductLength());
 			newProduct.setProductWeight(product.getProduct().getProductWeight());
+			newProduct.setTaxMeasurementUnit(product.getProduct().getTaxMeasurementUnit());
 			newProduct.setProductWidth(product.getProduct().getProductWidth());
 			newProduct.setProductVirtual(product.getProduct().isProductVirtual());
 			newProduct.setProductShipeable(product.getProduct().isProductShipeable());
@@ -770,6 +771,7 @@ public class ProductController {
 		newProduct.setProductLength(dbProduct.getProductLength());
 		newProduct.setProductOrdered(dbProduct.getProductOrdered());
 		newProduct.setProductWeight(dbProduct.getProductWeight());
+		newProduct.setTaxMeasurementUnit(dbProduct.getTaxMeasurementUnit());
 		newProduct.setProductWidth(dbProduct.getProductWidth());
 		newProduct.setSortOrder(dbProduct.getSortOrder());
 		newProduct.setTaxClass(dbProduct.getTaxClass());
@@ -837,7 +839,7 @@ public class ProductController {
 		
 		String returnString = resp.toJSONString();
 		final HttpHeaders httpHeaders= new HttpHeaders();
-	    httpHeaders.setContentType(MediaType.APPLICATION_JSON_UTF8);
+	    httpHeaders.setContentType(MediaType.APPLICATION_JSON);
 		return new ResponseEntity<String>(returnString,httpHeaders,HttpStatus.OK);
 	}
 	
@@ -901,7 +903,7 @@ public class ProductController {
 		AjaxResponse resp = new AjaxResponse();
 		
 		final HttpHeaders httpHeaders= new HttpHeaders();
-	    httpHeaders.setContentType(MediaType.APPLICATION_JSON_UTF8);
+	    httpHeaders.setContentType(MediaType.APPLICATION_JSON);
 		
 		Long productId;
 		Product product = null;
@@ -983,7 +985,7 @@ public class ProductController {
 		AjaxResponse resp = new AjaxResponse();
 		
 		final HttpHeaders httpHeaders= new HttpHeaders();
-	    httpHeaders.setContentType(MediaType.APPLICATION_JSON_UTF8);
+	    httpHeaders.setContentType(MediaType.APPLICATION_JSON);
 
 		
 		try {

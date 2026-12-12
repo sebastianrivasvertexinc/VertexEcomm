@@ -15,6 +15,7 @@ import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 import jakarta.validation.Valid;
 
+import org.apache.commons.lang3.EnumUtils;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Qualifier;
@@ -33,11 +34,11 @@ import org.springframework.web.bind.annotation.RestController;
 import org.springframework.web.multipart.MultipartFile;
 
 import com.salesmanager.core.model.content.ContentType;
+import com.salesmanager.core.model.content.FileContentType;
 import com.salesmanager.core.model.merchant.MerchantStore;
 import com.salesmanager.core.model.reference.language.Language;
 import com.salesmanager.shop.model.content.ContentFile;
 import com.salesmanager.shop.model.content.ContentFolder;
-import com.salesmanager.shop.model.content.ContentName;
 import com.salesmanager.shop.model.content.PersistableContentEntity;
 import com.salesmanager.shop.model.content.ReadableContentEntity;
 import com.salesmanager.shop.model.content.ReadableContentFull;
@@ -48,6 +49,7 @@ import com.salesmanager.shop.model.content.page.ReadableContentPage;
 import com.salesmanager.shop.model.entity.Entity;
 import com.salesmanager.shop.model.entity.EntityExists;
 import com.salesmanager.shop.model.entity.ReadableEntityList;
+import com.salesmanager.shop.store.api.exception.RestApiException;
 import com.salesmanager.shop.store.api.exception.ServiceRuntimeException;
 import com.salesmanager.shop.store.controller.content.facade.ContentFacade;
 import com.salesmanager.shop.utils.ImageFilePath;
@@ -505,9 +507,18 @@ public class ContentApi {
 	@Operation(summary = "Deletes a file from CMS", description = "Delete a file from server")
 	@Parameters({ @Parameter(name = "store", in = ParameterIn.QUERY, schema = @Schema(type = "string", defaultValue = "DEFAULT")),
 			@Parameter(name = "lang", in = ParameterIn.QUERY, schema = @Schema(type = "string", defaultValue = "en")) })
-	public void deleteFile(@Valid ContentName name, @Parameter(hidden = true) MerchantStore merchantStore,
+	public void deleteFile(@RequestParam(name = "name", required = false) String name,
+			@RequestParam(name = "contentType", required = false) String contentType,
+			@Parameter(hidden = true) MerchantStore merchantStore,
 			@Parameter(hidden = true) Language language) {
-		contentFacade.delete(merchantStore, name.getName(), name.getContentType());
+		if (name == null || name.isEmpty()) {
+			throw new RestApiException("The name parameter is required.");
+		}
+		FileContentType fileType = EnumUtils.getEnum(FileContentType.class, contentType);
+		if (fileType == null) {
+			throw new RestApiException("Provide a valid contentType parameter.");
+		}
+		contentFacade.delete(merchantStore, name, fileType.name());
 	}
 
 

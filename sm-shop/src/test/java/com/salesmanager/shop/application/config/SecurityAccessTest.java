@@ -2,24 +2,32 @@ package com.salesmanager.shop.application.config;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
+import com.fasterxml.jackson.databind.JsonNode;
+import com.fasterxml.jackson.databind.ObjectMapper;
 import com.salesmanager.core.business.services.search.SearchService;
 import com.salesmanager.shop.application.ShopApplication;
 import com.salesmanager.shop.model.customer.PersistableCustomer;
 import com.salesmanager.shop.model.customer.address.Address;
 import com.salesmanager.shop.store.security.AuthenticationRequest;
 import com.salesmanager.shop.store.security.AuthenticationResponse;
+import java.awt.image.BufferedImage;
+import java.io.ByteArrayOutputStream;
 import java.net.CookieManager;
 import java.net.URI;
 import java.net.http.HttpClient;
 import java.net.http.HttpRequest;
 import java.net.http.HttpResponse;
+import java.util.Arrays;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
+import javax.imageio.ImageIO;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
-import org.springframework.boot.test.web.client.TestRestTemplate;
+import org.springframework.boot.resttestclient.TestRestTemplate;
+import org.springframework.boot.resttestclient.autoconfigure.AutoConfigureTestRestTemplate;
+import org.springframework.core.io.ByteArrayResource;
 import org.springframework.http.HttpEntity;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpMethod;
@@ -27,7 +35,9 @@ import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
+import org.springframework.util.LinkedMultiValueMap;
 
+@AutoConfigureTestRestTemplate
 @SpringBootTest(classes = ShopApplication.class, webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT)
 @MockitoBean(name = "productSearchService", types = SearchService.class, enforceOverride = true)
 class SecurityAccessTest {
@@ -37,9 +47,175 @@ class SecurityAccessTest {
     private static final String CUSTOMER_PASSWORD = "clear123";
     private static final String PRIVATE_CUSTOMERS = "/api/v1/private/customers";
     private static final String CUSTOMER_PROFILE = "/api/v1/auth/customer/profile";
+    private static final int MIB = 1024 * 1024;
 
     @Autowired
     private TestRestTemplate http;
+
+    @Test
+    void productEditorAcceptsAnUploadAboveTheOldTransportLimit() throws Exception {
+        var png = new ByteArrayOutputStream();
+        ImageIO.write(new BufferedImage(1, 1, BufferedImage.TYPE_INT_RGB), "png", png);
+        var form = new LinkedMultiValueMap<String, Object>();
+        form.add("image", upload(Arrays.copyOf(png.toByteArray(), 5 * MIB), "image.png"));
+        form.add("product.sku", "upload-test-" + UUID.randomUUID());
+        form.add("product.manufacturer.id", "");
+        form.add("product.type.id", "");
+        form.add("product.taxClass.id", "");
+        form.add("availability.productQuantity", "1");
+        form.add("price.id", "");
+        form.add("productImage.productImage", "");
+        form.add("productPrice", "invalid price");
+        for (int field = 0; field < 60; field++) {
+            form.add("extraField" + field, "test");
+        }
+
+        ResponseEntity<String> response = postAdminMultipart("/admin/products/save.html", form);
+        assertThat(response.getStatusCode()).isEqualTo(HttpStatus.OK);
+        assertThat(response.getBody()).contains("invalid price", "productPriceAmount", "admin-uploads.js");
+    }
+
+    @Test
+    void administrationUploadFormsReturnAnHtmlErrorWhenTheFileIsTooLarge() {
+        ResponseEntity<String> manufacturer = http.withBasicAuth(ADMIN_USER, ADMIN_PASSWORD)
+                .getForEntity("/admin/catalogue/manufacturer/create.html", String.class);
+        assertThat(manufacturer.getStatusCode()).isEqualTo(HttpStatus.OK);
+        assertThat(manufacturer.getBody()).contains("enctype=\"multipart/form-data\"", "data-image-upload=\"true\"");
+
+        byte[] oversized = new byte[11 * MIB];
+        for (String path : List.of("/admin/products/save.html", "/admin/products/images/save.html",
+                "/admin/products/product/saveDigitalProduct.html", "/admin/catalogue/manufacturer/save.html",
+                "/admin/options/saveOptionValue.html", "/admin/store/saveBranding.html",
+                "/admin/content/saveContentImages.html", "/admin/content/static/saveFiles.html")) {
+            var form = new LinkedMultiValueMap<String, Object>();
+            form.add("file", upload(oversized, "too-large.bin"));
+            ResponseEntity<String> response = postAdminMultipart(path, form);
+
+            assertThat(response.getStatusCode().value()).as(path).isEqualTo(413);
+            assertThat(response.getHeaders().getContentType()).as(path).isNotNull();
+            assertThat(response.getHeaders().getContentType().isCompatibleWith(MediaType.TEXT_HTML)).as(path).isTrue();
+            assertThat(response.getBody()).as(path).contains("Upload too large", "10 MiB", "32 MiB", "Back to the form");
+        }
+    }
+
+    @Test
+    void uploadApiReturnsJsonWhenTheCombinedRequestExceedsTheLimit() {
+        HttpHeaders headers = new HttpHeaders();
+        headers.setBearerAuth(login("/api/v1/private/login", ADMIN_USER, ADMIN_PASSWORD));
+        headers.setContentType(MediaType.MULTIPART_FORM_DATA);
+        headers.setAccept(List.of(MediaType.APPLICATION_JSON));
+        var form = new LinkedMultiValueMap<String, Object>();
+        byte[] file = new byte[9 * MIB];
+        for (int index = 0; index < 4; index++) {
+            form.add("file[]", upload(file, "upload-" + index + ".bin"));
+        }
+
+        ResponseEntity<String> response = http.postForEntity("/api/v1/private/files",
+                new HttpEntity<>(form, headers), String.class);
+        assertThat(response.getStatusCode().value()).isEqualTo(413);
+        assertThat(response.getHeaders().getContentType()).isNotNull();
+        assertThat(response.getHeaders().getContentType().isCompatibleWith(MediaType.APPLICATION_JSON)).isTrue();
+        assertThat(response.getBody()).contains("Maximum upload size exceeded");
+    }
+
+    private ResponseEntity<String> postAdminMultipart(String path, LinkedMultiValueMap<String, Object> form) {
+        HttpHeaders headers = new HttpHeaders();
+        headers.setContentType(MediaType.MULTIPART_FORM_DATA);
+        headers.setAccept(List.of(MediaType.TEXT_HTML));
+        return http.withBasicAuth(ADMIN_USER, ADMIN_PASSWORD).postForEntity(path,
+                new HttpEntity<>(form, headers), String.class);
+    }
+
+    private static ByteArrayResource upload(byte[] data, String name) {
+        return new ByteArrayResource(data) {
+            @Override
+            public String getFilename() {
+                return name;
+            }
+        };
+    }
+
+    @Test
+    void openApiEndpointReturnsAJsonDocument() throws Exception {
+        ResponseEntity<String> response = http.getForEntity("/v3/api-docs", String.class);
+        assertThat(response.getStatusCode()).isEqualTo(HttpStatus.OK);
+        JsonNode document = new ObjectMapper().readTree(response.getBody());
+        assertThat(document.path("openapi").asText()).startsWith("3.");
+        assertThat(document.path("paths").isEmpty()).isFalse();
+    }
+
+    @Test
+    void swaggerUiServesItsJavaScriptBundle() {
+        ResponseEntity<String> page = http.getForEntity("/swagger-ui/index.html", String.class);
+        assertThat(page.getStatusCode()).isEqualTo(HttpStatus.OK);
+        assertThat(page.getBody()).contains("swagger-ui-bundle.js");
+
+        ResponseEntity<String> bundle = http.getForEntity("/swagger-ui/swagger-ui-bundle.js", String.class);
+        assertThat(bundle.getStatusCode()).isEqualTo(HttpStatus.OK);
+        assertThat(bundle.getBody()).contains("SwaggerUIBundle");
+    }
+
+    @Test
+    void storefrontListsAndRendersConfiguredCategories() throws Exception {
+        String prefix = "menu-" + UUID.randomUUID();
+        HttpHeaders headers = new HttpHeaders();
+        headers.setBearerAuth(login("/api/v1/private/login", ADMIN_USER, ADMIN_PASSWORD));
+        for (int position = 1; position <= 2; position++) {
+            String code = prefix + "-" + position;
+            Map<String, Object> category = Map.of("code", code, "visible", true, "sortOrder", position,
+                    "descriptions", List.of(Map.of("language", "en", "name", code, "friendlyUrl", code)));
+            ResponseEntity<String> created = http.postForEntity("/api/v1/private/category",
+                    new HttpEntity<>(category, headers), String.class);
+            assertThat(created.getStatusCode()).isEqualTo(HttpStatus.CREATED);
+        }
+
+        ResponseEntity<String> response = http.getForEntity(
+                "/api/v1/category?name={name}&count=1&page=1", String.class, prefix);
+        assertThat(response.getStatusCode()).isEqualTo(HttpStatus.OK);
+        JsonNode result = new ObjectMapper().readTree(response.getBody());
+        assertThat(result.path("recordsTotal").asInt()).isEqualTo(2);
+        assertThat(result.path("categories").size()).isEqualTo(1);
+        assertThat(result.path("categories").path(0).path("code").asText()).isEqualTo(prefix + "-2");
+        assertThat(http.getForEntity("/shop/", String.class).getBody())
+                .contains("/shop/category/" + prefix + "-1.html", "/shop/category/" + prefix + "-2.html");
+        assertThat(http.getForEntity("/shop/category/" + prefix + "-1.html", String.class).getStatusCode())
+                .isEqualTo(HttpStatus.OK);
+    }
+
+    @Test
+    void registrationLinksToTheSignInPageAndUnknownCatalogPagesReturnNotFound() {
+        ResponseEntity<String> registration = http.getForEntity("/shop/customer/registration.html", String.class);
+        assertThat(registration.getStatusCode()).isEqualTo(HttpStatus.OK);
+        assertThat(registration.getBody())
+                .contains("class=\"btn customer-signin-register\" href=\"/shop/customer/customLogon.html\"");
+        for (String path : List.of("/shop/category/missing-category.html", "/shop/product/missing-product.html",
+                "/api/v1/products/slug/missing-product")) {
+            assertThat(http.getForEntity(path, String.class).getStatusCode()).as(path)
+                    .isEqualTo(HttpStatus.NOT_FOUND);
+        }
+    }
+
+    @Test
+    void firstVisitCanLoadStylesAndDropdownScripts() {
+        ResponseEntity<String> storefront = new TestRestTemplate().getForEntity(http.getRootUri() + "/shop", String.class);
+        assertThat(storefront.getStatusCode()).isEqualTo(HttpStatus.OK);
+        assertThat(storefront.getBody())
+                .contains("/resources/css/bootstrap-5.3.9.min.css", "/resources/js/bootstrap/bootstrap-5.3.9.bundle.min.js")
+                .doesNotContain(";jsessionid=");
+        assertThat(http.getForEntity("/resources/js/bootstrap/bootstrap-5.3.9.bundle.min.js", String.class)
+                .getStatusCode()).isEqualTo(HttpStatus.OK);
+    }
+
+    @Test
+    void adminNavigationTargetsExistingPages() {
+        TestRestTemplate admin = http.withBasicAuth(ADMIN_USER, ADMIN_PASSWORD);
+        for (String path : List.of("/admin/store/storeCreate.html", "/admin/store/storeBranding.html",
+                "/admin/users/displayUser.html", "/admin/users/password.html", "/admin/users/list.html",
+                "/admin/users/createUser.html", "/admin/options/options.html", "/admin/options/createOption.html",
+                "/admin/options/optionvalues.html", "/admin/products/groups/list.html")) {
+            assertThat(admin.getForEntity(path, String.class).getStatusCode()).as(path).isEqualTo(HttpStatus.OK);
+        }
+    }
 
     @Test
     void storefrontAllowsBrowsingAndProtectsTheCustomerDashboard() {
@@ -52,6 +228,10 @@ class SecurityAccessTest {
         ResponseEntity<String> dashboard = http.withBasicAuth(customer, CUSTOMER_PASSWORD)
                 .getForEntity("/shop/customer/dashboard.html", String.class);
         assertThat(dashboard.getStatusCode()).isEqualTo(HttpStatus.OK);
+        ResponseEntity<String> address = http.withBasicAuth(customer, CUSTOMER_PASSWORD)
+                .getForEntity("/shop/customer/editAddress.html", String.class);
+        assertThat(address.getStatusCode()).isEqualTo(HttpStatus.OK);
+        assertThat(address.getBody()).contains("name=\"billingAddress\" value=\"true\"");
     }
 
     @Test

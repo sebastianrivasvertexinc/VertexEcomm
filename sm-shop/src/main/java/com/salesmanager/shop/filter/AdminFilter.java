@@ -11,6 +11,7 @@ import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.boot.servlet.autoconfigure.MultipartProperties;
 import org.springframework.web.servlet.HandlerInterceptor;
 import com.fasterxml.jackson.core.JsonParseException;
 import com.fasterxml.jackson.databind.JsonMappingException;
@@ -18,6 +19,7 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 import com.salesmanager.core.business.services.merchant.MerchantStoreService;
 import com.salesmanager.core.business.services.user.UserService;
 import com.salesmanager.core.business.utils.CacheUtils;
+import com.salesmanager.core.business.utils.CoreConfiguration;
 import com.salesmanager.core.model.merchant.MerchantStore;
 import com.salesmanager.core.model.reference.language.Language;
 import com.salesmanager.core.model.user.User;
@@ -42,6 +44,12 @@ public class AdminFilter implements HandlerInterceptor {
 	
 	@Inject
 	private LanguageUtils languageUtils;
+
+	@Inject
+	private MultipartProperties multipartProperties;
+
+	@Inject
+	private CoreConfiguration coreConfiguration;
 	
 	public boolean preHandle(
             HttpServletRequest request,
@@ -49,6 +57,9 @@ public class AdminFilter implements HandlerInterceptor {
             Object handler) throws Exception {
 		
 		request.setCharacterEncoding("UTF-8");
+		request.setAttribute("adminUploadFileBytes", multipartProperties.getMaxFileSize().toBytes());
+		request.setAttribute("adminUploadRequestBytes", multipartProperties.getMaxRequestSize().toBytes());
+		request.setAttribute("adminImageUploadBytes", coreConfiguration.getProperty("PRODUCT_IMAGE_MAX_SIZE"));
 		@SuppressWarnings("unchecked")
 		Map<String,Menu> menus = (Map<String,Menu>) cache.getFromCache("MENUMAP");
 		

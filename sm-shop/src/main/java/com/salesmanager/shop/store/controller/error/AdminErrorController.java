@@ -3,7 +3,6 @@ package com.salesmanager.shop.store.controller.error;
 import jakarta.ws.rs.Produces;
 import jakarta.ws.rs.core.MediaType;
 
-import org.apache.commons.lang3.exception.ExceptionUtils;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.TypeMismatchException;
@@ -50,7 +49,7 @@ public class AdminErrorController {
 	public ModelAndView handleBadRequest(Exception ex) {
 
 		LOGGER.error(LOG_ERROR_MESSAGE,ex);
-		return createGenericErrorModel(ex);
+		return createGenericErrorModel();
 
 	}
     
@@ -68,7 +67,7 @@ public class AdminErrorController {
 			
 		} else {
 
-			model = createGenericErrorModel(ex);
+			model = createGenericErrorModel();
 
 		}
 
@@ -83,7 +82,7 @@ public class AdminErrorController {
 		
 		LOGGER.error(LOG_ERROR_MESSAGE,ex);
 		
-		return createGenericErrorModel(ex);
+		return createGenericErrorModel();
 
 	}
 	
@@ -99,10 +98,8 @@ public class AdminErrorController {
 
 	}
 
-	private ModelAndView createGenericErrorModel(Exception ex) {
+	private ModelAndView createGenericErrorModel() {
 		ModelAndView model = new ModelAndView("error/generic_error");
-		model.addObject("stackError", ExceptionUtils.getStackTrace(ex));
-		model.addObject("errMsg", ex.getMessage());
 		return model;
 	}
 }

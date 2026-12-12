@@ -283,7 +283,7 @@ public class CustomerAccountController extends AbstractController {
 
 		AjaxResponse resp = new AjaxResponse();
 		final HttpHeaders httpHeaders= new HttpHeaders();
-	    httpHeaders.setContentType(MediaType.APPLICATION_JSON_UTF8);
+	    httpHeaders.setContentType(MediaType.APPLICATION_JSON);
 		
 		MerchantStore store = (MerchantStore)request.getAttribute(Constants.MERCHANT_STORE);
 		
@@ -453,7 +453,7 @@ public class CustomerAccountController extends AbstractController {
 	@PreAuthorize("hasRole('AUTH_CUSTOMER')")
     @RequestMapping(value="/editAddress.html", method={RequestMethod.GET,RequestMethod.POST})
     public String editAddress(final Model model, final HttpServletRequest request,
-                              @RequestParam(value = "billingAddress", required = false) Boolean billingAddress) throws Exception {
+                              @RequestParam(value = "billingAddress", defaultValue = "true") boolean billingAddress) throws Exception {
         MerchantStore store = getSessionAttribute(Constants.MERCHANT_STORE, request);
         
 		Authentication auth = SecurityContextHolder.getContext().getAuthentication();

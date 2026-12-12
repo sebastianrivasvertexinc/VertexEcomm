@@ -7,16 +7,19 @@
 <%@ page session="false" %>
 
 
-<script src="<c:url value="/resources/js/ckeditor/ckeditor.js" />"></script>
 
 
 
 <script language="javascript">
    var imgPrefix = '<sm:contentImage merchantStore="${requestScope.ADMIN_STORE}" imageName="" imageType="IMAGE"/>';
 
-	function selectImage(img) {//ckeditor function
-		var image = '<c:url value=""/>' + imgPrefix + img;
-		window.opener.CKEDITOR.tools.callFunction(2, image);
+	function selectImage(img) {
+		if (window.opener) {
+			window.opener.postMessage({
+				type: 'admin-rich-text-image',
+				url: '<c:url value=""/>' + imgPrefix + encodeURIComponent(img)
+			}, window.location.origin);
+		}
 		window.close();
 	}
 </script>
@@ -35,6 +38,7 @@
 				 <c:set value="/admin/content/contentImages.html" var="refreshUrl" scope="request"/>
 				 <c:set var="componentTitleKey" value="menu.content-images" scope="request"/>
 				 <c:set var="canRemoveEntry" value="true" scope="request"/>
+			 <c:set var="imagePicker" value="true" scope="request"/>
 
             	 <jsp:include page="/pages/admin/components/images-list.jsp"></jsp:include> 
 				 <!-- End listing grid include -->

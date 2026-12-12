@@ -5,6 +5,10 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 import com.salesmanager.core.business.repositories.order.OrderRepository;
 import com.salesmanager.core.business.repositories.order.orderproduct.OrderProductDownloadRepository;
 import com.salesmanager.core.business.services.tax.TaxServiceVtx;
+import com.salesmanager.core.business.services.tax.vertex.LineItem;
+import com.salesmanager.core.business.services.tax.vertex.Product;
+import com.salesmanager.core.business.services.tax.vertex.Quantity;
+import com.salesmanager.core.business.services.tax.vertex.VtxTaxItem;
 import com.salesmanager.core.model.common.Billing;
 import com.salesmanager.core.model.customer.Customer;
 import com.salesmanager.core.model.merchant.MerchantStore;
@@ -18,10 +22,12 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.test.util.ReflectionTestUtils;
 
+import java.math.BigDecimal;
 import java.net.InetSocketAddress;
 import java.nio.charset.StandardCharsets;
 import java.time.LocalDate;
 import java.util.ArrayList;
+import java.util.List;
 import java.util.concurrent.atomic.AtomicReference;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
@@ -94,5 +100,37 @@ class TaxamoInvoiceDateTest {
     void preservesTheProviderDefaultWhenThereIsNoOverride() {
         assertEquals(INVOICE_URL, orders.createInvoice(order, new Customer(), new ArrayList<>(), store));
         assertFalse(request.get().path("transaction").has("invoice_date"));
+    }
+
+    @Test
+    void invoicesFrenchOrdersWithFreePickup() {
+        order.getBilling().getCountry().setIsoCode("FR");
+        LineItem merchandise = invoiceLine("CB100", "4.99");
+        VtxTaxItem vat = new VtxTaxItem();
+        vat.calculatedTax = 1.00;
+        merchandise.getTaxes().add(vat);
+        LineItem pickup = invoiceLine("SHIPPING", "0.00");
+
+        assertEquals(INVOICE_URL, orders.createInvoice(order, new Customer(),
+                new ArrayList<>(List.of(merchandise, pickup)), store));
+
+        JsonNode transaction = request.get().path("transaction");
+        assertEquals("FR", transaction.path("billing_country_code").asText());
+        JsonNode lines = transaction.path("transaction_lines");
+        assertEquals(100.0 / 4.99, lines.get(0).path("tax_rate").asDouble(), 0.000001);
+        assertEquals(0, lines.get(1).path("amount").decimalValue().signum());
+        assertEquals(0.0, lines.get(1).path("tax_rate").asDouble());
+    }
+
+    private LineItem invoiceLine(String code, String amount) {
+        LineItem line = new LineItem();
+        line.product = new Product();
+        line.product.value = code;
+        line.product.productClass = code;
+        line.extendedPrice = new BigDecimal(amount);
+        line.quantity = new Quantity();
+        line.quantity.value = 1;
+        line.setTaxes(new ArrayList<>());
+        return line;
     }
 }

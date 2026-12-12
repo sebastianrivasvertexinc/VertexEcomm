@@ -415,7 +415,16 @@ public class ShoppingOrderController extends AbstractController {
 
 
 		//order total
-		OrderTotalSummary orderTotalSummary = orderFacade.calculateOrderTotal(store, order, language);
+		OrderTotalSummary orderTotalSummary;
+		try {
+			orderTotalSummary = orderFacade.calculateOrderTotal(store, order, language);
+		} catch (ServiceException e) {
+			LOGGER.error("Cannot calculate checkout total for store {}", store.getCode(), e);
+			super.removeAttribute(Constants.ORDER_SUMMARY, request);
+			response.setStatus(HttpServletResponse.SC_SERVICE_UNAVAILABLE);
+			model.addAttribute("checkoutUnavailable", true);
+			return "error/generic_error";
+		}
 		order.setOrderTotalSummary(orderTotalSummary);
 		//if order summary has to be re-used
 		super.setSessionAttribute(Constants.ORDER_SUMMARY, orderTotalSummary, request);

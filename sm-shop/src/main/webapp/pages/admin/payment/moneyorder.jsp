@@ -4,14 +4,13 @@
 <%@ taglib uri="http://www.springframework.org/tags/form" prefix="form" %>
 <%@ page session="false" %>		
 
-
-<script src="<c:url value="/resources/js/ckeditor/ckeditor.js" />"></script>
+<jsp:include page="/common/adminRichText.jsp"/>
 
 
 
                  
                  <div class="control-group">
-                        <label class="required"><strong><s:message code="module.payment.moneyorder.adress" text="Cheque must be made to this address"/></strong></label>
+                        <label for="integrationKeys['address']" class="required"><strong><s:message code="module.payment.moneyorder.adress" text="Cheque must be made to this address"/></strong></label>
 	                        <div class="controls">
 	                        <span class="help-inline">
 	                        	<c:if test="${address!=null}">
@@ -20,46 +19,12 @@
 	                        </span>
 	                        		<br/>
 	                        		
-	                        		<textarea cols="30" id="integrationKeys['address']" name="integrationKeys['address']">
+                        <textarea rows="8" data-rich-text id="integrationKeys['address']" name="integrationKeys['address']">
                         				<c:out value="${configuration.integrationKeys['address']}"/>
                         			 </textarea>
 	                        		
-			                        <script type="text/javascript">
-									//<![CDATA[
-			
-										CKEDITOR.replace("integrationKeys['address']",
-										{
-											skin : 'office2003',
-											toolbar : 
-											[
-												['Source','-','Save','NewPage','Preview'], 
-												['Cut','Copy','Paste','PasteText','-','Print'], 
-												['Undo','Redo','-','Find','-','SelectAll','RemoveFormat'], '/', 
-												['Bold','Italic','Underline','Strike','-','Subscript','Superscript'], 
-												['NumberedList','BulletedList','-','Outdent','Indent','Blockquote'], 
-												['JustifyLeft','JustifyCenter','JustifyRight','JustifyBlock'], 
-												['Link','Unlink','Anchor'], 
-												['Image','Flash','Table','HorizontalRule','SpecialChar','PageBreak'], '/', 
-												['Styles','Format','Font','FontSize'], ['TextColor','BGColor'], 
-												['Maximize', 'ShowBlocks'] 
-											],
-											
-											filebrowserWindowWidth : '720',
-			        						filebrowserWindowHeight : '740',
-											filebrowserImageBrowseUrl :    '<c:url value="/admin/content/fileBrowser.html"/>'
-											
-			
-										});
-			
-									//]]>
-									</script>	                        		
 	                        		
 	                        		
 	                        </div>
 
                   </div>
-                  
-     
-            
-                  
-                  

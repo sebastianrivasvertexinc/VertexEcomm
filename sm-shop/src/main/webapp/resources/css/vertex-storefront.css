@@ -86,32 +86,37 @@ a:hover { color: var(--store-link); }
     font-size: clamp(25px, 3vw, 34px);
     color: var(--store-plum);
 }
-#customer-signin-form {
+.customer-account-form {
     display: grid;
     gap: 18px;
     margin: 24px 0 0;
 }
-.customer-signin-field label {
+.customer-signin-field label,
+.customer-hub-form .form-group label {
     display: block;
     margin-bottom: 6px;
     font-weight: 700;
     color: var(--store-ink);
 }
-.customer-signin-field .form-control {
+.customer-signin-field :is(.form-control, .form-select),
+.customer-hub-form :is(.form-control, .form-select) {
     box-sizing: border-box;
     width: 100%;
+    max-width: 100%;
     height: 48px;
     padding: 10px 12px;
     border-color: var(--store-line);
     border-radius: var(--store-radius);
     font-size: 16px;
 }
-.customer-signin-field .form-control:focus {
+.customer-signin-field :is(.form-control, .form-select):focus,
+.customer-hub-form :is(.form-control, .form-select):focus {
     border-color: var(--store-link);
     outline: 2px solid var(--store-link);
     outline-offset: 1px;
 }
-.customer-signin .btn {
+.customer-signin .btn,
+.customer-hub-form .btn-primary {
     box-sizing: border-box;
     display: inline-flex;
     align-items: center;
@@ -150,6 +155,31 @@ a:hover { color: var(--store-link); }
     margin-inline-start: auto;
     border-radius: 14px;
 }
+.customer-register-benefits { align-self: start; }
+.customer-registration-group {
+    display: grid;
+    gap: 14px;
+    min-width: 0;
+    padding: 0;
+    margin: 0;
+    border: 0;
+}
+.customer-registration-group + .customer-registration-group {
+    padding-top: 16px;
+    border-top: 1px solid var(--store-line);
+}
+.customer-registration-group legend {
+    float: left;
+    width: 100%;
+    margin: 0;
+    font: 700 17px/1.4 var(--store-font-body);
+    color: var(--store-plum);
+}
+.customer-account-pair {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 14px;
+}
 .customer-signin-error {
     margin: 0;
     padding: 9px 12px;
@@ -160,6 +190,9 @@ a:hover { color: var(--store-link); }
 @media (max-width: 680px) {
     .customer-signin-layout { grid-template-columns: 1fr; }
     .customer-signin-illustration { width: clamp(78px, 30%, 136px); }
+}
+@media (max-width: 460px) {
+    .customer-account-pair { grid-template-columns: 1fr; }
 }
 
 .customer-hub {
@@ -298,7 +331,7 @@ a:hover { color: var(--store-link); }
     min-width: 0;
     padding: clamp(16px, 2.6vw, 28px);
     border: 1px solid var(--store-line);
-    border-radius: 16px;
+    border-radius: 20px;
     background: #fff;
 }
 .customer-hub-panel-header,
@@ -356,9 +389,7 @@ a:hover { color: var(--store-link); }
 }
 .customer-hub-form { max-width: 720px; }
 .customer-hub-password { max-width: 520px; }
-.customer-hub-form .form-group { margin-bottom: 16px; }
-.customer-hub-form .form-control,
-.customer-hub-form .form-select { width: 100%; max-width: 100%; }
+.customer-hub-form .form-group { margin-bottom: 18px; }
 .customer-hub-form .form-actions { margin: 20px 0 0; }
 .customer-hub-form .customer-address-actions {
     display: flex;

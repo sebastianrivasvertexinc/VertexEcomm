@@ -5,6 +5,7 @@ import java.math.BigDecimal;
 import java.math.RoundingMode;
 import java.net.URL;
 import java.net.URLConnection;
+import java.nio.charset.StandardCharsets;
 import java.text.SimpleDateFormat;
 import java.time.*;
 import java.util.*;
@@ -27,7 +28,6 @@ import com.salesmanager.core.business.services.tax.TaxServiceVtx;
 
 import com.salesmanager.core.business.services.tax.TokenInfo;
 import com.salesmanager.core.business.services.tax.ecosio.vrbl.DefaultNamespacePrefixMapper;
-import com.salesmanager.core.business.services.tax.ecosio.vrbl.EInvoicingResponse;
 import com.salesmanager.core.business.services.tax.ecosio.vrbl.oasis.names.specification.ubl.schema.xsd.commonaggregatecomponents_2.*;
 import com.salesmanager.core.business.services.tax.ecosio.vrbl.oasis.names.specification.ubl.schema.xsd.commonaggregatecomponents_2.LocationType;
 import com.salesmanager.core.business.services.tax.ecosio.vrbl.oasis.names.specification.ubl.schema.xsd.invoice_2.InvoiceType;
@@ -48,7 +48,12 @@ import com.salesmanager.core.model.tax.TaxConfiguration;
 
 
 
-import com.squareup.okhttp.*;
+import com.salesmanager.core.business.services.common.IntegrationHttpClient;
+import org.apache.hc.client5.http.classic.methods.HttpPost;
+import org.apache.hc.client5.http.entity.mime.MultipartEntityBuilder;
+import org.apache.hc.core5.http.ContentType;
+import org.apache.hc.core5.http.io.entity.EntityUtils;
+import org.apache.hc.core5.http.io.entity.StringEntity;
 import org.apache.commons.collections4.CollectionUtils;
 import org.apache.commons.lang3.StringUtils;
 import org.apache.commons.lang3.Validate;
@@ -879,9 +884,6 @@ OrderProductDownloadRepository orderProductDownloadRepository) {
 
         Gson gson = new Gson();
         TaxamoRequest taxamoRequest=new TaxamoRequest();
-        OkHttpClient client = new OkHttpClient();
-        MediaType mediaType = MediaType.parse("application/json");
-        //RequestBody body = RequestBody.create(mediaType, "{\n    \"saleMessageType\": \"QUOTATION\",\n    \"seller\": {\n        \"company\": \"COMPANY\"\n    },\n    \"lineItems\": [\n        {\n            \"seller\": {\n                \"physicalOrigin\": {\n                    \"streetAddress1\": \"2301 Renaissance \",\n                    \"city\": \"King Of Prussia\",\n                    \"mainDivision\": \"PA\",\n                    \"postalCode\": \"19406\",\n                    \"country\": \"UNITED STATES\"\n                }\n            },\n            \"customer\": {\n                \"destination\": {\n                    \"streetAddress1\": \"428 N Beverly Dr\",\n                    \"city\": \"Beverly Hills\",\n                    \"mainDivision\": \"CA\",\n                    \"postalCode\": \"90210\",\n                    \"country\": \"UNITED STATES\"\n                }\n            },\n            \"product\": {\n                \"productClass\": \"CLOTHING\",\n                \"value\": \"CLOTHING\"\n            },\n            \"extendedPrice\": 100,\n            \"lineItemNumber\": 1\n        }\n    ],\n    \"documentDate\": \"2021-12-01\",\n    \"transactionType\": \"SALE\"\n}");
         taxamoRequest.setPrivate_token(taxamoAuthToken);
         TransactionRequest trans =new TransactionRequest();
         trans.setForce_country_code(order.getBilling().getCountry().getIsoCode());
@@ -935,20 +937,14 @@ OrderProductDownloadRepository orderProductDownloadRepository) {
             tLine.setDescription(itemProduct.product.productClass+"("+itemProduct.product.value+")");
             tLine.setQuantity( itemProduct.quantity.value);
             tLine.setAmount((itemProduct.extendedPrice).multiply(new BigDecimal(itemProduct.quantity.value)));
-            double rate=0;
-
-            // DJR - made modification 4/28/26 - instead of getting the nominal rate and using this, calculating rate based on tax amounts collected
-            // May have to change back if errors found.
-
-
-            for (VtxTaxItem tax :itemProduct.getTaxes()){
-                // previous calc = tax.getNominalrate();
-                rate+=tax.getTaxAmount();
+            double taxRate = 0;
+            if (itemProduct.extendedPrice.signum() != 0) {
+                double taxAmount = CollectionUtils.emptyIfNull(itemProduct.getTaxes()).stream()
+                        .mapToDouble(VtxTaxItem::getTaxAmount)
+                        .sum();
+                taxRate = taxAmount / itemProduct.extendedPrice.doubleValue() * 100;
             }
-
-            rate = rate / (itemProduct.extendedPrice.doubleValue());
-
-            tLine.setTax_rate(rate*100);
+            tLine.setTax_rate(taxRate);
             tLine.setInformative("true");//TODO
             tLine.setCustom_id(cont.toString());//TODO
             transaction_lines.add(tLine);
@@ -957,29 +953,17 @@ OrderProductDownloadRepository orderProductDownloadRepository) {
 
         taxamoRequest.setTransaction(trans);
         String jsonDataReq=gson.toJson(taxamoRequest, TaxamoRequest.class);
-        RequestBody body = RequestBody.create(mediaType, jsonDataReq);
-
-        Request request = new Request.Builder()
-                .url(taxamoValidationURL + "/transactions")
-                .method("POST", body)
-                .addHeader("Content-Type", "application/json")
-                .build();
-        Response response = null;
+        HttpPost request = new HttpPost(taxamoValidationURL + "/transactions");
+        request.setEntity(new StringEntity(jsonDataReq, ContentType.APPLICATION_JSON));
+        String jsonData;
         try {
-            response = client.newCall(request).execute();
+            jsonData = IntegrationHttpClient.CLIENT.execute(request,
+                    response -> EntityUtils.toString(response.getEntity(), StandardCharsets.UTF_8));
         } catch (IOException e) {
             throw new RuntimeException(e);
         }
 
-        TaxamoResponse taxamoResponse= new TaxamoResponse();
-        String jsonData = null;
-        try {
-            jsonData = response.body().string();
-        } catch (IOException e) {
-            throw new RuntimeException(e);
-        }
-
-        taxamoResponse=gson.fromJson(jsonData,TaxamoResponse.class);
+        TaxamoResponse taxamoResponse = gson.fromJson(jsonData, TaxamoResponse.class);
         return taxamoResponse.getTransaction().getInvoice_image_url();//TODO
     }
 
@@ -1561,46 +1545,23 @@ OrderProductDownloadRepository orderProductDownloadRepository) {
 
 
 /* Send the XML to Vertex eInvoicing */
-        MediaType MEDIA_TYPE = MediaType.parse("application/xml");
-        RequestBody requestBody = new MultipartBuilder()
-                .type(MultipartBuilder.FORM)
-                .addPart(
-                        Headers.of("Content-Disposition", "form-data; name=\"payload\"; filename=\""+file.getName()+"\""),
-                        RequestBody.create(MEDIA_TYPE, file))
-                .build();
-
-        Request request = null;
-
-      try {
+        try {
             tokenInfo=this.getAuthentication(eInvoicing_client_Id,eInvoicing_client_secret,eInvoicing_auth_url,tokenInfo);
-                  request = new Request.Builder()
-                   .url( eInvoicing_url)
-                    .method("POST", requestBody)
-                    .addHeader("Authorization", "Bearer "+tokenInfo.getToken())
-                    .build();
         } catch (IOException e) {
             throw new RuntimeException(e.getMessage());
         }
 
-        OkHttpClient client = new OkHttpClient();
-
-        Response response = null;
+        HttpPost request = new HttpPost(eInvoicing_url);
+        request.setEntity(MultipartEntityBuilder.create()
+                .addBinaryBody("payload", file, ContentType.create("application/xml"), file.getName())
+                .build());
+        request.setHeader("Authorization", "Bearer " + tokenInfo.getToken());
         try {
-            response = client.newCall(request).execute();
+            return IntegrationHttpClient.CLIENT.execute(request,
+                    response -> EntityUtils.toString(response.getEntity(), StandardCharsets.UTF_8));
         } catch (IOException e) {
             throw new RuntimeException(e);
         }
-//process the response
-        EInvoicingResponse eInvResponse= new EInvoicingResponse();
-        String jsonData = null;
-        try {
-            jsonData = response.body().string();
-        } catch (IOException e) {
-            throw new RuntimeException(e);
-        }
-
-       // eInvResponse=gson.fromJson(jsonData,TaxamoResponse.class);
-        return jsonData;//TODO
     }
 
     private  TaxTotalType  addOrUpdateItem(TaxTotalType taxTotalHeader,String countryId) {
@@ -1684,17 +1645,12 @@ OrderProductDownloadRepository orderProductDownloadRepository) {
         if (tokenInfo!=null && tokenInfo.getToken() != null && tokenInfo.getExpirationTime() != null && Instant.now().isBefore(tokenInfo.getExpirationTime())) {
             return tokenInfo; // Return cached token if not expired
         }
-        OkHttpClient client = new OkHttpClient();
-        MediaType mediaType = MediaType.parse("application/x-www-form-urlencoded");
-        RequestBody body = RequestBody.create(mediaType, "client_id=" + client_Id + "&client_secret=" + client_secret +"&grant_type=client_credentials&audience=verx://migration-api");
-        Request request = new Request.Builder()
-                .url(auth_url)
-                .method("POST", body)
-                .addHeader("Content-Type", "application/x-www-form-urlencoded")
-                .build();
-        Response response = client.newCall(request).execute();
-
-        Map<String, Object> responseMap = new ObjectMapper().readValue(response.body().byteStream(), HashMap.class);
+        HttpPost request = new HttpPost(auth_url);
+        request.setEntity(new StringEntity("client_id=" + client_Id + "&client_secret=" + client_secret
+                + "&grant_type=client_credentials&audience=verx://migration-api",
+                ContentType.APPLICATION_FORM_URLENCODED.withCharset(StandardCharsets.UTF_8)));
+        Map<String, Object> responseMap = IntegrationHttpClient.CLIENT.execute(request,
+                response -> new ObjectMapper().readValue(response.getEntity().getContent(), HashMap.class));
         // Read the value of the "access_token" key from the hashmap
         return new TokenInfo( (String)responseMap.get("access_token"), Instant.now().plus(Duration.ofSeconds((Integer) responseMap.get("expires_in"))));
 

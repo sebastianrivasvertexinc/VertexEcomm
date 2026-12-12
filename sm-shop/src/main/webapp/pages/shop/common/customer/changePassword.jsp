@@ -102,7 +102,7 @@ function resetGlobalErrors() {
 							<div class="controls">
 							   <s:message code="newpassword.not.empty" text="New password is required" var="msgPassword"/>
 							   <form:password path="password" cssClass="span3 required password form-control form-control-md" id="password" autocomplete="new-password" title="${msgPassword}"/>
-							   <form:errors path="currentPassword" cssClass="error" />
+							   <form:errors path="password" cssClass="error" />
 								
 							</div>
 						 </div>
@@ -111,13 +111,13 @@ function resetGlobalErrors() {
 							<div class="controls">
 							   <s:message code="label.customer.repeatpassword" text="Current password is required" var="msgRepeatPassword"/>
 							   <form:password path="checkPassword" cssClass="span3 required checkPassword form-control form-control-md" id="checkPassword" autocomplete="new-password" title="${msgRepeatPassword}"/>
-							   <form:errors path="currentPassword" cssClass="error" />
+							   <form:errors path="checkPassword" cssClass="error" />
 								
 							</div>
 						 </div>
 						
 						<div class="form-actions">
-							<input id="submitChangePassword" class="btn btn-large btn-disabled template-btn" type="submit" name="changePassword" value="<s:message code="menu.change-password" text="Change password"/>" disabled="">
+							<button id="submitChangePassword" class="btn btn-primary" type="submit" name="changePassword" disabled><s:message code="menu.change-password" text="Change password"/></button>
 						</div>
 						
 						
