@@ -22,7 +22,7 @@ response.setDateHeader ("Expires", -1);
 <c:set var="creditCardInformationsPage" value="creditCardInformations-v2" scope="request"/>
 <!-- generic checkout script -->
 <c:url value="/resources/js/shop-checkout.js" var="checkoutScriptUrl">
-	<c:param name="v" value="checkout-response-details"/>
+	<c:param name="v" value="checkout-cart-recovery"/>
 </c:url>
 <script src="${checkoutScriptUrl}"></script>
 
@@ -222,7 +222,7 @@ function validateForm() {
 }
 
 function isFormValid() {
-	if (isCheckoutQuotePending()) {
+	if (isCheckoutQuotePending() || hasCheckoutQuoteFailed()) {
 		return false;
 	}
 	$(formErrorMessageId).hide();//reset error message
@@ -613,7 +613,7 @@ function initPayment(paymentSelection) {
 				
 				
 					<!-- If error messages -->
-					<div id="checkoutError"  class="<c:if test="${errorMessages!=null}">alert  alert-error alert-danger </c:if>">
+					<div id="checkoutError" aria-live="polite" data-cart-url="<c:url value='/shop/cart/shoppingCart.html' />" class="<c:if test="${errorMessages!=null}">alert  alert-error alert-danger </c:if>">
 						<c:if test="${errorMessages!=null}">
 						<c:out value="${errorMessages}" />
 						</c:if>
@@ -622,6 +622,7 @@ function initPayment(paymentSelection) {
 				
    					<c:set var="commitUrl" value="${pageContext.request.contextPath}/shop/order/commitOrder.html"/>
    					<form:form id="checkoutForm" method="POST" enctype="multipart/form-data" modelAttribute="order" action="${commitUrl}">
+						<form:hidden path="cartCode" />
 						<input type="hidden" id="useDistanceWindow" name="useDistanceWindow" value="<c:out value="${shippingMetaData.useDistanceModule}"/>">
 						<div class="checkout-layout">
 						<div class="checkout-details">
