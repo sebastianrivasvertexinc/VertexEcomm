@@ -21,6 +21,8 @@ import org.springframework.validation.BindingResult;
 import org.springframework.web.bind.annotation.ModelAttribute;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestMethod;
+import org.springframework.web.bind.annotation.RequestParam;
+import org.springframework.web.servlet.mvc.support.RedirectAttributes;
 
 import com.salesmanager.core.business.modules.email.EmailConfig;
 import com.salesmanager.core.business.services.system.EmailService;
@@ -161,7 +163,7 @@ public class ConfigurationController {
 			// instead of showing blank fields in setup screen, show default configured values from email.properties
 			emailConfig.setProtocol(env.getProperty("mailSender.protocol"));
 			emailConfig.setHost(env.getProperty("mailSender.host"));
-			emailConfig.setPort(env.getProperty("mailSender.port}"));
+			emailConfig.setPort(env.getProperty("mailSender.port"));
 			emailConfig.setUsername(env.getProperty("mailSender.username"));
 			//emailConfig.setPassword(env.getProperty("mailSender.password"));
 			emailConfig.setPassword(P_MASK);
@@ -170,7 +172,18 @@ public class ConfigurationController {
 		}
 		
 		model.addAttribute("configuration", emailConfig);
+		model.addAttribute("smtpEnabled", emailService.isSmtpEnabled(store));
 		return ControllerConstants.Tiles.Configuration.email;
+	}
+
+	@PreAuthorize("hasRole('AUTH')")
+	@RequestMapping(value="/admin/configuration/saveSmtpDelivery.html", method=RequestMethod.POST)
+	public String saveSmtpDelivery(@RequestParam(name = "smtpEnabled", defaultValue = "false") boolean enabled,
+			HttpServletRequest request, RedirectAttributes redirect) throws Exception {
+		MerchantStore store = (MerchantStore) request.getAttribute(Constants.ADMIN_STORE);
+		emailService.setSmtpEnabled(store, enabled);
+		redirect.addFlashAttribute("smtpSaved", true);
+		return "redirect:/admin/configuration/email.html";
 	}
 	
 	@PreAuthorize("hasRole('AUTH')")
@@ -200,6 +213,7 @@ public class ConfigurationController {
 		emailService.saveEmailConfiguration(emailConfig, store);
 		
 		model.addAttribute("configuration", emailConfig);
+		model.addAttribute("smtpEnabled", emailService.isSmtpEnabled(store));
 		model.addAttribute("success","success");
 		return ControllerConstants.Tiles.Configuration.email;
 	}

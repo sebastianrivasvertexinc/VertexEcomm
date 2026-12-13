@@ -33,4 +33,8 @@ public class LabelUtils implements ApplicationContextAware {
 		return applicationContext.getMessage(key, args, locale);
 	}
 
+	public String getMessage(String key, String[] args, Locale locale, String defaultValue) {
+		return applicationContext.getMessage(key, args, defaultValue, locale);
+	}
+
 }

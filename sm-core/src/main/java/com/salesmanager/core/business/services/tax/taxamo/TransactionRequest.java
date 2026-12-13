@@ -4,6 +4,15 @@ package com.salesmanager.core.business.services.tax.taxamo;
 import java.util.ArrayList;
 
 public class TransactionRequest {
+    private String custom_id;
+
+    public String getCustom_id() {
+        return custom_id;
+    }
+
+    public void setCustom_id(String customId) {
+        this.custom_id = customId;
+    }
     private String force_country_code;
 
     private String invoice_number; //for sending custom invoice ID from Shopizer

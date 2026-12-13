@@ -35,12 +35,11 @@ public class DefaultEmailSenderImpl implements EmailModule {
   private JavaMailSender mailSender;
 
   private static final String CHARSET = "UTF-8";
-  private EmailConfig emailConfig;
 
   private final static String TEMPLATE_PATH = "templates/email";
 
   @Override
-  public void send(Email email) throws Exception {
+  public void send(Email email, EmailConfig emailConfig) throws Exception {
 
     final String eml = email.getFrom();
     final String from = email.getFromEmail();
@@ -51,21 +50,6 @@ public class DefaultEmailSenderImpl implements EmailModule {
 
     MimeMessagePreparator preparator = new MimeMessagePreparator() {
       public void prepare(MimeMessage mimeMessage) throws MessagingException, IOException {
-
-        JavaMailSenderImpl impl = (JavaMailSenderImpl) mailSender;
-        // if email configuration is present in Database, use the same
-        if (emailConfig != null) {
-          impl.setProtocol(emailConfig.getProtocol());
-          impl.setHost(emailConfig.getHost());
-          impl.setPort(Integer.parseInt(emailConfig.getPort()));
-          impl.setUsername(emailConfig.getUsername());
-          impl.setPassword(emailConfig.getPassword());
-
-          Properties prop = new Properties();
-          prop.put("mail.smtp.auth", emailConfig.isSmtpAuth());
-          prop.put("mail.smtp.starttls.enable", emailConfig.isStarttls());
-          impl.setJavaMailProperties(prop);
-        }
 
         mimeMessage.setRecipient(Message.RecipientType.TO, new InternetAddress(to));
 
@@ -158,7 +142,29 @@ public class DefaultEmailSenderImpl implements EmailModule {
       }
     };
 
-    mailSender.send(preparator);
+    senderFor(emailConfig).send(preparator);
+  }
+
+  JavaMailSender senderFor(EmailConfig configuration) {
+    if (configuration == null) {
+      return mailSender;
+    }
+    JavaMailSenderImpl sender = new JavaMailSenderImpl();
+    String protocol = configuration.getProtocol();
+    if (protocol == null || protocol.isBlank()) {
+      protocol = "smtp";
+    }
+    sender.setProtocol(protocol);
+    sender.setHost(configuration.getHost());
+    sender.setPort(Integer.parseInt(configuration.getPort()));
+    sender.setUsername(configuration.getUsername());
+    sender.setPassword(configuration.getPassword());
+
+    Properties properties = new Properties();
+    properties.setProperty("mail." + protocol + ".auth", Boolean.toString(configuration.isSmtpAuth()));
+    properties.setProperty("mail." + protocol + ".starttls.enable", Boolean.toString(configuration.isStarttls()));
+    sender.setJavaMailProperties(properties);
+    return sender;
   }
 
   public Configuration getFreemarkerMailConfiguration() {
@@ -175,14 +181,6 @@ public class DefaultEmailSenderImpl implements EmailModule {
 
   public void setMailSender(JavaMailSender mailSender) {
     this.mailSender = mailSender;
-  }
-
-  public EmailConfig getEmailConfig() {
-    return emailConfig;
-  }
-
-  public void setEmailConfig(EmailConfig emailConfig) {
-    this.emailConfig = emailConfig;
   }
 
 }

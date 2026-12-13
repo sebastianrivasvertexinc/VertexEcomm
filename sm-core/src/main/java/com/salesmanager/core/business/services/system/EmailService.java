@@ -15,5 +15,9 @@ public interface EmailService {
 	EmailConfig getEmailConfiguration(MerchantStore store) throws ServiceException;
 	
 	void saveEmailConfiguration(EmailConfig emailConfig, MerchantStore store) throws ServiceException;
+
+	boolean isSmtpEnabled(MerchantStore store) throws ServiceException;
+
+	void setSmtpEnabled(MerchantStore store, boolean enabled) throws ServiceException;
 	
 }

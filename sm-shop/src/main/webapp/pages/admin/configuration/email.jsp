@@ -5,9 +5,29 @@
 
 <jsp:include page="/common/adminTabs.jsp" />
 <c:url var="saveConfiguration" value="/admin/configuration/saveEmailConfiguration.html" />
+<c:url var="saveSmtpDelivery" value="/admin/configuration/saveSmtpDelivery.html" />
 
-<form:form method="POST" modelAttribute="configuration" action="${saveConfiguration}" cssClass="admin-page">
+<div class="admin-page">
     <h3><s:message code="menu.email-conf" text="Email settings" /></h3>
+
+    <form method="post" action="${saveSmtpDelivery}" class="admin-page-card mb-3" aria-labelledby="smtp-delivery-heading">
+        <c:if test="${not empty _csrf}">
+            <input type="hidden" name="<c:out value='${_csrf.parameterName}' />" value="<c:out value='${_csrf.token}' />">
+        </c:if>
+        <h4 id="smtp-delivery-heading"><s:message code="label.emailconfig.delivery" /></h4>
+        <div class="form-check form-switch">
+            <input class="form-check-input" type="checkbox" role="switch" id="smtpEnabled" name="smtpEnabled" value="true"
+                   aria-describedby="smtp-delivery-help" <c:if test="${smtpEnabled}">checked</c:if>>
+            <label class="form-check-label" for="smtpEnabled"><s:message code="label.emailconfig.smtpenabled" /></label>
+        </div>
+        <p class="form-text" id="smtp-delivery-help"><s:message code="label.emailconfig.delivery.help" /></p>
+        <c:if test="${smtpSaved}">
+            <p class="text-success" role="status"><s:message code="message.success" text="Settings saved" /></p>
+        </c:if>
+        <button type="submit" class="btn btn-outline-secondary"><s:message code="label.emailconfig.delivery.save" /></button>
+    </form>
+
+<form:form method="POST" modelAttribute="configuration" action="${saveConfiguration}">
     <form:errors path="*" cssClass="alert alert-danger" element="div" />
     <c:if test="${success != null}">
         <div class="alert alert-success" role="status"><s:message code="message.success" text="Settings saved" /></div>
@@ -64,3 +84,4 @@
         <button type="submit" class="btn btn-success"><s:message code="button.label.submit" text="Save" /></button>
     </div>
 </form:form>
+</div>

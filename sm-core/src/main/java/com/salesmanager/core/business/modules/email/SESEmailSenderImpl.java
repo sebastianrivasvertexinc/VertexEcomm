@@ -46,7 +46,7 @@ public class SESEmailSenderImpl implements EmailModule {
       "This email was sent through Amazon SES " + "using the AWS SDK for Java.";
 
   @Override
-  public void send(Email email) throws Exception {
+  public void send(Email email, EmailConfig emailConfig) throws Exception {
 
 
 
@@ -87,12 +87,6 @@ public class SESEmailSenderImpl implements EmailModule {
     }
 
     return htmlWriter.toString();
-
-  }
-
-  @Override
-  public void setEmailConfig(EmailConfig emailConfig) {
-    // TODO Auto-generated method stub
 
   }
 
