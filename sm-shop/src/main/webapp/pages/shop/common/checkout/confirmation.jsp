@@ -86,49 +86,77 @@ $(document).ready(function() {
 
 </c:if>
 
+<link rel="stylesheet" href="<c:url value='/resources/css/order-confirmation.css?v=4' />">
 
-	<div id="main-content" class="container clearfix no-padding-left">
-		<h1><s:message code="label.checkout.confirmation" text="Order completed" /></h1>
-		<div class="row-fluid">
-			<div class="span12">  
-
-
-          	<p class="lead"><c:out value="${ordermessage}" /></p>
-          	<p class="lead"><c:out value="${ordermessageid}" /></p>
-          	<p><c:out value="${orderemail}" /></p>
-          	<p><c:out value="${orderEInvoiceIdMessage}" /></p>
-          	<p><c:out value="Your invoice can be found in the following link:"  />
-          	<a href="${ordereInvoice}" class="stretched-link" >Download Invoice</a></p>
-
-          
-	          <c:if test="${downloads!=null}">
-	          	<p>
-	          	<c:choose>
-	          		<c:when test="${order.orderStatus.value=='processed'}">
-	          		    <strong><s:message code="label.checkout.downloads.completed" text="label.checkout.downloads.completed"/></strong><br/>
-	          			<c:forEach items="${downloads}" var="download">
-	          				<a href="<sm:orderProductDownload productDownload="${download}" orderId="${order.id}"/>"><c:out value="${download.fileName}" /></a>
-	          			</c:forEach>
-	          		</c:when>
-	          		<c:otherwise>
-						<s:message code="label.checkout.downloads.processing" text="*** An email with your file(s) download instructions will be sent once the payment for this order will be completed."/>
-	          		</c:otherwise>
-	          	</c:choose>
-				</p>
-	          </c:if>
-          
-          	<p class="muted"><s:message code="label.checkout.additionaltext" text="If you have any comments or suggestions for us, please send us an email with your order id. We value your feedback."/></p>
-          
-            
+<div id="main-content" class="container order-confirmation">
+    <section class="order-confirmation-card" aria-labelledby="order-confirmation-title">
+        <header class="order-confirmation-header">
+            <span class="order-confirmation-check" aria-hidden="true">✓</span>
+            <div>
+                <h1 id="order-confirmation-title"><s:message code="label.checkout.confirmation" text="Order completed" /></h1>
+                <p><c:out value="${ordermessage}" /></p>
             </div>
-            
+        </header>
 
-            	
+        <div class="order-confirmation-details">
+            <p class="order-confirmation-number">
+                <s:message code="label.checkout.confirmation.order" arguments="${order.id}" text="Order #{0}" />
+            </p>
+            <p class="order-confirmation-email"><c:out value="${orderemail}" /></p>
+            <c:if test="${not empty orderEInvoiceIdMessage}">
+                <c:url var="eInvoiceStatusUrl" value="/shop/order/${order.id}/einvoice-status.html" />
+                <section class="order-confirmation-einvoice" aria-labelledby="einvoice-title">
+                    <div>
+                        <h2 id="einvoice-title"><s:message code="label.checkout.einvoice.status.title" /></h2>
+                        <p class="order-confirmation-document"><c:out value="${orderEInvoiceIdMessage}" /></p>
+                    </div>
+                    <div class="order-confirmation-einvoice-actions" data-einvoice-status-url="<c:out value='${eInvoiceStatusUrl}' />" hidden>
+                        <p class="order-confirmation-status" data-einvoice-state="checking" role="status">
+                            <s:message code="label.checkout.einvoice.status.checking" />
+                        </p>
+                        <p class="order-confirmation-status-live" data-einvoice-live>
+                            <s:message code="label.checkout.einvoice.status.live" />
+                        </p>
+                        <p class="order-confirmation-status-error" role="status" hidden
+                           data-einvoice-expired="<s:message code='label.checkout.einvoice.status.expired' htmlEscape='true' />">
+                            <s:message code="label.checkout.einvoice.status.unavailable" />
+                        </p>
+                    </div>
+                </section>
+                <script defer src="<c:url value='/resources/js/order-einvoice-status.js?v=2' />"></script>
+            </c:if>
+            <c:if test="${not empty orderInvoiceUrl}">
+                <a class="order-confirmation-invoice" href="<c:out value='${orderInvoiceUrl}' />">
+                    <span class="order-confirmation-download" aria-hidden="true">↓</span>
+                    <s:message code="label.checkout.confirmation.invoice" arguments="${order.id}" text="Download invoice for order #{0}" />
+                </a>
+            </c:if>
+        </div>
+
+        <c:if test="${not empty downloads}">
+            <div class="order-confirmation-downloads">
+                <c:choose>
+                    <c:when test="${order.orderStatus.value eq 'processed'}">
+                        <h2><s:message code="label.checkout.downloads.completed" text="Here are your download files." /></h2>
+                        <ul>
+                            <c:forEach items="${downloads}" var="download">
+                                <li><a href="<sm:orderProductDownload productDownload="${download}" orderId="${order.id}" />">
+                                    <c:out value="${download.fileName}" />
+                                </a></li>
+                            </c:forEach>
+                        </ul>
+                    </c:when>
+                    <c:otherwise>
+                        <p><s:message code="label.checkout.downloads.processing" text="Download instructions will be emailed after payment is complete." /></p>
+                    </c:otherwise>
+                </c:choose>
             </div>
-            <c:if test="${requestScope.CONTENT['confirmation']!=null}">
-	            <div class="span12">
-	            	<sm:pageContent contentCode="confirmation"/>
-	          	</div>
-          	</c:if>
-          
-      </div>
+        </c:if>
+
+        <p class="order-confirmation-note"><s:message code="label.checkout.additionaltext" text="If you contact us about this purchase, please include your order ID." /></p>
+    </section>
+
+    <c:if test="${requestScope.CONTENT['confirmation'] != null}">
+        <div class="order-confirmation-custom"><sm:pageContent contentCode="confirmation" /></div>
+    </c:if>
+</div>

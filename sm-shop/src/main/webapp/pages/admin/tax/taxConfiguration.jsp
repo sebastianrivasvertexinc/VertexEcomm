@@ -81,7 +81,9 @@
         <div class="row g-3">
             <div class="col-md-6">
                 <label class="form-label" for="taxamoValidationURL"><s:message code="label.tax.taxamovalidationurl" text="Validation URL" /></label>
-                <form:input cssClass="form-control" id="taxamoValidationURL" path="taxamoValidationURL" inputmode="url" spellcheck="false" />
+                <form:input cssClass="form-control" id="taxamoValidationURL" path="taxamoValidationURL" inputmode="url" spellcheck="false"
+                            aria-describedby="taxamoUrlHelp" />
+                <div id="taxamoUrlHelp" class="form-text">Use the Taxamo v2 API base URL, for example https://services.taxamo.com/api/v2.</div>
             </div>
             <div class="col-md-6">
                 <label class="form-label" for="taxamoAuthToken"><s:message code="label.tax.taxamoauthtoken" text="Authentication token" /></label>

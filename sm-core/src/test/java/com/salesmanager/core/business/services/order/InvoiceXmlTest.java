@@ -3,6 +3,7 @@ package com.salesmanager.core.business.services.order;
 import com.salesmanager.core.business.repositories.order.OrderRepository;
 import com.salesmanager.core.business.repositories.order.orderproduct.OrderProductDownloadRepository;
 import com.salesmanager.core.business.services.tax.TaxServiceVtx;
+import com.salesmanager.core.business.services.tax.VertexEInvoiceDocuments;
 import com.salesmanager.core.business.services.tax.ecosio.vrbl.oasis.names.specification.ubl.schema.xsd.commonbasiccomponents_2.IDType;
 import com.salesmanager.core.business.services.tax.ecosio.vrbl.oasis.names.specification.ubl.schema.xsd.commonextensioncomponents_2.ExtensionContentType;
 import com.salesmanager.core.business.services.tax.ecosio.vrbl.oasis.names.specification.ubl.schema.xsd.commonextensioncomponents_2.UBLExtensionType;
@@ -29,8 +30,7 @@ import com.sun.net.httpserver.HttpServer;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 import org.junit.jupiter.params.ParameterizedTest;
-import org.junit.jupiter.params.provider.NullSource;
-import org.junit.jupiter.params.provider.ValueSource;
+import org.junit.jupiter.params.provider.CsvSource;
 import org.springframework.test.util.ReflectionTestUtils;
 import org.w3c.dom.Element;
 
@@ -44,6 +44,8 @@ import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.Date;
 import java.util.List;
+import java.util.UUID;
+import java.util.concurrent.atomic.AtomicInteger;
 import java.util.concurrent.atomic.AtomicReference;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
@@ -86,17 +88,35 @@ class InvoiceXmlTest {
     }
 
     @ParameterizedTest
-    @NullSource
-    @ValueSource(strings = {" N/A ", "FR12345678901"})
-    void submitsFrenchInvoiceWithOptionalBuyerVatAndRoundedUnitPrice(String buyerVat) throws Exception {
+    @CsvSource(value = {"NULL, false", "' N/A ', false", "FR12345678901, false", "NULL, true"}, nullValues = "NULL")
+    void submitsFrenchInvoiceWithOptionalBuyerVatAndSupportingPdf(String buyerVat, boolean pdfForbidden) throws Exception {
+        UUID documentId = UUID.fromString("e72fd21e-f6aa-11f1-aa1f-4da7d8a90bd4");
         HttpServer server = HttpServer.create(new InetSocketAddress("127.0.0.1", 0), 0);
         AtomicReference<String> submission = new AtomicReference<>();
-        server.createContext("/taxamo-invoice.pdf", exchange -> respond(exchange, "%PDF-1.4"));
-        server.createContext("/auth", exchange -> respond(exchange,
-                "{\"access_token\":\"test-token\",\"expires_in\":300}"));
+        AtomicReference<String> statusAuthorization = new AtomicReference<>();
+        AtomicInteger authRequests = new AtomicInteger();
+        AtomicInteger pdfRequests = new AtomicInteger();
+        AtomicReference<String> pdfQuery = new AtomicReference<>();
+        server.createContext("/taxamo-invoice.pdf", exchange -> {
+            pdfQuery.set(exchange.getRequestURI().getRawQuery());
+            if (pdfRequests.incrementAndGet() == 1 || pdfForbidden) {
+                exchange.sendResponseHeaders(pdfForbidden ? 403 : 404, -1);
+                exchange.close();
+                return;
+            }
+            respond(exchange, "%PDF-1.4");
+        });
+        server.createContext("/auth", exchange -> {
+            authRequests.incrementAndGet();
+            respond(exchange, "{\"access_token\":\"test-token\",\"expires_in\":300}");
+        });
         server.createContext("/invoices", exchange -> {
             submission.set(new String(exchange.getRequestBody().readAllBytes(), StandardCharsets.UTF_8));
-            respond(exchange, "test-invoice-id");
+            respond(exchange, "{\"documentId\":\"" + documentId + "\"}");
+        });
+        server.createContext("/invoices/" + documentId, exchange -> {
+            statusAuthorization.set(exchange.getRequestHeaders().getFirst("Authorization"));
+            respond(exchange, "{\"documentId\":\"" + documentId + "\",\"status\":\"InProgress\"}");
         });
         server.start();
         try (var countryConfig = mockStatic(HardcodedValueFetcher.class, invocation -> switch (
@@ -109,6 +129,8 @@ class InvoiceXmlTest {
             TaxConfiguration configuration = new TaxConfiguration();
             configuration.setTaxAuthURL(baseUrl + "/auth");
             configuration.setTaxEinvURL(baseUrl + "/invoices");
+            configuration.setTaxEinvClientId("client");
+            configuration.setTaxEinvClientSecret("secret");
             MerchantStore store = new MerchantStore();
             store.setStorename("Test Store");
             TaxServiceVtx taxService = mock(TaxServiceVtx.class);
@@ -116,11 +138,13 @@ class InvoiceXmlTest {
             Invoice conversion = new Invoice();
             conversion.currency_code = "EUR";
             conversion.amount = BigDecimal.ONE;
-            when(taxService.currencyConversion(store, "FR", "EUR", BigDecimal.ONE)).thenReturn(conversion);
+            when(taxService.currencyConversion(store, "FR", null, BigDecimal.ONE)).thenReturn(conversion);
 
             OrderServiceImpl service = new OrderServiceImpl(mock(OrderRepository.class),
                     mock(OrderProductDownloadRepository.class));
             ReflectionTestUtils.setField(service, "taxService", taxService);
+            VertexEInvoiceDocuments electronicInvoices = new VertexEInvoiceDocuments();
+            ReflectionTestUtils.setField(service, "electronicInvoices", electronicInvoices);
             Order order = frenchOrder(store, buyerVat);
             store.setCountry(order.getBilling().getCountry());
             Customer customer = new Customer();
@@ -136,10 +160,16 @@ class InvoiceXmlTest {
             tax.data.getlineItems().add(merchandise);
             tax.data.getlineItems().add(line("SHIPPING", BigDecimal.ZERO, 1));
 
-            assertEquals("test-invoice-id", service.createElectronicInvoice(order, customer, tax, store,
-                    baseUrl + "/taxamo-invoice", invoiceDirectory));
+            assertEquals(documentId.toString(), service.createElectronicInvoice(order, customer, tax, store,
+                    baseUrl + "/taxamo-invoice.pdf?access=test", invoiceDirectory));
+            assertEquals(VertexEInvoiceDocuments.Status.IN_PROGRESS, electronicInvoices.status(configuration, documentId));
+            assertEquals("Bearer test-token", statusAuthorization.get());
+            assertEquals(1, authRequests.get());
+            assertEquals(pdfForbidden ? 1 : 2, pdfRequests.get());
+            assertEquals("access=test", pdfQuery.get());
             var invoice = DocumentBuilderFactory.newDefaultNSInstance().newDocumentBuilder()
                     .parse(invoiceDirectory.resolve("eInvXMLfile_6250_FR.xml").toFile());
+            assertEquals(pdfForbidden ? 0 : 1, invoice.getElementsByTagNameNS("*", "Attachment").getLength());
             Element customerParty = (Element) invoice.getElementsByTagNameNS("*", "AccountingCustomerParty").item(0);
             var companyIds = customerParty.getElementsByTagNameNS("*", "CompanyID");
             String expectedVat = "FR12345678901".equals(buyerVat) ? buyerVat : "FR_FALLBACK";

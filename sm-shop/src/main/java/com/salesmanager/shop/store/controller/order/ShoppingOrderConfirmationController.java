@@ -1,5 +1,6 @@
 package com.salesmanager.shop.store.controller.order;
 
+import com.salesmanager.core.business.exception.ServiceException;
 import com.salesmanager.core.business.services.catalog.product.PricingService;
 import com.salesmanager.core.business.services.catalog.product.ProductService;
 import com.salesmanager.core.business.services.order.OrderService;
@@ -9,6 +10,8 @@ import com.salesmanager.core.business.services.reference.country.CountryService;
 import com.salesmanager.core.business.services.reference.zone.ZoneService;
 import com.salesmanager.core.business.services.shipping.ShippingService;
 import com.salesmanager.core.business.services.shoppingcart.ShoppingCartService;
+import com.salesmanager.core.business.services.tax.TaxServiceVtx;
+import com.salesmanager.core.business.services.tax.VertexEInvoiceDocuments;
 import com.salesmanager.core.model.merchant.MerchantStore;
 import com.salesmanager.core.model.order.Order;
 import com.salesmanager.core.model.order.orderproduct.OrderProductDownload;
@@ -28,18 +31,25 @@ import com.salesmanager.shop.utils.LabelUtils;
 import org.apache.commons.collections4.CollectionUtils;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.http.HttpStatus;
+import org.springframework.http.MediaType;
+import org.springframework.http.ResponseEntity;
 import org.springframework.security.authentication.AuthenticationManager;
 import org.springframework.stereotype.Controller;
 import org.springframework.ui.Model;
+import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.RequestMapping;
 
 import jakarta.inject.Inject;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
+import java.io.IOException;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
+import java.util.UUID;
 
 @Controller
 @RequestMapping(Constants.SHOP_URI+"/order")
@@ -65,6 +75,12 @@ public class ShoppingOrderConfirmationController extends AbstractController {
 
 	@Inject
 	private OrderService orderService;
+
+	@Inject
+	private TaxServiceVtx taxService;
+
+	@Inject
+	private VertexEInvoiceDocuments electronicInvoices;
 	
 	@Inject
 	private ProductService productService;
@@ -140,28 +156,17 @@ public class ShoppingOrderConfirmationController extends AbstractController {
         String orderMessage = messages.getMessage("label.checkout.text", orderMessageParams, locale);
 		model.addAttribute("ordermessage", orderMessage);
 		
-        String[] orderIdParams = {String.valueOf(order.getId())};
-        String orderMessageId = messages.getMessage("label.checkout.orderid", orderIdParams, locale);
-		model.addAttribute("ordermessageid", orderMessageId);
-		
         String[] orderEmailParams = {order.getCustomerEmailAddress()};
         String orderEmailMessage = messages.getMessage("label.checkout.email", orderEmailParams, locale);
 
-		// Testing to see if country is mandated
-		String countryCodeCheck = order.getBilling().getCountry().getIsoCode();
-		if(countryCodeCheck.equals("IT") || countryCodeCheck.equals("FR") || countryCodeCheck.equals("AU") || countryCodeCheck.equals("SP")) // We only support these countries for e-invoicing for this example so hardcoded check
-		{
-			//orderEmailMessage = orderEmailMessage + System.lineSeparator() + "eInvoice has been sent to " + countryCodeCheck +": " + order.getEInvoiceId();
-			orderEmailMessage = orderEmailMessage + System.lineSeparator() + "eInvoice has been sent to " + countryCodeCheck;
+		UUID documentId = VertexEInvoiceDocuments.documentId(order.getEInvoiceId());
+		if (documentId != null) {
+			model.addAttribute("orderEInvoiceIdMessage", messages.getMessage(
+					"label.checkout.eInvoiceId", new String[]{documentId.toString()}, locale));
 		}
 		model.addAttribute("orderemail", orderEmailMessage);
 
-		String[] eInvoiceDocId = {order.getEInvoiceId()};
-		String eInvoiceMessageDocId = messages.getMessage("label.checkout.eInvoiceId", eInvoiceDocId, locale);
-		model.addAttribute("orderEInvoiceIdMessage", eInvoiceMessageDocId);
-
-		String eInvoice = order.getShippingModuleCode();
-		model.addAttribute("ordereInvoice", eInvoice);
+		model.addAttribute("orderInvoiceUrl", order.getInvoiceUrl());
 
 		ReadableOrder readableOrder = orderFacade.getReadableOrder(orderId, store, language);
 		
@@ -205,7 +210,34 @@ public class ShoppingOrderConfirmationController extends AbstractController {
 
 		
 	}
-	
+
+	@GetMapping(value = "/{orderId}/einvoice-status.html", produces = MediaType.APPLICATION_JSON_VALUE)
+	public ResponseEntity<Map<String, String>> eInvoiceStatus(@PathVariable Long orderId, HttpServletRequest request,
+			HttpServletResponse response, Locale locale) {
+		response.setHeader("Cache-Control", "no-store");
+		Long sessionOrder = super.getSessionAttribute(Constants.ORDER_ID, request);
+		MerchantStore store = (MerchantStore) request.getAttribute(Constants.MERCHANT_STORE);
+		if (!orderId.equals(sessionOrder) || store == null || store.getId() == null) {
+			return ResponseEntity.notFound().build();
+		}
+		Order order = orderService.getById(orderId);
+		if (order == null || order.getMerchant() == null || !store.getId().equals(order.getMerchant().getId())) {
+			return ResponseEntity.notFound().build();
+		}
+		UUID documentId = VertexEInvoiceDocuments.documentId(order.getEInvoiceId());
+		if (documentId == null) {
+			return ResponseEntity.notFound().build();
+		}
+		try {
+			String state = electronicInvoices.status(taxService.getTaxConfiguration(store), documentId)
+					.name().toLowerCase(Locale.ROOT).replace('_', '-');
+			String label = messages.getMessage("label.checkout.einvoice.status." + state, locale);
+			return ResponseEntity.ok(Map.of("state", state, "label", label));
+		} catch (IOException | ServiceException e) {
+			return ResponseEntity.status(HttpStatus.SERVICE_UNAVAILABLE).build();
+		}
+	}
+
 	
 
 

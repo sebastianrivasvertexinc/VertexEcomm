@@ -144,14 +144,17 @@ public class EmailTemplatesUtils {
 			    	   } else if(!StringUtils.isBlank(order.getDelivery().getState())) {
 			    		   shipping.append(order.getDelivery().getState()).append(LINE_BREAK); 
 			    	   }
-			    	   Country deliveryCountry = countries.get(order.getDelivery().getCountry().getIsoCode());
-			    	   if(country!=null) {
-			    		   shipping.append(deliveryCountry.getName()).append(" ");
-			    	   }
+                   if (order.getDelivery().getCountry() != null) {
+                       Country deliveryCountry = countries.get(order.getDelivery().getCountry().getIsoCode());
+                       if (deliveryCountry != null) {
+                           shipping.append(deliveryCountry.getName()).append(" ");
+                       }
+                       }
 			    	   shipping.append(order.getDelivery().getPostalCode());
 		    	   }
 		    	   
-		    	   if(shipping==null && StringUtils.isNotBlank(order.getShippingModuleCode())) {
+                   String shippingModule = order.getShippingModuleCode();
+                   if(shipping==null && StringUtils.isNotBlank(shippingModule)) {
 		    		   //TODO IF HAS NO SHIPPING
 		    		   shipping = billing;
 		    	   }
@@ -220,9 +223,9 @@ public class EmailTemplatesUtils {
 		           templateTokens.put(EmailConstants.PAYMENT_METHOD_TITLE, messages.getMessage("label.order.paymentmode",customerLocale));
 		           templateTokens.put(EmailConstants.PAYMENT_METHOD_DETAILS, messages.getMessage(new StringBuilder().append("payment.type.").append(order.getPaymentType().name()).toString(),customerLocale,order.getPaymentType().name()));
 		           
-		           if(StringUtils.isNotBlank(order.getShippingModuleCode())) {
-		        	   //templateTokens.put(EmailConstants.SHIPPING_METHOD_DETAILS, messages.getMessage(new StringBuilder().append("module.shipping.").append(order.getShippingModuleCode()).toString(),customerLocale,order.getShippingModuleCode()));
-		        	   templateTokens.put(EmailConstants.SHIPPING_METHOD_DETAILS, messages.getMessage(new StringBuilder().append("module.shipping.").append(order.getShippingModuleCode()).toString(),new String[]{merchantStore.getStorename()},customerLocale));
+		           if(StringUtils.isNotBlank(shippingModule)) {
+                       templateTokens.put(EmailConstants.SHIPPING_METHOD_DETAILS, messages.getMessage(
+                               "module.shipping." + shippingModule, new String[]{merchantStore.getStorename()}, customerLocale, shippingModule));
 		        	   templateTokens.put(EmailConstants.ADDRESS_SHIPPING_TITLE, messages.getMessage("label.order.shippingmethod",customerLocale));
 		        	   templateTokens.put(EmailConstants.ADDRESS_DELIVERY_TITLE, messages.getMessage("label.customer.shippinginformation",customerLocale));
 		        	   templateTokens.put(EmailConstants.SHIPPING_METHOD_TITLE, messages.getMessage("label.customer.shippinginformation",customerLocale));

@@ -1,6 +1,7 @@
 package com.salesmanager.core.model.order;
 
 import java.math.BigDecimal;
+import java.net.URI;
 import java.util.Date;
 import java.util.LinkedHashSet;
 import java.util.Locale;
@@ -108,6 +109,9 @@ public class Order extends SalesManagerEntity<Long, Order> {
 	
 	@Column (name ="SHIPPING_MODULE_CODE")
 	private String shippingModuleCode;
+
+	@Column(name = "INVOICE_URL", length = 2048)
+	private String invoiceUrl;
 	
 	@Column(name = "CUSTOMER_AGREED")
 	private Boolean customerAgreement = false;
@@ -247,14 +251,38 @@ public class Order extends SalesManagerEntity<Long, Order> {
 
 
 	public String getShippingModuleCode() {
-		return shippingModuleCode;
+		return validInvoiceUrl(shippingModuleCode) == null ? shippingModuleCode : null;
 	}
 
 	public void setShippingModuleCode(String shippingModuleCode) {
 		this.shippingModuleCode = shippingModuleCode;
 	}
 
+	@JsonIgnore
+	public String getInvoiceUrl() {
+		String url = validInvoiceUrl(invoiceUrl);
+		// Orders saved before the invoice column was introduced may still have the URL in the shipping field.
+		return url == null ? validInvoiceUrl(shippingModuleCode) : url;
+	}
 
+	public void setInvoiceUrl(String invoiceUrl) {
+		this.invoiceUrl = invoiceUrl;
+	}
+
+	private static String validInvoiceUrl(String value) {
+		if (value == null || value.isBlank()) {
+			return null;
+		}
+		try {
+			URI uri = URI.create(value.strip());
+			if (uri.getHost() != null && ("https".equalsIgnoreCase(uri.getScheme()) || "http".equalsIgnoreCase(uri.getScheme()))) {
+				return uri.toASCIIString();
+			}
+		} catch (IllegalArgumentException ignored) {
+			return null;
+		}
+		return null;
+	}
 
 	public Currency getCurrency() {
 		return currency;

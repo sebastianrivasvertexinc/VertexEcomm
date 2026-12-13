@@ -12,6 +12,7 @@ public class TransactionResponse {
     ArrayList<Object> custom_fields = new ArrayList<Object>();
     private String tax_country_codes;
     private String key;
+    private String custom_id;
     private float tax_amount;
     private String buyer_tax_number;
     private boolean tax_deducted;
@@ -83,6 +84,10 @@ public class TransactionResponse {
 
     public String getKey() {
         return key;
+    }
+
+    public String getCustom_id() {
+        return custom_id;
     }
 
     public float getTax_amount() {
