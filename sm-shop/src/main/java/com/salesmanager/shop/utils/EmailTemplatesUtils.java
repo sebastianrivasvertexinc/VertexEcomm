@@ -24,6 +24,7 @@ import org.apache.commons.lang3.StringUtils;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Qualifier;
+import org.springframework.mail.MailAuthenticationException;
 import org.springframework.scheduling.annotation.Async;
 import org.springframework.stereotype.Component;
 
@@ -255,8 +256,11 @@ public class EmailTemplatesUtils {
 		           LOGGER.debug( "Sending email to {} for order id {} ",customer.getEmailAddress(), order.getId() );
 		           emailService.sendHtmlEmail(merchantStore, email);
 
+		       } catch (MailAuthenticationException e) {
+		           LOGGER.error("SMTP authentication failed for order {} in store {}. Check the credentials in Email settings.",
+		                   order.getId(), merchantStore.getCode());
 		       } catch (Exception e) {
-		           LOGGER.error("Error occured while sending order confirmation email ",e);
+		           LOGGER.error("Could not send the confirmation email for order {}", order.getId(), e);
 		       }
 			
 		}

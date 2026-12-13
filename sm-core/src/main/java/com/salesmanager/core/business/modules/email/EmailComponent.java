@@ -17,37 +17,16 @@ public class EmailComponent implements HtmlEmailSender {
   private EmailModule sesEmailSender;
 
   @Override
-  public void send(Email email) throws Exception {
-    switch(emailSender) 
-    { 
-        case "default": 
-          defaultEmailSender.send(email);
-            break; 
-        case "ses": 
-          sesEmailSender.send(email);
-            break; 
-        default: 
-            throw new Exception("No email implementation for " + emailSender); 
+  public void send(Email email, EmailConfig emailConfig, boolean smtpEnabled) throws Exception {
+    switch (emailSender) {
+      case "default" -> {
+        if (smtpEnabled) {
+          defaultEmailSender.send(email, emailConfig);
+        }
+      }
+      case "ses" -> sesEmailSender.send(email, emailConfig);
+      default -> throw new Exception("No email implementation for " + emailSender);
     }
-    
   }
-
-  @Override
-  public void setEmailConfig(EmailConfig emailConfig) {
-    switch(emailSender) 
-    { 
-        case "default": 
-          defaultEmailSender.setEmailConfig(emailConfig);
-            break; 
-        case "ses": 
-          sesEmailSender.setEmailConfig(emailConfig);
-            break; 
-        default: 
- 
-    }
-    
-  }
-
-
 
 }

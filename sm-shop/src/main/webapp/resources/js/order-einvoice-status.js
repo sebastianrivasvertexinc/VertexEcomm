@@ -5,6 +5,9 @@
     const badge = panel.querySelector('[data-einvoice-state]');
     const live = panel.querySelector('[data-einvoice-live]');
     const error = panel.querySelector('.order-confirmation-status-error');
+    const history = panel.closest('.order-confirmation-einvoice').querySelector('[data-einvoice-history]');
+    const updates = history.querySelector('ol');
+    const dateTime = new Intl.DateTimeFormat(undefined, {dateStyle: 'short', timeStyle: 'medium'});
     const initialDelay = 5000;
     const maximumDelay = 30000;
     let delay = initialDelay;
@@ -14,9 +17,23 @@
 
     function schedule(nextDelay = delay) {
         clearTimeout(timer);
+        live.hidden = document.hidden || stopped || !error.hidden;
         if (!document.hidden && !stopped) {
             timer = setTimeout(check, nextDelay);
         }
+    }
+
+    function recordUpdate(label) {
+        const now = new Date();
+        const item = document.createElement('li');
+        const status = document.createElement('span');
+        status.textContent = label;
+        const timestamp = document.createElement('time');
+        timestamp.dateTime = now.toISOString();
+        timestamp.textContent = dateTime.format(now);
+        item.append(status, timestamp);
+        updates.prepend(item);
+        history.hidden = false;
     }
 
     async function check() {
@@ -36,6 +53,7 @@
             if (badge.dataset.einvoiceState !== status.state) {
                 badge.dataset.einvoiceState = status.state;
                 badge.textContent = status.label;
+                recordUpdate(status.label);
                 delay = initialDelay;
             } else {
                 delay = Math.min(delay * 2, maximumDelay);
@@ -48,7 +66,6 @@
             error.hidden = false;
             delay = Math.min(delay * 2, maximumDelay);
         } finally {
-            live.hidden = stopped || !error.hidden;
             checking = false;
             schedule();
         }
@@ -57,5 +74,5 @@
     document.addEventListener('visibilitychange', () => schedule(0));
     window.addEventListener('online', () => schedule(0));
     panel.hidden = false;
-    if (!document.hidden) check();
+    schedule(0);
 })();

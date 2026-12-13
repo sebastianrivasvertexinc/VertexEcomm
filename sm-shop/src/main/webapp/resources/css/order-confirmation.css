@@ -110,6 +110,42 @@
     color: #86251b;
 }
 
+.order-confirmation-status-live:not([hidden]) {
+    display: inline-flex;
+    align-items: baseline;
+    gap: 7px;
+}
+
+.order-confirmation-status-live::before {
+    content: "";
+    flex: 0 0 7px;
+    block-size: 7px;
+    border-radius: 50%;
+    background: #17854e;
+    animation: order-einvoice-pulse 1.8s ease-out infinite;
+}
+
+@keyframes order-einvoice-pulse {
+    from { box-shadow: 0 0 0 0 rgb(23 133 78 / 45%); }
+    75%, to { box-shadow: 0 0 0 5px rgb(23 133 78 / 0%); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .order-confirmation-status-live::before { animation: none; }
+}
+
+.order-confirmation-status-history {
+    grid-column: 1 / -1;
+    padding-block-start: 9px;
+    border-block-start: 1px solid var(--store-line);
+    font-size: .85rem;
+}
+
+.order-confirmation-status-history summary { cursor: pointer; color: var(--store-link); }
+.order-confirmation-status-history ol { margin: 8px 0 0; padding-inline-start: 1.35em; }
+.order-confirmation-status-history li { margin-block: 3px; }
+.order-confirmation-status-history time { margin-inline-start: 10px; color: var(--store-muted); }
+
 @media (max-width: 520px) {
     .order-confirmation-einvoice { grid-template-columns: 1fr; }
     .order-confirmation-einvoice-actions:not([hidden]) {

@@ -86,7 +86,7 @@ $(document).ready(function() {
 
 </c:if>
 
-<link rel="stylesheet" href="<c:url value='/resources/css/order-confirmation.css?v=4' />">
+<link rel="stylesheet" href="<c:url value='/resources/css/order-confirmation.css?v=5' />">
 
 <div id="main-content" class="container order-confirmation">
     <section class="order-confirmation-card" aria-labelledby="order-confirmation-title">
@@ -102,7 +102,9 @@ $(document).ready(function() {
             <p class="order-confirmation-number">
                 <s:message code="label.checkout.confirmation.order" arguments="${order.id}" text="Order #{0}" />
             </p>
-            <p class="order-confirmation-email"><c:out value="${orderemail}" /></p>
+            <c:if test="${not empty orderemail}">
+                <p class="order-confirmation-email"><s:message code="label.generic.email" /> &middot; <c:out value="${orderemail}" /></p>
+            </c:if>
             <c:if test="${not empty orderEInvoiceIdMessage}">
                 <c:url var="eInvoiceStatusUrl" value="/shop/order/${order.id}/einvoice-status.html" />
                 <section class="order-confirmation-einvoice" aria-labelledby="einvoice-title">
@@ -114,7 +116,7 @@ $(document).ready(function() {
                         <p class="order-confirmation-status" data-einvoice-state="checking" role="status">
                             <s:message code="label.checkout.einvoice.status.checking" />
                         </p>
-                        <p class="order-confirmation-status-live" data-einvoice-live>
+                        <p class="order-confirmation-status-live" data-einvoice-live hidden>
                             <s:message code="label.checkout.einvoice.status.live" />
                         </p>
                         <p class="order-confirmation-status-error" role="status" hidden
@@ -122,8 +124,12 @@ $(document).ready(function() {
                             <s:message code="label.checkout.einvoice.status.unavailable" />
                         </p>
                     </div>
+                    <details class="order-confirmation-status-history" data-einvoice-history hidden>
+                        <summary><s:message code="label.checkout.einvoice.status.history" /></summary>
+                        <ol></ol>
+                    </details>
                 </section>
-                <script defer src="<c:url value='/resources/js/order-einvoice-status.js?v=2' />"></script>
+                <script defer src="<c:url value='/resources/js/order-einvoice-status.js?v=3' />"></script>
             </c:if>
             <c:if test="${not empty orderInvoiceUrl}">
                 <a class="order-confirmation-invoice" href="<c:out value='${orderInvoiceUrl}' />">

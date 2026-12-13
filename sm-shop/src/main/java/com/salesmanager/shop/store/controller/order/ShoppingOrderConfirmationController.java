@@ -156,15 +156,12 @@ public class ShoppingOrderConfirmationController extends AbstractController {
         String orderMessage = messages.getMessage("label.checkout.text", orderMessageParams, locale);
 		model.addAttribute("ordermessage", orderMessage);
 		
-        String[] orderEmailParams = {order.getCustomerEmailAddress()};
-        String orderEmailMessage = messages.getMessage("label.checkout.email", orderEmailParams, locale);
-
 		UUID documentId = VertexEInvoiceDocuments.documentId(order.getEInvoiceId());
 		if (documentId != null) {
 			model.addAttribute("orderEInvoiceIdMessage", messages.getMessage(
 					"label.checkout.eInvoiceId", new String[]{documentId.toString()}, locale));
 		}
-		model.addAttribute("orderemail", orderEmailMessage);
+		model.addAttribute("orderemail", order.getCustomerEmailAddress());
 
 		model.addAttribute("orderInvoiceUrl", order.getInvoiceUrl());
 

@@ -15,6 +15,7 @@ import com.salesmanager.core.model.system.MerchantConfiguration;
 
 @Service("emailService")
 public class EmailServiceImpl implements EmailService {
+	private static final String SMTP_ENABLED = "SMTP_ENABLED";
 
 	@Inject
 	private MerchantConfigurationService merchantConfigurationService;
@@ -25,10 +26,26 @@ public class EmailServiceImpl implements EmailService {
 	@Override
 	public void sendHtmlEmail(MerchantStore store, Email email) throws ServiceException, Exception {
 
-		EmailConfig emailConfig = getEmailConfiguration(store);
-		
-		sender.setEmailConfig(emailConfig);
-		sender.send(email);
+		boolean smtpEnabled = isSmtpEnabled(store);
+		sender.send(email, smtpEnabled ? getEmailConfiguration(store) : null, smtpEnabled);
+	}
+
+	@Override
+	public boolean isSmtpEnabled(MerchantStore store) throws ServiceException {
+		MerchantConfiguration configuration = merchantConfigurationService.getMerchantConfiguration(SMTP_ENABLED, store);
+		return configuration == null || !"false".equalsIgnoreCase(configuration.getValue());
+	}
+
+	@Override
+	public void setSmtpEnabled(MerchantStore store, boolean enabled) throws ServiceException {
+		MerchantConfiguration configuration = merchantConfigurationService.getMerchantConfiguration(SMTP_ENABLED, store);
+		if (configuration == null) {
+			configuration = new MerchantConfiguration();
+			configuration.setMerchantStore(store);
+			configuration.setKey(SMTP_ENABLED);
+		}
+		configuration.setValue(Boolean.toString(enabled));
+		merchantConfigurationService.saveOrUpdate(configuration);
 	}
 
 	@Override
@@ -43,7 +60,7 @@ public class EmailServiceImpl implements EmailService {
 			try {
 				emailConfig = mapper.readValue(value, EmailConfig.class);
 			} catch(Exception e) {
-				throw new ServiceException("Cannot parse json string " + value);
+				throw new ServiceException("Cannot parse the store email configuration");
 			}
 		}
 		return emailConfig;

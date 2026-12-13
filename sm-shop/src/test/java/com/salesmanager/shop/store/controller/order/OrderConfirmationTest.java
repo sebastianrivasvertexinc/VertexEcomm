@@ -106,8 +106,10 @@ class OrderConfirmationTest {
     void usesTheInvoiceUrlStoredSeparatelyFromTheShippingMethod() throws Exception {
         order.setShippingModuleCode("storePickUp");
         order.setInvoiceUrl(INVOICE_URL);
+        order.setCustomerEmailAddress("checkout@example.test");
         mvc.perform(confirmation())
                 .andExpect(status().isOk())
+                .andExpect(model().attribute("orderemail", "checkout@example.test"))
                 .andExpect(model().attribute("orderInvoiceUrl", INVOICE_URL));
     }
 
