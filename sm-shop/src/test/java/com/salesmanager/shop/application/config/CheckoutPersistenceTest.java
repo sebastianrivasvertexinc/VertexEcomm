@@ -59,6 +59,28 @@ class CheckoutPersistenceTest {
     private SearchService productSearch;
 
     @Test
+    void storesInvoiceUrlSeparatelyFromTheShippingMethod() throws ServiceException {
+        MerchantStore store = merchantStores.getByCode(MerchantStore.DEFAULT_STORE);
+        Billing billing = new Billing();
+        billing.setFirstName("Test");
+        billing.setLastName("Customer");
+        billing.setCountry(store.getCountry());
+        Order order = new Order();
+        order.setMerchant(store);
+        order.setBilling(billing);
+        order.setCustomerEmailAddress("checkout@example.test");
+        order.setShippingModuleCode("storePickUp");
+        order.setInvoiceUrl("https://example.test/invoice/7002.pdf");
+        entityManager.persist(order);
+        entityManager.flush();
+        entityManager.clear();
+
+        Order saved = entityManager.find(Order.class, order.getId());
+        assertEquals("storePickUp", saved.getShippingModuleCode());
+        assertEquals("https://example.test/invoice/7002.pdf", saved.getInvoiceUrl());
+    }
+
+    @Test
     void checkoutUpdatesInventoryAndKeepsProductImagesThroughTaxConfigurationLookup() throws Exception {
         MerchantStore fixtureStore = merchantStores.getByCode(MerchantStore.DEFAULT_STORE);
         Product product = new Product();

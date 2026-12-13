@@ -11,7 +11,6 @@ import java.text.SimpleDateFormat;
 import java.time.*;
 import java.util.*;
 import java.util.UUID;
-import java.util.concurrent.TimeUnit;
 import java.util.stream.Collectors;
 import jakarta.inject.Inject;
 import jakarta.xml.bind.JAXBContext;
@@ -21,12 +20,10 @@ import jakarta.xml.bind.Marshaller;
 import javax.xml.datatype.DatatypeConfigurationException;
 import javax.xml.datatype.DatatypeFactory;
 
-import com.fasterxml.jackson.databind.ObjectMapper;
-import com.google.gson.Gson;
 import com.salesmanager.core.business.repositories.order.orderproduct.OrderProductDownloadRepository;
 import com.salesmanager.core.business.services.tax.TaxServiceVtx;
 
-import com.salesmanager.core.business.services.tax.TokenInfo;
+import com.salesmanager.core.business.services.tax.VertexEInvoiceDocuments;
 import com.salesmanager.core.business.services.tax.ecosio.vrbl.DefaultNamespacePrefixMapper;
 import com.salesmanager.core.business.services.tax.ecosio.vrbl.oasis.names.specification.ubl.schema.xsd.commonaggregatecomponents_2.*;
 import com.salesmanager.core.business.services.tax.ecosio.vrbl.oasis.names.specification.ubl.schema.xsd.commonaggregatecomponents_2.LocationType;
@@ -54,7 +51,6 @@ import org.apache.hc.client5.http.classic.methods.HttpPost;
 import org.apache.hc.client5.http.entity.mime.MultipartEntityBuilder;
 import org.apache.hc.core5.http.ContentType;
 import org.apache.hc.core5.http.io.entity.EntityUtils;
-import org.apache.hc.core5.http.io.entity.StringEntity;
 import org.apache.commons.collections4.CollectionUtils;
 import org.apache.commons.lang3.StringUtils;
 import org.apache.commons.lang3.Validate;
@@ -78,6 +74,7 @@ import com.salesmanager.core.business.services.shoppingcart.ShoppingCartService;
 import com.salesmanager.core.model.catalog.product.Product;
 import com.salesmanager.core.model.catalog.product.availability.ProductAvailability;
 import com.salesmanager.core.model.catalog.product.price.FinalPrice;
+import com.salesmanager.core.model.common.Billing;
 import com.salesmanager.core.model.common.UserContext;
 import com.salesmanager.core.model.customer.Customer;
 import com.salesmanager.core.model.merchant.MerchantStore;
@@ -106,21 +103,11 @@ import com.salesmanager.core.model.shoppingcart.ShoppingCartItem;
 @Service("orderService")
 public class OrderServiceImpl  extends SalesManagerEntityServiceImpl<Long, Order> implements OrderService {
 
-    private String client_Id = "";
-    private String client_secret = "";
-    private String calc_url = "";
-    private String taxamoValidationURL  = "";
-    private String taxamoAuthToken = "";
     private MerchantStore _store = new MerchantStore();
     private static final Logger LOGGER = LoggerFactory.getLogger(OrderServiceImpl.class);
-    private String eInvoicing_client_Id = "";
-    private String eInvoicing_client_secret = "";
-    private String eInvoicing_url = "";
-    private String eInvoicing_auth_url = "";
 
-
-     private TokenInfo tokenInfo;
-
+    @Inject
+    private VertexEInvoiceDocuments electronicInvoices;
 
     @Inject
     private InvoiceModule invoiceModule;
@@ -316,11 +303,10 @@ OrderProductDownloadRepository orderProductDownloadRepository) {
                 order.getBilling().getCountry().getIsoCode().equals("DE")
         )//*/
         {
-            order.setEInvoiceId("n/a");
-            order.setEInvoiceId(createElectronicInvoice(order,customer,vtxEngineCalculation,store,urlInvoice)); //TODO DJR Calling Ecosio e-inv print results in the UI
+            order.setEInvoiceId(createElectronicInvoice(order, customer, vtxEngineCalculation, store, urlInvoice));
         }
-        System.out.println(urlInvoice);
-       order.setShippingModuleCode(urlInvoice);
+        order.setInvoiceUrl(urlInvoice);
+        this.update(order);
     	return order;
     }
 
@@ -520,9 +506,7 @@ OrderProductDownloadRepository orderProductDownloadRepository) {
 
 
             String country = customer.getBilling().getCountry().getIsoCode().toString();
-            String zone = customer.getBilling().getZone() == null
-                    ? customer.getBilling().getState()
-                    : customer.getBilling().getZone().getCode();
+            String zone = billingRegion(customer.getBilling());
 
             if (country.equals("US")) {
                 taxLine.setTitle("Total" + Constants.OT_TAX_MODULE_CODE);
@@ -873,22 +857,13 @@ OrderProductDownloadRepository orderProductDownloadRepository) {
 
     String createInvoice(Order order, Customer customer, ArrayList<LineItem> items, MerchantStore store,
                          LocalDate invoiceDate) {
-        // Don't want to throw exception back since we're overriding createInvoice, so ignore exception
-        try {
-            GetConfigData(store);
-        } catch (ServiceException ignore){
-            LOGGER.warn("GetConfigData from store failed...expect an Exception error");
-        }
-
-        Gson gson = new Gson();
-        TaxamoRequest taxamoRequest=new TaxamoRequest();
-        taxamoRequest.setPrivate_token(taxamoAuthToken);
         TransactionRequest trans =new TransactionRequest();
         trans.setForce_country_code(order.getBilling().getCountry().getIsoCode());
         trans.setBuyer_name(order.getBilling().getFirstName()+" "+order.getBilling().getLastName());
         trans.setBuyer_email(order.getCustomerEmailAddress());
         trans.setStatus("C");
-        trans.setInvoice_number(order.getId().toString()); //adding set invoice number DJR
+        trans.setCustom_id(order.getId().toString());
+        trans.setInvoice_number(order.getId().toString());
         if (invoiceDate != null) {
             trans.setInvoice_date(invoiceDate.toString());
         }
@@ -915,7 +890,7 @@ OrderProductDownloadRepository orderProductDownloadRepository) {
         invAddress.setFreeform_address(order.getBilling().getAddress()+" "+ order.getBilling().getCity() + " " + order.getBilling().getPostalCode()+ " " + order.getBilling().getCountry().getIsoCode());
         if((invAddress.getCountry().equals("US")) || (invAddress.getCountry().equals("CA")))
         {
-          invAddress.setRegion(order.getBilling().getCountry().getIsoCode());//SR fix
+            invAddress.setRegion(billingRegion(order.getBilling()));
         }
         trans.setInvoice_address(invAddress);
         //Setting Billing Country Code
@@ -943,20 +918,15 @@ OrderProductDownloadRepository orderProductDownloadRepository) {
         }
         trans.transaction_lines=transaction_lines;
 
-        taxamoRequest.setTransaction(trans);
-        String jsonDataReq=gson.toJson(taxamoRequest, TaxamoRequest.class);
-        HttpPost request = new HttpPost(taxamoValidationURL + "/transactions");
-        request.setEntity(new StringEntity(jsonDataReq, ContentType.APPLICATION_JSON));
-        String jsonData;
         try {
-            jsonData = IntegrationHttpClient.CLIENT.execute(request,
-                    response -> EntityUtils.toString(response.getEntity(), StandardCharsets.UTF_8));
-        } catch (IOException e) {
-            throw new RuntimeException(e);
+            TaxConfiguration configuration = taxService.getTaxConfiguration(store);
+            return new TaxamoClient(configuration).createInvoice(trans);
+        } catch (TaxamoClient.Failure e) {
+            throw new IllegalStateException("Taxamo invoice request failed for order " + order.getId() + ". "
+                    + e.getMessage(), e);
+        } catch (ServiceException e) {
+            throw new IllegalStateException("Unable to load Taxamo configuration for order " + order.getId(), e);
         }
-
-        TaxamoResponse taxamoResponse = gson.fromJson(jsonData, TaxamoResponse.class);
-        return taxamoResponse.getTransaction().getInvoice_image_url();//TODO
     }
 
 
@@ -978,26 +948,26 @@ OrderProductDownloadRepository orderProductDownloadRepository) {
         return StringUtils.isBlank(vatNumber) || "n/a".equalsIgnoreCase(vatNumber.trim());
     }
 
+    private static String billingRegion(Billing billing) {
+        return StringUtils.trimToNull(billing.getZone() == null ? billing.getState() : billing.getZone().getCode());
+    }
+
     public String createElectronicInvoice(Order order, Customer customer, VtxTaxCalc vertexResponse, MerchantStore store, String TaxamoUrlInvoice)  {
         return createElectronicInvoice(order, customer, vertexResponse, store, TaxamoUrlInvoice, Path.of("."));
     }
 
     String createElectronicInvoice(Order order, Customer customer, VtxTaxCalc vertexResponse, MerchantStore store,
             String TaxamoUrlInvoice, Path outputDirectory) {
-        // Don't want to throw exception back since we're overriding createInvoice, so ignore exception
-        try {
-            GetConfigData(store);
-        } catch (ServiceException ignore){
-            LOGGER.warn("GetConfigData from store failed...expect an Exception error");
-        }
-
-
         com.salesmanager.core.business.services.tax.taxamo.Invoice currencyDetails = new com.salesmanager.core.business.services.tax.taxamo.Invoice();
         try {
-            currencyDetails=taxService.currencyConversion(store, order.getBilling().getCountry().getIsoCode(),order.getCurrency().getCode(), new BigDecimal(1));
+            currencyDetails = taxService.currencyConversion(store, order.getBilling().getCountry().getIsoCode(),
+                    billingRegion(order.getBilling()), BigDecimal.ONE);
 
         } catch (ServiceException e) {
             throw new RuntimeException(e);
+        }
+        if (currencyDetails == null) {
+            throw new IllegalStateException("Taxamo invoice currency conversion is unavailable for order " + order.getId());
         }
 
         String eInvCountry=order.getBilling().getCountry().getIsoCode();
@@ -1091,58 +1061,7 @@ OrderProductDownloadRepository orderProductDownloadRepository) {
             eInv.getAdditionalDocumentReference().add(documentReferenceType1);
         }
 
-        DocumentReferenceType documentReferenceType=new DocumentReferenceType();
-        documentReferenceType.setAttachment(new AttachmentType());
-        documentReferenceType.getAttachment().setExternalReference(new ExternalReferenceType());
-        documentReferenceType.getAttachment().getExternalReference().setURI(new URIType());
-        documentReferenceType.getAttachment().getExternalReference().getURI().setValue(TaxamoUrlInvoice);
-        documentReferenceType.setID(new IDType());
-        documentReferenceType.getID().setValue(order.getId().toString());
-        DocumentDescriptionType docDesc=new DocumentDescriptionType();
-        docDesc.setValue(getHardcodedValue(eInvCountry,"DocumentDescription"));
-        documentReferenceType.getDocumentDescription().add(docDesc);
-
-        TaxamoUrlInvoice=TaxamoUrlInvoice.replace("invoice.taxamo.com/api/v1/transactions","invoicestaxamo.s3.amazonaws.com")+".pdf";
-        documentReferenceType.setAttachment(new AttachmentType());
-        documentReferenceType.getAttachment().setEmbeddedDocumentBinaryObject(new EmbeddedDocumentBinaryObjectType());
-        try {
-            URL pdfUrl = new URL(TaxamoUrlInvoice);
-            URLConnection urlConnection = pdfUrl.openConnection();
-            TimeUnit.SECONDS.sleep(2);//added 2 sec to fix sync issue with taxamo
-            ByteArrayOutputStream outputStream = new ByteArrayOutputStream();
-            byte[] byteArray = new byte[1024]; // amount of bytes reading from input stream at a given time
-            int readLength;
-
-            InputStream inputStream = pdfUrl.openStream();
-            while ((readLength = inputStream.read(byteArray)) > 0){
-                outputStream.write(byteArray, 0, readLength);
-            }
-
-            outputStream.flush();
-            outputStream.close();
-            inputStream.close();
-            documentReferenceType.getAttachment().getEmbeddedDocumentBinaryObject().setValue(outputStream.toByteArray());
-
-        } catch (IOException e) {
-            throw new RuntimeException(e);
-        } catch (InterruptedException e) {
-            throw new RuntimeException(e);
-        }
-        documentReferenceType.getAttachment().getEmbeddedDocumentBinaryObject().setMimeCode("application/pdf");
-        documentReferenceType.getAttachment().getEmbeddedDocumentBinaryObject().setFilename(order.getId().toString()+".pdf");
-
-        ExternalReferenceType externalReference =new ExternalReferenceType();
-        externalReference.setURI(new URIType());
-        externalReference.getURI().setValue(TaxamoUrlInvoice);
-        documentReferenceType.getAttachment().setExternalReference(externalReference);
-
-        DocumentTypeType docType =new DocumentTypeType();
-        docType.setValue(getHardcodedValue(eInvCountry,"DocumentTypeCodeType"));
-        documentReferenceType.getDocumentType().add(docType);
-        if (!getHardcodedValue(eInvCountry,"documentReferenceSchemeId").isEmpty())
-            documentReferenceType.getID().setSchemeID(getHardcodedValue(eInvCountry,"documentReferenceSchemeId"));
-
-        eInv.getAdditionalDocumentReference().add(documentReferenceType);
+        attachTaxamoInvoicePdf(eInv, order.getId(), eInvCountry, TaxamoUrlInvoice);
 
         eInv.setAccountingSupplierParty(new SupplierPartyType());
         eInv.getAccountingSupplierParty().setParty(new PartyType());
@@ -1540,7 +1459,6 @@ OrderProductDownloadRepository orderProductDownloadRepository) {
             JAXBElement<InvoiceType> root = new ObjectFactory().createInvoice(eInv);
 
             jaxbMarshaller.marshal(root, file);
-            jaxbMarshaller.marshal(root, System.out);
 
 
         } catch (JAXBException e) {
@@ -1548,24 +1466,74 @@ OrderProductDownloadRepository orderProductDownloadRepository) {
         }
 
 
-/* Send the XML to Vertex eInvoicing */
         try {
-            tokenInfo=this.getAuthentication(eInvoicing_client_Id,eInvoicing_client_secret,eInvoicing_auth_url,tokenInfo);
-        } catch (IOException e) {
-            throw new RuntimeException(e.getMessage());
+            TaxConfiguration configuration = taxService.getTaxConfiguration(store);
+            String token = electronicInvoices.token(configuration);
+            HttpPost request = new HttpPost(configuration.getTaxEinvURL());
+            request.setEntity(MultipartEntityBuilder.create()
+                    .addBinaryBody("payload", file, ContentType.create("application/xml"), file.getName())
+                    .build());
+            request.setHeader("Authorization", "Bearer " + token);
+            return IntegrationHttpClient.CLIENT.execute(request, response -> {
+                int status = response.getCode();
+                if (status < 200 || status >= 300 || response.getEntity() == null) {
+                    LOGGER.warn("Vertex e-invoice submission for order {} returned HTTP {}", order.getId(), status);
+                    return null;
+                }
+                UUID documentId = VertexEInvoiceDocuments.documentId(
+                        EntityUtils.toString(response.getEntity(), StandardCharsets.UTF_8));
+                if (documentId == null) {
+                    LOGGER.warn("Vertex e-invoice submission for order {} did not return a document ID", order.getId());
+                    return null;
+                }
+                return documentId.toString();
+            });
+        } catch (IOException | ServiceException e) {
+            throw new IllegalStateException("Vertex e-invoice submission failed for order " + order.getId(), e);
+        }
+    }
+
+    private void attachTaxamoInvoicePdf(InvoiceType invoice, Long orderId, String country, String invoiceUrl) {
+        TaxamoClient.InvoicePdf pdf;
+        try {
+            pdf = TaxamoClient.downloadInvoicePdf(invoiceUrl);
+        } catch (TaxamoClient.Failure e) {
+            // France permits a structured invoice without a supporting PDF.
+            if ("FR".equals(country) && !Thread.currentThread().isInterrupted()) {
+                LOGGER.warn("Submitting the French e-invoice for order {} without its supporting PDF. {}", orderId, e.getMessage());
+                return;
+            }
+            throw new IllegalStateException("Could not attach the Taxamo invoice PDF for order " + orderId
+                    + ". " + e.getMessage(), e);
         }
 
-        HttpPost request = new HttpPost(eInvoicing_url);
-        request.setEntity(MultipartEntityBuilder.create()
-                .addBinaryBody("payload", file, ContentType.create("application/xml"), file.getName())
-                .build());
-        request.setHeader("Authorization", "Bearer " + tokenInfo.getToken());
-        try {
-            return IntegrationHttpClient.CLIENT.execute(request,
-                    response -> EntityUtils.toString(response.getEntity(), StandardCharsets.UTF_8));
-        } catch (IOException e) {
-            throw new RuntimeException(e);
+        DocumentReferenceType reference = new DocumentReferenceType();
+        reference.setID(new IDType());
+        reference.getID().setValue(orderId.toString());
+        String schemeId = getHardcodedValue(country, "documentReferenceSchemeId");
+        if (!schemeId.isEmpty()) {
+            reference.getID().setSchemeID(schemeId);
         }
+        DocumentDescriptionType description = new DocumentDescriptionType();
+        description.setValue(getHardcodedValue(country, "DocumentDescription"));
+        reference.getDocumentDescription().add(description);
+        DocumentTypeType documentType = new DocumentTypeType();
+        documentType.setValue(getHardcodedValue(country, "DocumentTypeCodeType"));
+        reference.getDocumentType().add(documentType);
+
+        AttachmentType attachment = new AttachmentType();
+        EmbeddedDocumentBinaryObjectType embedded = new EmbeddedDocumentBinaryObjectType();
+        embedded.setValue(pdf.bytes());
+        embedded.setMimeCode("application/pdf");
+        embedded.setFilename(orderId + ".pdf");
+        attachment.setEmbeddedDocumentBinaryObject(embedded);
+
+        ExternalReferenceType external = new ExternalReferenceType();
+        external.setURI(new URIType());
+        external.getURI().setValue(pdf.url());
+        attachment.setExternalReference(external);
+        reference.setAttachment(attachment);
+        invoice.getAdditionalDocumentReference().add(reference);
     }
 
     private  TaxTotalType  addOrUpdateItem(TaxTotalType taxTotalHeader,String countryId) {
@@ -1642,43 +1610,6 @@ OrderProductDownloadRepository orderProductDownloadRepository) {
 
 
 
-
-    /*Oauth Authentication for eInvoicing*/
-    public static TokenInfo getAuthentication(String client_Id, String client_secret, String auth_url, TokenInfo tokenInfo) throws IOException {
-
-        if (tokenInfo!=null && tokenInfo.getToken() != null && tokenInfo.getExpirationTime() != null && Instant.now().isBefore(tokenInfo.getExpirationTime())) {
-            return tokenInfo; // Return cached token if not expired
-        }
-        HttpPost request = new HttpPost(auth_url);
-        request.setEntity(new StringEntity("client_id=" + client_Id + "&client_secret=" + client_secret
-                + "&grant_type=client_credentials&audience=verx://migration-api",
-                ContentType.APPLICATION_FORM_URLENCODED.withCharset(StandardCharsets.UTF_8)));
-        Map<String, Object> responseMap = IntegrationHttpClient.CLIENT.execute(request,
-                response -> new ObjectMapper().readValue(response.getEntity().getContent(), HashMap.class));
-        // Read the value of the "access_token" key from the hashmap
-        return new TokenInfo( (String)responseMap.get("access_token"), Instant.now().plus(Duration.ofSeconds((Integer) responseMap.get("expires_in"))));
-
-    }
-    private void GetConfigData(MerchantStore store) throws ServiceException {
-
-
-        LOGGER.info("getting Tax Config data for OrderServiceImpl....");
-        TaxConfiguration taxConfiguration = taxService.getTaxConfiguration(store);
-        if (taxConfiguration == null) {
-            throw new ServiceException("error getting taxConfig in Vertex Tax Calculation");
-        }
-        LOGGER.info("setting Tax Config data for OrderServiceImpl....");
-        this.client_Id = taxConfiguration.getTaxCalcClientId();
-        this.client_secret = taxConfiguration.getTaxCalcClientSecret();
-        this.calc_url = taxConfiguration.getTaxCalcURL();
-        this.taxamoValidationURL = taxConfiguration.getTaxamoValidationURL();
-        this.taxamoAuthToken = taxConfiguration.getTaxamoAuthToken();
-        this.eInvoicing_client_Id = taxConfiguration.getTaxEinvClientId();
-        this.eInvoicing_client_secret = taxConfiguration.getTaxEinvClientSecret();
-        this.eInvoicing_url = taxConfiguration.getTaxEinvURL();
-        this.eInvoicing_auth_url= taxConfiguration.getTaxAuthURL();
-
-    }
 
     public static byte[] getAsByteArray(String urlStr) throws IOException {
 

@@ -30,6 +30,7 @@ import java.util.Locale;
 import java.util.Set;
 import java.util.TreeSet;
 import java.util.UUID;
+import java.util.function.Supplier;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
@@ -315,18 +316,16 @@ public class VertexProductCategorization {
         String productId = existingDriver(productDriver, today, connection);
         String classId = classDriver == null ? null : existingDriver(classDriver, today, connection);
         String note = qualifyingConditions.isEmpty() ? "" : "Reviewed qualifying conditions: " + qualifyingConditions;
-        if (productId != null) {
-            ObjectNode result = reconcileMapping(category, taxpayer, productId, classId,
-                    classDriver, today, note, connection);
-            if (result != null) {
-                return result;
-            }
-        }
         if (productId == null) {
-            productId = identifier(config(DRIVERS, productDriver, null, connection));
+            productId = createDriver(productDriver, today, connection);
+        }
+        ObjectNode result = reconcileMapping(category, taxpayer, productId, classId,
+                classDriver, today, note, connection);
+        if (result != null) {
+            return result;
         }
         if (classDriver != null && classId == null) {
-            classId = identifier(config(DRIVERS, classDriver, null, connection));
+            classId = createDriver(classDriver, today, connection);
         }
         ObjectNode mapping = json.createObjectNode().put("categoryId", categoryId).put("startDate", today);
         if (!note.isEmpty()) {
@@ -337,8 +336,8 @@ public class VertexProductCategorization {
         if (classId != null) {
             driverIds.add(classId);
         }
-        String mappingId = identifier(config(MAPPINGS, mapping, null, connection));
-        return confirmation(category, mappingId, "created");
+        MappingWrite saved = saveMapping(mapping, productId, connection);
+        return confirmation(category, saved.id(), saved.existing() ? "unchanged" : "created");
     }
 
     private ObjectNode reconcileMapping(JsonNode category, String taxpayer, String productId, String classId,
@@ -392,13 +391,13 @@ public class VertexProductCategorization {
             String fallbackId = identifier(skuFallback);
             ObjectNode addition = mappingBody(skuFallback).put("startDate", today);
             if (classId == null) {
-                classId = identifier(config(DRIVERS, classDriver, null, connection));
+                classId = createDriver(classDriver, today, connection);
             }
             writeDriverCombination(addition, productId, classId);
             if (!note.isEmpty()) {
                 addition.put("note", note);
             }
-            String addedId = createReplacement(addition, fallbackId, connection,
+            String addedId = createReplacement(addition, productId, fallbackId, connection,
                     "O Series could not add the SKU and Product Class mapping. If O Series rejects both scopes, "
                             + "end-date the existing SKU mapping in O Series before retrying.");
             return confirmation(category, addedId, "created").put("keptSkuMapping", true);
@@ -412,7 +411,7 @@ public class VertexProductCategorization {
         ObjectNode replacement = old.deepCopy().put("categoryId", categoryId).put("startDate", today);
         if (classDriver != null) {
             if (classId == null) {
-                classId = identifier(config(DRIVERS, classDriver, null, connection));
+                classId = createDriver(classDriver, today, connection);
             }
             writeDriverCombination(replacement, productId, classId);
         }
@@ -433,13 +432,13 @@ public class VertexProductCategorization {
                 }
             }
             if (!historyExists) {
-                createReplacement(history, supersededId, connection,
+                createReplacement(history, productId, supersededId, connection,
                         "O Series could not preserve the previous mapping dates. End-date the existing mapping "
                                 + "in O Series before the new mapping takes effect, then retry.");
             }
         }
         String replacementId = matching == null
-                ? createReplacement(replacement, supersededId, connection, "O Series could not confirm the replacement mapping.")
+                ? createReplacement(replacement, productId, supersededId, connection, "O Series could not confirm the replacement mapping.")
                 : identifier(matching);
         JsonNode latest = config(MAPPINGS + "/" + supersededId, null, null, connection);
         if (!supersededId.equalsIgnoreCase(identifier(latest)) || !old.equals(mappingBody(latest))) {
@@ -461,9 +460,10 @@ public class VertexProductCategorization {
         new TreeSet<>(Set.of(productId, classId)).forEach(driverIds::add);
     }
 
-    private String createReplacement(ObjectNode body, String supersededId, OseriesConnection connection, String message) {
+    private String createReplacement(ObjectNode body, String productId, String supersededId,
+                                     OseriesConnection connection, String message) {
         try {
-            String createdId = identifier(config(MAPPINGS, body, null, connection));
+            String createdId = saveMapping(body, productId, connection).id();
             if (supersededId.equalsIgnoreCase(createdId)) {
                 throw mappingConflict();
             }
@@ -472,6 +472,58 @@ public class VertexProductCategorization {
             throw new ResponseStatusException(failure.getStatusCode(),
                     message + " The prior mapping is still in place. Retry or review the SKU in O Series.", failure);
         }
+    }
+
+    private record MappingWrite(String id, boolean existing) { }
+
+    private MappingWrite saveMapping(ObjectNode body, String productId, OseriesConnection connection) {
+        ObjectNode expected = mappingBody(body);
+        String existing = matchingMapping(expected, productId, connection);
+        if (existing != null) {
+            return new MappingWrite(existing, true);
+        }
+        String created;
+        try {
+            created = identifier(config(MAPPINGS, body, null, connection));
+        } catch (ResponseStatusException failure) {
+            if (mayHaveBeenSaved(failure)) {
+                String recovered = awaitConfiguration(() -> matchingMapping(expected, productId, connection));
+                if (recovered != null) {
+                    return new MappingWrite(recovered, true);
+                }
+            }
+            throw failure;
+        }
+        JsonNode verified = awaitConfiguration(() -> {
+            try {
+                return config(MAPPINGS + "/" + created, null, null, connection);
+            } catch (ResponseStatusException failure) {
+                if (failure.getStatusCode() == HttpStatus.NOT_FOUND) {
+                    return null;
+                }
+                throw failure;
+            }
+        });
+        if (verified == null) {
+            throw upstream("O Series accepted the mapping, but it could not yet be verified. Retry this selection.");
+        }
+        if (!created.equalsIgnoreCase(identifier(verified)) || !expected.equals(mappingBody(verified))) {
+            throw upstream("O Series returned a mapping that does not match the requested assignment.");
+        }
+        return new MappingWrite(created, false);
+    }
+
+    private String matchingMapping(ObjectNode expected, String productId, OseriesConnection connection) {
+        String match = null;
+        for (JsonNode mapping : list(MAPPINGS, eq("driverId", productId), "mappings", connection)) {
+            if (expected.equals(mappingBody(mapping))) {
+                if (match != null) {
+                    throw mappingConflict();
+                }
+                match = identifier(mapping);
+            }
+        }
+        return match;
     }
 
     private ObjectNode mappingBody(JsonNode mapping) {
@@ -519,6 +571,38 @@ public class VertexProductCategorization {
             existing = identifier(candidate);
         }
         return existing;
+    }
+
+    private String createDriver(ObjectNode driver, String today, OseriesConnection connection) {
+        try {
+            return identifier(config(DRIVERS, driver, null, connection));
+        } catch (ResponseStatusException failure) {
+            if (mayHaveBeenSaved(failure)) {
+                String recovered = awaitConfiguration(() -> existingDriver(driver, today, connection));
+                if (recovered != null) {
+                    return recovered;
+                }
+            }
+            throw failure;
+        }
+    }
+
+    private static boolean mayHaveBeenSaved(ResponseStatusException failure) {
+        return failure.getStatusCode() == HttpStatus.BAD_GATEWAY || failure.getStatusCode() == HttpStatus.CONFLICT;
+    }
+
+    private static <T> T awaitConfiguration(Supplier<T> lookup) {
+        T result = lookup.get();
+        for (int attempt = 1; result == null && attempt <= 2; attempt++) {
+            try {
+                Thread.sleep(200L * attempt);
+            } catch (InterruptedException failure) {
+                Thread.currentThread().interrupt();
+                throw upstream("O Series configuration verification was interrupted. Retry this selection.");
+            }
+            result = lookup.get();
+        }
+        return result;
     }
 
     private ObjectNode driver(String code, String name, String type, String taxpayer, String today) {
@@ -677,7 +761,8 @@ public class VertexProductCategorization {
                     throw new ResponseStatusException(HttpStatus.FORBIDDEN,
                             "O Series denied the configuration request. Check the client credentials and their Tax Configuration permissions.");
                 }
-                if ("O Series".equals(service) && (response.statusCode() == 400 || response.statusCode() == 404)) {
+                if ("O Series".equals(service) && (response.statusCode() == 400 || response.statusCode() == 404
+                        || response.statusCode() == 409)) {
                     String path = outgoing.uri().getPath();
                     String item = path.contains(TAXPAYERS) ? "taxpayer" : path.contains(DRIVERS) ? "taxability driver"
                             : path.contains(MAPPINGS) ? "taxability mapping" : "taxability category";

@@ -54,7 +54,12 @@ public class VertexProductCategorizationTest {
     private VertexProductCategorization vertex;
     private final List<com.fasterxml.jackson.databind.node.ObjectNode> mappings = new ArrayList<>();
     private int mappingAttempts;
+    private int mappingReadbacks;
     private boolean failNextMapping;
+    private boolean loseNextDriverCreateResponse;
+    private boolean loseNextMappingCreateResponse;
+    private boolean delayNextMappingReadback;
+    private boolean changeNextMappingReadback;
     private boolean failNextDelete;
     private final List<String> deletedMappings = new ArrayList<>();
     private int startJobCode = 200;
@@ -270,6 +275,46 @@ public class VertexProductCategorizationTest {
         assertEquals(PRODUCT, mapping.at("/mappedEntities/driverIds/0").asText());
         assertEquals(PRODUCT_CLASS, mapping.at("/mappedEntities/driverIds/1").asText());
         assertTrue(mapping.path("note").asText().contains("Sold as a dietary supplement"));
+    }
+
+    @Test
+    public void recoversSavedDriverAndMappingWhenTheCreateResponsesAreLost() {
+        loseNextDriverCreateResponse = true;
+        loseNextMappingCreateResponse = true;
+
+        JsonNode recovered = vertex.publish("DEMO", null, CATEGORY, "DS001", "Dextrose Tabs", false, "");
+        JsonNode retry = vertex.publish("DEMO", null, CATEGORY, "DS001", "Dextrose Tabs", false, "");
+
+        assertEquals(MAPPING, recovered.path("mappingId").asText());
+        assertEquals(MAPPING, retry.path("mappingId").asText());
+        assertTrue(retry.path("alreadyMapped").asBoolean());
+        assertEquals(1, driverRequests.size());
+        assertEquals(1, mappingAttempts);
+    }
+
+    @Test
+    public void verifiesTheMappingByIdBeforeConfirmingIt() {
+        delayNextMappingReadback = true;
+
+        JsonNode published = vertex.publish("DEMO", null, CATEGORY, "DS001", "Dextrose Tabs", false, "");
+
+        assertEquals(MAPPING, published.path("mappingId").asText());
+        assertEquals(2, mappingReadbacks);
+        assertEquals(1, mappingAttempts);
+    }
+
+    @Test
+    public void keepsTheCurrentMappingIfTheReplacementCannotBeVerified() {
+        vertex.publish("DEMO", null, CATEGORY, "DS001", "Dextrose Tabs", false, "");
+        changeNextMappingReadback = true;
+
+        var error = assertThrows(ResponseStatusException.class,
+                () -> vertex.publish("DEMO", null, NEW_CATEGORY, "DS001", "Dextrose Tabs", false, ""));
+
+        assertEquals(HttpStatus.BAD_GATEWAY, error.getStatusCode());
+        assertTrue(error.getReason().contains("prior mapping is still in place"));
+        assertTrue(deletedMappings.isEmpty());
+        assertEquals(CATEGORY, mappings.get(0).path("categoryId").asText());
     }
 
     @Test
@@ -554,6 +599,10 @@ public class VertexProductCategorizationTest {
                 JsonNode body = json.readTree(body(request));
                 driverRequests.add(body);
                 String id = "PRODUCT".equals(body.path("driverType").asText()) ? PRODUCT : PRODUCT_CLASS;
+                if (loseNextDriverCreateResponse) {
+                    loseNextDriverCreateResponse = false;
+                    return response(503, "{}");
+                }
                 return response(201, json.createObjectNode().put("id", id).toString());
             }
             String query = request.uri().getQuery();
@@ -579,6 +628,10 @@ public class VertexProductCategorizationTest {
                 String id = mappingAttempts == 1 ? MAPPING : java.util.UUID.randomUUID().toString();
                 mapping.put("id", id);
                 mappings.add(mapping);
+                if (loseNextMappingCreateResponse) {
+                    loseNextMappingCreateResponse = false;
+                    return response(503, "{}");
+                }
                 return response(201, mapping.toString());
             }
             return response(200, mappings.isEmpty() ? json.createObjectNode().put("count", 0).toString()
@@ -587,6 +640,17 @@ public class VertexProductCategorizationTest {
         if (path.contains("/taxability-mappings/")) {
             String id = path.substring(path.lastIndexOf('/') + 1);
             if (request.method().equals("GET")) {
+                mappingReadbacks++;
+                if (delayNextMappingReadback) {
+                    delayNextMappingReadback = false;
+                    return response(404, "{}");
+                }
+                if (changeNextMappingReadback) {
+                    changeNextMappingReadback = false;
+                    return mappings.stream().filter(mapping -> id.equals(mapping.path("id").asText())).findFirst()
+                            .map(mapping -> response(200, mapping.deepCopy().put("categoryId", OLD_CATEGORY).toString()))
+                            .orElseGet(() -> response(404, "{}"));
+                }
                 return mappings.stream().filter(mapping -> id.equals(mapping.path("id").asText()))
                         .findFirst().map(mapping -> response(200, mapping.toString())).orElseGet(() -> response(404, "{}"));
             }
