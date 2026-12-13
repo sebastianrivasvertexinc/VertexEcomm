@@ -6,6 +6,7 @@ import java.util.HashSet;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
+import java.util.Objects;
 import java.util.Set;
 
 import jakarta.inject.Inject;
@@ -17,7 +18,6 @@ import com.salesmanager.core.business.repositories.customer.CustomerRepository;
 import com.salesmanager.shop.model.customer.ReadableBilling;
 import com.salesmanager.shop.model.customer.address.Address;
 import org.apache.commons.collections4.CollectionUtils;
-import org.apache.commons.lang3.Validate;
 import org.apache.commons.lang3.StringUtils;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -63,6 +63,7 @@ import com.salesmanager.core.model.shipping.ShippingMetaData;
 import com.salesmanager.core.model.shipping.ShippingOption;
 import com.salesmanager.core.model.shipping.ShippingQuote;
 import com.salesmanager.core.model.shipping.ShippingSummary;
+import com.salesmanager.core.model.shoppingcart.ShoppingCart;
 import com.salesmanager.core.model.shoppingcart.ShoppingCartItem;
 import com.salesmanager.shop.constants.Constants;
 import com.salesmanager.shop.model.customer.AnonymousCustomer;
@@ -707,6 +708,9 @@ public class ShoppingOrderController extends AbstractController {
 				if (StringUtils.isBlank(shoppingCartCode)) {
 					return ControllerConstants.Tiles.Pages.TIMEOUT_STRING + "." + store.getStoreTemplate();
 				}
+				if (StringUtils.isNotBlank(order.getCartCode()) && !shoppingCartCode.equals(order.getCartCode())) {
+					return "redirect:/shop/cart/shoppingCart.html";
+				}
 				com.salesmanager.core.model.shoppingcart.ShoppingCart cart =
 						shoppingCartFacade.getShoppingCartModel(shoppingCartCode, store);
 				if (cart == null || CollectionUtils.isEmpty(cart.getLineItems())) {
@@ -941,22 +945,22 @@ public class ShoppingOrderController extends AbstractController {
 	 */
 	@SuppressWarnings("unchecked")
 	@RequestMapping(value={"/shippingQuotes.json"}, method=RequestMethod.POST)
-	public @ResponseBody ReadableShopOrder calculateShipping(@ModelAttribute(value="order") ShopOrder order, HttpServletRequest request, HttpServletResponse response, Locale locale) throws Exception {
-		
+	public @ResponseBody ReadableShopOrder calculateShipping(@CookieValue(value="cart", required=false) String cookie,
+			@ModelAttribute(value="order") ShopOrder order, HttpServletRequest request, HttpServletResponse response, Locale locale) throws Exception {
+		MerchantStore store = (MerchantStore)request.getAttribute(Constants.MERCHANT_STORE);
+		ShoppingCart cart = checkoutQuoteCart(cookie, order, store, request);
+		if (cart == null) {
+			return checkoutCartUnavailable(response, locale);
+		}
+		return quoteShipping(order, cart, request, locale);
+	}
+
+	private ReadableShopOrder quoteShipping(ShopOrder order, ShoppingCart cart, HttpServletRequest request, Locale locale) {
 		Language language = (Language)request.getAttribute("LANGUAGE");
 		MerchantStore store = (MerchantStore)request.getAttribute(Constants.MERCHANT_STORE);
-		String shoppingCartCode  = getSessionAttribute(Constants.SHOPPING_CART, request);
-
-
-		Validate.notNull(shoppingCartCode,"shoppingCartCode does not exist in the session");
 		
 		ReadableShopOrder readableOrder = new ReadableShopOrder();
 		try {
-
-			//re-generate cart
-			com.salesmanager.core.model.shoppingcart.ShoppingCart cart = shoppingCartFacade.getShoppingCartModel(shoppingCartCode, store);
-			Set<com.salesmanager.core.model.shoppingcart.ShoppingCartItem> cartItems = cart.getLineItems();	
-			
 			
 			ReadableShopOrderPopulator populator = new ReadableShopOrderPopulator();
 			populator.populate(order, readableOrder, store, language);
@@ -979,6 +983,13 @@ public class ShoppingOrderController extends AbstractController {
 
 			if(quote!=null) {
 				String shippingReturnCode = quote.getShippingReturnCode();
+				ShippingOption submitted = order.getSelectedShippingOption();
+				if (submitted != null && StringUtils.isNotBlank(submitted.getOptionId())
+						&& CollectionUtils.isNotEmpty(quote.getShippingOptions())) {
+					quote.getShippingOptions().stream()
+							.filter(option -> submitted.getOptionId().equals(option.getOptionId()))
+							.findFirst().ifPresent(quote::setSelectedShippingOption);
+				}
 				if(CollectionUtils.isNotEmpty(quote.getShippingOptions()) || ShippingQuote.NO_POSTAL_CODE.equals(shippingReturnCode)) {
 
 					ShippingSummary summary = orderFacade.getShippingSummary(quote, store, language);
@@ -1099,16 +1110,14 @@ public class ShoppingOrderController extends AbstractController {
 			OrderTotalSummary orderTotalSummary = orderFacade.calculateOrderTotal(store, order, language);
 			super.setSessionAttribute(Constants.ORDER_SUMMARY, orderTotalSummary, request);
 			populateCheckoutTotals(orderTotalSummary, readableOrder, store, language);
+			Address address = order.getCustomer().getBilling();
+			readableOrder.setBilling(new ReadableBilling().populate(order, address));
 
 		} catch(Exception e) {
 			LOGGER.error("Error while getting shipping quotes",e);
 			readableOrder.setErrorMessage(messages.getMessage("message.error", locale));
 		}
 
-		// updating readableOrder with complete customer details
-		 Address address = order.getCustomer().getBilling();
-		ReadableBilling rb = new ReadableBilling().populate(order, address);
-		readableOrder.setBilling(rb);
 		return readableOrder;
 	}
 
@@ -1122,19 +1131,17 @@ public class ShoppingOrderController extends AbstractController {
 	 * @throws Exception
 	 */
 	@RequestMapping(value={"/calculateOrderTotal.json"}, method=RequestMethod.POST)
-	public @ResponseBody ReadableShopOrder calculateOrderTotal(@ModelAttribute(value="order") ShopOrder order, HttpServletRequest request, HttpServletResponse response, Locale locale) throws Exception {
+	public @ResponseBody ReadableShopOrder calculateOrderTotal(@CookieValue(value="cart", required=false) String cookie,
+			@ModelAttribute(value="order") ShopOrder order, HttpServletRequest request, HttpServletResponse response, Locale locale) throws Exception {
 		
 		Language language = (Language)request.getAttribute("LANGUAGE");
 		MerchantStore store = (MerchantStore)request.getAttribute(Constants.MERCHANT_STORE);
-		String shoppingCartCode  = getSessionAttribute(Constants.SHOPPING_CART, request);
-		
-		Validate.notNull(shoppingCartCode,"shoppingCartCode does not exist in the session");
-		
 		ReadableShopOrder readableOrder = new ReadableShopOrder();
 		try {
-
-			//re-generate cart
-			com.salesmanager.core.model.shoppingcart.ShoppingCart cart = shoppingCartFacade.getShoppingCartModel(shoppingCartCode, store);
+			ShoppingCart cart = checkoutQuoteCart(cookie, order, store, request);
+			if (cart == null) {
+				return checkoutCartUnavailable(response, locale);
+			}
 
 			ReadableShopOrderPopulator populator = new ReadableShopOrderPopulator();
 			populator.populate(order, readableOrder, store, language);
@@ -1142,9 +1149,11 @@ public class ShoppingOrderController extends AbstractController {
 			ReadableDelivery readableDelivery = super.getSessionAttribute(Constants.KEY_SESSION_ADDRESS, request);
 
 			if(order.getSelectedShippingOption()!=null) {
-						ShippingSummary summary = (ShippingSummary)request.getSession().getAttribute(Constants.SHIPPING_SUMMARY);
-						@SuppressWarnings("unchecked")
-						List<ShippingOption> options = (List<ShippingOption>)request.getSession().getAttribute(Constants.SHIPPING_OPTIONS);
+						ShippingSummary summary = getSessionAttribute(Constants.SHIPPING_SUMMARY, request);
+						List<ShippingOption> options = getSessionAttribute(Constants.SHIPPING_OPTIONS, request);
+						if (summary == null || CollectionUtils.isEmpty(options)) {
+							return quoteShipping(order, cart, request, locale);
+						}
 						
 						
 						order.setShippingSummary(summary);//for total calculation
@@ -1227,7 +1236,7 @@ public class ShoppingOrderController extends AbstractController {
 			//set list of shopping cart items for core price calculation
 			List<ShoppingCartItem> items = new ArrayList<ShoppingCartItem>(cart.getLineItems());
 			order.setShoppingCartItems(items);
-			order.setCartCode(shoppingCartCode);
+			order.setCartCode(cart.getShoppingCartCode());
 			
 			//order total calculation
 			OrderTotalSummary orderTotalSummary = orderFacade.calculateOrderTotal(store, order, language);
@@ -1240,6 +1249,32 @@ public class ShoppingOrderController extends AbstractController {
 		}
 		
 		return readableOrder;
+	}
+
+	private ShoppingCart checkoutQuoteCart(String cookie, ShopOrder order, MerchantStore store, HttpServletRequest request)
+			throws Exception {
+		String code = checkoutCartCode(cookie, store, request);
+		if (StringUtils.isBlank(code) || (StringUtils.isNotBlank(order.getCartCode()) && !code.equals(order.getCartCode()))) {
+			return null;
+		}
+		ShoppingCart cart = shoppingCartFacade.getShoppingCartModel(code, store);
+		if (cart == null || CollectionUtils.isEmpty(cart.getLineItems())) {
+			return null;
+		}
+		Customer customer = getSessionAttribute(Constants.CUSTOMER, request);
+		if (cart.getCustomerId() != null && (customer == null || !Objects.equals(customer.getId(), cart.getCustomerId()))) {
+			return null;
+		}
+		setSessionAttribute(Constants.SHOPPING_CART, code, request);
+		return cart;
+	}
+
+	private ReadableShopOrder checkoutCartUnavailable(HttpServletResponse response, Locale locale) {
+		response.setStatus(HttpServletResponse.SC_GONE);
+		ReadableShopOrder order = new ReadableShopOrder();
+		order.setErrorMessage(messages.getMessage("message.checkout.cart.unavailable", locale,
+				"This checkout is no longer active. Return to your cart to continue."));
+		return order;
 	}
 
 	private String checkoutCartCode(String cookie, MerchantStore store, HttpServletRequest request) {

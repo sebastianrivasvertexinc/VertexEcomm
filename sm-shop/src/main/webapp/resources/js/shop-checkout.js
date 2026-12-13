@@ -201,31 +201,7 @@ function shippingQuotes(url, useDistanceWindow, background) {
 		  		return;
 		  	}
 
-			var quotesTemplate = Hogan.compile(document.getElementById("shippingTemplate").innerHTML);
-			if(response.shippingSummary!=null) {
-
-				//create extra fields
-				var summary = response.shippingSummary;
-				for(var i = 0; i< summary.shippingOptions.length; i++) {
-					if(summary.selectedShippingOption && summary.shippingOptions[i].optionId == summary.selectedShippingOption.optionId) {
-						summary.shippingOptions[i].checked = true;
-						break;
-					}
-				}
-				if(summary.handling && summary.handling>0) {
-					summary.showHandling = true;
-				}
-
-				
-				//render summary
-				$('#shippingSection').html('');
-				var quotesRendered = quotesTemplate.render(response.shippingSummary);
-				//console.log(quotesRendered);
-				$('#shippingSection').html(quotesRendered);
-				bindCalculateShipping();
-				///bindActions();//TODO NO NO NO
-
-			} 
+			renderCheckoutShipping(response.shippingSummary);
 			updateCheckoutTotals(response);
 			formValid = isFormValid();
 			
@@ -241,12 +217,37 @@ function shippingQuotes(url, useDistanceWindow, background) {
 				hideSMLoading('#pageContainer');
 			}
 			if (finishCheckoutQuote(quote)) {
-				showErrorMessage('Unable to refresh checkout totals. Please try again.');
+				showCheckoutQuoteFailure(xhr, function() { shippingQuotes(url, useDistanceWindow, background); });
 			}
 	  }
 
 	});
 	
+}
+
+function renderCheckoutShipping(summary) {
+	if (!summary) {
+		return;
+	}
+	(summary.shippingOptions || []).forEach(function(option) {
+		option.checked = Boolean(summary.selectedShippingOption && option.optionId === summary.selectedShippingOption.optionId);
+	});
+	var template = Hogan.compile(document.getElementById('shippingTemplate').innerHTML);
+	$('#shippingSection').html(template.render(summary));
+	bindCalculateShipping();
+}
+
+function showCheckoutQuoteFailure(xhr, retry) {
+	var notice = $('#checkoutError');
+	if (xhr.status === 410) {
+		showErrorMessage(xhr.responseJSON?.errorMessage || 'This checkout is no longer active. Return to your cart to continue.');
+		$('<a>', {href: notice.attr('data-cart-url') || getContextPath() + '/shop/cart/shoppingCart.html',
+			class: 'btn btn-outline-secondary btn-sm ms-2', text: 'View cart'}).appendTo(notice);
+		return;
+	}
+	showErrorMessage('Checkout totals could not be refreshed. Your entries are still here.');
+	$('<button>', {type: 'button', class: 'btn btn-outline-secondary btn-sm ms-2', text: 'Retry totals'})
+		.one('click', retry).appendTo(notice);
 }
 
 function validateConfirmShipping(shopOrder,useDistanceWindow) {
@@ -383,6 +384,7 @@ function calculateTotal(url,useDistanceWindow){
 		  		return;
 		  	}
 
+			renderCheckoutShipping(response.shippingSummary);
 			updateCheckoutTotals(response);
 			formValid = isFormValid();
 			validateConfirmShipping(response,useDistanceWindow);
@@ -392,7 +394,7 @@ function calculateTotal(url,useDistanceWindow){
 				hideSMLoading('#pageContainer');
 			}
 			if (finishCheckoutQuote(quote)) {
-				showErrorMessage('Unable to refresh checkout totals. Please try again.');
+				showCheckoutQuoteFailure(xhr, function() { calculateTotal(url, useDistanceWindow); });
 			}
 	  }
 
@@ -483,6 +485,7 @@ function setPaymentModule(module) {
 
 var checkoutQuoteVersion = 0;
 var addressQuoteTimer;
+var checkoutQuoteFailed = false;
 var pendingQuoteVersion;
 
 function markCheckoutQuotePending() {
@@ -493,6 +496,10 @@ function markCheckoutQuotePending() {
 
 function isCheckoutQuotePending() {
 	return pendingQuoteVersion === checkoutQuoteVersion;
+}
+
+function hasCheckoutQuoteFailed() {
+	return checkoutQuoteFailed;
 }
 
 function scheduleAddressQuote() {
@@ -576,6 +583,7 @@ function finishCheckoutQuote(request, order) {
 		return false;
 	}
 	pendingQuoteVersion = undefined;
+	checkoutQuoteFailed = !order || Boolean(order.errorMessage);
 	updateCheckoutTaxNotes(order && order.taxNotes, Boolean(order && !order.errorMessage));
 	if (order && (order.restCalls || !order.errorMessage)) {
 		updateRestCalls(order.restCalls);
