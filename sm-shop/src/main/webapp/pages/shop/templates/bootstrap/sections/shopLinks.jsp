@@ -23,7 +23,7 @@
     
     <!-- template css file -->
     <link href="<c:url value="/resources/templates/bootstrap/css/theme.css" />" rel="stylesheet">
-    <link href="<c:url value="/resources/css/vertex-storefront.css" />" rel="stylesheet">
+    <link href="<c:url value="/resources/css/vertex-storefront.css?v=2" />" rel="stylesheet">
     
     
     <link rel="icon" href="<c:url value="/resources/templates/bootstrap/img/favicon.ico"/> ">

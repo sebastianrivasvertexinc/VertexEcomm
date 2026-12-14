@@ -47,17 +47,14 @@ html.store-cart-open { overflow: hidden; }
 .store-cart-panel { display: flex; flex-direction: column; height: 100%; }
 
 .store-cart-header {
-    display: grid;
-    grid-template-columns: var(--cart-close-size) minmax(0, 1fr) var(--cart-close-size);
-    align-items: start;
-    column-gap: 8px;
-    padding: 20px var(--cart-gutter);
+    --cart-header-inset: 20px;
+    position: relative;
+    padding: var(--cart-header-inset) calc(var(--cart-gutter) + var(--cart-close-size) + 8px);
     border-bottom: 1px solid var(--store-line);
     background: var(--store-surface);
 }
 
 .store-cart-heading {
-    grid-column: 2;
     display: grid;
     justify-items: center;
     align-content: center;
@@ -71,8 +68,8 @@ html.store-cart-open { overflow: hidden; }
     display: block;
     width: auto;
     height: auto;
-    max-width: min(100%, 164px);
-    max-height: 48px;
+    max-width: min(100%, 128px);
+    max-height: 44px;
     object-fit: contain;
 }
 
@@ -107,7 +104,9 @@ html.store-cart-open { overflow: hidden; }
 }
 
 .store-cart .store-cart-close {
-    grid-column: 3;
+    position: absolute;
+    inset-block-start: var(--cart-header-inset);
+    inset-inline-end: var(--cart-gutter);
     width: var(--cart-close-size);
     height: var(--cart-close-size);
     border: 1px solid var(--store-line);
