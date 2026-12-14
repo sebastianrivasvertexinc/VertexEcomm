@@ -100,7 +100,7 @@ $(document).ready(function() {
 
         <div class="order-confirmation-details">
             <p class="order-confirmation-number">
-                <s:message code="label.checkout.confirmation.order" arguments="${order.id}" text="Order #{0}" />
+                <s:message code="label.checkout.confirmation.order" arguments="${order.id.toString()}" text="Order #{0}" />
             </p>
             <c:if test="${not empty orderemail}">
                 <p class="order-confirmation-email"><s:message code="label.generic.email" /> &middot; <c:out value="${orderemail}" /></p>
@@ -134,7 +134,7 @@ $(document).ready(function() {
             <c:if test="${not empty orderInvoiceUrl}">
                 <a class="order-confirmation-invoice" href="<c:out value='${orderInvoiceUrl}' />">
                     <span class="order-confirmation-download" aria-hidden="true">↓</span>
-                    <s:message code="label.checkout.confirmation.invoice" arguments="${order.id}" text="Download invoice for order #{0}" />
+                    <s:message code="label.checkout.confirmation.invoice" arguments="${order.id.toString()}" text="Download invoice for order #{0}" />
                 </a>
             </c:if>
         </div>
