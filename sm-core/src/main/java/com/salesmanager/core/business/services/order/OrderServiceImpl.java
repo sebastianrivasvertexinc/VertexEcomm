@@ -519,7 +519,7 @@ OrderProductDownloadRepository orderProductDownloadRepository) {
 
             String country = customer.getBilling().getCountry().getIsoCode().toString();
             String zone = customer.getBilling().getZone().getCode();
-            Object tester = customer.getAttributes();
+            //Object tester = customer.getAttributes();
 
             if (country.equals("US")) {
                 taxLine.setTitle("Total" + Constants.OT_TAX_MODULE_CODE);
@@ -531,7 +531,7 @@ OrderProductDownloadRepository orderProductDownloadRepository) {
                 taxLine.setOrderTotalCode("GST/HST");
             } else {
 
-                if (customer.getBilling().getIsVatValid() == "true") {
+                if (customer.getBilling().getIsVatValid().equals("true")) {
                     taxLine.setTitle("VAT_VALID");
                     taxLine.setText("VAT_VALID");
                 } else {
@@ -889,7 +889,7 @@ OrderProductDownloadRepository orderProductDownloadRepository) {
         {
             trans.setBuyer_tax_number("n/a");//DJR - Fixed logic
         } else {
-        if(order.getBilling().getVatNumber() != null || !order.getBilling().getCompany().isEmpty() || !order.getBilling().getCompany().isEmpty())
+        if(order.getBilling().getVatNumber() != null || !order.getBilling().getCompany().isEmpty())
 
             trans.setBuyer_tax_number(order.getBilling().getVatNumber());//DJR - Fixed logic
         }
@@ -1683,7 +1683,7 @@ OrderProductDownloadRepository orderProductDownloadRepository) {
         taxTotalHeader.getTaxSubtotal().clear();
         taxTotalHeader.getTaxSubtotal().addAll( mergedList);
         return taxTotalHeader;
-    };
+    }
 
 
     /*Oauth Authentication for eInvoicing*/
