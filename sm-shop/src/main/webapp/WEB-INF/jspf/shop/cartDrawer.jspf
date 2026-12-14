@@ -1,5 +1,6 @@
 <%@ taglib uri="jakarta.tags.core" prefix="c" %>
 <%@ taglib uri="http://www.springframework.org/tags" prefix="s" %>
+<%@ taglib uri="/WEB-INF/shopizer-tags.tld" prefix="sm" %>
 
 <dialog id="store-cart" class="store-cart" aria-labelledby="store-cart-title"
         data-shop-url="<c:url value="/shop/"/>"
@@ -7,7 +8,18 @@
         data-update-error="<s:message code="message.cart.drawer.update" text="Could not update your cart. Please try again." htmlEscape="true"/>">
     <div class="store-cart-panel">
         <header class="store-cart-header">
-            <h2 id="store-cart-title"><s:message code="label.cart" text="Shopping cart"/></h2>
+            <div class="store-cart-heading">
+                <c:choose>
+                    <c:when test="${not empty requestScope.MERCHANT_STORE.storeLogo}">
+                        <img class="store-cart-logo" src="<sm:storeLogo/>"
+                             alt="<c:out value='${requestScope.MERCHANT_STORE.storename}'/>"/>
+                    </c:when>
+                    <c:when test="${not empty requestScope.MERCHANT_STORE.storename}">
+                        <span class="store-cart-brand"><c:out value="${requestScope.MERCHANT_STORE.storename}"/></span>
+                    </c:when>
+                </c:choose>
+                <h2 id="store-cart-title"><s:message code="label.cart" text="Shopping Cart"/></h2>
+            </div>
             <button type="button" class="store-cart-close" data-cart-close autofocus
                     aria-label="<s:message code="button.label.close" text="Close cart" htmlEscape="true"/>">&times;</button>
         </header>
