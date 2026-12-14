@@ -1,2 +1,6 @@
 /target/
 /src/main/resources/database.properties
+/SALESMANAGER.h2_IR.db
+/SALESMANAGER.lock.zip
+/SALESMANAGER.mv.db
+/SALESMANAGER.trace.db

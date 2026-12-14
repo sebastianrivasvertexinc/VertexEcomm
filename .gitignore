@@ -32,3 +32,4 @@ sm-shop/.project
 /.mvn/java-home
 *.log
 
+/sm-shop/SALESMANAGER.h2.db
