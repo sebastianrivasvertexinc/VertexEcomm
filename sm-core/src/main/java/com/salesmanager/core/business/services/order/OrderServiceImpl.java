@@ -1656,7 +1656,7 @@ OrderProductDownloadRepository orderProductDownloadRepository) {
                 // Merge tax amounts
                 TaxSubtotalType existing = taxMap.get(key);
                 existing.getTaxableAmount().setValue(existing.getTaxableAmount().getValue().add( taxSubtotal.getTaxableAmount().getValue()));
-                existing.getTaxAmount().setValue( existing.getTaxableAmount().getValue().multiply(category.getPercent().getValue()).divide(new BigDecimal(100)).setScale(new  Integer(getHardcodedValue(countryId,"DecimalScale",version)), RoundingMode.HALF_UP));;
+                existing.getTaxAmount().setValue( existing.getTaxableAmount().getValue().multiply(category.getPercent().getValue()).divide(new BigDecimal(100)).setScale(new  Integer(getHardcodedValue(countryId,"DecimalScale",version)), RoundingMode.HALF_UP));
 
             } else {
                 TaxSubtotalType newTaxSuTotal=new TaxSubtotalType();
@@ -1727,7 +1727,7 @@ OrderProductDownloadRepository orderProductDownloadRepository) {
         this.eInvoicing_auth_url= taxConfiguration.getTaxAuthURL();
 
     }
-
+/*
     public static byte[] getAsByteArray(String urlStr) throws IOException {
 
         java.net.URL url=new  java.net.URL(urlStr);
@@ -1759,5 +1759,5 @@ OrderProductDownloadRepository orderProductDownloadRepository) {
         tmpOut.close(); // No effect, but good to do anyway to keep the metaphor alive
 
         return tmpOut.toByteArray();
-    }
+    }*/
 }
