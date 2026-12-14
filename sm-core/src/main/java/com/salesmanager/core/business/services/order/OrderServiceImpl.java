@@ -1685,30 +1685,6 @@ OrderProductDownloadRepository orderProductDownloadRepository) {
         return taxTotalHeader;
     };
 
-/*
-
-
-        taxTotalHeader.getTaxAmount().setValue(taxTotalHeader.getTaxAmount().getValue().add(newItem.getTaxAmount().getValue()));
-
-        for (TaxSubtotalType item : taxTotalHeader.getTaxSubtotal()) {
-            if (item.getTaxCategory().getTaxScheme().getID().getValue().equals(newItem.getTaxCategory().getTaxScheme().getID().getValue())
-                    &&
-                    item.getTaxCategory().getPercent().getValue().equals(newItem.getTaxCategory().getPercent().getValue())) {
-                        // If found same Tax Rate , update the existing item's quantity and price
-                       item.getTaxAmount().setValue(item.getTaxAmount().getValue().add(newItem.getTaxAmount().getValue()));
-                       item.getTaxableAmount().setValue(item.getTaxableAmount().getValue().add(newItem.getTaxableAmount().getValue()));
-                        return taxTotalHeader;
-            }
-         };
-
-        taxTotalHeader.getTaxSubtotal().add(newItem);
-        return taxTotalHeader;
-
-    };*/
-
-
-
-
 
     /*Oauth Authentication for eInvoicing*/
     public static TokenInfo getAuthentication(String client_Id, String client_secret, String auth_url, TokenInfo tokenInfo) throws IOException {
