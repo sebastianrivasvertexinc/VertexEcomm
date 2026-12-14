@@ -7,6 +7,6 @@
     <div id="checkoutTaxBreakdown" class="checkout-response-list" role="region" aria-labelledby="checkoutTaxDetailsLabel" hidden></div>
 </div>
 <c:url value="/resources/css/checkout-response-details.css" var="checkoutResponseCss"><c:param name="v" value="2"/></c:url>
-<c:url value="/resources/js/checkout-response-details.js" var="checkoutResponseScript"><c:param name="v" value="2"/></c:url>
+<c:url value="/resources/js/checkout-response-details.js" var="checkoutResponseScript"><c:param name="v" value="3"/></c:url>
 <link rel="stylesheet" href="${checkoutResponseCss}">
 <script defer src="${checkoutResponseScript}"></script>
