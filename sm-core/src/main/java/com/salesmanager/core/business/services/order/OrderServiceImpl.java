@@ -8,9 +8,7 @@ import java.net.URLConnection;
 import java.nio.file.Files;
 import java.text.SimpleDateFormat;
 import java.time.*;
-import java.time.temporal.TemporalAmount;
 import java.util.*;
-import java.util.UUID;
 import java.util.concurrent.TimeUnit;
 import java.util.stream.Collectors;
 import javax.inject.Inject;
@@ -1026,6 +1024,10 @@ OrderProductDownloadRepository orderProductDownloadRepository) {
         eInv.getUBLExtensions().getUBLExtension().add(uBLExtension);
         eInv.setCustomizationID(new CustomizationIDType());
         eInv.getCustomizationID().setValue("urn:vertexinc:vrbl:billing:1");
+        if (!getHardcodedValue(eInvCountry,"CustomizationID",version).isEmpty())
+            eInv.getCustomizationID().setValue(getHardcodedValue(eInvCountry,"CustomizationID",version));
+        else
+            eInv.getCustomizationID().setValue("urn:vertexinc:vrbl:billing:1");
 
         eInv.setProfileID(new ProfileIDType());
         eInv.getProfileID().setValue("urn:vertexinc:vrbl:billing:1");
@@ -1086,7 +1088,14 @@ OrderProductDownloadRepository orderProductDownloadRepository) {
         documentReferenceType.getAttachment().getExternalReference().setURI(new URIType());
         documentReferenceType.getAttachment().getExternalReference().getURI().setValue(TaxamoUrlInvoice);
         documentReferenceType.setID(new IDType());
-        documentReferenceType.getID().setValue(order.getId().toString());
+
+
+        // docref id for HU
+        if (!getHardcodedValue(eInvCountry,"DocumentReferenceId",version).isEmpty())
+            documentReferenceType.getID().setValue(getHardcodedValue(eInvCountry,"DocumentReferenceId",version));
+        else
+            documentReferenceType.getID().setValue(order.getId().toString());
+
         DocumentDescriptionType docDesc=new DocumentDescriptionType();
         docDesc.setValue(getHardcodedValue(eInvCountry,"DocumentDescription",version));
         documentReferenceType.getDocumentDescription().add(docDesc);
@@ -1150,6 +1159,14 @@ OrderProductDownloadRepository orderProductDownloadRepository) {
             eInv.getAccountingSupplierParty().getParty().setEndpointID(new EndpointIDType());
             eInv.getAccountingSupplierParty().getParty().getEndpointID().setValue(getHardcodedValue(eInvCountry,"SenderEndpointID",version));
             eInv.getAccountingSupplierParty().getParty().getEndpointID().setSchemeID(getHardcodedValue(eInvCountry,"SenderEndpointIDSchemeID",version));
+        }
+//HU party PartyIdentificationID
+        if (!getHardcodedValue(eInvCountry,"PartyIdentificationID",version).isEmpty()){
+            PartyIdentificationType partyIdentificationType=new PartyIdentificationType();
+            partyIdentificationType.setID(new IDType());
+            partyIdentificationType.getID().setValue(getHardcodedValue(eInvCountry,"PartyIdentificationID",version));
+            partyIdentificationType.getID().setSchemeID(getHardcodedValue(eInvCountry,"PartyIdentificationIDSchemeID",version));
+            eInv.getAccountingSupplierParty().getParty().getPartyIdentification().add(partyIdentificationType);
         }
 
         eInv.getAccountingSupplierParty().getParty().setPostalAddress(new AddressType());
@@ -1395,6 +1412,12 @@ OrderProductDownloadRepository orderProductDownloadRepository) {
             invoiceLine.setLineExtensionAmount(new LineExtensionAmountType());
             invoiceLine.getLineExtensionAmount().setCurrencyID(currencyDetails.currency_code);
             invoiceLine.getLineExtensionAmount().setValue(itemProduct.extendedPrice.multiply(currencyDetails.amount).setScale(new  Integer(getHardcodedValue(eInvCountry,"DecimalScale",version)), RoundingMode.HALF_UP));
+
+            invoiceLine.setTaxInclusiveLineExtensionAmount(new TaxInclusiveLineExtensionAmountType());
+            invoiceLine.getTaxInclusiveLineExtensionAmount().setCurrencyID(currencyDetails.currency_code);
+            invoiceLine.getTaxInclusiveLineExtensionAmount().setValue(itemProduct.extendedPrice.multiply(currencyDetails.amount).setScale(new  Integer(getHardcodedValue(eInvCountry,"DecimalScale",version)), RoundingMode.HALF_UP));
+
+
 
             PeriodType invoicePeriod=new PeriodType();
             StartDateType startDateType=new StartDateType();
