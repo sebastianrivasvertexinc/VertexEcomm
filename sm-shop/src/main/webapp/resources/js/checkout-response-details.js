@@ -62,6 +62,7 @@
                     label = location[1];
                     jurisdiction = location[2];
                 }
+                if (/\bfees?\b/i.test(label)) rate = '';
             }
             rows.push({type, label, amount, rate, jurisdiction, group});
             if (type === 'product') group = label;
