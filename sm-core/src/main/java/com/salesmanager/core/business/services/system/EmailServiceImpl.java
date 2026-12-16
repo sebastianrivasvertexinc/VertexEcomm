@@ -51,6 +51,15 @@ public class EmailServiceImpl implements EmailService {
 	}
 
 	@Override
+	public void deleteEmailDeliveryPreference(MerchantStore store) throws ServiceException {
+		MerchantConfiguration configuration = merchantConfigurationService.getMerchantConfiguration(SMTP_ENABLED, store);
+		if (configuration != null) {
+			merchantConfigurationService.delete(configuration);
+			merchantConfigurationService.flush();
+		}
+	}
+
+	@Override
 	public EmailConfig getEmailConfiguration(MerchantStore store) throws ServiceException {
 		
 		MerchantConfiguration configuration = merchantConfigurationService.getMerchantConfiguration(Constants.EMAIL_CONFIG, store);

@@ -91,6 +91,7 @@ class SecurityAccessTest {
         merchantStores.saveOrUpdate(store);
 
         try {
+            assertThat(merchantConfigurations.getMerchantConfiguration("SMTP_ENABLED", store).getValue()).isEqualTo("false");
             String page = admin.getForObject("/admin/store/editStore.html?id=" + store.getId(), String.class);
             assertThat(page).contains("aria-label=\"Edit Store to edit (" + code + ")\"",
                     "aria-label=\"Delete Store to edit (" + code + ")\"", "id=\"store-save\"",
@@ -138,6 +139,7 @@ class SecurityAccessTest {
             remove.set("storeId", store.getId().toString());
             assertThat(admin.postForObject("/admin/store/remove.html", remove, String.class)).contains("\"status\":9999");
             assertThat(merchantStores.getByCode(code)).isNull();
+            assertThat(merchantConfigurations.getMerchantConfiguration("SMTP_ENABLED", store)).isNull();
         } finally {
             MerchantStore remaining = merchantStores.getByCode(code);
             if (remaining != null) {
