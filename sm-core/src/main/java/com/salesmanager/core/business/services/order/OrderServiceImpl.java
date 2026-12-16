@@ -51,6 +51,7 @@ import com.salesmanager.core.business.services.tax.taxamo.*;
 import com.salesmanager.core.business.services.tax.vertex.LineItem;
 import com.salesmanager.core.business.services.tax.vertex.VtxTaxCalc;
 import com.salesmanager.core.business.services.tax.vertex.VtxTaxItem;
+import com.salesmanager.core.business.services.tax.vertex.VtxTaxItem.RetailDeliveryFee;
 import com.salesmanager.core.model.catalog.product.description.ProductDescription;
 import com.salesmanager.core.model.tax.TaxConfiguration;
 
@@ -645,9 +646,11 @@ OrderProductDownloadRepository orderProductDownloadRepository) {
             totalSummary.setTaxRouting(vtxTaxCalc.taxRouting);
         }
 
+        int totalSortOrder = 500;
         if (vtxLineItems!=null && !vtxLineItems.isEmpty()) {
             int taxCount = 200;
             BigDecimal totalTaxes = BigDecimal.ZERO;
+            Map<RetailDeliveryFee, BigDecimal> retailDeliveryFees = new EnumMap<>(RetailDeliveryFee.class);
             for (LineItem vtxItem : vtxLineItems) {
 
                 // Ordering of Product First, then Tax line items
@@ -659,14 +662,22 @@ OrderProductDownloadRepository orderProductDownloadRepository) {
                 taxLine.setSortOrder(taxCount);
                 taxCount++;
                 taxLine.setOrderTotalCode((vtxItem.product.productClass+"("+vtxItem.product.value + ") - TOTAL ITEM TAX"));
-                taxLine.setValue(vtxItem.totalTax);
                 orderTotals.add(taxLine);
-                totalTaxes = totalTaxes.add(vtxItem.totalTax);
+                OrderTotal itemTaxLine = taxLine;
+                BigDecimal itemTax = vtxItem.totalTax;
 
 
                 if (vtxItem.taxes != null && !vtxItem.taxes.isEmpty()) {
                     for (VtxTaxItem vtxItemtax : vtxItem.taxes) {
-                        if(vtxItemtax != null && vtxItemtax.imposition != null) {
+                        if (vtxItemtax == null) continue;
+                        BigDecimal amount = BigDecimal.valueOf(vtxItemtax.calculatedTax);
+                        RetailDeliveryFee fee = vtxItemtax.chargedRetailDeliveryFee();
+                        if (fee != null) {
+                            retailDeliveryFees.merge(fee, amount, BigDecimal::add);
+                            itemTax = itemTax.subtract(amount);
+                            continue;
+                        }
+                        if (vtxItemtax.imposition != null) {
                             taxLine = new OrderTotal();
                             taxLine.setModule(Constants.OT_TAX_MODULE_CODE);
                             taxLine.setOrderTotalType(OrderTotalType.TAX);
@@ -684,13 +695,15 @@ OrderProductDownloadRepository orderProductDownloadRepository) {
                            // Gson gson = new Gson();
                          //   taxLine.setOrderTotalCode(gson.toJson(vtxTaxCalc, VtxTaxCalc.class));
 
-                            taxLine.setValue(BigDecimal.valueOf(vtxItemtax.calculatedTax));
+                            taxLine.setValue(amount);
                             orderTotals.add(taxLine);
                         }
                     }
 
 
                 }
+                itemTaxLine.setValue(itemTax);
+                totalTaxes = totalTaxes.add(itemTax);
             }
             OrderTotal taxLine = new OrderTotal();
             taxLine.setModule(Constants.OT_TAX_MODULE_CODE);
@@ -729,6 +742,19 @@ OrderProductDownloadRepository orderProductDownloadRepository) {
 
             grandTotal = grandTotal.add(totalTaxes);
             totalSummary.setTaxTotal(totalTaxes);
+            for (Map.Entry<RetailDeliveryFee, BigDecimal> entry : retailDeliveryFees.entrySet()) {
+                if (entry.getValue().signum() == 0) continue;
+                OrderTotal fee = new OrderTotal();
+                fee.setModule("retail-delivery-fee");
+                fee.setOrderTotalType(OrderTotalType.PRODUCT);
+                fee.setTitle(entry.getKey().orderTotalCode());
+                fee.setOrderTotalCode(entry.getKey().orderTotalCode());
+                fee.setSortOrder(taxCount++);
+                fee.setValue(entry.getValue());
+                orderTotals.add(fee);
+                grandTotal = grandTotal.add(entry.getValue());
+            }
+            totalSortOrder = Math.max(totalSortOrder, taxCount);
             try {
                 com.salesmanager.core.business.services.tax.taxamo.Invoice currencyDetails =
                         taxService.currencyConversion(store, country, zone, grandTotal);
@@ -746,7 +772,7 @@ OrderProductDownloadRepository orderProductDownloadRepository) {
         orderTotal.setOrderTotalType(OrderTotalType.TOTAL);
         orderTotal.setOrderTotalCode("order.total.total");
         orderTotal.setTitle(Constants.OT_TOTAL_MODULE_CODE);
-        orderTotal.setSortOrder(500);
+        orderTotal.setSortOrder(totalSortOrder);
         orderTotal.setValue(grandTotal);
         orderTotals.add(orderTotal);
 

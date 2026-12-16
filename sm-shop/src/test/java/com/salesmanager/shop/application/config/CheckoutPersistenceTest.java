@@ -1,11 +1,13 @@
 package com.salesmanager.shop.application.config;
 
 import com.salesmanager.core.business.exception.ServiceException;
+import com.salesmanager.core.business.modules.email.HtmlEmailSender;
 import com.salesmanager.core.business.services.merchant.MerchantStoreService;
 import com.salesmanager.core.business.services.order.OrderService;
 import com.salesmanager.core.business.services.order.HardcodedValueFetcher;
 import com.salesmanager.core.business.services.payments.PaymentService;
 import com.salesmanager.core.business.services.search.SearchService;
+import com.salesmanager.core.business.services.system.EmailService;
 import com.salesmanager.core.business.services.system.MerchantConfigurationService;
 import com.salesmanager.core.business.services.tax.TaxService;
 import com.salesmanager.core.business.services.tax.SandboxInvoiceReference;
@@ -97,6 +99,10 @@ class CheckoutPersistenceTest {
     @Autowired
     private MerchantStoreController merchantStoreController;
     @Autowired
+    private EmailService emailService;
+    @MockitoBean
+    private HtmlEmailSender htmlEmailSender;
+    @Autowired
     @Qualifier("productSearchService")
     private SearchService productSearch;
 
@@ -132,6 +138,47 @@ class CheckoutPersistenceTest {
         entityManager.flush();
         entityManager.clear();
         assertEquals("FR88100000009", entityManager.find(MerchantStore.class, storeId).getVatNumber());
+    }
+
+    @Test
+    @WithMockUser(roles = "STORE")
+    void aNewStoreStartsWithEmailOffEvenWhenTheActiveStoreHasItEnabled() throws Exception {
+        MerchantStore activeStore = merchantStores.getByCode(MerchantStore.DEFAULT_STORE);
+        emailService.setEmailDeliveryEnabled(activeStore, true);
+        MerchantStore store = new MerchantStore();
+        store.setCode("SMTP_DISABLED_TEST");
+        store.setStorename("SMTP disabled test store");
+        store.setStoreEmailAddress("seller@example.test");
+        store.setStorephone("5550100");
+        store.setStorecity("Test city");
+        store.setStorepostalcode("12345");
+        store.setCountry(activeStore.getCountry());
+        store.setStorestateprovince("Test province");
+        store.setCurrency(activeStore.getCurrency());
+        store.setDefaultLanguage(activeStore.getDefaultLanguage());
+        store.setLanguages(List.of(activeStore.getDefaultLanguage()));
+        var request = new MockHttpServletRequest();
+        request.setAttribute(Constants.ADMIN_STORE, activeStore);
+        request.setAttribute(Constants.LANGUAGE, activeStore.getDefaultLanguage());
+        request.setAttribute("MENUMAP", Map.of());
+        var binding = new BeanPropertyBindingResult(store, "store");
+
+        merchantStoreController.saveMerchantStore(store, binding, new ExtendedModelMap(), request,
+                new MockHttpServletResponse(), Locale.ENGLISH);
+
+        assertFalse(binding.hasErrors(), binding.toString());
+        entityManager.flush();
+        entityManager.clear();
+        MerchantStore created = merchantStores.getByCode("SMTP_DISABLED_TEST");
+        assertFalse(emailService.isEmailDeliveryEnabled(created));
+        assertTrue(emailService.isEmailDeliveryEnabled(merchantStores.getByCode(MerchantStore.DEFAULT_STORE)));
+
+        emailService.setEmailDeliveryEnabled(created, true);
+        created.setStorename("Updated test store");
+        merchantStores.saveOrUpdate(created);
+        entityManager.clear();
+        assertTrue(emailService.isEmailDeliveryEnabled(merchantStores.getByCode("SMTP_DISABLED_TEST")));
+        verifyNoInteractions(htmlEmailSender);
     }
 
     @Test

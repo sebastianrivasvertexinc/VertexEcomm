@@ -374,6 +374,34 @@ class TaxConfigurationControllerTest {
     }
 
     @Test
+    void slovakiaSandboxUsesAnOpenedSlovakStore() throws Exception {
+        store.setId(1);
+        store.setStorename("Vertex HQ");
+        var slovakia = new Country();
+        slovakia.setIsoCode("SK");
+        var bratislava = new MerchantStore(2, "SK_TEST", "Bratislava Store");
+        bratislava.setCountry(slovakia);
+
+        var request = saveRequest();
+        request.addUserRole("SUPERADMIN");
+        request.setParameter("countryTab", "SK");
+        when(merchantStores.list()).thenReturn(List.of(store), List.of(store, bratislava));
+        when(merchantStores.getById(2)).thenReturn(bratislava);
+
+        var withoutSlovakStore = new ExtendedModelMap();
+        controller.displayEinvoicingConfiguration(withoutSlovakStore, request);
+        assertEquals(List.of(), ((Map<?, ?>) withoutSlovakStore.getAttribute("einvoicingCountryStores")).get("SK"));
+
+        request.setParameter("storeId", "2");
+        var selected = new ExtendedModelMap();
+        controller.displayEinvoicingConfiguration(selected, request);
+        assertEquals("SK", selected.getAttribute("activeEinvoicingCountry"));
+        assertEquals(bratislava, selected.getAttribute("einvoicingStore"));
+        assertEquals(List.of(bratislava), ((Map<?, ?>) selected.getAttribute("einvoicingCountryStores")).get("SK"));
+        assertEquals(List.of(SandboxInvoiceReference.Route.SLOVAKIA_B2B), selected.getAttribute("storeSandboxRoutes"));
+    }
+
+    @Test
     void opensTheTabContainingAValidationError() throws Exception {
         Country germany = new Country();
         germany.setIsoCode("DE");

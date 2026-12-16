@@ -12,12 +12,14 @@ import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Pageable;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
 
 import com.salesmanager.core.business.exception.ServiceException;
 import com.salesmanager.core.business.repositories.merchant.MerchantRepository;
 import com.salesmanager.core.business.repositories.merchant.PageableMerchantRepository;
 import com.salesmanager.core.business.services.catalog.product.type.ProductTypeService;
 import com.salesmanager.core.business.services.common.generic.SalesManagerEntityServiceImpl;
+import com.salesmanager.core.business.services.system.EmailService;
 import com.salesmanager.core.model.common.GenericEntityList;
 import com.salesmanager.core.model.merchant.MerchantStore;
 import com.salesmanager.core.model.merchant.MerchantStoreCriteria;
@@ -32,6 +34,9 @@ public class MerchantStoreServiceImpl extends SalesManagerEntityServiceImpl<Inte
 	@Autowired
 	private PageableMerchantRepository pageableMerchantRepository;
 
+	@Inject
+	private EmailService emailService;
+
 	private MerchantRepository merchantRepository;
 
 	@Inject
@@ -41,13 +46,21 @@ public class MerchantStoreServiceImpl extends SalesManagerEntityServiceImpl<Inte
 	}
 
 	@Override
-	//@CacheEvict(value="store", key="#store.code")
+	@Transactional(rollbackFor = ServiceException.class)
 	public void saveOrUpdate(MerchantStore store) throws ServiceException {
 		save(store);
 	}
 
 	@Override
+	@Transactional(rollbackFor = ServiceException.class)
+	public void create(MerchantStore store) throws ServiceException {
+		save(store);
+	}
+
+	@Override
+	@Transactional(rollbackFor = ServiceException.class)
 	public void save(MerchantStore store) throws ServiceException {
+		boolean creating = store.getId() == null;
 		if (store.isHeadquarters()) {
 			if (store.getCountry() == null || store.getCountry().getId() == null) {
 				throw new ServiceException("A headquarters store requires a saved country.");
@@ -59,6 +72,9 @@ public class MerchantStoreServiceImpl extends SalesManagerEntityServiceImpl<Inte
 		}
 		store.updateHeadquartersCountry();
 		super.save(store);
+		if (creating) {
+			emailService.setEmailDeliveryEnabled(store, false);
+		}
 	}
 
 	@Override

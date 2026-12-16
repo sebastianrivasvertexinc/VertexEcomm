@@ -33,7 +33,6 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestMethod;
 import org.springframework.web.bind.annotation.ResponseBody;
 
-import com.salesmanager.core.business.modules.email.Email;
 import com.salesmanager.core.business.exception.ServiceException;
 import com.salesmanager.core.business.services.merchant.MerchantStoreService;
 import com.salesmanager.core.business.services.order.GermanyInvoice;
@@ -42,7 +41,6 @@ import com.salesmanager.core.business.services.reference.country.CountryService;
 import com.salesmanager.core.business.services.reference.currency.CurrencyService;
 import com.salesmanager.core.business.services.reference.language.LanguageService;
 import com.salesmanager.core.business.services.reference.zone.ZoneService;
-import com.salesmanager.core.business.services.system.EmailService;
 import com.salesmanager.core.business.services.tax.TaxService;
 import com.salesmanager.core.business.services.user.UserService;
 import com.salesmanager.core.business.utils.ajax.AjaxResponse;
@@ -56,12 +54,8 @@ import com.salesmanager.core.model.user.User;
 import com.salesmanager.shop.admin.controller.ControllerConstants;
 import com.salesmanager.shop.admin.model.web.Menu;
 import com.salesmanager.shop.constants.Constants;
-import com.salesmanager.shop.constants.EmailConstants;
 import com.salesmanager.shop.utils.DateUtil;
-import com.salesmanager.shop.utils.EmailUtils;
-import com.salesmanager.shop.utils.FilePathUtils;
 import com.salesmanager.shop.utils.LabelUtils;
-import com.salesmanager.shop.utils.LocaleUtils;
 import com.salesmanager.shop.utils.UserUtils;
 
 @Controller
@@ -94,17 +88,6 @@ public class MerchantStoreController {
 
 	@Inject
 	private LabelUtils messages;
-
-	@Inject
-	private EmailService emailService;
-
-	@Inject
-	private EmailUtils emailUtils;
-
-	@Inject
-	private FilePathUtils filePathUtils;
-
-	private final static String NEW_STORE_TMPL = "email_template_new_store.ftl";
 
 	private boolean rejectHeadquartersConflict(MerchantStore store, BindingResult result) {
 		Country country = store.getCountry();
@@ -371,8 +354,6 @@ public class MerchantStoreController {
 			store.setDefaultLanguage(defaultLanguage);
 		}
 
-		Locale storeLocale = LocaleUtils.getLocale(defaultLanguage);
-
 		store.setCountry(country);
 		String submittedVat = !creating && request.getParameter("vatNumber") == null
 				? savedStore.getVatNumber() : store.getVatNumber();
@@ -396,40 +377,6 @@ public class MerchantStoreController {
 			}
 			populateStorePage(store, model, request);
 			return ControllerConstants.Tiles.Store.store;
-		}
-
-		if (creating) {
-			// send email
-
-			try {
-
-				Map<String, String> templateTokens = emailUtils.createEmailObjectsMap(request.getContextPath(), store,
-						messages, storeLocale);
-				templateTokens.put(EmailConstants.EMAIL_NEW_STORE_TEXT,
-						messages.getMessage("email.newstore.text", storeLocale));
-				templateTokens.put(EmailConstants.EMAIL_STORE_NAME,
-						messages.getMessage("email.newstore.name", new String[] { store.getStorename() }, storeLocale));
-				templateTokens.put(EmailConstants.EMAIL_ADMIN_STORE_INFO_LABEL,
-						messages.getMessage("email.newstore.info", storeLocale));
-
-				templateTokens.put(EmailConstants.EMAIL_ADMIN_URL_LABEL,
-						messages.getMessage("label.adminurl", storeLocale));
-				templateTokens.put(EmailConstants.EMAIL_ADMIN_URL, filePathUtils.buildAdminUri(store, request));
-
-				Email email = new Email();
-				email.setFrom(store.getStorename());
-				email.setFromEmail(store.getStoreEmailAddress());
-				email.setSubject(messages.getMessage("email.newstore.title", storeLocale));
-				email.setTo(store.getStoreEmailAddress());
-				email.setTemplateName(NEW_STORE_TMPL);
-				email.setTemplateTokens(templateTokens);
-
-				emailService.sendHtmlEmail(store, email);
-
-			} catch (Exception e) {
-				LOGGER.error("Cannot send email to user", e);
-			}
-
 		}
 
 		if (Objects.equals(savedStore.getId(), sessionStore.getId())) {

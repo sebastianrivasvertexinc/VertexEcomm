@@ -38,8 +38,15 @@
                         </div>
                     </div>
                 </c:when>
+                <c:when test="${empty countryStoreChoices}">
+                    <p class="form-text mb-0">No Slovak merchant stores are available. A store in Slovakia is needed to enable invoice drafts and the sandbox tester.</p>
+                    <sec:authorize access="hasRole('SUPERADMIN') and hasRole('STORE')">
+                        <c:url var="createSlovakStore" value="/admin/store/storeCreate.html" />
+                        <a class="btn btn-outline-secondary mt-2" href="${createSlovakStore}">Add Store</a>
+                    </sec:authorize>
+                </c:when>
                 <c:otherwise>
-                    <p class="form-text mb-0">Select a Slovak merchant store to enable invoice drafts.</p>
+                    <p class="form-text mb-0">Open a Slovak merchant store above to access invoice drafts and the sandbox VAT override.</p>
                 </c:otherwise>
             </c:choose>
         </fieldset>
