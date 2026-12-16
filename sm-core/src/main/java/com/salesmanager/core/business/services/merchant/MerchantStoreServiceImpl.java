@@ -78,6 +78,13 @@ public class MerchantStoreServiceImpl extends SalesManagerEntityServiceImpl<Inte
 	}
 
 	@Override
+	@Transactional(rollbackFor = ServiceException.class)
+	public void delete(MerchantStore store) throws ServiceException {
+		emailService.deleteEmailDeliveryPreference(store);
+		super.delete(store);
+	}
+
+	@Override
 	/**
 	 * cache moved in facades
 	 */

@@ -19,5 +19,7 @@ public interface EmailService {
 	boolean isEmailDeliveryEnabled(MerchantStore store) throws ServiceException;
 
 	void setEmailDeliveryEnabled(MerchantStore store, boolean enabled) throws ServiceException;
+
+	void deleteEmailDeliveryPreference(MerchantStore store) throws ServiceException;
 	
 }
