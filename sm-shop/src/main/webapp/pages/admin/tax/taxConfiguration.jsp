@@ -21,6 +21,11 @@
     <fieldset class="tax-configuration-card tax-routing" id="tax-address-routing"
               data-saved-preset="<c:out value='${savedAddressRouting.shippingPreset}' />">
         <legend>O Series address routing</legend>
+        <c:if test="${addressMapSaved}">
+            <div class="alert alert-success" id="tax-routing-saved" role="status">
+                <s:message code="message.success" text="Settings saved" />
+            </div>
+        </c:if>
         <div class="tax-routing-presets">
             <label class="tax-routing-preset" for="ship-from-hq">
                 <form:radiobutton cssClass="form-check-input" id="ship-from-hq" path="shippingPreset" value="HQ" aria-describedby="ship-from-hq-help" />
@@ -106,7 +111,7 @@
                 <button type="submit" class="btn btn-primary btn-sm" name="saveAddressMap" value="true">Save tax settings</button>
             </div>
         </div>
-        <p class="tax-routing-status" id="tax-routing-status" role="status"><c:if test="${addressMapSaved}">Address mapping saved.</c:if></p>
+        <p class="tax-routing-status" id="tax-routing-status" role="status"></p>
     </fieldset>
 
     <fieldset class="tax-configuration-card">
@@ -237,5 +242,5 @@
     <c:param name="v" value="2" />
 </c:url>
 <script defer src="${oseriesTaxpayerScript}"></script>
-<c:url var="taxAddressRoutingScript" value="/resources/js/tax-address-routing.js"><c:param name="v" value="4" /></c:url>
+<c:url var="taxAddressRoutingScript" value="/resources/js/tax-address-routing.js"><c:param name="v" value="5" /></c:url>
 <script defer src="${taxAddressRoutingScript}"></script>

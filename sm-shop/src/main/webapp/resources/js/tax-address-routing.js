@@ -11,7 +11,10 @@
     const reset = editor.querySelector('#tax-routing-reset');
     const instructions = editor.querySelector('#tax-routing-instructions');
     const status = editor.querySelector('#tax-routing-status');
-    const savedMessage = status.textContent.trim();
+    const savedBanner = editor.querySelector('#tax-routing-saved');
+    if (savedBanner) {
+        window.setTimeout(() => { savedBanner.hidden = true; }, 5000);
+    }
     let unsaved = false;
     let saveAttempt = null;
     let routingEnabled = false;
@@ -30,7 +33,7 @@
         } else {
             window.removeEventListener('beforeunload', warnBeforeLeaving);
         }
-        status.textContent = unsaved ? 'Unsaved address mapping changes' : savedMessage;
+        status.textContent = unsaved ? 'Unsaved address mapping changes' : '';
         status.classList.toggle('is-unsaved', unsaved);
     }
 
