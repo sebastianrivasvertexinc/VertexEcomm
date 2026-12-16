@@ -293,7 +293,7 @@ OrderProductDownloadRepository orderProductDownloadRepository) {
         String InstanceName="";
         //Create the electronic invoice with ecosio eINV 2025
         InstanceName="Vertex Inc - End2End";
-        if(!getHardcodedValue(order.getBilling().getCountry().getIsoCode(),"Sender",InstanceName).isEmpty())
+        if(!getHardcodedValue(order.getBilling().getCountry().getIsoCode(),"InvoiceExtension.RoutingDetails.Sender",InstanceName).isEmpty())
 
         {
 
@@ -304,7 +304,7 @@ OrderProductDownloadRepository orderProductDownloadRepository) {
 /*
        //Create the electronic invoice with ecosio eINV 2026 v2
         InstanceName="Vertex Sales V2 e-Invoicing Cloud Account (Main-Prod)";
-        if(!getHardcodedValue(order.getBilling().getCountry().getIsoCode(),"Sender",InstanceName).isEmpty())
+        if(!getHardcodedValue(order.getBilling().getCountry().getIsoCode(),"InvoiceExtension.RoutingDetails.Sender",InstanceName).isEmpty())
         {
 
             order.setEInvoiceId( order.getEInvoiceId()+" v2:" +createElectronicInvoice(order,customer,vtxEngineCalculation,store,urlInvoice,InstanceName));
@@ -314,7 +314,7 @@ OrderProductDownloadRepository orderProductDownloadRepository) {
 */
         //Create the electronic invoice with ecosio eINV 2026 v2
         InstanceName="Vertex - Sales";
-        if(!getHardcodedValue(order.getBilling().getCountry().getIsoCode(),"Sender",InstanceName).isEmpty())
+        if(!getHardcodedValue(order.getBilling().getCountry().getIsoCode(),"InvoiceExtension.RoutingDetails.Sender",InstanceName).isEmpty())
         {
 
             order.setEInvoiceId( order.getEInvoiceId()+" v2:" +createElectronicInvoice(order,customer,vtxEngineCalculation,store,urlInvoice,InstanceName));
@@ -519,7 +519,7 @@ OrderProductDownloadRepository orderProductDownloadRepository) {
 
             String country = customer.getBilling().getCountry().getIsoCode().toString();
             String zone = customer.getBilling().getZone().getCode();
-            //Object tester = customer.getAttributes();
+            Object tester = customer.getAttributes();
 
             if (country.equals("US")) {
                 taxLine.setTitle("Total" + Constants.OT_TAX_MODULE_CODE);
@@ -531,7 +531,7 @@ OrderProductDownloadRepository orderProductDownloadRepository) {
                 taxLine.setOrderTotalCode("GST/HST");
             } else {
 
-                if (customer.getBilling().getIsVatValid().equals("true")) {
+                if (customer.getBilling().getIsVatValid() == "true") {
                     taxLine.setTitle("VAT_VALID");
                     taxLine.setText("VAT_VALID");
                 } else {
@@ -889,7 +889,7 @@ OrderProductDownloadRepository orderProductDownloadRepository) {
         {
             trans.setBuyer_tax_number("n/a");//DJR - Fixed logic
         } else {
-        if(order.getBilling().getVatNumber() != null || !order.getBilling().getCompany().isEmpty())
+        if(order.getBilling().getVatNumber() != null || !order.getBilling().getCompany().isEmpty() || !order.getBilling().getCompany().isEmpty())
 
             trans.setBuyer_tax_number(order.getBilling().getVatNumber());//DJR - Fixed logic
         }
@@ -994,46 +994,47 @@ OrderProductDownloadRepository orderProductDownloadRepository) {
         UBLExtensionType uBLExtension=new UBLExtensionType();
         ExtensionContentType extensionContentType=new ExtensionContentType();
         InvoiceExtensionType invoiceExtension=new InvoiceExtensionType();
-        if (!getHardcodedValue(eInvCountry,"InstallationSerialNumber",version).isEmpty())
-            invoiceExtension.setInstallationSerialNumber(getHardcodedValue(eInvCountry,"InstallationSerialNumber",version));
-        if (!getHardcodedValue(eInvCountry,"InvoiceSeries",version).isEmpty())
-            invoiceExtension.setInvoiceSeries(getHardcodedValue(eInvCountry,"InvoiceSeries",version));
-        if (!getHardcodedValue(eInvCountry,"InvoiceSubtypeCode",version).isEmpty())
-            invoiceExtension.setInvoiceSubtypeCode(getHardcodedValue(eInvCountry,"InvoiceSubtypeCode",version));
+        if (!getHardcodedValue(eInvCountry,"InvoiceExtension.InstallationSerialNumber",version).isEmpty())
+            invoiceExtension.setInstallationSerialNumber(getHardcodedValue(eInvCountry,"InvoiceExtension.InstallationSerialNumber",version));
+        if (!getHardcodedValue(eInvCountry,"InvoiceExtension.InvoiceSeries",version).isEmpty())
+            invoiceExtension.setInvoiceSeries(getHardcodedValue(eInvCountry,"InvoiceExtension.InvoiceSeries",version));
+        if (!getHardcodedValue(eInvCountry,"InvoiceExtension.InvoiceSubtypeCode",version).isEmpty())
+            invoiceExtension.setInvoiceSubtypeCode(getHardcodedValue(eInvCountry,"InvoiceExtension.InvoiceSubtypeCode",version));
 
         invoiceExtension.setRoutingDetails(new RoutingDetailsType());
-        invoiceExtension.getRoutingDetails().setSender(getHardcodedValue(eInvCountry,"Sender",version));
-        invoiceExtension.getRoutingDetails().setReceiver(getHardcodedValue(eInvCountry,"Receiver",version));
-        if (!getHardcodedValue(eInvCountry,"ReceiverEndpointIDSchemeID",version).isEmpty()) {
-              invoiceExtension.getRoutingDetails().setReceiverDetails(getHardcodedValue(eInvCountry,"ReceiverEndpointIDSchemeID",version)+":"+getHardcodedValue(eInvCountry,"ReceiverEndpointID",version));
+        invoiceExtension.getRoutingDetails().setSender(getHardcodedValue(eInvCountry,"InvoiceExtension.RoutingDetails.Sender",version));
+        invoiceExtension.getRoutingDetails().setReceiver(getHardcodedValue(eInvCountry,"InvoiceExtension.RoutingDetails.Receiver",version));
+
+        if (!getHardcodedValue(eInvCountry,"InvoiceExtension.RoutingDetails.ReceiverDetails(SchemeID)",version).isEmpty()) {
+              invoiceExtension.getRoutingDetails().setReceiverDetails(getHardcodedValue(eInvCountry,"InvoiceExtension.RoutingDetails.ReceiverDetails(SchemeID)",version)+":"+getHardcodedValue(eInvCountry,"InvoiceExtension.RoutingDetails.ReceiverDetails",version));
         }
-        if (!getHardcodedValue(eInvCountry,"SdIReceiverCode",version).isEmpty())
-            invoiceExtension.setSdIReceiverCode((getHardcodedValue(eInvCountry,"SdIReceiverCode",version)));
-        if (!getHardcodedValue(eInvCountry,"TransmissionFormatCode",version).isEmpty())
-            invoiceExtension.setTransmissionFormatCode((getHardcodedValue(eInvCountry,"TransmissionFormatCode",version)));
+        if (!getHardcodedValue(eInvCountry,"InvoiceExtension.SdIReceiverCode",version).isEmpty())
+            invoiceExtension.setSdIReceiverCode((getHardcodedValue(eInvCountry,"InvoiceExtension.SdIReceiverCode",version)));
+        if (!getHardcodedValue(eInvCountry,"InvoiceExtension.TransmissionFormatCode",version).isEmpty())
+            invoiceExtension.setTransmissionFormatCode((getHardcodedValue(eInvCountry,"InvoiceExtension.TransmissionFormatCode",version)));
 
         invoiceExtension.setProcessDetails(new ProcessDetailsType());
         invoiceExtension.getProcessDetails().setCompanyCode(order.getMerchant().getStorename());
 
 
-       // invoiceExtension.setInvoiceSubtypeCode(getHardcodedValue(eInvCountry,"InvoiceSubtypeCode"));
+       // invoiceExtension.setInvoiceSubtypeCode(getHardcodedValue(eInvCountry,"InvoiceExtension.InvoiceSubtypeCode"));
         extensionContentType.setAny(invoiceExtension);
 
         uBLExtension.setExtensionContent(extensionContentType);
 
         eInv.getUBLExtensions().getUBLExtension().add(uBLExtension);
         eInv.setCustomizationID(new CustomizationIDType());
-        eInv.getCustomizationID().setValue("urn:vertexinc:vrbl:billing:1");
-        if (!getHardcodedValue(eInvCountry,"CustomizationID",version).isEmpty())
-            eInv.getCustomizationID().setValue(getHardcodedValue(eInvCountry,"CustomizationID",version));
+        if (!getHardcodedValue(eInvCountry,"Invoice.CustomizationID",version).isEmpty())
+            eInv.getCustomizationID().setValue(getHardcodedValue(eInvCountry,"Invoice.CustomizationID",version));
         else
             eInv.getCustomizationID().setValue("urn:vertexinc:vrbl:billing:1");
 
         eInv.setProfileID(new ProfileIDType());
-        eInv.getProfileID().setValue("urn:vertexinc:vrbl:billing:1");
+  //      eInv.getProfileID().setValue("urn:vertexinc:vrbl:billing:1");
+        eInv.getProfileID().setValue(getHardcodedValue("GENERIC","Invoice.ProfileID",version));
 
         eInv.setUUID(new UUIDType());
-        eInv.getUUID().setValue(getHardcodedValue("GENERIC","UUID",version));
+        eInv.getUUID().setValue(getHardcodedValue("GENERIC","Invoice.UUID",version));
 
         eInv.setIssueDate(new IssueDateType());
         eInv.setIssueTime(new IssueTimeType());
@@ -1052,15 +1053,15 @@ OrderProductDownloadRepository orderProductDownloadRepository) {
         //for inovice id we use Country + last 4 digits of UUID + inovice number
         eInv.getID().setValue(eInvCountry+"-"+ eInv.getUUID().getValue().substring(eInv.getUUID().getValue().length() - 4)+"-"+order.getId().toString());
         eInv.setInvoiceTypeCode(new InvoiceTypeCodeType());
-        eInv.getInvoiceTypeCode().setValue(getHardcodedValue(eInvCountry,"InvoiceTypeCode",version));
+        eInv.getInvoiceTypeCode().setValue(getHardcodedValue(eInvCountry,"Invoice.InvoiceTypeCode",version));
         eInv.setDocumentCurrencyCode(new DocumentCurrencyCodeType());
         eInv.getDocumentCurrencyCode().setValue(currencyDetails.currency_code);
 
         eInv.setBuyerReference(new BuyerReferenceType());
-        eInv.getBuyerReference().setValue(getHardcodedValue(eInvCountry,"BuyerReference",version));
+        eInv.getBuyerReference().setValue(getHardcodedValue(eInvCountry,"Invoice.BuyerReference",version));
 
         NoteType noteType=new NoteType();
-        noteType.setValue("This is an invoice generated by the SE team using Shopizer");
+        noteType.setValue("This is an Test invoice generated by the Vertex SE Team using the Vertex Ecommerce site");
         noteType.setLanguageID("en");
         eInv.getNote().add(noteType);
 
@@ -1072,12 +1073,12 @@ OrderProductDownloadRepository orderProductDownloadRepository) {
 
 
 
-        if (!getHardcodedValue(eInvCountry,"DocumentDescription1",version).isEmpty()){//Add greece MARK
+        if (!getHardcodedValue(eInvCountry,"AdditionalDocumentReference.DocumentDescription1",version).isEmpty()){//Added only for Greece
             DocumentReferenceType documentReferenceType1=new DocumentReferenceType();
             documentReferenceType1.setID(new IDType());
             documentReferenceType1.getID().setValue(order.getId().toString());
             DocumentDescriptionType docDesc1=new DocumentDescriptionType();
-            docDesc1.setValue(getHardcodedValue(eInvCountry,"DocumentDescription1",version));
+            docDesc1.setValue(getHardcodedValue(eInvCountry,"AdditionalDocumentReference.DocumentDescription1",version));
             documentReferenceType1.getDocumentDescription().add(docDesc1);
             eInv.getAdditionalDocumentReference().add(documentReferenceType1);
         }
@@ -1091,13 +1092,13 @@ OrderProductDownloadRepository orderProductDownloadRepository) {
 
 
         // docref id for HU
-        if (!getHardcodedValue(eInvCountry,"DocumentReferenceId",version).isEmpty())
-            documentReferenceType.getID().setValue(getHardcodedValue(eInvCountry,"DocumentReferenceId",version));
+        if (!getHardcodedValue(eInvCountry,"AdditionalDocumentReference.ID",version).isEmpty())
+            documentReferenceType.getID().setValue(getHardcodedValue(eInvCountry,"AdditionalDocumentReference.ID",version));
         else
             documentReferenceType.getID().setValue(order.getId().toString());
 
         DocumentDescriptionType docDesc=new DocumentDescriptionType();
-        docDesc.setValue(getHardcodedValue(eInvCountry,"DocumentDescription",version));
+        docDesc.setValue(getHardcodedValue(eInvCountry,"AdditionalDocumentReference.DocumentDescription",version));
         documentReferenceType.getDocumentDescription().add(docDesc);
 
         TaxamoUrlInvoice=TaxamoUrlInvoice.replace("invoice.taxamo.com/api/v1/transactions","invoicestaxamo.s3.amazonaws.com")+".pdf";
@@ -1135,37 +1136,35 @@ OrderProductDownloadRepository orderProductDownloadRepository) {
         documentReferenceType.getAttachment().setExternalReference(externalReference);
 
         DocumentTypeType docType =new DocumentTypeType();
-        docType.setValue(getHardcodedValue(eInvCountry,"DocumentTypeCodeType",version));
+        docType.setValue(getHardcodedValue(eInvCountry,"AdditionalDocumentReference.DocumentType",version));
         documentReferenceType.getDocumentType().add(docType);
-        if (!getHardcodedValue(eInvCountry,"documentReferenceSchemeId",version).isEmpty())
-            documentReferenceType.getID().setSchemeID(getHardcodedValue(eInvCountry,"documentReferenceSchemeId",version));
+        if (!getHardcodedValue(eInvCountry,"AdditionalDocumentReference.ID.SchemeID",version).isEmpty())
+            documentReferenceType.getID().setSchemeID(getHardcodedValue(eInvCountry,"AdditionalDocumentReference.ID.SchemeID",version));
 
         eInv.getAdditionalDocumentReference().add(documentReferenceType);
 
         eInv.setAccountingSupplierParty(new SupplierPartyType());
         eInv.getAccountingSupplierParty().setParty(new PartyType());
-
-
         PartyNameType partyName= new PartyNameType();
         partyName.setName(new NameType());
         NameType nameType=new NameType();
-        nameType.setValue("Vertex Inc.");
+        nameType.setValue(getHardcodedValue("GENERIC","Invoice.AccountingSupplierParty.Party.PartyName",version));
         partyName.setName(nameType);
 
         //AccountingSupplierParty
         eInv.getAccountingSupplierParty().getParty().getPartyName().add(partyName);
 
-        if (!getHardcodedValue(eInvCountry,"SenderEndpointID",version).isEmpty()){
+        if (!getHardcodedValue(eInvCountry,"Invoice.AccountingSupplierParty.Party.EndpointID",version).isEmpty()){
             eInv.getAccountingSupplierParty().getParty().setEndpointID(new EndpointIDType());
-            eInv.getAccountingSupplierParty().getParty().getEndpointID().setValue(getHardcodedValue(eInvCountry,"SenderEndpointID",version));
-            eInv.getAccountingSupplierParty().getParty().getEndpointID().setSchemeID(getHardcodedValue(eInvCountry,"SenderEndpointIDSchemeID",version));
+            eInv.getAccountingSupplierParty().getParty().getEndpointID().setValue(getHardcodedValue(eInvCountry,"Invoice.AccountingSupplierParty.Party.EndpointID",version));
+            eInv.getAccountingSupplierParty().getParty().getEndpointID().setSchemeID(getHardcodedValue(eInvCountry,"Invoice.AccountingSupplierParty.Party.EndpointID.schemeID",version));
         }
 //HU party PartyIdentificationID
-        if (!getHardcodedValue(eInvCountry,"PartyIdentificationID",version).isEmpty()){
+        if (!getHardcodedValue(eInvCountry,"Invoice.AccountingSupplierParty.Party.PartyIdentification.Id",version).isEmpty()){
             PartyIdentificationType partyIdentificationType=new PartyIdentificationType();
             partyIdentificationType.setID(new IDType());
-            partyIdentificationType.getID().setValue(getHardcodedValue(eInvCountry,"PartyIdentificationID",version));
-            partyIdentificationType.getID().setSchemeID(getHardcodedValue(eInvCountry,"PartyIdentificationIDSchemeID",version));
+            partyIdentificationType.getID().setValue(getHardcodedValue(eInvCountry,"Invoice.AccountingSupplierParty.Party.PartyIdentification.Id",version));
+            partyIdentificationType.getID().setSchemeID(getHardcodedValue(eInvCountry,"Invoice.AccountingSupplierParty.Party.PartyIdentification.Id(SchemeID)",version));
             eInv.getAccountingSupplierParty().getParty().getPartyIdentification().add(partyIdentificationType);
         }
 
@@ -1173,34 +1172,39 @@ OrderProductDownloadRepository orderProductDownloadRepository) {
         eInv.getAccountingSupplierParty().getParty().getPostalAddress().setStreetName(new StreetNameType());
         eInv.getAccountingSupplierParty().getParty().getPostalAddress().getStreetName().setValue(store.getStoreaddress());
 
-        if (!getHardcodedValue(eInvCountry,"BuildingNumber",version).isEmpty()) {
+        if (!getHardcodedValue(eInvCountry,"Invoice.AccountingSupplierParty.Party.PartyIdentification.Id(SchemeID)",version).isEmpty()) {
             eInv.getAccountingSupplierParty().getParty().getPostalAddress().setBuildingNumber(new BuildingNumberType());
-            eInv.getAccountingSupplierParty().getParty().getPostalAddress().getBuildingNumber().setValue(getHardcodedValue(eInvCountry, "BuildingNumber",version));//TODO: fix hardcoded
+            eInv.getAccountingSupplierParty().getParty().getPostalAddress().getBuildingNumber().setValue(getHardcodedValue(eInvCountry, "Invoice.AccountingSupplierParty.Party.PartyIdentification.Id(SchemeID)",version));//TODO: fix hardcoded
         }
-        if (!getHardcodedValue(eInvCountry,"CitySubdivisionName",version).isEmpty()) {
+        if (!getHardcodedValue(eInvCountry,"Invoice.AccountingSupplierParty.Party.PostalAddress.SubdivisionName",version).isEmpty()) {
             eInv.getAccountingSupplierParty().getParty().getPostalAddress().setCitySubdivisionName(new CitySubdivisionNameType());
-            eInv.getAccountingSupplierParty().getParty().getPostalAddress().getCitySubdivisionName().setValue(getHardcodedValue(eInvCountry, "CitySubdivisionName",version));//TODO: fix hardcoded
+            eInv.getAccountingSupplierParty().getParty().getPostalAddress().getCitySubdivisionName().setValue(getHardcodedValue(eInvCountry, "Invoice.AccountingSupplierParty.Party.PostalAddress.SubdivisionName",version));//TODO: fix hardcoded
+        }
+        if (!getHardcodedValue(eInvCountry,"Invoice.AccountingSupplierParty.Party.PostalAddress.BuildingNumber",version).isEmpty()) {
+            eInv.getAccountingSupplierParty().getParty().getPostalAddress().setBuildingNumber(new BuildingNumberType());
+            eInv.getAccountingSupplierParty().getParty().getPostalAddress().getBuildingNumber().setValue(getHardcodedValue(eInvCountry, "Invoice.AccountingSupplierParty.Party.PostalAddress.BuildingNumber",version));//TODO: fix hardcoded
         }
         eInv.getAccountingSupplierParty().getParty().getPostalAddress().setCityName(new CityNameType());
         eInv.getAccountingSupplierParty().getParty().getPostalAddress().getCityName().setValue(store.getStorecity());
         eInv.getAccountingSupplierParty().getParty().getPostalAddress().setPostalZone(new PostalZoneType());
         eInv.getAccountingSupplierParty().getParty().getPostalAddress().getPostalZone().setValue(store.getStorepostalcode());
 
-        if (!getHardcodedValue(eInvCountry,"CountrySubentity",version).isEmpty()) {
+        if (!getHardcodedValue(eInvCountry, "Invoice.AccountingSupplierParty.Party.PostalAddress.CountrySubentity",version).isEmpty()) {
             eInv.getAccountingSupplierParty().getParty().getPostalAddress().setCountrySubentity(new CountrySubentityType());
-            eInv.getAccountingSupplierParty().getParty().getPostalAddress().getCountrySubentity().setValue(getHardcodedValue(eInvCountry, "CountrySubentity", version));//TODO: fix hardcoded
-
+            eInv.getAccountingSupplierParty().getParty().getPostalAddress().getCountrySubentity().setValue(getHardcodedValue(eInvCountry, "Invoice.AccountingSupplierParty.Party.PostalAddress.CountrySubentity", version));//TODO: fix hardcoded
+        }
+         if (!getHardcodedValue(eInvCountry, "Invoice.AccountingSupplierParty.Party.PostalAddress.CountrySubentityCode",version).isEmpty()) {
             eInv.getAccountingSupplierParty().getParty().getPostalAddress().setCountrySubentityCode(new CountrySubentityCodeType());
-            eInv.getAccountingSupplierParty().getParty().getPostalAddress().getCountrySubentityCode().setValue(getHardcodedValue(eInvCountry, "CountrySubentity", version));//TODO: fix hardcoded
+            eInv.getAccountingSupplierParty().getParty().getPostalAddress().getCountrySubentityCode().setValue(getHardcodedValue(eInvCountry, "Invoice.AccountingSupplierParty.Party.PostalAddress.CountrySubentityCode", version));//TODO: fix hardcoded
         }
         eInv.getAccountingSupplierParty().getParty().getPostalAddress().setCountry(new CountryType());
         eInv.getAccountingSupplierParty().getParty().getPostalAddress().getCountry().setIdentificationCode(new IdentificationCodeType());
         eInv.getAccountingSupplierParty().getParty().getPostalAddress().getCountry().getIdentificationCode().setValue(eInvCountry);//TODO: testing country
 
-        if (!getHardcodedValue(eInvCountry,"IndustryClassificationCodeValue",version).isEmpty()) {
+        if (!getHardcodedValue(eInvCountry,"Invoice.AccountingSupplierParty.Party.IndustryClassificationCode.Code",version).isEmpty()) {
             eInv.getAccountingSupplierParty().getParty().setIndustryClassificationCode(new IndustryClassificationCodeType());
-            eInv.getAccountingSupplierParty().getParty().getIndustryClassificationCode().setName(getHardcodedValue(eInvCountry, "IndustryClassificationCodeName",version));
-            eInv.getAccountingSupplierParty().getParty().getIndustryClassificationCode().setValue(getHardcodedValue(eInvCountry, "IndustryClassificationCodeValue",version));
+            eInv.getAccountingSupplierParty().getParty().getIndustryClassificationCode().setName(getHardcodedValue(eInvCountry, "Invoice.AccountingSupplierParty.Party.IndustryClassificationCode.Name",version));
+            eInv.getAccountingSupplierParty().getParty().getIndustryClassificationCode().setValue(getHardcodedValue(eInvCountry, "Invoice.AccountingSupplierParty.Party.IndustryClassificationCode.Code",version));
         }
 
         PartyTaxSchemeType partyScheme=new PartyTaxSchemeType();
@@ -1209,26 +1213,30 @@ OrderProductDownloadRepository orderProductDownloadRepository) {
         partyScheme.setRegistrationName(new RegistrationNameType());
         partyScheme.getRegistrationName().setValue(store.getStorename());
         partyScheme.setCompanyID(new CompanyIDType());
-        partyScheme.getCompanyID().setValue(getHardcodedValue(eInvCountry,"AccountingSupplierPartyVAT",version));
-        if(!getHardcodedValue(eInvCountry,"CompanyIDSchemeID",version).isEmpty())
-            partyScheme.getCompanyID().setSchemeID(getHardcodedValue(eInvCountry,"CompanyIDSchemeID",version));
+        partyScheme.getCompanyID().setValue(getHardcodedValue(eInvCountry,"Invoice.AccountingSupplierParty.Party.PartyTaxScheme.CompanyID",version));
+        if(!getHardcodedValue(eInvCountry,"Invoice.AccountingSupplierParty.Party.PartyTaxScheme.CompanyID(schemeID)",version).isEmpty())
+            partyScheme.getCompanyID().setSchemeID(getHardcodedValue(eInvCountry,"Invoice.AccountingSupplierParty.Party.PartyTaxScheme.CompanyID(schemeID)",version));
 
-        if(!getHardcodedValue(eInvCountry,"TaxLevelCode",version).isEmpty()) {
+        if(!getHardcodedValue(eInvCountry,"Invoice.AccountingSupplierParty.Party.PartyTaxScheme.TaxLevelCode",version).isEmpty()) {
             partyScheme.setTaxLevelCode(new TaxLevelCodeType());
-            partyScheme.getTaxLevelCode().setValue(getHardcodedValue(eInvCountry, "TaxLevelCode",version));
+            partyScheme.getTaxLevelCode().setValue(getHardcodedValue(eInvCountry, "Invoice.AccountingSupplierParty.Party.PartyTaxScheme.TaxLevelCode",version));
         }
         partyScheme.setTaxScheme(new TaxSchemeType());
         partyScheme.getTaxScheme().setID(new IDType());
-        partyScheme.getTaxScheme().getID().setValue(getHardcodedValue(eInvCountry,"TaxSchemeID",version));
+        partyScheme.getTaxScheme().getID().setValue(getHardcodedValue(eInvCountry,"Invoice.AccountingSupplierParty.Party.PartyTaxScheme.TaxScheme.ID",version));
         eInv.getAccountingSupplierParty().getParty().getPartyTaxScheme().add(partyScheme);
 
         PartyLegalEntityType partyLegalEntityType=new PartyLegalEntityType();
         partyLegalEntityType.setRegistrationName(new RegistrationNameType());
         partyLegalEntityType.getRegistrationName().setValue(store.getStorename());
         partyLegalEntityType.setCompanyID(new CompanyIDType());
-        partyLegalEntityType.getCompanyID().setValue(getHardcodedValue(eInvCountry,"AccountingSupplierPartyVAT",version));
-        if(!getHardcodedValue(eInvCountry,"CompanyIDSchemeID",version).isEmpty())
-            partyLegalEntityType.getCompanyID().setSchemeID(getHardcodedValue(eInvCountry,"CompanyIDSchemeID",version));
+
+        if(!getHardcodedValue(eInvCountry,"Invoice.AccountingSupplierParty.Party.PartyLegalEntity.CompanyID",version).isEmpty())
+            partyLegalEntityType.getCompanyID().setValue(getHardcodedValue(eInvCountry,"Invoice.AccountingSupplierParty.Party.PartyLegalEntity.CompanyID",version));
+
+
+        if(!getHardcodedValue(eInvCountry,"Invoice.AccountingSupplierParty.Party.PartyLegalEntity.CompanyID(SchemeId)",version).isEmpty())
+            partyLegalEntityType.getCompanyID().setSchemeID(getHardcodedValue(eInvCountry,"Invoice.AccountingSupplierParty.Party.PartyLegalEntity.CompanyID(SchemeId)",version));
         eInv.getAccountingSupplierParty().getParty().getPartyLegalEntity().add(partyLegalEntityType);
 
         ContactType contact= new ContactType();
@@ -1255,29 +1263,37 @@ OrderProductDownloadRepository orderProductDownloadRepository) {
         partyNameAc.getName().setValue(customer.getBilling().getFirstName()+" "+customer.getBilling().getLastName());
 
 
-
-        if (!getHardcodedValue(eInvCountry,"ReceiverEndpointID",version).isEmpty()) {
+//wrong
+        if (!getHardcodedValue(eInvCountry,"Invoice.AccountingCustomerParty.Party.EndpointID",version).isEmpty()) {
             eInv.getAccountingCustomerParty().getParty().setEndpointID(new EndpointIDType());
-            eInv.getAccountingCustomerParty().getParty().getEndpointID().setValue(getHardcodedValue(eInvCountry, "ReceiverEndpointID",version));
-            eInv.getAccountingCustomerParty().getParty().getEndpointID().setSchemeID(getHardcodedValue(eInvCountry, "ReceiverEndpointIDSchemeID",version));
+            eInv.getAccountingCustomerParty().getParty().getEndpointID().setValue(getHardcodedValue(eInvCountry, "Invoice.AccountingCustomerParty.Party.EndpointID",version));
+            eInv.getAccountingCustomerParty().getParty().getEndpointID().setSchemeID(getHardcodedValue(eInvCountry, "Invoice.AccountingCustomerParty.Party.EndpointID.schemeID",version));
         }
         eInv.getAccountingCustomerParty().getParty().getPartyName().add(partyNameAc);
         eInv.getAccountingCustomerParty().getParty().setPostalAddress(new AddressType());
         eInv.getAccountingCustomerParty().getParty().getPostalAddress().setStreetName(new StreetNameType());
         eInv.getAccountingCustomerParty().getParty().getPostalAddress().getStreetName().setValue(order.getBilling().getAddress());
-
-        if (!getHardcodedValue(eInvCountry,"BuildingNumber",version).isEmpty()) {
+//Wrong
+        if (!getHardcodedValue(eInvCountry,"Invoice.AccountingCustomerParty.Party.PostalAddress.BuildingNumber",version).isEmpty()) {
             eInv.getAccountingCustomerParty().getParty().getPostalAddress().setBuildingNumber(new BuildingNumberType());
-            eInv.getAccountingCustomerParty().getParty().getPostalAddress().getBuildingNumber().setValue(getHardcodedValue(eInvCountry, "BuildingNumber",version));//TODO:fix hardcoded
+            eInv.getAccountingCustomerParty().getParty().getPostalAddress().getBuildingNumber().setValue(getHardcodedValue(eInvCountry, "Invoice.AccountingCustomerParty.Party.PostalAddress.BuildingNumber",version));//TODO:fix hardcoded
         }
-        if (!getHardcodedValue(eInvCountry,"CitySubdivisionName",version).isEmpty()) {
+        if (!getHardcodedValue(eInvCountry,"Invoice.AccountingCustomerParty.Party.PostalAddress.SubdivisionName",version).isEmpty()) {
             eInv.getAccountingCustomerParty().getParty().getPostalAddress().setCitySubdivisionName(new CitySubdivisionNameType());
-            eInv.getAccountingCustomerParty().getParty().getPostalAddress().getCitySubdivisionName().setValue(getHardcodedValue(eInvCountry, "CitySubdivisionName",version));//TODO:fix hardcoded
+            eInv.getAccountingCustomerParty().getParty().getPostalAddress().getCitySubdivisionName().setValue(getHardcodedValue(eInvCountry, "Invoice.AccountingCustomerParty.Party.PostalAddress.SubdivisionName",version));//TODO:fix hardcoded
         }
         eInv.getAccountingCustomerParty().getParty().getPostalAddress().setPostalZone(new PostalZoneType());
         eInv.getAccountingCustomerParty().getParty().getPostalAddress().getPostalZone().setValue(order.getBilling().getPostalCode());
-        eInv.getAccountingCustomerParty().getParty().getPostalAddress().setCountrySubentity(new CountrySubentityType());
-        eInv.getAccountingCustomerParty().getParty().getPostalAddress().getCountrySubentity().setValue(getHardcodedValue(eInvCountry,"CountrySubentity",version));//TODO:fix hardcoded
+
+        if (!getHardcodedValue(eInvCountry,"Invoice.AccountingCustomerParty.Party.PostalAddress.CountrySubentityCode",version).isEmpty()) {
+            eInv.getAccountingCustomerParty().getParty().getPostalAddress().setCountrySubentityCode(new CountrySubentityCodeType());
+            eInv.getAccountingCustomerParty().getParty().getPostalAddress().getCountrySubentityCode().setValue(getHardcodedValue(eInvCountry, "Invoice.AccountingCustomerParty.Party.PostalAddress.CountrySubentityCode", version));//TODO:fix hardcoded
+        }
+
+        if (!getHardcodedValue(eInvCountry,"Invoice.AccountingCustomerParty.Party.PostalAddress.CountrySubentity",version).isEmpty()) {
+            eInv.getAccountingCustomerParty().getParty().getPostalAddress().setCountrySubentity(new CountrySubentityType());
+            eInv.getAccountingCustomerParty().getParty().getPostalAddress().getCountrySubentity().setValue(getHardcodedValue(eInvCountry, "Invoice.AccountingCustomerParty.Party.PostalAddress.CountrySubentity", version));//TODO:fix hardcoded
+        }
         eInv.getAccountingCustomerParty().getParty().getPostalAddress().setCityName(new CityNameType());
         eInv.getAccountingCustomerParty().getParty().getPostalAddress().getCityName().setValue(order.getBilling().getCity());
         eInv.getAccountingCustomerParty().getParty().getPostalAddress().setCountry(new CountryType());
@@ -1297,7 +1313,7 @@ OrderProductDownloadRepository orderProductDownloadRepository) {
 
         if (order.getBilling().getVatNumber().isEmpty()||order.getBilling().getVatNumber().equals("N/A")||order.getBilling().getVatNumber().equals("n/a")) {
            // Random random = new Random();
-            partyTaxScheme.getCompanyID().setValue( String.format(getHardcodedValue(eInvCountry,"AccountingCustomerPartyVAT",version)));
+            partyTaxScheme.getCompanyID().setValue( String.format(getHardcodedValue(eInvCountry,"Invoice.AccountingCustomerParty.Party.PartyTaxScheme.CompanyID",version)));
         }
         else
             partyTaxScheme.getCompanyID().setValue(order.getBilling().getVatNumber());
@@ -1305,18 +1321,25 @@ OrderProductDownloadRepository orderProductDownloadRepository) {
         partyTaxScheme.setTaxScheme(new TaxSchemeType());
         partyTaxScheme.getTaxScheme().setID(new IDType());
         partyTaxScheme.getTaxScheme().getID().setValue("VAT");
-        if(!getHardcodedValue(eInvCountry,"CompanyIDSchemeID",version).isEmpty())
-            partyTaxScheme.getTaxScheme().getID().setSchemeID(getHardcodedValue(eInvCountry,"CompanyIDSchemeID",version));
+        //wrong
+        if(!getHardcodedValue(eInvCountry,"Invoice.AccountingCustomerParty.Party.PartyTaxScheme.CompanyID(schemeID)",version).isEmpty())
+            partyTaxScheme.getTaxScheme().getID().setSchemeID(getHardcodedValue(eInvCountry,"Invoice.AccountingCustomerParty.Party.PartyTaxScheme.CompanyID(schemeID)",version));
         eInv.getAccountingCustomerParty().getParty().getPartyTaxScheme().add(partyTaxScheme);
 
-        PartyLegalEntityType partyLegalEntityType1=new PartyLegalEntityType();
-        partyLegalEntityType1.setRegistrationName(new RegistrationNameType());
-        partyLegalEntityType1.getRegistrationName().setValue(store.getStorename());
-        partyLegalEntityType1.setCompanyID(new CompanyIDType());
-        partyLegalEntityType1.getCompanyID().setValue( partyTaxScheme.getCompanyID().getValue());
-        if(!getHardcodedValue(eInvCountry,"CompanyIDSchemeID",version).isEmpty())
-            partyLegalEntityType1.getCompanyID().setSchemeID(getHardcodedValue(eInvCountry,"CompanyIDSchemeID",version));
-        eInv.getAccountingCustomerParty().getParty().getPartyLegalEntity().add(partyLegalEntityType1);
+        PartyLegalEntityType accountingCustomerPartypartyLegalEntityType=new PartyLegalEntityType();
+        accountingCustomerPartypartyLegalEntityType.setRegistrationName(new RegistrationNameType());
+        accountingCustomerPartypartyLegalEntityType.getRegistrationName().setValue(store.getStorename());
+        accountingCustomerPartypartyLegalEntityType.setCompanyID(new CompanyIDType());
+       // accountingCustomerPartypartyLegalEntityType.getCompanyID().setValue( partyTaxScheme.getCompanyID().getValue());
+        //wrong
+        if(!getHardcodedValue(eInvCountry,"Invoice.AccountingCustomerParty.Party.PartyLegalEntity.CompanyID(SchemeId)",version).isEmpty())
+            accountingCustomerPartypartyLegalEntityType.getCompanyID().setSchemeID(getHardcodedValue(eInvCountry,"Invoice.AccountingCustomerParty.Party.PartyLegalEntity.CompanyID(SchemeId)",version));
+
+        if(!getHardcodedValue(eInvCountry,"Invoice.AccountingCustomerParty.Party.PartyLegalEntity.CompanyID",version).isEmpty())
+            accountingCustomerPartypartyLegalEntityType.getCompanyID().setValue( getHardcodedValue(eInvCountry,"Invoice.AccountingCustomerParty.Party.PartyLegalEntity.CompanyID",version));
+
+
+        eInv.getAccountingCustomerParty().getParty().getPartyLegalEntity().add(accountingCustomerPartypartyLegalEntityType);
 
         PartyTaxSchemeType partyTaxSchemeType= new PartyTaxSchemeType();
         partyTaxSchemeType.setRegistrationName(new RegistrationNameType());
@@ -1334,10 +1357,10 @@ OrderProductDownloadRepository orderProductDownloadRepository) {
 
         PaymentMeansType paymentMean=new PaymentMeansType();
         paymentMean.setPaymentMeansCode(new PaymentMeansCodeType());
-        paymentMean.getPaymentMeansCode().setName(getHardcodedValue(eInvCountry,"PaymentMeansCode",version));
-        paymentMean.getPaymentMeansCode().setValue(getHardcodedValue(eInvCountry,"PaymentMeansValue",version));
+        paymentMean.getPaymentMeansCode().setName(getHardcodedValue(eInvCountry,"Invoice.PaymentMeans.PaymentMeansCode.Name",version));
+        paymentMean.getPaymentMeansCode().setValue(getHardcodedValue(eInvCountry,"Invoice.PaymentMeans.PaymentMeansCode.Value",version));
         PaymentIDType paymentId = new PaymentIDType();
-        paymentId.setValue(getHardcodedValue(eInvCountry,"PaymentId",version));
+        paymentId.setValue(getHardcodedValue(eInvCountry,"Invoice.PaymentMeans.PaymentId",version));
         paymentMean.getPaymentID().add(paymentId);
         paymentMean.setPayeeFinancialAccount(new FinancialAccountType());
         paymentMean.getPayeeFinancialAccount().setID(new IDType());
@@ -1346,14 +1369,14 @@ OrderProductDownloadRepository orderProductDownloadRepository) {
         paymentMean.getPayeeFinancialAccount().getName().setValue("[Payment account name]");
         paymentMean.getPayeeFinancialAccount().setFinancialInstitutionBranch(new BranchType());
         paymentMean.getPayeeFinancialAccount().getFinancialInstitutionBranch().setID(new IDType());
-        paymentMean.getPayeeFinancialAccount().getFinancialInstitutionBranch().getID().setValue(getHardcodedValue(eInvCountry,"FinancialInstitutionBranch",version));
+        paymentMean.getPayeeFinancialAccount().getFinancialInstitutionBranch().getID().setValue(getHardcodedValue(eInvCountry,"Invoice.PaymentMeans.PayeeFinancialAccount.FinancialInstitutionBranch",version));
         eInv.getPaymentMeans().add(paymentMean);
 
 
         UBLExtensionsType ublextensionspaymentTerm=new UBLExtensionsType();
         UBLExtensionType ublExtensionpaymentTerm=new UBLExtensionType();
         PaymentTermsExtensionType paymentTermsExtensionType=new PaymentTermsExtensionType();
-        paymentTermsExtensionType.setPaymentTermsCode(getHardcodedValue(eInvCountry,"PaymentTermsCode",version));
+        paymentTermsExtensionType.setPaymentTermsCode(getHardcodedValue(eInvCountry,"Invoice.PaymentTerms.PaymentTermsCode",version));
         ublExtensionpaymentTerm.setExtensionContent(new ExtensionContentType());
         ublExtensionpaymentTerm.getExtensionContent().setAny(paymentTermsExtensionType);
 
@@ -1363,7 +1386,7 @@ OrderProductDownloadRepository orderProductDownloadRepository) {
         paymentTermsType.setUBLExtensions(ublextensionspaymentTerm);
 
         NoteType note=new NoteType();
-        note.setValue(getHardcodedValue(eInvCountry,"PaymentTermsNote",version));
+        note.setValue(getHardcodedValue(eInvCountry,"Invoice.PaymentTerms.Note",version));
         paymentTermsType.getNote().add(note);
         eInv.getPaymentTerms().add(paymentTermsType);
 
@@ -1492,23 +1515,24 @@ OrderProductDownloadRepository orderProductDownloadRepository) {
 
 
                 taxCategory.setID(new IDType());
-                taxCategory.getID().setValue(getHardcodedValue(eInvCountry, "TaxCategoryId",version));
+                taxCategory.getID().setValue(getHardcodedValue(eInvCountry, "Invoice.TotalTax.TaxCategory.ID",version));
 
                 if (BigDecimal.valueOf(tax.getNominalRate()).equals(BigDecimal.valueOf(0.0))) {
-                    taxCategory.getID().setValue(getHardcodedValue(eInvCountry, "TaxCategoryId_E",version));
+                    taxCategory.getID().setValue(getHardcodedValue(eInvCountry, "Invoice.TotalTax.TaxCategory.ID.Exempt",version));
                     TaxExemptionReasonType taxExemptionReasonType = new TaxExemptionReasonType();
                     taxExemptionReasonType.setValue(tax.rateClassification);
                     taxCategory.getTaxExemptionReason().add(taxExemptionReasonType);
 
                     TaxExemptionReasonCodeType taxExemptionReasonCodeType = new TaxExemptionReasonCodeType();
-                    taxExemptionReasonCodeType.setValue(getHardcodedValue(eInvCountry, "TaxExemptionReasonCode",version));
+                    taxExemptionReasonCodeType.setValue(getHardcodedValue(eInvCountry, "Invoice.TotalTax.TaxCategory.ID.Exempt.Reason",version));
                     taxCategory.setTaxExemptionReasonCode(taxExemptionReasonCodeType);
 
                 }
 
                 TaxSchemeType taxSchemeItem = new TaxSchemeType();
                 taxSchemeItem.setID(new IDType());
-                taxSchemeItem.getID().setValue(getHardcodedValue(eInvCountry, "TaxSchemeID",version));
+                //wrong
+                taxSchemeItem.getID().setValue(getHardcodedValue(eInvCountry, "Invoice.AccountingSupplierParty.Party.PartyTaxScheme.TaxScheme.ID",version));
                 taxCategory.setTaxScheme(taxSchemeItem);
 
                 invoiceLine.getItem().getClassifiedTaxCategory().add(taxCategory);
@@ -1656,7 +1680,7 @@ OrderProductDownloadRepository orderProductDownloadRepository) {
                 // Merge tax amounts
                 TaxSubtotalType existing = taxMap.get(key);
                 existing.getTaxableAmount().setValue(existing.getTaxableAmount().getValue().add( taxSubtotal.getTaxableAmount().getValue()));
-                existing.getTaxAmount().setValue( existing.getTaxableAmount().getValue().multiply(category.getPercent().getValue()).divide(new BigDecimal(100)).setScale(new  Integer(getHardcodedValue(countryId,"DecimalScale",version)), RoundingMode.HALF_UP));
+                existing.getTaxAmount().setValue( existing.getTaxableAmount().getValue().multiply(category.getPercent().getValue()).divide(new BigDecimal(100)).setScale(new  Integer(getHardcodedValue(countryId,"DecimalScale",version)), RoundingMode.HALF_UP));;
 
             } else {
                 TaxSubtotalType newTaxSuTotal=new TaxSubtotalType();
@@ -1683,7 +1707,8 @@ OrderProductDownloadRepository orderProductDownloadRepository) {
         taxTotalHeader.getTaxSubtotal().clear();
         taxTotalHeader.getTaxSubtotal().addAll( mergedList);
         return taxTotalHeader;
-    }
+    };
+
 
 
     /*Oauth Authentication for eInvoicing*/
@@ -1727,7 +1752,7 @@ OrderProductDownloadRepository orderProductDownloadRepository) {
         this.eInvoicing_auth_url= taxConfiguration.getTaxAuthURL();
 
     }
-/*
+
     public static byte[] getAsByteArray(String urlStr) throws IOException {
 
         java.net.URL url=new  java.net.URL(urlStr);
@@ -1759,5 +1784,5 @@ OrderProductDownloadRepository orderProductDownloadRepository) {
         tmpOut.close(); // No effect, but good to do anyway to keep the metaphor alive
 
         return tmpOut.toByteArray();
-    }*/
+    }
 }
