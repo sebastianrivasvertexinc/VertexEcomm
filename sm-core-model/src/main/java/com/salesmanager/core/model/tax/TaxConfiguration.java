@@ -1,5 +1,7 @@
 package com.salesmanager.core.model.tax;
 
+import jakarta.validation.Valid;
+import jakarta.validation.constraints.Size;
 import org.json.simple.JSONAware;
 import org.json.simple.JSONObject;
 
@@ -11,6 +13,32 @@ import org.json.simple.JSONObject;
 public class TaxConfiguration implements JSONAware {
 	
 	private TaxBasisCalculation taxBasisCalculation = TaxBasisCalculation.SHIPPINGADDRESS;
+	public enum ShippingPreset { HQ, LOCAL }
+	public static final class AddressSource {
+		public static final String HQ = "HQ";
+		public static final String LOCAL = "LOCAL";
+		public static final String SHIPPING = "SHIPPING";
+		public static final String BILLING = "BILLING";
+		public static final String NONE = "NONE";
+		private static final String STORE_PREFIX = "STORE:";
+
+		private AddressSource() {
+		}
+
+		public static String forStore(String code) {
+			return STORE_PREFIX + code;
+		}
+
+		public static String storeCode(String source) {
+			return source != null && source.startsWith(STORE_PREFIX) ? source.substring(STORE_PREFIX.length()) : null;
+		}
+	}
+
+	private ShippingPreset shippingPreset;
+	private String administrativeOriginSource;
+	private String physicalOriginSource;
+	private String administrativeDestinationSource;
+	private String destinationSource;
 	
 	private boolean collectTaxIfDifferentProvinceOfStoreCountry = true;
 	private boolean collectTaxIfDifferentCountryOfStoreCountry = false;
@@ -21,6 +49,75 @@ public class TaxConfiguration implements JSONAware {
 	private String oseriesClientId = "";
 	private String oseriesClientSecret = "";
 	private String oseriesTaxpayerId = "";
+	public static final class SandboxRecipient {
+		@Size(max = 100)
+		private String senderId = "";
+		@Size(max = 4)
+		private String peppolScheme = "";
+		@Size(max = 100)
+		private String peppolEndpoint = "";
+
+		public String getSenderId() {
+			return senderId;
+		}
+
+		public void setSenderId(String senderId) {
+			this.senderId = senderId;
+		}
+
+		public String getPeppolScheme() {
+			return peppolScheme;
+		}
+
+		public void setPeppolScheme(String peppolScheme) {
+			this.peppolScheme = peppolScheme;
+		}
+
+		public String getPeppolEndpoint() {
+			return peppolEndpoint;
+		}
+
+		public void setPeppolEndpoint(String peppolEndpoint) {
+			this.peppolEndpoint = peppolEndpoint;
+		}
+
+		private JSONObject toJson() {
+			JSONObject data = new JSONObject();
+			data.put("senderId", senderId);
+			data.put("peppolScheme", peppolScheme);
+			data.put("peppolEndpoint", peppolEndpoint);
+			return data;
+		}
+	}
+
+	@Valid
+	private SandboxRecipient germanySandboxB2b = new SandboxRecipient();
+	@Valid
+	private SandboxRecipient germanySandboxB2g = new SandboxRecipient();
+	@Size(max = 46)
+	private String germanySandboxLeitwegId = "";
+	private boolean germanyInvoicePreview;
+	private String germanyInvoiceSender = "";
+	private String germanySellerVat = "";
+	private String germanySellerPeppolScheme = "";
+	private String germanySellerPeppolEndpoint = "";
+	private String germanyPayeeIban = "";
+	private boolean belgiumInvoicePreview;
+	private String belgiumInvoiceSender = "";
+	private String belgiumSellerPeppolScheme = "";
+	private String belgiumSellerPeppolEndpoint = "";
+	private String belgiumPayeeIban = "";
+	private boolean slovakiaInvoicePreview;
+	private String slovakiaInvoiceSender = "";
+	private String slovakiaSellerDic = "";
+	private String slovakiaPayeeIban = "";
+	private String slovakiaSandboxBuyerDic = "";
+	private boolean franceB2bPreview;
+	private String franceB2bSender = "";
+	private String franceB2bSellerVat = "";
+	private String franceB2bLatePaymentNote = "";
+	private String franceB2bRecoveryFeeNote = "";
+	private String franceB2bDiscountNote = "";
 
 	// Made some changes to the taxconfiguration toJSONString call to capture additonal persistence data fields = Dave Read
 	@SuppressWarnings("unchecked")
@@ -28,6 +125,11 @@ public class TaxConfiguration implements JSONAware {
 	public String toJSONString() {
 		JSONObject data = new JSONObject();
 		data.put("taxBasisCalculation", this.getTaxBasisCalculation().name());
+		data.put("shippingPreset", shippingPreset == null ? null : shippingPreset.name());
+		data.put("administrativeOriginSource", administrativeOriginSource);
+		data.put("physicalOriginSource", physicalOriginSource);
+		data.put("administrativeDestinationSource", administrativeDestinationSource);
+		data.put("destinationSource", destinationSource);
 		data.put("taxCalcURL",this.taxCalcURL);
 		data.put("taxCalcClientId", this.taxCalcClientId);
 		data.put("taxCalcClientSecret", this.taxCalcClientSecret);
@@ -44,13 +146,278 @@ public class TaxConfiguration implements JSONAware {
 		data.put("oseriesClientId", oseriesClientId);
 		data.put("oseriesClientSecret", oseriesClientSecret);
 		data.put("oseriesTaxpayerId", oseriesTaxpayerId);
+		data.put("germanySandboxB2b", germanySandboxB2b.toJson());
+		data.put("germanySandboxB2g", germanySandboxB2g.toJson());
+		data.put("germanySandboxLeitwegId", germanySandboxLeitwegId);
+		data.put("germanyInvoicePreview", germanyInvoicePreview);
+		data.put("germanyInvoiceSender", germanyInvoiceSender);
+		data.put("germanySellerVat", germanySellerVat);
+		data.put("germanySellerPeppolScheme", germanySellerPeppolScheme);
+		data.put("germanySellerPeppolEndpoint", germanySellerPeppolEndpoint);
+		data.put("germanyPayeeIban", germanyPayeeIban);
+		data.put("belgiumInvoicePreview", belgiumInvoicePreview);
+		data.put("belgiumInvoiceSender", belgiumInvoiceSender);
+		data.put("belgiumSellerPeppolScheme", belgiumSellerPeppolScheme);
+		data.put("belgiumSellerPeppolEndpoint", belgiumSellerPeppolEndpoint);
+		data.put("belgiumPayeeIban", belgiumPayeeIban);
+		data.put("slovakiaInvoicePreview", slovakiaInvoicePreview);
+		data.put("slovakiaInvoiceSender", slovakiaInvoiceSender);
+		data.put("slovakiaSellerDic", slovakiaSellerDic);
+		data.put("slovakiaPayeeIban", slovakiaPayeeIban);
+		data.put("slovakiaSandboxBuyerDic", slovakiaSandboxBuyerDic);
+		data.put("franceB2bPreview", franceB2bPreview);
+		data.put("franceB2bSender", franceB2bSender);
+		data.put("franceB2bSellerVat", franceB2bSellerVat);
+		data.put("franceB2bLatePaymentNote", franceB2bLatePaymentNote);
+		data.put("franceB2bRecoveryFeeNote", franceB2bRecoveryFeeNote);
+		data.put("franceB2bDiscountNote", franceB2bDiscountNote);
 
 		
 		return data.toJSONString();
 	}
 
+	public SandboxRecipient getGermanySandboxB2b() {
+		return germanySandboxB2b;
+	}
+
+	public void setGermanySandboxB2b(SandboxRecipient recipient) {
+		germanySandboxB2b = recipient == null ? new SandboxRecipient() : recipient;
+	}
+
+	public SandboxRecipient getGermanySandboxB2g() {
+		return germanySandboxB2g;
+	}
+
+	public void setGermanySandboxB2g(SandboxRecipient recipient) {
+		germanySandboxB2g = recipient == null ? new SandboxRecipient() : recipient;
+	}
+
+	public String getGermanySandboxLeitwegId() {
+		return germanySandboxLeitwegId;
+	}
+
+	public void setGermanySandboxLeitwegId(String germanySandboxLeitwegId) {
+		this.germanySandboxLeitwegId = germanySandboxLeitwegId;
+	}
+
+	public boolean isBelgiumInvoicePreview() {
+		return belgiumInvoicePreview;
+	}
+
+	public boolean isSlovakiaInvoicePreview() {
+		return slovakiaInvoicePreview;
+	}
+
+	public void setSlovakiaInvoicePreview(boolean slovakiaInvoicePreview) {
+		this.slovakiaInvoicePreview = slovakiaInvoicePreview;
+	}
+
+	public String getSlovakiaInvoiceSender() {
+		return slovakiaInvoiceSender;
+	}
+
+	public void setSlovakiaInvoiceSender(String slovakiaInvoiceSender) {
+		this.slovakiaInvoiceSender = slovakiaInvoiceSender;
+	}
+
+	public String getSlovakiaSellerDic() {
+		return slovakiaSellerDic;
+	}
+
+	public void setSlovakiaSellerDic(String slovakiaSellerDic) {
+		this.slovakiaSellerDic = slovakiaSellerDic;
+	}
+
+	public String getSlovakiaPayeeIban() {
+		return slovakiaPayeeIban;
+	}
+
+	public void setSlovakiaPayeeIban(String slovakiaPayeeIban) {
+		this.slovakiaPayeeIban = slovakiaPayeeIban;
+	}
+
+	public String getSlovakiaSandboxBuyerDic() {
+		return slovakiaSandboxBuyerDic;
+	}
+
+	public void setSlovakiaSandboxBuyerDic(String slovakiaSandboxBuyerDic) {
+		this.slovakiaSandboxBuyerDic = slovakiaSandboxBuyerDic;
+	}
+
+	public void setBelgiumInvoicePreview(boolean belgiumInvoicePreview) {
+		this.belgiumInvoicePreview = belgiumInvoicePreview;
+	}
+
+	public String getBelgiumInvoiceSender() {
+		return belgiumInvoiceSender;
+	}
+
+	public void setBelgiumInvoiceSender(String belgiumInvoiceSender) {
+		this.belgiumInvoiceSender = belgiumInvoiceSender;
+	}
+
+	public String getBelgiumSellerPeppolScheme() {
+		return belgiumSellerPeppolScheme;
+	}
+
+	public void setBelgiumSellerPeppolScheme(String belgiumSellerPeppolScheme) {
+		this.belgiumSellerPeppolScheme = belgiumSellerPeppolScheme;
+	}
+
+	public String getBelgiumSellerPeppolEndpoint() {
+		return belgiumSellerPeppolEndpoint;
+	}
+
+	public void setBelgiumSellerPeppolEndpoint(String belgiumSellerPeppolEndpoint) {
+		this.belgiumSellerPeppolEndpoint = belgiumSellerPeppolEndpoint;
+	}
+
+	public String getBelgiumPayeeIban() {
+		return belgiumPayeeIban;
+	}
+
+	public void setBelgiumPayeeIban(String belgiumPayeeIban) {
+		this.belgiumPayeeIban = belgiumPayeeIban;
+	}
+
+	public boolean isGermanyInvoicePreview() {
+		return germanyInvoicePreview;
+	}
+
+	public void setGermanyInvoicePreview(boolean germanyInvoicePreview) {
+		this.germanyInvoicePreview = germanyInvoicePreview;
+	}
+
+	public String getGermanyInvoiceSender() {
+		return germanyInvoiceSender;
+	}
+
+	public void setGermanyInvoiceSender(String germanyInvoiceSender) {
+		this.germanyInvoiceSender = germanyInvoiceSender;
+	}
+
+	public String getGermanySellerVat() {
+		return germanySellerVat;
+	}
+
+	public void setGermanySellerVat(String germanySellerVat) {
+		this.germanySellerVat = germanySellerVat;
+	}
+
+	public String getGermanySellerPeppolScheme() {
+		return germanySellerPeppolScheme;
+	}
+
+	public void setGermanySellerPeppolScheme(String germanySellerPeppolScheme) {
+		this.germanySellerPeppolScheme = germanySellerPeppolScheme;
+	}
+
+	public String getGermanySellerPeppolEndpoint() {
+		return germanySellerPeppolEndpoint;
+	}
+
+	public void setGermanySellerPeppolEndpoint(String germanySellerPeppolEndpoint) {
+		this.germanySellerPeppolEndpoint = germanySellerPeppolEndpoint;
+	}
+
+	public String getGermanyPayeeIban() {
+		return germanyPayeeIban;
+	}
+
+	public void setGermanyPayeeIban(String germanyPayeeIban) {
+		this.germanyPayeeIban = germanyPayeeIban;
+	}
+
+	public boolean isFranceB2bPreview() {
+		return franceB2bPreview;
+	}
+
+	public void setFranceB2bPreview(boolean preview) {
+		this.franceB2bPreview = preview;
+	}
+
+	public String getFranceB2bSender() {
+		return franceB2bSender;
+	}
+
+	public void setFranceB2bSender(String sender) {
+		this.franceB2bSender = sender;
+	}
+
+	public String getFranceB2bSellerVat() {
+		return franceB2bSellerVat;
+	}
+
+	public void setFranceB2bSellerVat(String vat) {
+		this.franceB2bSellerVat = vat;
+	}
+
+	public String getFranceB2bLatePaymentNote() {
+		return franceB2bLatePaymentNote;
+	}
+
+	public void setFranceB2bLatePaymentNote(String note) {
+		this.franceB2bLatePaymentNote = note;
+	}
+
+	public String getFranceB2bRecoveryFeeNote() {
+		return franceB2bRecoveryFeeNote;
+	}
+
+	public void setFranceB2bRecoveryFeeNote(String note) {
+		this.franceB2bRecoveryFeeNote = note;
+	}
+
+	public String getFranceB2bDiscountNote() {
+		return franceB2bDiscountNote;
+	}
+
+	public void setFranceB2bDiscountNote(String note) {
+		this.franceB2bDiscountNote = note;
+	}
+
 	public String getSmartCategorizationClientId() {
 		return smartCategorizationClientId;
+	}
+
+	public ShippingPreset getShippingPreset() {
+		return shippingPreset;
+	}
+
+	public void setShippingPreset(ShippingPreset shippingPreset) {
+		this.shippingPreset = shippingPreset;
+	}
+
+	public String getAdministrativeOriginSource() {
+		return administrativeOriginSource;
+	}
+
+	public void setAdministrativeOriginSource(String source) {
+		this.administrativeOriginSource = source == null || source.isBlank() ? null : source;
+	}
+
+	public String getPhysicalOriginSource() {
+		return physicalOriginSource;
+	}
+
+	public void setPhysicalOriginSource(String source) {
+		this.physicalOriginSource = source == null || source.isBlank() ? null : source;
+	}
+
+	public String getAdministrativeDestinationSource() {
+		return administrativeDestinationSource;
+	}
+
+	public void setAdministrativeDestinationSource(String source) {
+		this.administrativeDestinationSource = source == null || source.isBlank() ? null : source;
+	}
+
+	public String getDestinationSource() {
+		return destinationSource;
+	}
+
+	public void setDestinationSource(String source) {
+		this.destinationSource = source == null || source.isBlank() ? null : source;
 	}
 
 	public void setSmartCategorizationClientId(String smartCategorizationClientId) {

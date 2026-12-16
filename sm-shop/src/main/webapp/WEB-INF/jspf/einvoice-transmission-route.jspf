@@ -1,0 +1,23 @@
+<ol class="invoice-transmission-route" aria-label="Invoice transmission route">
+    <li class="invoice-transmission-node" data-transmission-step="submit">
+        <span class="invoice-transmission-arrow" data-transmission-arrow aria-hidden="true"></span>
+        <span class="invoice-transmission-icon invoice-transmission-icon-seller" aria-hidden="true"></span>
+        <span class="invoice-transmission-role">Seller</span>
+        <strong><c:out value="${transmissionSeller}" default="Merchant store" /></strong>
+        <span class="invoice-transmission-stage"><span class="invoice-transmission-marker" aria-hidden="true"></span><span data-transmission-label>Ready to submit</span></span>
+    </li>
+    <li class="invoice-transmission-node" data-transmission-step="process">
+        <span class="invoice-transmission-arrow" data-transmission-arrow aria-hidden="true"></span>
+        <span class="invoice-transmission-icon invoice-transmission-icon-vertex" aria-hidden="true"></span>
+        <span class="invoice-transmission-role">Gateway</span>
+        <strong>Vertex</strong>
+        <span class="invoice-transmission-stage"><span class="invoice-transmission-marker" aria-hidden="true"></span><span data-transmission-label>Awaiting invoice</span></span>
+    </li>
+    <li class="invoice-transmission-node" data-transmission-step="complete">
+        <span class="invoice-transmission-icon invoice-transmission-icon-buyer" aria-hidden="true"></span>
+        <span class="invoice-transmission-role">Recipient</span>
+        <strong data-transmission-recipient><c:out value="${transmissionRecipient}" default="Invoice buyer" /></strong>
+        <span class="invoice-transmission-stage"><span class="invoice-transmission-marker" aria-hidden="true"></span><span
+                data-transmission-label data-complete-label="<c:out value='${transmissionFinalStep}' default='Complete' />">Awaiting delivery</span></span>
+    </li>
+</ol>

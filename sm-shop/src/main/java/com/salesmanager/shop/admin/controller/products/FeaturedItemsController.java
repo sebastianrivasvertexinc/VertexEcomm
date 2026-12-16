@@ -60,6 +60,9 @@ public class FeaturedItemsController {
 	@PreAuthorize("hasRole('PRODUCTS')")
 	@RequestMapping(value="/admin/catalogue/featured/list.html", method=RequestMethod.GET)
 	public String displayFeaturedItems(Model model, HttpServletRequest request, HttpServletResponse response) throws Exception {
+		if (request.isUserInRole("STORE")) {
+			return "redirect:/admin/store/storeLanding.html";
+		}
 		
 		
 		setMenu(model,request);

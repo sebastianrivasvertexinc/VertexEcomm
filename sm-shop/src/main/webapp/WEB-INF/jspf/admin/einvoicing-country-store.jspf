@@ -1,0 +1,17 @@
+<c:set var="countryStoreChoices" value="${einvoicingCountryStores[countryStoreCode]}" />
+<c:if test="${not empty countryStoreChoices}">
+    <div class="einvoicing-country-store">
+        <label for="einvoicing-store-${countryStoreCode}">Merchant store</label>
+        <div class="einvoicing-country-store-controls">
+            <select class="form-select" id="einvoicing-store-${countryStoreCode}" name="storeId"
+                    form="einvoicing-store-form-${countryStoreCode}">
+                <c:forEach var="candidate" items="${countryStoreChoices}">
+                    <option value="${candidate.id}" ${candidate.id eq einvoicingStore.id ? 'selected' : ''}>
+                        <c:out value="${candidate.storename}" /> (<c:out value="${candidate.code}" />)
+                    </option>
+                </c:forEach>
+            </select>
+            <button type="submit" class="btn btn-outline-secondary" form="einvoicing-store-form-${countryStoreCode}">Open store settings</button>
+        </div>
+    </div>
+</c:if>

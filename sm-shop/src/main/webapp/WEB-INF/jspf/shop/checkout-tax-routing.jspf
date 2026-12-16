@@ -1,0 +1,47 @@
+<details id="checkout-tax-routing" class="checkout-tax-routing">
+    <summary>
+        <span class="checkout-tax-routing-label">O Series tax sourcing</span>
+        <strong id="checkout-tax-treatment" aria-live="polite">Waiting for tax quote</strong>
+        <span id="checkout-tax-ship-from" hidden></span>
+        <span id="checkout-tax-alternate" hidden>Alternative addresses in use</span>
+    </summary>
+    <div class="checkout-tax-routing-body">
+        <p id="checkout-tax-routing-help">Address details appear after O Series returns a quote.</p>
+        <div id="checkout-tax-routing-result" hidden>
+            <p id="checkout-tax-situs-values" hidden></p>
+            <p class="checkout-tax-routing-label">Addresses sent to O Series</p>
+            <dl>
+                <div><dt>Administrative origin</dt><dd data-tax-role="administrativeOrigin"></dd></div>
+                <div><dt>Ship from &middot; Physical origin</dt><dd data-tax-role="physicalOrigin"></dd></div>
+                <div><dt>Administrative destination</dt><dd data-tax-role="administrativeDestination"></dd></div>
+                <div><dt>Ship to &middot; Destination</dt><dd data-tax-role="destination"></dd></div>
+            </dl>
+        </div>
+    </div>
+</details>
+<c:set var="initialTaxRouting" value="${order.orderTotalSummary.taxRouting}" />
+<c:if test="${not empty initialTaxRouting}">
+    <template id="checkout-tax-routing-initial">
+        <div data-alternative="${initialTaxRouting.alternativeAddresses()}">
+            <c:forEach var="situs" items="${initialTaxRouting.situs()}">
+                <span data-situs><c:out value="${situs}" /></span>
+            </c:forEach>
+            <c:set var="initialTaxAddresses" value="${{
+                'administrativeOrigin': initialTaxRouting.administrativeOrigin(),
+                'physicalOrigin': initialTaxRouting.physicalOrigin(),
+                'administrativeDestination': initialTaxRouting.administrativeDestination(),
+                'destination': initialTaxRouting.destination()
+            }}" />
+            <c:forEach var="entry" items="${initialTaxAddresses}">
+                <c:if test="${not empty entry.value}">
+                    <span data-location="<c:out value='${entry.key}' />"
+                          data-source="<c:out value='${entry.value.source()}' />"
+                          data-store-name="<c:out value='${entry.value.storeName()}' />"
+                          data-store-code="<c:out value='${entry.value.storeCode()}' />"
+                          data-region="<c:out value='${entry.value.region()}' />"
+                          data-country="<c:out value='${entry.value.country()}' />"></span>
+                </c:if>
+            </c:forEach>
+        </div>
+    </template>
+</c:if>

@@ -91,6 +91,8 @@ public interface OrderFacade {
 			Map<String, String> messagesResult, MerchantStore store,
 			Locale locale) throws ServiceException;
 
+	void validateGermanCheckoutVat(ShopOrder order, Boolean verifiedVat, BindingResult result, Map<String, String> messages);
+
 	/**
 	 * Creates a ReadableOrder object from an orderId
 	 * @param orderId

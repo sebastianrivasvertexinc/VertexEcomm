@@ -1,0 +1,236 @@
+<!doctype html>
+<html lang="en">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>German checkout preview · Sample data</title>
+    <style>
+        :root {
+            color-scheme: light;
+            --ink: #241527;
+            --muted: #615566;
+            --line: #ded4e3;
+            --surface: #fff;
+            --wash: #f6f2f7;
+            --plum: #53245b;
+            --plum-tint: #f1e7f3;
+            --lime: #d8f18d;
+            --danger: #9b253d;
+        }
+        * { box-sizing: border-box; }
+        [hidden] { display: none !important; }
+        body { margin: 0; background: var(--wash); color: var(--ink); font: 1rem/1.5 "Segoe UI", system-ui, sans-serif; }
+        .masthead { background: #29142e; color: var(--surface); }
+        .masthead > div { max-width: 1140px; margin: auto; padding: 14px clamp(16px, 4vw, 34px); display: flex; gap: 12px; align-items: center; justify-content: space-between; }
+        .brand { font-size: 1.1rem; font-weight: 750; letter-spacing: .035em; }
+        .context { color: #f0e7f2; font-size: .86rem; }
+        main { max-width: 1140px; margin-inline: auto; padding: clamp(16px, 4vw, 34px); }
+        h1, h2, p { margin: 0; }
+        h1 { margin-bottom: 5px; font-size: clamp(1.8rem, 4vw, 2.65rem); line-height: 1.14; letter-spacing: -.035em; }
+        .subtle { color: var(--muted); }
+        .layout { display: grid; gap: 18px; grid-template-columns: minmax(0, 1.8fr) minmax(0, 1fr); align-items: start; margin-top: 22px; }
+        .card { min-width: 0; padding: clamp(15px, 3vw, 24px); border: 1px solid var(--line); border-radius: 14px; background: var(--surface); }
+        fieldset { min-width: 0; padding: 0; margin: 0; border: 0; }
+        legend, h2 { margin-bottom: 12px; padding: 0; font-size: 1.12rem; font-weight: 700; }
+        .samples { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 12px; }
+        .switch-row { display: flex; align-items: center; gap: 8px 12px; flex-wrap: wrap; padding: 10px 12px; background: var(--plum-tint); border-radius: 8px; }
+        .switch-row label { display: inline-flex; align-items: center; gap: 7px; font-weight: 700; cursor: pointer; }
+        input[type="checkbox"] { margin: 0; accent-color: var(--plum); }
+        .fields { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; margin-top: 14px; }
+        .wide { grid-column: 1 / -1; }
+        label.field { display: grid; gap: 4px; font-size: .9rem; font-weight: 650; }
+        .field input { width: 100%; min-width: 0; min-height: 40px; padding: 7px 9px; border: 1px solid #cec2d2; border-radius: 7px; background: #fff; color: var(--ink); font: inherit; font-weight: 400; }
+        .field input[aria-invalid="true"] { border-color: var(--danger); }
+        input:focus-visible, button:focus-visible, summary:focus-visible { outline: 2px solid var(--plum); outline-offset: 2px; }
+        small { color: var(--muted); font-weight: 400; }
+        .actions { display: flex; align-items: center; flex-wrap: wrap; gap: 8px 12px; margin-top: 16px; }
+        button { min-height: 38px; padding: 7px 12px; border: 1px solid var(--line); border-radius: 8px; background: var(--surface); color: var(--ink); font: inherit; font-weight: 650; cursor: pointer; }
+        .primary { border-color: #b0c66c; background: var(--lime); }
+        .primary:hover { background: #e5f6b4; }
+        .error { color: var(--danger); margin-top: 12px; }
+        .sidebar { display: grid; gap: 12px; }
+        .route { border-block-start: 4px solid var(--plum); }
+        .route h2 { color: var(--plum); margin-bottom: 6px; }
+        .route p, .review p { margin-top: 5px; }
+        code { overflow-wrap: anywhere; font-size: .82rem; }
+        .money { display: grid; gap: 5px; margin: 0; }
+        .money div { display: flex; justify-content: space-between; gap: 8px; }
+        .money dd { margin: 0; font-variant-numeric: tabular-nums; white-space: nowrap; }
+        .money .total { border-top: 1px solid var(--line); margin-top: 5px; padding-top: 8px; font-weight: 700; }
+        .review { margin-top: 14px; padding: 13px 14px; background: var(--plum-tint); border-radius: 9px; }
+        @media (max-width: 760px) { .layout { grid-template-columns: minmax(0, 1fr); } }
+        @media (max-width: 450px) { .fields { grid-template-columns: minmax(0, 1fr); } }
+    </style>
+</head>
+<body>
+    <header class="masthead"><div><span class="brand">Vertex</span><span class="context">German storefront · Sample data</span></div></header>
+    <main>
+        <h1>Checkout preview</h1>
+        <p class="subtle">Try the German purchase routes with sample billing details.</p>
+        <div class="samples" aria-label="Checkout samples">
+            <button type="button" data-example="personal">Personal sample</button>
+            <button type="button" data-example="business">Business sample</button>
+            <button type="button" data-example="authority">Public authority sample</button>
+        </div>
+        <div class="layout">
+            <form class="card" id="checkout" novalidate>
+                <fieldset>
+                    <legend>Invoice details</legend>
+                    <div class="switch-row">
+                        <label><input type="checkbox" id="government" role="switch"> B2G</label>
+                        <small>Purchasing for a public authority</small>
+                    </div>
+                    <div class="fields">
+                        <label class="field"><span id="organization-label">Business name</span><input id="organization" maxlength="100"></label>
+                        <label class="field">VAT number<input id="vat" maxlength="20" spellcheck="false"><small id="vat-note" role="status"></small></label>
+                    </div>
+                    <div class="fields" id="peppol" hidden>
+                        <label class="field">Peppol endpoint scheme<input id="scheme" maxlength="4" inputmode="numeric"></label>
+                        <label class="field">Peppol endpoint ID<input id="endpoint" maxlength="100" spellcheck="false"></label>
+                        <label class="field wide" id="leitweg-field" hidden>Leitweg-ID<input id="leitweg" maxlength="46" spellcheck="false"><small>Use the routing ID supplied by the public authority.</small></label>
+                    </div>
+                </fieldset>
+                <div class="actions">
+                    <button type="submit" class="primary">Review invoice route</button>
+                    <button id="verify-vat" type="button" hidden>Verify sample VAT</button>
+                </div>
+                <p id="error" class="error" role="alert" hidden></p>
+                <section class="review" id="review" aria-live="polite" hidden><strong id="review-title"></strong><p id="review-detail"></p></section>
+            </form>
+            <aside class="sidebar">
+                <section class="card route" aria-live="polite">
+                    <h2 id="route-title"></h2>
+                    <p id="route-description"></p>
+                    <p><code id="receiver"></code></p>
+                </section>
+                <section class="card">
+                    <h2>Sample order</h2>
+                    <dl class="money">
+                        <div><dt>Goods</dt><dd>€59.49</dd></div>
+                        <div><dt>VAT (19%)</dt><dd>€11.30</dd></div>
+                        <div class="total"><dt>Total</dt><dd>€70.79</dd></div>
+                    </dl>
+                </section>
+            </aside>
+        </div>
+    </main>
+    <script>
+        const scenarios = {
+            personal: {
+                title: 'Personal purchase',
+                description: 'Standard checkout. No German B2B or B2G draft.',
+                review: 'Standard checkout selected.'
+            },
+            business: {
+                title: 'B2B · Peppol UBL',
+                description: 'Business name, validated VAT number, and a Peppol endpoint.',
+                receiver: 'GENERIC_PEPPOL_UBL_DE',
+                review: 'B2B draft route selected.',
+                fields: { organization: 'Sample German Business', vat: 'DE123456788', scheme: '9930', endpoint: 'DE123456788', leitweg: '' }
+            },
+            authority: {
+                title: 'B2G · XRechnung',
+                description: 'Authority name, a Peppol endpoint, and the Leitweg-ID.',
+                receiver: 'GENERIC_PEPPOL_UBL_DE_XRECHNUNG_3p0p1',
+                review: 'B2G draft route selected.',
+                fields: { organization: 'Sample Public Authority', vat: '', scheme: '0204', endpoint: '99-112345-73', leitweg: '99-112345-73' }
+            }
+        };
+        const get = id => document.getElementById(id);
+        const fieldNames = ['organization', 'vat', 'scheme', 'endpoint', 'leitweg'];
+        let verifiedVat = '';
+        const vatNumber = () => get('vat').value.replace(/\s/g, '').toUpperCase();
+        const gov = () => get('government').checked;
+        const company = () => get('organization').value.trim();
+        const businessCandidate = () => Boolean(company() && vatNumber());
+        const buyer = () => gov() ? 'authority' : businessCandidate() && verifiedVat === vatNumber() ? 'business' : 'personal';
+
+        function clearResult() {
+            get('error').hidden = true;
+            get('review').hidden = true;
+            fieldNames.forEach(name => get(name).removeAttribute('aria-invalid'));
+        }
+
+        function update() {
+            const publicAuthority = gov();
+            const needsVerification = !publicAuthority && Boolean(company() || vatNumber()) && buyer() !== 'business';
+            const selected = scenarios[buyer()];
+            get('peppol').hidden = !(publicAuthority || businessCandidate());
+            get('leitweg-field').hidden = !publicAuthority;
+            get('leitweg').required = publicAuthority;
+            get('organization-label').textContent = publicAuthority ? 'Public authority name' : 'Business name';
+            get('vat-note').textContent = publicAuthority ? 'Optional for B2G'
+                : buyer() === 'business' ? 'Sample VAT verified' : 'Required for B2B';
+            get('verify-vat').hidden = publicAuthority || !businessCandidate() || buyer() === 'business';
+            get('route-title').textContent = needsVerification ? 'Business details pending' : selected.title;
+            get('route-description').textContent = needsVerification
+                ? 'Enter the business name and a verified VAT number, or leave both blank for personal.'
+                : selected.description;
+            get('receiver').textContent = needsVerification ? '' : selected.receiver ?? '';
+        }
+
+        function fillSample(next) {
+            get('government').checked = next === 'authority';
+            fieldNames.forEach(name => { get(name).value = scenarios[next].fields?.[name] ?? ''; });
+            verifiedVat = next === 'business' ? vatNumber() : '';
+            clearResult();
+            update();
+        }
+
+        function validLeitwegId(value) {
+            const id = value.trim().toUpperCase();
+            if (!/^\d{2,12}(?:-[A-Z0-9]{1,30})?-\d{2}$/.test(id)) return false;
+            const [prefix, check] = [id.slice(0, -3).replaceAll('-', ''), Number(id.slice(-2))];
+            const digits = [...prefix].map(char => /[A-Z]/.test(char) ? String(char.charCodeAt(0) - 55) : char).join('');
+            return check === 98 - Number(BigInt(digits + '00') % 97n);
+        }
+
+        function reject(name, message) {
+            get('error').textContent = message;
+            get('error').hidden = false;
+            get(name).setAttribute('aria-invalid', 'true');
+            get(name).focus();
+        }
+
+        for (const button of document.querySelectorAll('[data-example]')) {
+            button.addEventListener('click', () => fillSample(button.dataset.example));
+        }
+        get('verify-vat').addEventListener('click', () => {
+            clearResult();
+            if (vatNumber() !== scenarios.business.fields.vat) {
+                return reject('vat', 'This preview can verify sample VAT DE123456788.');
+            }
+            verifiedVat = vatNumber();
+            update();
+        });
+        get('checkout').addEventListener('input', event => {
+            if (event.target === get('vat') || event.target === get('organization')) verifiedVat = '';
+            clearResult();
+            update();
+        });
+        get('checkout').addEventListener('submit', event => {
+            event.preventDefault();
+            clearResult();
+            const organization = gov() || company() || vatNumber();
+            if (organization) {
+                if (!company()) return reject('organization', 'Enter the business or public authority name.');
+                if (!gov() && buyer() !== 'business') return reject('vat', 'Enter and verify the VAT number for B2B.');
+                if (!/^\d{4}$/.test(get('scheme').value.trim())) return reject('scheme', 'Enter a four-digit Peppol scheme.');
+                if (!/^[^\s:]+$/.test(get('endpoint').value.trim())) return reject('endpoint', 'Enter a Peppol endpoint ID.');
+                if (gov() && !validLeitwegId(get('leitweg').value)) {
+                    return reject('leitweg', 'Enter a Leitweg-ID with valid check digits.');
+                }
+            }
+            get('review-title').textContent = scenarios[buyer()].review;
+            get('review-detail').textContent = gov()
+                ? 'Buyer reference ' + get('leitweg').value.trim().toUpperCase()
+                    + (vatNumber() ? ' · VAT ' + vatNumber() : ' · VAT omitted') + '. Preview only.'
+                : 'Preview only. No order or invoice was submitted.';
+            get('review').hidden = false;
+        });
+
+        const requested = new URLSearchParams(location.search).get('buyer');
+        fillSample(Object.hasOwn(scenarios, requested) ? requested : 'personal');
+    </script>
+</body>
+</html>

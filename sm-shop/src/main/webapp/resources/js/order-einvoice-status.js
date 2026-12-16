@@ -4,8 +4,9 @@
 
     const badge = panel.querySelector('[data-einvoice-state]');
     const live = panel.querySelector('[data-einvoice-live]');
-    const error = panel.querySelector('.order-confirmation-status-error');
-    const history = panel.closest('.order-confirmation-einvoice').querySelector('[data-einvoice-history]');
+    const card = panel.closest('[data-invoice-transmission]');
+    const error = card.querySelector('.order-confirmation-status-error');
+    const history = card.querySelector('[data-einvoice-history]');
     const updates = history.querySelector('ol');
     const dateTime = new Intl.DateTimeFormat(undefined, {dateStyle: 'short', timeStyle: 'medium'});
     const initialDelay = 5000;
@@ -23,9 +24,16 @@
         }
     }
 
-    function recordUpdate(label) {
+    for (const timestamp of updates.querySelectorAll('time[datetime]')) {
+        const date = new Date(timestamp.dateTime);
+        if (!Number.isNaN(date.getTime())) timestamp.textContent = dateTime.format(date);
+    }
+
+    function recordUpdate(state, label) {
+        if (updates.firstElementChild?.dataset.state === state) return;
         const now = new Date();
         const item = document.createElement('li');
+        item.dataset.state = state;
         const status = document.createElement('span');
         status.textContent = label;
         const timestamp = document.createElement('time');
@@ -47,20 +55,26 @@
             if (!response.ok) {
                 stopped = response.status === 404;
                 if (stopped) error.textContent = error.dataset.einvoiceExpired;
+                if (response.status === 503 && response.headers.get('Content-Type')?.includes('application/json')) {
+                    showRestCalls(await response.json());
+                }
                 throw new Error('Status lookup failed');
             }
             const status = await response.json();
+            showRestCalls(status);
+            window.einvoiceTransmission.setState(card, status.state);
             if (badge.dataset.einvoiceState !== status.state) {
                 badge.dataset.einvoiceState = status.state;
                 badge.textContent = status.label;
-                recordUpdate(status.label);
+                recordUpdate(status.state, status.label);
                 delay = initialDelay;
             } else {
                 delay = Math.min(delay * 2, maximumDelay);
             }
             badge.hidden = false;
             error.hidden = true;
-            stopped = status.state === 'completed';
+            stopped = status.terminal === true || status.state === 'completed';
+            if (stopped) document.dispatchEvent(new Event('einvoice-processing-complete'));
         } catch {
             if (badge.dataset.einvoiceState === 'checking') badge.hidden = true;
             error.hidden = false;
@@ -68,6 +82,12 @@
         } finally {
             checking = false;
             schedule();
+        }
+    }
+
+    function showRestCalls(status) {
+        if (Array.isArray(status.restCalls) && status.restCalls.length) {
+            document.dispatchEvent(new CustomEvent('einvoice-rest-calls', {detail: status.restCalls}));
         }
     }
 

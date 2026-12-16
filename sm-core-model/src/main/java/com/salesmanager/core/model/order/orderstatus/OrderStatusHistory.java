@@ -53,6 +53,9 @@ public class OrderStatusHistory implements Serializable {
 	@Column(name = "COMMENTS")
 	@JdbcTypeCode(org.hibernate.type.SqlTypes.LONG32VARCHAR)
 	private String comments;
+
+	@Column(name = "EINVOICE_EVENT", length = 40)
+	private String einvoiceEvent;
 	
 	public OrderStatusHistory() {
 	}
@@ -103,6 +106,14 @@ public class OrderStatusHistory implements Serializable {
 
 	public void setComments(String comments) {
 		this.comments = comments;
+	}
+
+	public String getEinvoiceEvent() {
+		return einvoiceEvent;
+	}
+
+	public void setEinvoiceEvent(String einvoiceEvent) {
+		this.einvoiceEvent = einvoiceEvent;
 	}
 
 }

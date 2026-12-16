@@ -118,6 +118,11 @@ public class CustomerPopulator extends
 				billing.setPostalCode(sourceBilling.getPostalCode());
 				billing.setState(sourceBilling.getStateProvince());
 				billing.setVatNumber(sourceBilling.getVatNumber());
+				billing.setBuyerType(sourceBilling.getBuyerType());
+				billing.setPeppolScheme(sourceBilling.getPeppolScheme());
+				billing.setPeppolEndpoint(sourceBilling.getPeppolEndpoint());
+				billing.setLeitwegId(sourceBilling.getLeitwegId());
+				billing.setBuyerReference(sourceBilling.getBuyerReference());
 				Country billingCountry = null;
 				if(!StringUtils.isBlank(sourceBilling.getCountry())) {
 					billingCountry = countries.get(sourceBilling.getCountry());

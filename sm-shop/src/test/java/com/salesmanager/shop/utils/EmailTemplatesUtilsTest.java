@@ -17,6 +17,7 @@ import java.util.Date;
 import java.util.HashMap;
 import java.util.Locale;
 import java.util.Map;
+import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
 import org.mockito.ArgumentCaptor;
@@ -27,10 +28,38 @@ import org.springframework.test.util.ReflectionTestUtils;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.mockito.Mockito.eq;
 import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.verifyNoInteractions;
+import static org.mockito.Mockito.verifyNoMoreInteractions;
 import static org.mockito.Mockito.when;
 
 class EmailTemplatesUtilsTest {
+    @Test
+    void skipsPreparingTemplatesWhenDeliveryIsDisabled() throws Exception {
+        MerchantStore store = new MerchantStore();
+        EmailService mail = mock(EmailService.class);
+        ZoneService zones = mock(ZoneService.class);
+        CountryService countries = mock(CountryService.class);
+        EmailUtils emailUtils = mock(EmailUtils.class);
+        EmailTemplatesUtils templates = new EmailTemplatesUtils();
+        ReflectionTestUtils.setField(templates, "emailService", mail);
+        ReflectionTestUtils.setField(templates, "zoneService", zones);
+        ReflectionTestUtils.setField(templates, "countryService", countries);
+        ReflectionTestUtils.setField(templates, "emailUtils", emailUtils);
+
+        templates.sendOrderEmail("buyer@example.test", new Customer(), new Order(), Locale.US, new Language("en"), store, "");
+        templates.sendRegistrationEmail(null, store, Locale.US, "");
+        templates.sendContactEmail(null, store, Locale.US, "");
+        templates.sendUpdateOrderStatusEmail(null, null, null, store, Locale.US, "");
+        templates.sendOrderDownloadEmail(null, null, store, Locale.US, "");
+        templates.changePasswordNotificationEmail(null, store, Locale.US, "");
+
+        verify(mail, times(6)).isEmailDeliveryEnabled(store);
+        verifyNoMoreInteractions(mail);
+        verifyNoInteractions(zones, countries, emailUtils);
+    }
+
     @ParameterizedTest
     @CsvSource({
             "https://example.test/invoice/7002.pdf, ''",
@@ -65,6 +94,7 @@ class EmailTemplatesUtilsTest {
         EmailUtils emailUtils = mock(EmailUtils.class);
         EmailService mail = mock(EmailService.class);
         LabelUtils labels = new LabelUtils();
+        when(mail.isEmailDeliveryEnabled(store)).thenReturn(true);
         EmailTemplatesUtils templates = new EmailTemplatesUtils();
         ReflectionTestUtils.setField(templates, "countryService", countries);
         ReflectionTestUtils.setField(templates, "zoneService", zones);

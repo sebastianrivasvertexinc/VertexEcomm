@@ -1,5 +1,7 @@
 package com.salesmanager.shop.model.customer.address;
 
+import com.salesmanager.core.model.common.InvoiceBuyerType;
+
 import io.swagger.v3.oas.annotations.media.Schema;
 import java.io.Serializable;
 
@@ -45,6 +47,20 @@ public class Address extends AddressLocation implements Serializable {
 	private String longitude;
 
 	private String vatNumber;
+
+	private InvoiceBuyerType buyerType;
+
+	@jakarta.validation.constraints.Size(max = 4)
+	private String peppolScheme;
+
+	@jakarta.validation.constraints.Size(max = 100)
+	private String peppolEndpoint;
+
+	@jakarta.validation.constraints.Size(max = 46)
+	private String leitwegId;
+
+	@jakarta.validation.constraints.Size(max = 100)
+	private String buyerReference;
 	private String isVatValid;
 	
 	@Schema(description = "Customer billing or shipping state / province (2 letter code CA, ON...)")
@@ -55,6 +71,46 @@ public class Address extends AddressLocation implements Serializable {
 	private String country;//code
 	
 
+
+	public InvoiceBuyerType getBuyerType() {
+		return buyerType;
+	}
+
+	public void setBuyerType(InvoiceBuyerType buyerType) {
+		this.buyerType = buyerType;
+	}
+
+	public String getPeppolScheme() {
+		return peppolScheme;
+	}
+
+	public void setPeppolScheme(String peppolScheme) {
+		this.peppolScheme = peppolScheme;
+	}
+
+	public String getPeppolEndpoint() {
+		return peppolEndpoint;
+	}
+
+	public void setPeppolEndpoint(String peppolEndpoint) {
+		this.peppolEndpoint = peppolEndpoint;
+	}
+
+	public String getBuyerReference() {
+		return buyerReference;
+	}
+
+	public void setBuyerReference(String buyerReference) {
+		this.buyerReference = buyerReference;
+	}
+
+	public String getLeitwegId() {
+		return leitwegId;
+	}
+
+	public void setLeitwegId(String leitwegId) {
+		this.leitwegId = leitwegId;
+	}
 
 	public void setStateProvince(String stateProvince) {
 		this.stateProvince = stateProvince;

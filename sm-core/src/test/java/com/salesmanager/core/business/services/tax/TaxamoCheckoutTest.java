@@ -4,7 +4,10 @@ import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.salesmanager.core.business.services.tax.taxamo.Invoice;
 import com.salesmanager.core.model.common.Billing;
+import com.salesmanager.core.model.customer.Customer;
 import com.salesmanager.core.model.merchant.MerchantStore;
+import com.salesmanager.core.model.order.Order;
+import com.salesmanager.core.model.order.OrderTotalSummary;
 import com.salesmanager.core.model.reference.country.Country;
 import com.salesmanager.core.model.reference.currency.Currency;
 import com.salesmanager.core.model.tax.TaxConfiguration;
@@ -13,12 +16,15 @@ import com.sun.net.httpserver.HttpServer;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 import org.springframework.test.util.ReflectionTestUtils;
 
 import java.io.IOException;
 import java.math.BigDecimal;
 import java.net.InetSocketAddress;
 import java.nio.charset.StandardCharsets;
+import java.util.List;
 import java.util.concurrent.atomic.AtomicReference;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
@@ -102,6 +108,43 @@ class TaxamoCheckoutTest {
         String diagnostic = service.getRestCalls().getFirst();
         assertFalse(diagnostic.contains("IE1234567V"));
         assertFalse(diagnostic.contains("test-token"));
+    }
+
+    @ParameterizedTest
+    @ValueSource(booleans = {true, false})
+    void committedOrderRevalidatesItsOwnBillingVat(boolean valid) throws Exception {
+        AtomicReference<JsonNode> sent = new AtomicReference<>();
+        server.createContext("/api/v2/tax/vat_numbers/FR12200000008/validate", exchange ->
+                respond(exchange, 200, "{\"buyer_tax_number_valid\":" + valid + "}"));
+        server.createContext("/supplies", exchange -> {
+            sent.set(new ObjectMapper().readTree(exchange.getRequestBody()));
+            respond(exchange, 200, "{\"data\":{\"lineItems\":[{}]}}");
+        });
+        configuration.setTaxCalcURL("http://127.0.0.1:" + server.getAddress().getPort() + "/supplies");
+        doReturn("test-vertex-token").when(service).getAuthentication(configuration.getTaxCalcClientId(),
+                configuration.getTaxCalcClientSecret(), configuration.getTaxAuthURL());
+
+        Country france = new Country();
+        france.setIsoCode("FR");
+        Billing billing = new Billing();
+        billing.setCountry(france);
+        billing.setState("Paris");
+        billing.setCompany("Example Order Company");
+        billing.setVatNumber("FR12200000008");
+        billing.setIsVatValid(Boolean.toString(!valid));
+        Order order = new Order();
+        order.setBilling(billing);
+        Customer customer = new Customer();
+        customer.setBilling(new Billing());
+        OrderTotalSummary summary = new OrderTotalSummary();
+        summary.setTotals(List.of());
+
+        service.commitTax(order, customer, store, summary);
+
+        assertEquals(Boolean.toString(valid), billing.getIsVatValid());
+        JsonNode buyer = sent.get().path("customer");
+        assertEquals(valid, buyer.path("customerCode").path("isBusinessIndicator").asBoolean());
+        assertEquals(valid ? 1 : 0, buyer.path("taxRegistrations").size());
     }
 
     private static void respond(HttpExchange exchange, int status, String body) throws IOException {

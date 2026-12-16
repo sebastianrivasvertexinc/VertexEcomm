@@ -8,15 +8,15 @@
 <c:when test="${currentMenu.code eq 'catalogue'}">
     <sec:authorize access="hasRole('PRODUCTS') and fullyAuthenticated">
         <ul class="nav nav-tabs">
-            <li class="nav-item ${storefrontEditorActive ? 'active' : ''}">
-                <a class="nav-link ${storefrontEditorActive ? 'active' : ''}" id="storefront-editor-link"
-                   href="<c:url value="/admin/catalogue/featured/list.html" />"
-                   aria-current="${storefrontEditorActive ? 'page' : 'false'}">
-                    <s:message code="menu.catalogue-storefront-editor" text="Storefront Editor" />
-                </a>
-            </li>
-            <li class="nav-item dropdown ${storefrontEditorActive ? '' : 'active'}">
-                <a class="nav-link dropdown-toggle ${storefrontEditorActive ? '' : 'active'}" href="#" role="button"
+            <sec:authorize access="!hasRole('STORE')">
+                <li class="nav-item">
+                    <a class="nav-link" href="<c:url value='/admin/catalogue/featured/list.html' />">
+                        <s:message code="menu.catalogue-storefront-editor" text="Storefront Editor" />
+                    </a>
+                </li>
+            </sec:authorize>
+            <li class="nav-item dropdown active">
+                <a class="nav-link dropdown-toggle active" href="#" role="button"
                    data-bs-toggle="dropdown" aria-expanded="false">
                     <s:message code="menu.catalogue-manage" text="Manage catalogue" />
                 </a>
@@ -68,9 +68,10 @@
             <sec:authorize access="hasRole('${menu.role}') and fullyAuthenticated">
                 <c:set var="activeClass" value="${activeMenus[menu.code]!=null ? 'active' : ''}" />
                 <c:choose>
-                    <c:when test="${empty menu.menus}">
+                    <c:when test="${empty menu.menus or menu.code eq 'storeDetails'}">
                         <li class="nav-item ${activeClass}" id="${menu.code}-tab">
-                            <a class="nav-link ${activeClass}" href="<c:url value="${menu.url}" />" id="${menu.code}-link">
+                            <a class="nav-link ${activeClass}" href="<c:url value="${menu.url}" />" id="${menu.code}-link"
+                               aria-current="${empty activeClass ? 'false' : 'page'}">
                                 <s:message code="menu.${menu.code}" text="${menu.code}" />
                             </a>
                         </li>

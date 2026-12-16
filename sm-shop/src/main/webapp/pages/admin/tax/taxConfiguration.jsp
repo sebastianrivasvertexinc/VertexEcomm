@@ -1,10 +1,14 @@
 <%@ taglib uri="jakarta.tags.core" prefix="c" %>
+<%@ taglib uri="jakarta.tags.functions" prefix="fn" %>
 <%@ taglib uri="http://www.springframework.org/tags" prefix="s" %>
 <%@ taglib uri="http://www.springframework.org/tags/form" prefix="form" %>
-<%@ page session="false" %>
+<%@ page session="false" pageEncoding="UTF-8" %>
 
 <jsp:include page="/common/adminTabs.jsp" />
 <c:url var="saveTaxConfiguration" value="/admin/tax/taxconfiguration/save.html" />
+<c:url var="einvoicingUrl" value="/admin/tax/e-invoicing/edit.html" />
+<c:url var="taxAddressRoutingStyles" value="/resources/css/tax-address-routing.css"><c:param name="v" value="3" /></c:url>
+<link rel="stylesheet" href="${taxAddressRoutingStyles}">
 
 <form:form method="POST" modelAttribute="taxConfiguration" action="${saveTaxConfiguration}">
     <form:errors path="*" cssClass="alert alert-danger" element="div" />
@@ -14,26 +18,102 @@
         </div>
     </c:if>
 
-    <fieldset>
-        <legend><s:message code="label.tax.taxconfiguration" text="Tax basis calculation" /></legend>
-        <div class="form-check">
-            <form:radiobutton cssClass="form-check-input" id="taxBasisStore" path="taxBasisCalculation" value="STOREADDRESS" />
-            <label for="taxBasisStore" class="form-check-label"><s:message code="label.tax.storeaddress" text="Store address" /></label>
+    <fieldset class="tax-configuration-card tax-routing" id="tax-address-routing"
+              data-saved-preset="<c:out value='${savedAddressRouting.shippingPreset}' />">
+        <legend>O Series address routing</legend>
+        <div class="tax-routing-presets">
+            <label class="tax-routing-preset" for="ship-from-hq">
+                <form:radiobutton cssClass="form-check-input" id="ship-from-hq" path="shippingPreset" value="HQ" aria-describedby="ship-from-hq-help" />
+                <span><strong>Ship from HQ</strong><small id="ship-from-hq-help">Use the HQ for the storefront's country for both seller origins.</small></span>
+            </label>
+            <label class="tax-routing-preset" for="ship-from-local">
+                <form:radiobutton cssClass="form-check-input" id="ship-from-local" path="shippingPreset" value="LOCAL" aria-describedby="ship-from-local-help" />
+                <span><strong>Ship from Local Country Store</strong><small id="ship-from-local-help">Use a store in the ship-to country for both seller origins.</small></span>
+            </label>
         </div>
-        <div class="form-check">
-            <form:radiobutton cssClass="form-check-input" id="taxBasisShipping" path="taxBasisCalculation" value="SHIPPINGADDRESS" />
-            <label for="taxBasisShipping" class="form-check-label"><s:message code="label.shipping.shippingaddress" text="Shipping address" /></label>
+        <c:set var="routingLocked" value="${empty taxConfiguration.shippingPreset}" />
+        <p class="tax-routing-instructions ${routingLocked ? 'is-routing-warning' : ''}" id="tax-routing-instructions" role="status"><c:choose>
+            <c:when test="${routingLocked}">Select Ship from HQ or Ship from Local Country Store to assign addresses.</c:when>
+            <c:otherwise>Drag a source to a role, or choose one from its menu.</c:otherwise>
+        </c:choose></p>
+        <div class="tax-routing-flow" aria-describedby="tax-routing-instructions">
+            <div class="tax-routing-addresses">
+                <h3>Address sources</h3>
+                <div class="tax-routing-source-list">
+                    <div class="tax-routing-source-group">
+                        <h4>Order and preset addresses</h4>
+                        <span class="tax-routing-node" draggable="false" data-address-source="HQ" data-source-label="HQ">HQ</span>
+                        <span class="tax-routing-node" draggable="false" data-address-source="LOCAL" data-source-label="Local country store">Local country store</span>
+                        <span class="tax-routing-node" draggable="false" data-address-source="SHIPPING" data-source-label="Ship-to address">Ship-to address</span>
+                        <span class="tax-routing-node" draggable="false" data-address-source="BILLING" data-source-label="Billing address">Billing address</span>
+                    </div>
+                    <c:if test="${not empty routingStoreNodes}">
+                        <div class="tax-routing-source-group">
+                            <h4>Merchant stores</h4>
+                            <c:forEach var="routingStore" items="${routingStoreNodes}">
+                                <span class="tax-routing-node tax-routing-store" draggable="false" data-address-source="STORE:<c:out value='${routingStore.code}' />">
+                                    <span><c:out value="${routingStore.storename}" /></span>
+                                    <small><c:out value="${routingStore.code}" /><c:if test="${routingHeadquarters[routingStore.code]}"> · HQ</c:if></small>
+                                </span>
+                            </c:forEach>
+                        </div>
+                    </c:if>
+                </div>
+            </div>
+            <canvas class="tax-routing-connections" aria-hidden="true" hidden></canvas>
+            <div class="tax-routing-roles">
+                <h3>O Series address roles</h3>
+                <c:forTokens items="administrativeOrigin,physicalOrigin,administrativeDestination,destination" delims="," var="role">
+                    <c:choose>
+                        <c:when test="${role == 'administrativeOrigin'}"><c:set var="roleLabel" value="Administrative origin" /></c:when>
+                        <c:when test="${role == 'physicalOrigin'}"><c:set var="roleLabel" value="Physical origin" /></c:when>
+                        <c:when test="${role == 'administrativeDestination'}"><c:set var="roleLabel" value="Administrative destination" /></c:when>
+                        <c:otherwise><c:set var="roleLabel" value="Destination" /></c:otherwise>
+                    </c:choose>
+                    <c:set var="rolePath" value="${role}Source" />
+                    <c:set var="selectedSource" value="${taxConfiguration[rolePath]}" />
+                    <div class="tax-routing-role" data-address-role="${role}"
+                         data-saved-source="<c:out value='${savedAddressRouting[rolePath]}' />">
+                        <label for="tax-route-${role}">${roleLabel}</label>
+                        <form:select cssClass="form-select" path="${rolePath}" id="tax-route-${role}"
+                                     disabled="${routingLocked}" htmlEscape="true">
+                            <form:option value="" label="Use preset" />
+                            <optgroup label="Order and preset addresses">
+                                <form:option value="HQ" label="HQ" />
+                                <form:option value="LOCAL" label="Local country store" />
+                                <form:option value="SHIPPING" label="Ship-to address" />
+                                <form:option value="BILLING" label="Billing address" />
+                            </optgroup>
+                            <c:if test="${not empty routingStores}">
+                                <optgroup label="Merchant stores"><form:options items="${routingStores}" htmlEscape="true" /></optgroup>
+                            </c:if>
+                            <c:if test="${fn:startsWith(selectedSource, 'STORE:') and empty routingStores[selectedSource]}">
+                                <form:option value="${selectedSource}" label="Unavailable merchant store" />
+                            </c:if>
+                            <c:if test="${role == 'administrativeDestination'}">
+                                <form:option value="NONE" label="Leave empty" />
+                            </c:if>
+                        </form:select>
+                        <form:errors path="${rolePath}" cssClass="error" />
+                    </div>
+                </c:forTokens>
+            </div>
         </div>
-        <div class="form-check">
-            <form:radiobutton cssClass="form-check-input" id="taxBasisBilling" path="taxBasisCalculation" value="BILLINGADDRESS" />
-            <label for="taxBasisBilling" class="form-check-label"><s:message code="label.shipping.billingaddress" text="Billing address" /></label>
+        <div class="tax-routing-footer">
+            <p class="form-text">A named store pins its address to the role. The local preset matches the ship-to country.</p>
+            <div class="tax-routing-actions">
+                <button type="button" class="btn btn-outline-secondary btn-sm" id="tax-routing-reset" hidden>Reset to preset</button>
+                <button type="submit" class="btn btn-primary btn-sm" name="saveAddressMap" value="true">Save tax settings</button>
+            </div>
         </div>
+        <p class="tax-routing-status" id="tax-routing-status" role="status"><c:if test="${addressMapSaved}">Address mapping saved.</c:if></p>
     </fieldset>
 
     <fieldset class="tax-configuration-card">
         <legend>Vertex authentication</legend>
         <label class="form-label" for="taxAuthURL"><s:message code="label.tax.authurl" text="Authentication URL" /></label>
         <form:input cssClass="form-control" id="taxAuthURL" path="taxAuthURL" inputmode="url" spellcheck="false" />
+        <p class="form-text mb-0">Shared by tax calculation and <a href="${einvoicingUrl}">e-invoicing</a>. If you change this URL, re-enter the client secrets for both connections.</p>
     </fieldset>
 
     <fieldset class="tax-configuration-card">
@@ -52,26 +132,6 @@
                 <form:password cssClass="form-control" id="taxCalcClientSecret" path="taxCalcClientSecret" showPassword="false"
                                autocomplete="new-password" aria-describedby="taxCalcSecretHelp" />
                 <div id="taxCalcSecretHelp" class="form-text">Leave blank to keep the saved secret for the same client ID and authentication URL.</div>
-            </div>
-        </div>
-    </fieldset>
-
-    <fieldset class="tax-configuration-card">
-        <legend>Vertex eInvoicing</legend>
-        <div class="row g-3">
-            <div class="col-xl-6">
-                <label class="form-label" for="taxEinvURL"><s:message code="label.tax.vertexeinvurl" text="eInvoicing URL" /></label>
-                <form:input cssClass="form-control" id="taxEinvURL" path="taxEinvURL" inputmode="url" spellcheck="false" />
-            </div>
-            <div class="col-md-6 col-xl-3">
-                <label class="form-label" for="taxEinvClientId"><s:message code="label.tax.vertexeinvclientid" text="Client ID" /></label>
-                <form:input cssClass="form-control" id="taxEinvClientId" path="taxEinvClientId" autocomplete="off" spellcheck="false" />
-            </div>
-            <div class="col-md-6 col-xl-3">
-                <label class="form-label" for="taxEinvClientSecret"><s:message code="label.tax.vertexeinvclientSecret" text="Client secret" /></label>
-                <form:password cssClass="form-control" id="taxEinvClientSecret" path="taxEinvClientSecret" showPassword="false"
-                               autocomplete="new-password" aria-describedby="taxEinvSecretHelp" />
-                <div id="taxEinvSecretHelp" class="form-text">Leave blank to keep the saved secret for the same client ID and authentication URL.</div>
             </div>
         </div>
     </fieldset>
@@ -177,3 +237,5 @@
     <c:param name="v" value="2" />
 </c:url>
 <script defer src="${oseriesTaxpayerScript}"></script>
+<c:url var="taxAddressRoutingScript" value="/resources/js/tax-address-routing.js"><c:param name="v" value="4" /></c:url>
+<script defer src="${taxAddressRoutingScript}"></script>

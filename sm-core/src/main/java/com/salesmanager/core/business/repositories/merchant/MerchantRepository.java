@@ -26,6 +26,14 @@ public interface MerchantRepository extends JpaRepository<MerchantStore, Integer
 	@Query("select distinct m from MerchantStore m left join fetch m.parent mp left join fetch m.country mc left join fetch m.currency mcur left join fetch m.zone mz left join fetch m.defaultLanguage md left join fetch m.languages mls where mp.code = ?1")
 	List<MerchantStore> getByParent(String code);
 
+	@Query("select m from MerchantStore m join fetch m.country left join fetch m.zone "
+			+ "where m.headquartersCountryId is not null or m.legacyHeadquarters = true")
+	List<MerchantStore> findHeadquarters();
+
+	@Query("select m from MerchantStore m join fetch m.country c left join fetch m.zone "
+			+ "where m.parent.code = ?1 and upper(c.isoCode) = upper(?2)")
+	List<MerchantStore> findLocalStores(String parentCode, String countryCode);
+
 	@Query("SELECT COUNT(m) > 0 FROM MerchantStore m WHERE m.code = :code")
 	boolean existsByCode(String code);
 	

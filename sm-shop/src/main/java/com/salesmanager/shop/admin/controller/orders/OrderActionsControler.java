@@ -491,13 +491,10 @@ private static final Logger LOGGER = LoggerFactory.getLogger(OrderActionsControl
 			Set<OrderStatusHistory> orderStatus = dbOrder.getOrderHistory();
 			OrderStatusHistory lastHistory = null;
 			if(orderStatus!=null) {
-				int count = 1;
 				for(OrderStatusHistory history : orderStatus) {
-					if(count==orderStatus.size()) {
+					if (history.getEinvoiceEvent() == null) {
 						lastHistory = history;
-						break;
 					}
-					count++;
 				}
 			}
 			

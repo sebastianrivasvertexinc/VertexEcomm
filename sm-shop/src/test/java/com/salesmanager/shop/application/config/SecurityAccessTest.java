@@ -4,7 +4,11 @@ import static org.assertj.core.api.Assertions.assertThat;
 
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
+import com.salesmanager.core.business.services.merchant.MerchantStoreService;
+import com.salesmanager.core.business.services.reference.country.CountryService;
 import com.salesmanager.core.business.services.search.SearchService;
+import com.salesmanager.core.business.services.system.MerchantConfigurationService;
+import com.salesmanager.core.model.merchant.MerchantStore;
 import com.salesmanager.shop.admin.controller.products.StorefrontEditorService;
 import com.salesmanager.shop.application.ShopApplication;
 import com.salesmanager.shop.model.customer.PersistableCustomer;
@@ -26,6 +30,7 @@ import javax.sql.DataSource;
 import javax.imageio.ImageIO;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.http.client.HttpRedirects;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.resttestclient.TestRestTemplate;
 import org.springframework.boot.resttestclient.autoconfigure.AutoConfigureTestRestTemplate;
@@ -54,6 +59,92 @@ class SecurityAccessTest {
 
     @Autowired
     private TestRestTemplate http;
+
+    @Autowired
+    private MerchantStoreService merchantStores;
+
+    @Autowired
+    private CountryService countries;
+
+    @Autowired
+    private MerchantConfigurationService merchantConfigurations;
+
+    @Test
+    void superadminCanEditAndDeleteASelectedStore() throws Exception {
+        var admin = http.withBasicAuth(ADMIN_USER, ADMIN_PASSWORD);
+        MerchantStore active = merchantStores.getByCode(MerchantStore.DEFAULT_STORE);
+        String code = "STORE_" + UUID.randomUUID().toString().substring(0, 8);
+        MerchantStore store = new MerchantStore();
+        store.setCode(code);
+        store.setStorename("Store to edit");
+        store.setStorephone("555-0100");
+        store.setStoreEmailAddress("fixture@example.test");
+        store.setStorecity("Fixture city");
+        store.setStorepostalcode("12345");
+        store.setCountry(active.getCountry());
+        store.setStorestateprovince("Fixture region");
+        store.setCurrency(active.getCurrency());
+        store.setLanguages(new java.util.ArrayList<>(active.getLanguages()));
+        store.setDefaultLanguage(active.getDefaultLanguage());
+        store.setParent(active);
+        store.setInvoiceTemplate("custom-template");
+        merchantStores.saveOrUpdate(store);
+
+        try {
+            String page = admin.getForObject("/admin/store/editStore.html?id=" + store.getId(), String.class);
+            assertThat(page).contains("aria-label=\"Edit Store to edit (" + code + ")\"",
+                    "aria-label=\"Delete Store to edit (" + code + ")\"", "id=\"store-save\"",
+                    "<option value=\"KG\">Kilograms</option>", "<option value=\"CM\">Centimeters</option>");
+
+            var form = new LinkedMultiValueMap<String, String>();
+            form.add("id", store.getId().toString());
+            form.add("code", code);
+            form.add("storename", "Renamed store");
+            form.add("storephone", store.getStorephone());
+            form.add("storeEmailAddress", store.getStoreEmailAddress());
+            form.add("storecity", store.getStorecity());
+            form.add("storepostalcode", store.getStorepostalcode());
+            form.add("storestateprovince", store.getStorestateprovince());
+            form.add("weightunitcode", "KG");
+            form.add("seizeunitcode", "CM");
+            form.add("country.isoCode", active.getCountry().getIsoCode());
+            form.add("currency.id", active.getCurrency().getId().toString());
+            form.add("defaultLanguage.id", active.getDefaultLanguage().getId().toString());
+            for (var language : active.getLanguages()) {
+                form.add("languages", language.getId().toString());
+            }
+            var saved = admin.postForEntity("/admin/store/save.html", form, String.class);
+            assertThat(saved.getStatusCode()).isEqualTo(HttpStatus.OK);
+            assertThat(saved.getBody()).contains("Renamed store", "alert-success");
+
+            MerchantStore updated = merchantStores.getByCode(code);
+            assertThat(updated.getStorename()).isEqualTo("Renamed store");
+            assertThat(updated.getParent().getId()).isEqualTo(active.getId());
+            assertThat(updated.getInvoiceTemplate()).isEqualTo("custom-template");
+            assertThat(updated.getWeightunitcode()).isEqualTo("KG");
+            assertThat(updated.getSeizeunitcode()).isEqualTo("CM");
+            assertThat(merchantStores.getByCode(MerchantStore.DEFAULT_STORE).getStorename()).isEqualTo(active.getStorename());
+
+            form.remove("weightunitcode");
+            form.remove("seizeunitcode");
+            assertThat(admin.postForObject("/admin/store/save.html", form, String.class)).contains("alert-success");
+            MerchantStore unchangedUnits = merchantStores.getByCode(code);
+            assertThat(unchangedUnits.getWeightunitcode()).isEqualTo("KG");
+            assertThat(unchangedUnits.getSeizeunitcode()).isEqualTo("CM");
+
+            var remove = new LinkedMultiValueMap<String, String>();
+            remove.add("storeId", active.getId().toString());
+            assertThat(admin.postForObject("/admin/store/remove.html", remove, String.class)).contains("\"status\":-1");
+            remove.set("storeId", store.getId().toString());
+            assertThat(admin.postForObject("/admin/store/remove.html", remove, String.class)).contains("\"status\":9999");
+            assertThat(merchantStores.getByCode(code)).isNull();
+        } finally {
+            MerchantStore remaining = merchantStores.getByCode(code);
+            if (remaining != null) {
+                merchantStores.delete(remaining);
+            }
+        }
+    }
 
     @Test
     void storefrontEditorPublishesCategoriesProductsAndHomepageOrderTogether() throws Exception {
@@ -409,6 +500,122 @@ class SecurityAccessTest {
     }
 
     @Test
+    void storefrontBrandingSavesThemeFromStoreHomePage() throws Exception {
+        var admin = http.withBasicAuth(ADMIN_USER, ADMIN_PASSWORD).withRedirects(HttpRedirects.DONT_FOLLOW);
+        MerchantStore original = merchantStores.getByCode(MerchantStore.DEFAULT_STORE);
+        String originalTheme = original.getStoreTemplate();
+        String theme = "december".equals(originalTheme) ? "generic" : "december";
+        String logoName = "branding-test-" + UUID.randomUUID() + ".png";
+        try {
+            var form = new LinkedMultiValueMap<String, String>();
+            form.add("storeTemplate", theme);
+            assertBrandingRedirect(admin.postForEntity("/admin/store/saveTemplate.html", form, String.class));
+            assertThat(merchantStores.getByCode(MerchantStore.DEFAULT_STORE).getStoreTemplate()).isEqualTo(theme);
+
+            form.set("storeTemplate", "unknown-theme");
+            assertBrandingRedirect(admin.postForEntity("/admin/store/saveTemplate.html", form, String.class));
+            assertThat(merchantStores.getByCode(MerchantStore.DEFAULT_STORE).getStoreTemplate()).isEqualTo(theme);
+            assertBrandingRedirect(admin.getForEntity("/admin/store/storeBranding.html", String.class));
+
+            var png = new ByteArrayOutputStream();
+            ImageIO.write(new BufferedImage(2, 2, BufferedImage.TYPE_INT_ARGB), "png", png);
+            var logo = new LinkedMultiValueMap<String, Object>();
+            logo.add("file", upload(png.toByteArray(), logoName));
+            assertBrandingRedirect(admin.postForEntity("/admin/store/saveBranding.html", logo, String.class));
+            assertThat(merchantStores.getByCode(MerchantStore.DEFAULT_STORE).getStoreLogo()).isEqualTo(logoName);
+            assertThat(admin.getForObject("/admin/store/storeLanding.html", String.class)).contains(logoName);
+            assertThat(admin.postForObject("/admin/store/removeImage.html", null, String.class)).contains("\"status\":0");
+            assertThat(merchantStores.getByCode(MerchantStore.DEFAULT_STORE).getStoreLogo()).isNull();
+        } finally {
+            MerchantStore store = merchantStores.getByCode(MerchantStore.DEFAULT_STORE);
+            if (logoName.equals(store.getStoreLogo())) {
+                admin.postForEntity("/admin/store/removeImage.html", null, String.class);
+                store = merchantStores.getByCode(MerchantStore.DEFAULT_STORE);
+            }
+            store.setStoreLogo(original.getStoreLogo());
+            store.setStoreTemplate(originalTheme);
+            merchantStores.saveOrUpdate(store);
+        }
+    }
+
+    private static void assertBrandingRedirect(ResponseEntity<String> response) {
+        assertThat(response.getStatusCode().is3xxRedirection()).isTrue();
+        URI location = response.getHeaders().getLocation();
+        assertThat(location).isNotNull();
+        assertThat(location.getPath()).isEqualTo("/admin/store/storeLanding.html");
+        assertThat(location.getFragment()).isEqualTo("store-branding");
+    }
+
+    @Test
+    void taxAndEinvoicingHaveSeparateSettingsPages() {
+        var admin = http.withBasicAuth(ADMIN_USER, ADMIN_PASSWORD);
+        assertThat(admin.getForObject("/admin/tax/taxconfiguration/edit.html", String.class))
+                .contains("href=\"/admin/tax/e-invoicing/edit.html\"", "id=\"taxAuthURL\"")
+                .doesNotContain("id=\"taxEinvClientId\"", "id=\"einvoicing-sandbox\"");
+        assertThat(admin.getForObject("/admin/tax/e-invoicing/edit.html", String.class))
+                .contains("id=\"einvoicing-connection\"", "id=\"taxEinvClientId\"",
+                        "action=\"/admin/tax/e-invoicing/save.html\"", "e-invoicing-globe.jpg",
+                        "role=\"tablist\"", "aria-controls=\"einvoicing-germany\"", "aria-controls=\"einvoicing-france\"",
+                        "einvoicing-flag-de", "einvoicing-flag-fr")
+                .doesNotContain("id=\"taxCalcClientId\"");
+        assertThat(http.getForEntity("/resources/img/e-invoicing-globe.jpg", byte[].class).getStatusCode())
+                .isEqualTo(HttpStatus.OK);
+    }
+
+    @Test
+    void einvoicingSettingsCanUpdateALegacyConfigurationWithoutAuditMetadata() throws Exception {
+        var admin = http.withBasicAuth(ADMIN_USER, ADMIN_PASSWORD).withRedirects(HttpRedirects.DONT_FOLLOW);
+        MerchantStore active = merchantStores.getByCode(MerchantStore.DEFAULT_STORE);
+        MerchantStore store = new MerchantStore();
+        store.setCode("EINV_" + UUID.randomUUID().toString().substring(0, 8));
+        store.setStorename("German e-invoicing fixture");
+        store.setStorephone("555-0100");
+        store.setStoreEmailAddress("fixture@example.test");
+        store.setStorecity("Berlin");
+        store.setStorepostalcode("10115");
+        store.setCountry(countries.getByCode("DE"));
+        store.setCurrency(active.getCurrency());
+        store.setDefaultLanguage(active.getDefaultLanguage());
+        store.setLanguages(new java.util.ArrayList<>(active.getLanguages()));
+        store.setParent(active);
+        merchantStores.saveOrUpdate(store);
+
+        try {
+            var form = new LinkedMultiValueMap<String, String>();
+            form.add("storeId", store.getId().toString());
+            form.add("countryTab", "DE");
+            assertThat(admin.postForEntity("/admin/tax/e-invoicing/save.html", form, String.class).getStatusCode())
+                    .isEqualTo(HttpStatus.FOUND);
+
+            var jdbc = new JdbcTemplate(dataSource);
+            assertThat(jdbc.update("""
+                    UPDATE SALESMANAGER.MERCHANT_CONFIGURATION
+                    SET DATE_CREATED = NULL, DATE_MODIFIED = NULL, UPDT_ID = NULL
+                    WHERE MERCHANT_ID = ? AND CONFIG_KEY = 'TAX_CONFIG'
+                    """, store.getId())).isEqualTo(1);
+
+            form.add("taxEinvClientId", "einvoicing-save-fixture");
+            form.add("taxEinvURL", "https://einvoicing.example.test/documents");
+            form.add("germanySandboxB2b.peppolScheme", "0088");
+
+            var saved = admin.postForEntity("/admin/tax/e-invoicing/save.html", form, String.class);
+            assertThat(saved.getStatusCode()).isEqualTo(HttpStatus.FOUND);
+            assertThat(admin.getForObject(saved.getHeaders().getLocation(), String.class))
+                    .contains("einvoicing-save-fixture", "https://einvoicing.example.test/documents", "value=\"0088\"");
+            assertThat(merchantConfigurations.getMerchantConfiguration("TAX_CONFIG", store).getAuditSection())
+                    .satisfies(audit -> {
+                        assertThat(audit.getDateCreated()).isNotNull();
+                        assertThat(audit.getDateModified()).isNotNull();
+                    });
+        } finally {
+            for (var configuration : merchantConfigurations.listByStore(store)) {
+                merchantConfigurations.delete(configuration);
+            }
+            merchantStores.delete(store);
+        }
+    }
+
+    @Test
     void adminNavigationTargetsExistingPages() {
         TestRestTemplate admin = http.withBasicAuth(ADMIN_USER, ADMIN_PASSWORD);
         for (String path : List.of("/admin/store/storeCreate.html", "/admin/store/storeBranding.html",
@@ -425,15 +632,25 @@ class SecurityAccessTest {
             assertThat(admin.getForEntity(path, String.class).getStatusCode()).as(path).isEqualTo(HttpStatus.OK);
         }
         assertThat(admin.getForObject("/admin/products/products.html", String.class))
-                .contains("id=\"storefront-editor-link\"", "Manage catalogue", "data-catalogue-list",
+                .contains("Manage catalogue", "data-catalogue-list",
                         "href=\"/admin/products/createProduct.html\"",
-                        "class=\"admin-nav-link\" href=\"/admin/catalogue/featured/list.html\"")
-                .doesNotContain("id=\"catalogue-categories-create-link\"", "isc.AdminCategoryTree.create");
+                        "class=\"admin-nav-link\" href=\"/admin/products/products.html\"")
+                .doesNotContain("id=\"catalogue-categories-create-link\"", "isc.AdminCategoryTree.create", "id=\"storefront-editor-link\"");
         assertThat(admin.getForObject("/admin/catalogue/featured/list.html", String.class))
-                .contains("aria-current=\"page\"", "<title>Storefront Editor</title>",
+                .contains("<title>Store home page</title>", "action=\"/admin/store/saveLanding.html\"");
+        assertThat(admin.getForObject("/admin/store/storeLanding.html", String.class))
+                .contains("aria-current=\"page\"", "<title>Store home page</title>",
                         "<h3 id=\"storefront-editor-title\">Storefront Editor</h3>",
+                        "id=\"store-branding\"", "href=\"#store-branding\"", "action=\"/admin/store/saveBranding.html\"",
+                        "action=\"/admin/store/saveTemplate.html\"",
+                        "action=\"/admin/store/saveLanding.html\"",
                         "href=\"/admin/products/createProduct.html\"", "target=\"_blank\"", "New category")
-                .doesNotContain("storefront-product-form");
+                .doesNotContain("storefront-product-form", "id=\"storeBranding-link\"");
+        for (String path : List.of("/admin/store/store.html", "/admin/store/list.html", "/admin/store/storeCreate.html")) {
+            assertThat(admin.getForObject(path, String.class)).as(path)
+                    .contains("data-store-workspace", "id=\"store-settings-form\"", "id=\"store-directory-title\"")
+                    .doesNotContain("id=\"create-store-link\"", "isc.ListGrid.create");
+        }
         assertThat(admin.getForObject("/admin/products/createProduct.html", String.class))
                 .contains("id=\"smart-categorization\"", "Smart Categorization");
         assertThat(admin.getForObject("/admin/content/pages/list.html", String.class))

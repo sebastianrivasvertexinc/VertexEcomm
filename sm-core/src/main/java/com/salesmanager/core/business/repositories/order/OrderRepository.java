@@ -1,11 +1,27 @@
 package com.salesmanager.core.business.repositories.order;
 
+import jakarta.persistence.LockModeType;
 import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.Lock;
 import org.springframework.data.jpa.repository.Query;
 
 import com.salesmanager.core.model.order.Order;
+import com.salesmanager.core.model.order.orderstatus.OrderStatusHistory;
+import java.util.List;
 
 public interface OrderRepository extends JpaRepository<Order, Long>, OrderRepositoryCustom {
+
+    @Lock(LockModeType.PESSIMISTIC_WRITE)
+    @Query("select o from Order o where o.id = ?1 and o.merchant.id = ?2")
+    Order lockByIdAndStore(Long orderId, Integer merchantId);
+
+    @Query("""
+            select h from OrderStatusHistory h
+            where h.order.id = ?1 and h.order.merchant.id = ?2
+              and h.einvoiceEvent is not null and h.einvoiceEvent <> 'LINKED'
+            order by h.id desc
+            """)
+    List<OrderStatusHistory> findSandboxStatusHistory(Long orderId, Integer merchantId);
 
     @Query("select o from Order o join fetch o.merchant om "
     		+ "join fetch o.orderProducts op "

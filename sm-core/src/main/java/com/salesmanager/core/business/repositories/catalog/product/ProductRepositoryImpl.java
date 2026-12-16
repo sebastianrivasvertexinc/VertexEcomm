@@ -21,6 +21,7 @@ import com.salesmanager.core.business.constants.Constants;
 import com.salesmanager.core.business.utils.RepositoryHelper;
 import com.salesmanager.core.model.catalog.product.Product;
 import com.salesmanager.core.model.catalog.product.ProductCriteria;
+import com.salesmanager.core.model.catalog.product.RentalStatus;
 import com.salesmanager.core.model.catalog.product.ProductList;
 import com.salesmanager.core.model.catalog.product.attribute.AttributeCriteria;
 import com.salesmanager.core.model.common.GenericEntityList;
@@ -607,6 +608,7 @@ public class ProductRepositoryImpl implements ProductRepositoryCustom {
 	public ProductList listByStore(MerchantStore store, Language language, ProductCriteria criteria) {
 
 		ProductList productList = new ProductList();
+		RentalStatus rentalStatus = RentalStatus.parseFilter(criteria.getStatus());
 
 		StringBuilder countBuilderSelect = new StringBuilder();
 		countBuilderSelect.append("select count(distinct p) from Product as p");
@@ -642,7 +644,7 @@ public class ProductRepositoryImpl implements ProductRepositoryCustom {
 		}
 
 		// RENTAL
-		if (!StringUtils.isBlank(criteria.getStatus())) {
+		if (rentalStatus != null) {
 			countBuilderWhere.append(" and p.rentalStatus = :status");
 		}
 
@@ -737,8 +739,8 @@ public class ProductRepositoryImpl implements ProductRepositoryCustom {
 		}
 
 		// RENTAL
-		if (!StringUtils.isBlank(criteria.getStatus())) {
-			countQ.setParameter("status", criteria.getStatus());
+		if (rentalStatus != null) {
+			countQ.setParameter("status", rentalStatus);
 		}
 
 		if (criteria.getOwnerId() != null) {
@@ -826,7 +828,7 @@ public class ProductRepositoryImpl implements ProductRepositoryCustom {
 		}
 
 		// RENTAL
-		if (!StringUtils.isBlank(criteria.getStatus())) {
+		if (rentalStatus != null) {
 			qs.append(" and p.rentalStatus = :status");
 		}
 
@@ -899,8 +901,8 @@ public class ProductRepositoryImpl implements ProductRepositoryCustom {
 		}
 
 		// RENTAL
-		if (!StringUtils.isBlank(criteria.getStatus())) {
-			q.setParameter("status", criteria.getStatus());
+		if (rentalStatus != null) {
+			q.setParameter("status", rentalStatus);
 		}
 
 		if (criteria.getOwnerId() != null) {

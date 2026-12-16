@@ -1,0 +1,107 @@
+<%@ page pageEncoding="UTF-8" %>
+<c:if test="${not empty storeSandboxRoutes}">
+    <c:url var="storeSandboxUrl" value="/admin/tax/e-invoicing/sandbox.html">
+        <c:param name="storeId" value="${einvoicingStore.id}" />
+    </c:url>
+    <c:choose>
+        <c:when test="${frenchStore}"><c:set var="sandboxLinkPath" value="france" /></c:when>
+        <c:when test="${germanStore}"><c:set var="sandboxLinkPath" value="germany" /></c:when>
+        <c:when test="${slovakStore}"><c:set var="sandboxLinkPath" value="slovakia" /></c:when>
+        <c:otherwise><c:set var="sandboxLinkPath" value="belgium" /></c:otherwise>
+    </c:choose>
+    <c:url var="storeSandboxLinkUrl" value="/admin/tax/taxconfiguration/${sandboxLinkPath}-sandbox/link-order.html">
+        <c:param name="storeId" value="${einvoicingStore.id}" />
+    </c:url>
+    <fieldset class="tax-configuration-card einvoicing-card" id="einvoicing-sandbox"
+              data-endpoint="<c:out value='${storeSandboxUrl}' />"
+              data-link-endpoint="<c:out value='${storeSandboxLinkUrl}' />"
+              data-token="<c:out value='${storeSandboxToken}' />"
+              data-message-id="<c:out value='${storeSandboxMessageId}' />"
+              data-last-route="<c:out value='${storeSandboxRoute}' />"
+              data-buyer-reference="<c:out value='${storeSandboxBuyerReference}' />">
+        <legend>Vertex sandbox test</legend>
+        <p class="form-text">
+            Uses seller details from <strong><c:out value="${einvoicingStore.storename}" /></strong>.
+            The buyer and items are synthetic. Sends to <strong><c:out value="${storeSandboxProfile}" /></strong>.
+        </p>
+        <c:if test="${slovakStore}">
+            <p class="form-text">Check the Tax Data Document and the tax authority’s Message Level Status in the ecosio Monitor. The status below tracks the Peppol invoice.</p>
+        </c:if>
+        <div class="row g-3 mb-3">
+            <div class="col-md-6">
+                <label for="einvoicing-sandbox-route" class="form-label">Test invoice route</label>
+                <select id="einvoicing-sandbox-route" class="form-select" data-sandbox-route>
+                    <c:forEach var="sandboxRoute" items="${storeSandboxRoutes}">
+                        <option value="${sandboxRoute.name()}" ${storeSandboxMessageId ne null and storeSandboxRoute eq sandboxRoute ? 'selected' : ''}>
+                            <c:out value="${sandboxRoute.label()}" />
+                        </option>
+                    </c:forEach>
+                </select>
+            </div>
+            <div class="col-md-6">
+                <label for="einvoicing-sandbox-seller-vat" class="form-label">Seller VAT ID override (optional)</label>
+                <input id="einvoicing-sandbox-seller-vat" class="form-control" maxlength="32"
+                       placeholder="Use store VAT ID" spellcheck="false" autocomplete="off"
+                       aria-describedby="einvoicing-sandbox-vat-help" data-sandbox-seller-vat>
+                <div id="einvoicing-sandbox-vat-help" class="form-text">
+                    Applies only to this test invoice.
+                    <c:if test="${slovakStore}">Enter an SK VAT ID or its 10 digits to set the seller’s Peppol endpoint.</c:if>
+                </div>
+                <c:if test="${slovakStore}">
+                    <div class="form-text" data-sandbox-seller-endpoint role="status"></div>
+                </c:if>
+            </div>
+            <c:if test="${frenchStore}">
+                <div class="col-md-6">
+                    <label for="einvoicing-sandbox-sender" class="form-label">Sandbox sender ID (optional)</label>
+                    <input id="einvoicing-sandbox-sender" class="form-control" maxlength="100"
+                           placeholder="Use profile sender" spellcheck="false" data-sandbox-sender>
+                </div>
+            </c:if>
+        </div>
+        <c:if test="${germanStore}">
+            <details class="mb-3">
+                <summary>German test recipient settings</summary>
+                <p class="form-text">Save these settings to override the End2End test recipient for this route.</p>
+                <%@ include file="/WEB-INF/jspf/admin/einvoicing-sandbox-germany.jspf" %>
+            </details>
+        </c:if>
+        <div class="d-flex flex-wrap gap-2">
+            <button type="button" class="btn btn-outline-primary" data-sandbox-send>Send synthetic test invoice</button>
+            <button type="button" class="btn btn-outline-secondary" data-sandbox-status disabled>Check message status</button>
+        </div>
+        <link rel="stylesheet" href="<c:url value='/resources/css/einvoice-transmission.css?v=2' />">
+        <div class="invoice-transmission mt-3" data-invoice-transmission data-transmission-state="ready">
+            <div class="invoice-transmission-bar">
+                <p class="invoice-transmission-badge" data-sandbox-badge role="status">Ready to send</p>
+                <p class="invoice-transmission-label" data-sandbox-route-label></p>
+            </div>
+            <p class="invoice-transmission-notice" role="status" aria-atomic="true" data-sandbox-result hidden></p>
+            <div class="invoice-transmission-meta" data-sandbox-message-meta hidden>
+                <p>Message ID <code data-transmission-message></code></p>
+                <button class="invoice-transmission-copy" type="button" data-transmission-copy>Copy message ID</button>
+                <p data-sandbox-reference hidden>Buyer reference <code></code></p>
+            </div>
+            <c:set var="transmissionSeller" value="${einvoicingStore.storename}" />
+            <c:set var="transmissionRecipient" value="Synthetic buyer" />
+            <c:set var="transmissionFinalStep" value="Transmitted" />
+            <%@ include file="/WEB-INF/jspf/einvoice-transmission-route.jspf" %>
+        </div>
+        <fieldset class="mt-3 pt-3 border-top">
+            <legend class="fs-6 float-none w-auto">Link sample to test order</legend>
+            <div class="row g-3">
+                <div class="col-md-6">
+                    <label for="einvoicing-sandbox-message-id" class="form-label">Vertex message ID</label>
+                    <input id="einvoicing-sandbox-message-id" class="form-control" maxlength="36" spellcheck="false"
+                           autocomplete="off" data-sandbox-message>
+                </div>
+                <div class="col-md-6">
+                    <label for="einvoicing-sandbox-order-id" class="form-label">Synthetic checkout order ID</label>
+                    <input id="einvoicing-sandbox-order-id" class="form-control" inputmode="numeric" maxlength="19"
+                           autocomplete="off" data-sandbox-order>
+                </div>
+            </div>
+            <button type="button" class="btn btn-outline-secondary mt-2" data-sandbox-link disabled>Link sample to order</button>
+        </fieldset>
+    </fieldset>
+</c:if>

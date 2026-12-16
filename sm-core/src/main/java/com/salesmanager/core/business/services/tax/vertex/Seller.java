@@ -4,4 +4,5 @@ public class Seller{
     public String company;
     public ArrayList<Object> taxRegistrations;
     public PhysicalOrigin physicalOrigin;
+    public Destination administrativeOrigin;
 }

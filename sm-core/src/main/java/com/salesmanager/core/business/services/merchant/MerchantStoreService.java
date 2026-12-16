@@ -17,6 +17,12 @@ public interface MerchantStoreService extends SalesManagerEntityService<Integer,
 	MerchantStore getByCode(String code) throws ServiceException;
 	
 	MerchantStore getParent(String code) throws ServiceException;
+
+	List<MerchantStore> findHeadquarters();
+
+	MerchantStore getHeadquarters(MerchantStore store) throws ServiceException;
+
+	List<MerchantStore> findLocalStores(String parentCode, String countryCode);
 	
 	List<MerchantStore> findAllStoreNames() throws ServiceException;
 	

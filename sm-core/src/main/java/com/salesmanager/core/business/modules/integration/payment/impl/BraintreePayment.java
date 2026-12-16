@@ -1,5 +1,7 @@
 package com.salesmanager.core.business.modules.integration.payment.impl;
 
+import com.salesmanager.core.business.services.common.ExternalApiTrace;
+
 import java.math.BigDecimal;
 import java.util.ArrayList;
 import java.util.Date;
@@ -103,7 +105,7 @@ public class BraintreePayment implements PaymentModule {
 	    		   privateKey
 				);
 		
-		String clientToken = gateway.clientToken().generate();
+		String clientToken = ExternalApiTrace.sdk("Braintree", "Generate client token", () -> gateway.clientToken().generate());
 
 		Transaction transaction = new Transaction();
 		transaction.setAmount(amount);
@@ -160,7 +162,7 @@ public class BraintreePayment implements PaymentModule {
             .amount(amount)
             .paymentMethodNonce(nonce);
 
-        Result<com.braintreegateway.Transaction> result = gateway.transaction().sale(request);
+        Result<com.braintreegateway.Transaction> result = ExternalApiTrace.sdk("Braintree", "Transaction sale", () -> gateway.transaction().sale(request));
 
         String authorizationId = null;
         
@@ -247,7 +249,7 @@ public class BraintreePayment implements PaymentModule {
 	   
 	    BigDecimal amount = order.getTotal();
 
-        Result<com.braintreegateway.Transaction> result = gateway.transaction().submitForSettlement(auth, amount);
+        Result<com.braintreegateway.Transaction> result = ExternalApiTrace.sdk("Braintree", "Submit for settlement", () -> gateway.transaction().submitForSettlement(auth, amount));
 
         String trxId = null;
         
@@ -337,7 +339,7 @@ public class BraintreePayment implements PaymentModule {
             .amount(amount)
             .paymentMethodNonce(nonce);
 
-        Result<com.braintreegateway.Transaction> result = gateway.transaction().sale(request);
+        Result<com.braintreegateway.Transaction> result = ExternalApiTrace.sdk("Braintree", "Transaction sale", () -> gateway.transaction().sale(request));
 
         String trxId = null;
         

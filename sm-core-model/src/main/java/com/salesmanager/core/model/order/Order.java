@@ -1,5 +1,7 @@
 package com.salesmanager.core.model.order;
 
+import com.fasterxml.jackson.annotation.JsonIgnore;
+
 import java.math.BigDecimal;
 import java.net.URI;
 import java.util.Date;
@@ -17,6 +19,7 @@ import jakarta.persistence.GeneratedValue;
 import jakarta.persistence.GenerationType;
 import jakarta.persistence.Id;
 import jakarta.persistence.JoinColumn;
+import jakarta.persistence.Lob;
 import jakarta.persistence.ManyToOne;
 import jakarta.persistence.OneToMany;
 import jakarta.persistence.Table;
@@ -123,6 +126,19 @@ public class Order extends SalesManagerEntity<Long, Order> {
 	// DJR - Add get and set einvoiceId
 	@Column (name ="EINVOICE_ID")
 	private String eInvoiceId;
+
+	@Lob
+	@Column(name = "EINVOICE_REST_CALL")
+	private String eInvoiceRestCall;
+
+	@JsonIgnore
+	public String getEInvoiceRestCall() {
+		return eInvoiceRestCall;
+	}
+
+	public void setEInvoiceRestCall(String eInvoiceRestCall) {
+		this.eInvoiceRestCall = eInvoiceRestCall;
+	}
 
 	@Embedded
 	private Delivery delivery = null;

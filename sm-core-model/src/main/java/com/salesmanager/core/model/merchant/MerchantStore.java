@@ -27,6 +27,7 @@ import jakarta.persistence.Transient;
 import jakarta.validation.constraints.Email;
 import jakarta.validation.constraints.NotEmpty;
 import jakarta.validation.constraints.Pattern;
+import jakarta.validation.constraints.Size;
 
 import com.fasterxml.jackson.annotation.JsonIgnore;
 import com.salesmanager.core.constants.MeasureUnit;
@@ -99,6 +100,20 @@ public class MerchantStore extends SalesManagerEntity<Integer, MerchantStore> im
 
 	@Column(name = "STORE_ADDRESS")
 	private String storeaddress;
+
+	@Size(max = 32)
+	@Column(name = "VAT_NUMBER", length = 32)
+	private String vatNumber;
+
+	// Preserve assignments made with the original single-HQ setting.
+	@Column(name = "IS_HEADQUARTERS", unique = true)
+	private Boolean legacyHeadquarters;
+
+	@Column(name = "HQ_COUNTRY_ID", unique = true)
+	private Integer headquartersCountryId;
+
+	@Transient
+	private Boolean headquartersSelection;
 
 	@NotEmpty
 	@Column(name = "STORE_CITY", length = 100)
@@ -219,8 +234,31 @@ public class MerchantStore extends SalesManagerEntity<Integer, MerchantStore> im
 		return storeaddress;
 	}
 
+	public String getVatNumber() {
+		return vatNumber;
+	}
+
+	public void setVatNumber(String vatNumber) {
+		this.vatNumber = vatNumber;
+	}
+
 	public void setStoreaddress(String storeaddress) {
 		this.storeaddress = storeaddress;
+	}
+
+	public boolean isHeadquarters() {
+		return headquartersSelection != null ? headquartersSelection
+				: headquartersCountryId != null || Boolean.TRUE.equals(legacyHeadquarters);
+	}
+
+	public void setHeadquarters(boolean headquarters) {
+		this.headquartersSelection = headquarters;
+	}
+
+	public void updateHeadquartersCountry() {
+		headquartersCountryId = isHeadquarters() ? country.getId() : null;
+		legacyHeadquarters = null;
+		headquartersSelection = null;
 	}
 
 	public String getStorecity() {

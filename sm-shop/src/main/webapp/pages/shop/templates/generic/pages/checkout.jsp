@@ -23,9 +23,13 @@ response.setDateHeader ("Expires", -1);
 
 <!-- generic checkout script -->
 <c:url value="/resources/js/shop-checkout.js" var="checkoutScriptUrl">
-	<c:param name="v" value="checkout-cart-recovery"/>
+	<c:param name="v" value="peppol-buyer-routing-2"/>
 </c:url>
 <script src="${checkoutScriptUrl}"></script>
+<link rel="stylesheet" href="<c:url value='/resources/css/checkout-tax-routing.css' />">
+<c:if test="${not empty peppolInvoiceCountry}">
+	<link rel="stylesheet" href="<c:url value='/resources/css/checkout-purchase-type.css?v=3' />">
+</c:if>
 
 <!-- 
 Templates definition
@@ -552,6 +556,7 @@ function initPayment(paymentSelection) {
 						var f = $(document.getElementById('error-'+fieldName));
 						if(f) {
 							f.text(message);
+							f.closest('#germany-invoice-details').prop('open', true);
 						}
 						globalMessage = globalMessage + message + '<br/>';
 						
@@ -634,14 +639,17 @@ function initPayment(paymentSelection) {
 						<div class="checkout-details">
 							<div class="checkbox-form">						
 								<div class="checkout-billing-heading">
-									<h3><s:message code="label.customer.billinginformation" text="Billing information"/></h3>
-									<c:if test="${taxDateOverrideEnabled}">
+									<div class="checkout-billing-title">
+										<h3><s:message code="label.customer.billinginformation" text="Billing information"/></h3>
+										<c:if test="${taxDateOverrideEnabled}">
 										<div class="checkout-tax-date">
 											<label for="checkoutTaxDateOverride"><s:message code="label.checkout.tax.date.override" text="Tax date override"/></label>
 											<form:input type="date" id="checkoutTaxDateOverride" path="taxDateOverride" />
 											<form:errors path="taxDateOverride" cssClass="error" />
 										</div>
 									</c:if>
+									</div>
+									<%@ include file="/WEB-INF/jspf/shop/checkout-tax-routing.jspf" %>
 								</div>
 								<div class="row">
 									<div class="col-md-6">
@@ -662,9 +670,9 @@ function initPayment(paymentSelection) {
 										    <span id="error-customer.billing.lastName" class="error"></span>
 										</div>
 									</div>
-									<div class="col-md-12">
+									<div class="col-md-12" id="checkout-billing-company-field">
 										<div class="checkout-form-list">
-											<label><s:message code="label.customer.billing.company" text="Billing company"/></label>
+											<label for="customer.billing.company"><s:message code="label.customer.billing.company" text="Billing company"/></label>
 										    <form:input id="customer.billing.company" cssClass="" path="customer.billing.company"/>
 										    <form:errors path="customer.billing.company" cssClass="error" />
 											<span id="error-customer.billing.company" class="error"></span>
@@ -746,6 +754,21 @@ function initPayment(paymentSelection) {
 											<span id="error-customer.billing.phone" class="error"></span>
 										</div>
 									</div>
+									<c:if test="${not empty peppolInvoiceCountry}">
+									<c:set var="showBillingVat" value="${not empty fn:trim(order.customer.billing.company) and not empty order.customer.billing.country and order.customer.billing.country ne 'US'}"/>
+									<div class="col-md-6 vat-field" id="checkout-billing-vat-field" <c:if test="${not showBillingVat}">hidden</c:if>>
+										<div class="checkout-form-list vat-check" data-vat-valid="<c:out value='${order.orderTotalSummary.vatNumberValid}'/>">
+											<label for="customerBillingVatNumber"><s:message code="label.generic.vatnumber" text="VAT Number"/></label>
+											<div class="vat-check-input">
+												<form:input id="customerBillingVatNumber" path="customer.billing.vatNumber" disabled="${not showBillingVat}" aria-describedby="vatStatus" />
+											</div>
+											<p id="vatStatus" class="vat-check-status" role="status" aria-atomic="true"></p>
+											<form:errors path="customer.billing.vatNumber" cssClass="error" />
+											<span id="error-customer.billing.vatNumber" class="error"></span>
+										</div>
+									</div>
+									</c:if>
+									<%@ include file="/WEB-INF/jspf/shop/peppol-invoice-buyer.jspf" %>
 									<sec:authorize access="!hasRole('AUTH_CUSTOMER') and !fullyAuthenticated">
 									<div class="col-md-12">
 										<div class="checkout-form-list create-acc">	

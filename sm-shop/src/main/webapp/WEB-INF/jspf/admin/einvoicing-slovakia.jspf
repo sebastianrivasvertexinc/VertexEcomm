@@ -1,0 +1,50 @@
+<%@ page pageEncoding="UTF-8" %>
+<section class="tab-pane ${slovakiaActive ? 'active' : ''}" id="einvoicing-slovakia" role="tabpanel"
+         aria-labelledby="einvoicing-slovakia-tab" tabindex="0">
+    <div class="einvoicing-country">
+        <c:set var="countryStoreCode" value="SK" />
+        <%@ include file="/WEB-INF/jspf/admin/einvoicing-country-store.jspf" %>
+        <c:forEach var="taxIdStore" items="${slovakVatStores}">
+            <c:set var="storeTaxIdField" value="einvoicing-sk-store-tax-id-${taxIdStore.id}" />
+            <%@ include file="/WEB-INF/jspf/admin/einvoicing-store-tax-id.jspf" %>
+        </c:forEach>
+        <fieldset class="tax-configuration-card einvoicing-card">
+            <legend>Slovakia domestic B2B</legend>
+            <c:choose>
+                <c:when test="${slovakStore}">
+                    <div class="form-check mb-3">
+                        <form:checkbox path="slovakiaInvoicePreview" id="slovakia-invoice-preview" cssClass="form-check-input" />
+                        <label for="slovakia-invoice-preview" class="form-check-label">Generate local Peppol VRBL drafts</label>
+                        <p class="form-text">Checkout uses the buyer’s DIČ as the Peppol endpoint. VAT-registered buyers can also enter their IČ DPH.</p>
+                    </div>
+                    <div class="row g-3">
+                        <div class="col-md-6">
+                            <label class="form-label" for="slovakia-invoice-sender">Vertex sender ID</label>
+                            <form:input path="slovakiaInvoiceSender" id="slovakia-invoice-sender" cssClass="form-control" maxlength="100" />
+                        </div>
+                        <div class="col-md-6">
+                            <label class="form-label" for="slovakia-payee-iban">Slovak payee IBAN</label>
+                            <form:input path="slovakiaPayeeIban" id="slovakia-payee-iban" cssClass="form-control" maxlength="34" spellcheck="false" />
+                        </div>
+                        <div class="col-md-6">
+                            <label class="form-label" for="slovakia-seller-dic">Seller DIČ</label>
+                            <form:input path="slovakiaSellerDic" id="slovakia-seller-dic" cssClass="form-control" maxlength="10" inputmode="numeric" />
+                        </div>
+                        <div class="col-md-6">
+                            <label class="form-label" for="slovakia-sandbox-buyer-dic">Sandbox buyer DIČ</label>
+                            <form:input path="slovakiaSandboxBuyerDic" id="slovakia-sandbox-buyer-dic" cssClass="form-control"
+                                        maxlength="10" inputmode="numeric" aria-describedby="slovakia-sandbox-help" />
+                            <div id="slovakia-sandbox-help" class="form-text">Use a buyer DIČ registered in the Vertex sandbox. To link the sample, place a test order with that DIČ, an @example.test email address and an empty buyer VAT number.</div>
+                        </div>
+                    </div>
+                </c:when>
+                <c:otherwise>
+                    <p class="form-text mb-0">Select a Slovak merchant store to enable invoice drafts.</p>
+                </c:otherwise>
+            </c:choose>
+        </fieldset>
+        <c:if test="${slovakStore}">
+            <%@ include file="/WEB-INF/jspf/admin/einvoicing-sandbox.jspf" %>
+        </c:if>
+    </div>
+</section>

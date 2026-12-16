@@ -1,0 +1,26 @@
+        <c:forEach var="route" items="B2b,B2g">
+            <c:set var="sandboxPath" value="germanySandbox${route}" />
+            <fieldset data-sandbox-config-route="GERMANY_${route eq 'B2b' ? 'B2B' : 'B2G'}" class="mb-2">
+                <legend class="fs-6">${route eq 'B2b' ? 'Business test recipient' : 'Public authority test recipient'}</legend>
+                <div class="row g-3">
+                    <div class="col-md-4">
+                        <label class="form-label" for="${sandboxPath}Sender">Sandbox sender ID</label>
+                        <form:input path="${sandboxPath}.senderId" id="${sandboxPath}Sender" cssClass="form-control" maxlength="100" spellcheck="false" />
+                    </div>
+                    <div class="col-md-4">
+                        <label class="form-label" for="${sandboxPath}Scheme">Buyer Peppol scheme</label>
+                        <form:input path="${sandboxPath}.peppolScheme" id="${sandboxPath}Scheme" cssClass="form-control" maxlength="4" inputmode="numeric" />
+                    </div>
+                    <div class="col-md-4">
+                        <label class="form-label" for="${sandboxPath}Endpoint">Buyer Peppol endpoint ID</label>
+                        <form:input path="${sandboxPath}.peppolEndpoint" id="${sandboxPath}Endpoint" cssClass="form-control" maxlength="100" spellcheck="false" />
+                    </div>
+                    <c:if test="${route eq 'B2g'}">
+                        <div class="col-md-4">
+                            <label class="form-label" for="germanySandboxLeitwegId">Test Leitweg-ID</label>
+                            <form:input path="germanySandboxLeitwegId" id="germanySandboxLeitwegId" cssClass="form-control" maxlength="46" spellcheck="false" />
+                        </div>
+                    </c:if>
+                </div>
+            </fieldset>
+        </c:forEach>

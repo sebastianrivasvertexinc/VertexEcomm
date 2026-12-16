@@ -1,18 +1,25 @@
 package com.salesmanager.core.business.services.order;
+import com.salesmanager.core.model.merchant.MerchantStore;
+import org.apache.commons.lang3.StringUtils;
 import org.json.JSONObject;
 
 import java.io.BufferedReader;
 import java.io.FileReader;
 import java.io.IOException;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.util.Locale;
 
 public class HardcodedValueFetcher {
 
     private static JSONObject data; // JSON object to store file contents in memory
-    private static final String filePath = "eInvoicing.cfg"; // Path to the JSON file
+    private static final Path filePath = Files.notExists(Path.of("eInvoicing.cfg"))
+            ? Path.of("sm-shop", "eInvoicing.cfg") : Path.of("eInvoicing.cfg");
+    private static final String DEFAULT_ACCOUNT = "Vertex Inc - End2End";
 
     // Static block to load JSON data into memory
     static {
-        try (BufferedReader reader = new BufferedReader(new FileReader(filePath))) {
+        try (BufferedReader reader = new BufferedReader(new FileReader(filePath.toFile()))) {
             StringBuilder jsonContent = new StringBuilder();
             String line;
             while ((line = reader.readLine()) != null) {
@@ -33,13 +40,22 @@ public class HardcodedValueFetcher {
      * @return The corresponding value as a String, or a default message if not found.
      */
     public static String getHardcodedValue(String code, String type) {
-        if (data.has(code)) {
-            JSONObject codeData = data.getJSONObject(code);
-            if (codeData.has(type)) {
-                return codeData.getString(type); // Return the matched value
-            }
+        JSONObject accountData = data.optJSONObject(DEFAULT_ACCOUNT);
+        JSONObject countries = accountData == null ? data : accountData;
+        JSONObject countryData = countries.optJSONObject(code);
+        return countryData != null && countryData.has(type) ? countryData.getString(type) : "";
+    }
+
+    public static String configuredSellerVat(String country) {
+        if (StringUtils.isBlank(country)) {
+            return null;
         }
-        return "";
+        return StringUtils.trimToNull(getHardcodedValue(country.toUpperCase(Locale.ROOT), "AccountingSupplierPartyVAT"));
+    }
+
+    public static String sellerVat(MerchantStore store) {
+        return StringUtils.isNotBlank(store.getVatNumber()) ? store.getVatNumber().trim()
+                : configuredSellerVat(store.getCountry() == null ? null : store.getCountry().getIsoCode());
     }
 
 

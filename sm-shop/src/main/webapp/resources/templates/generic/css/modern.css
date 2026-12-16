@@ -491,6 +491,32 @@ section.products-grid .product { height: auto; min-height: 0; margin-bottom: 24p
 .footer-wrapper h3, .footer-wrapper h4 { color: #fff; }
 .alert { border-radius: 8px; }
 
+#mainContent .smores-category-banner {
+    padding-block: clamp(12px, 1.8vw, 24px);
+    background-image: radial-gradient(ellipse at 83% 50%, rgba(255, 160, 66, .16), transparent 39%);
+}
+
+.smores-category-banner > .container {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: clamp(12px, 4vw, 48px);
+    max-width: 100%;
+}
+
+.smores-category-banner > .container::before,
+.smores-category-banner > .container::after {
+    display: none;
+}
+
+.smores-campfire-icon {
+    display: block;
+    flex: 0 0 auto;
+    inline-size: clamp(82px, 15vw, 160px);
+    block-size: auto;
+    filter: drop-shadow(0 6px 12px rgba(0, 0, 0, .28));
+}
+
 @media (max-width: 767px) {
     :root { --checkout-columns: minmax(0, 1fr); --checkout-gap: 18px; --checkout-padding: 20px; }
     .checkout-heading { padding-top: 28px; }

@@ -489,6 +489,7 @@ var checkoutQuoteFailed = false;
 var pendingQuoteVersion;
 
 function markCheckoutQuotePending() {
+	updateCheckoutTaxRouting(null, true);
 	pendingQuoteVersion = ++checkoutQuoteVersion;
 	$('#submitOrder').prop('disabled', true);
 	return pendingQuoteVersion;
@@ -510,6 +511,88 @@ function scheduleAddressQuote() {
 	}, 350);
 }
 
+function setupPeppolPurchaseType() {
+	const buyer = document.getElementById('peppol-invoice-buyer');
+	if (!buyer) return;
+
+	const country = document.querySelector('.billing-country-list');
+	const government = buyer.querySelector('#invoice-buyer-authority');
+	const status = buyer.querySelector('#peppol-purchase-status');
+	const billingFields = buyer.querySelector('#peppol-billing-fields');
+	const peppol = buyer.querySelector('#peppol-endpoint-fields');
+	const peppolInputs = peppol.querySelectorAll('input');
+	const leitweg = buyer.querySelector('#germany-leitweg-field');
+	const leitwegInput = leitweg.querySelector('input');
+	const buyerReference = buyer.querySelector('#belgium-buyer-reference-field');
+	const buyerReferenceInput = buyerReference.querySelector('input');
+	const company = document.getElementById('customer.billing.company');
+	const companyLabel = company.labels[0];
+	const originalCompanyLabel = companyLabel.textContent;
+	const vat = document.getElementById('customerBillingVatNumber');
+	const slovakia = buyer.dataset.country === 'SK';
+	const endpoint = peppol.querySelector('#invoice-peppol-endpoint');
+	const vatLabel = vat.labels?.[0];
+	const originalVatLabel = vatLabel?.textContent;
+	const billing = ['checkout-billing-company-field', 'checkout-billing-vat-field'].map(id => {
+		const field = document.getElementById(id);
+		const position = document.createComment('Billing field position');
+		field.before(position);
+		return { field, position };
+	});
+	function update() {
+		const applies = country.value === buyer.dataset.country;
+		const publicAuthority = applies && !slovakia && government.checked;
+		const germanAuthority = publicAuthority && country.value === 'DE';
+		const belgianAuthority = publicAuthority && country.value === 'BE';
+		const hasCompany = Boolean(company.value.trim());
+		const hasVat = Boolean(vat.value.trim()) && vat.value.trim().toLowerCase() !== 'n/a';
+		const showEndpoint = applies && (slovakia ? hasCompany || hasVat || Boolean(endpoint.value.trim())
+			: publicAuthority || (hasCompany && hasVat));
+
+		buyer.hidden = !applies;
+		government.disabled = !applies || slovakia;
+		peppol.hidden = !showEndpoint;
+		peppolInputs.forEach(input => { input.disabled = !showEndpoint || (slovakia && input !== endpoint); });
+		endpoint.required = showEndpoint && slovakia;
+		if (slovakia && vatLabel) vatLabel.textContent = applies ? 'VAT number (IČ DPH, if registered)' : originalVatLabel;
+		leitweg.hidden = !germanAuthority;
+		leitwegInput.disabled = !germanAuthority;
+		leitwegInput.required = germanAuthority;
+		buyerReference.hidden = !belgianAuthority;
+		buyerReferenceInput.disabled = !belgianAuthority;
+		buyerReferenceInput.required = belgianAuthority;
+		companyLabel.textContent = applies ? (publicAuthority ? 'Public authority name' : 'Business name') : originalCompanyLabel;
+		billing.forEach(({ field, position }) => {
+			if (applies && field.parentNode !== billingFields) billingFields.append(field);
+			if (!applies && field.parentNode === billingFields) position.after(field);
+		});
+
+		let message = 'Personal purchase';
+		if (publicAuthority) {
+			message = germanAuthority ? 'B2G: XRechnung requires a Leitweg-ID. VAT number is optional.'
+				: 'B2G: Peppol requires the public authority?s buyer reference. VAT number is optional.';
+		} else if (slovakia && showEndpoint) {
+			message = hasVat && vat.closest('.vat-check').dataset.state !== 'valid'
+				? 'Business purchase: verify the VAT number you entered.'
+				: 'B2B: enter the business name and DIČ for Peppol invoicing.';
+		} else if (hasCompany && hasVat) {
+			message = vat.closest('.vat-check').dataset.state === 'valid'
+				? 'B2B: Peppol invoice'
+				: 'Business purchase: verify the VAT number to use B2B invoicing.';
+		} else if (hasCompany || hasVat) {
+			message = 'Enter both the business name and VAT number for B2B, or leave both blank for personal.';
+		}
+		if (status.textContent !== message) status.textContent = message;
+	}
+
+	$(government).add(country).on('change', update);
+	$(company).add(vat).on('input change', update);
+	$(endpoint).on('input change', update);
+	$(vat).on('checkout:vat-status', update);
+	$(window).on('pageshow', update);
+	update();
+}
+
 $(function() {
 	$('.billing-country-list, .shipping-country-list').on('change', function() {
 		checkoutQuoteVersion++;
@@ -518,6 +601,7 @@ $(function() {
 		$('#' + address + 'StateList').empty().prev('.checkout-zone-search').prop('hidden', true);
 		$('#' + address + 'StateProvince').val('');
 	});
+	setupPeppolPurchaseType();
 	var input = $('#customerBillingVatNumber');
 	if (!input.length) {
 		return;
@@ -528,10 +612,12 @@ $(function() {
 
 	function updateVatField() {
 		var countryCode = country.val();
-		var eligible = !!countryCode && countryCode !== 'US' && !!(company.val() || '').trim();
+		var peppolInvoice = countryCode === document.getElementById('peppol-invoice-buyer')?.dataset.country;
+		var eligible = Boolean(peppolInvoice || (countryCode && countryCode !== 'US' && (company.val() || '').trim()));
 		var changed = input.prop('disabled') === eligible;
 		input.prop('disabled', !eligible);
-		input.closest('.vat-field').prop('hidden', !eligible);
+		var insideInvoiceDetails = input.closest('#peppol-billing-fields').length > 0;
+		input.closest('.vat-field').prop('hidden', !eligible && !insideInvoiceDetails);
 		if (changed) {
 			clearTimeout(timer);
 			checkoutQuoteVersion++;
@@ -556,7 +642,9 @@ $(function() {
 	}
 	input.on('input', queueVatQuote);
 	company.on('input change', function() {
-		if (updateVatField() && (input.val() || '').trim()) {
+		var enabledChanged = updateVatField();
+		var peppolInvoice = country.val() === document.getElementById('peppol-invoice-buyer')?.dataset.country;
+		if ((enabledChanged || peppolInvoice) && (input.val() || '').trim()) {
 			queueVatQuote();
 		}
 	});
@@ -584,6 +672,7 @@ function finishCheckoutQuote(request, order) {
 	}
 	pendingQuoteVersion = undefined;
 	checkoutQuoteFailed = !order || Boolean(order.errorMessage);
+	updateCheckoutTaxRouting(checkoutQuoteFailed ? null : order.taxRouting, false);
 	updateCheckoutTaxNotes(order && order.taxNotes, Boolean(order && !order.errorMessage));
 	if (order && (order.restCalls || !order.errorMessage)) {
 		updateRestCalls(order.restCalls);
@@ -600,6 +689,66 @@ function finishCheckoutQuote(request, order) {
 		setVatCheckState('unavailable');
 	}
 	return true;
+}
+
+$(function() {
+	const initial = document.getElementById('checkout-tax-routing-initial')?.content.firstElementChild;
+	if (!initial) return;
+
+	const routing = {
+		alternativeAddresses: initial.dataset.alternative === 'true',
+		situs: Array.from(initial.querySelectorAll('[data-situs]'), item => item.textContent)
+	};
+	initial.querySelectorAll('[data-location]').forEach(item => {
+		routing[item.dataset.location] = item.dataset;
+	});
+	updateCheckoutTaxRouting(routing, false);
+});
+
+function updateCheckoutTaxRouting(routing, pending) {
+	const panel = document.getElementById('checkout-tax-routing');
+	if (!panel) return;
+
+	const treatment = panel.querySelector('#checkout-tax-treatment');
+	const origin = panel.querySelector('#checkout-tax-ship-from');
+	const alternate = panel.querySelector('#checkout-tax-alternate');
+	const result = panel.querySelector('#checkout-tax-routing-result');
+	const help = panel.querySelector('#checkout-tax-routing-help');
+	const situsValues = panel.querySelector('#checkout-tax-situs-values');
+
+	origin.hidden = !routing;
+	alternate.hidden = !routing?.alternativeAddresses;
+	result.hidden = !routing;
+	help.hidden = Boolean(routing);
+	if (!routing) {
+		treatment.textContent = pending ? 'Calculating tax\u2026' : 'Tax routing unavailable';
+		help.textContent = pending ? 'Waiting for the latest O Series quote.' : 'Address details appear when O Series returns a quote.';
+		return;
+	}
+
+	const labels = (routing.situs || []).map(value => {
+		const words = value.toLowerCase().replaceAll('_', ' ');
+		return words.charAt(0).toUpperCase() + words.slice(1);
+	});
+	treatment.textContent = labels.length > 1 ? 'Multiple sourcing locations' : (labels[0] || 'No sourcing location reported');
+	situsValues.hidden = labels.length === 0;
+	situsValues.textContent = 'Sourcing from quote \u00b7 ' + labels.join(' \u00b7 ');
+
+	const countryNames = typeof Intl.DisplayNames === 'function'
+		? new Intl.DisplayNames(undefined, { type: 'region' }) : null;
+	function locationText(location) {
+		if (!location) return 'No address sent';
+		const code = location.country || '';
+		const country = countryNames && /^[a-z]{2}$/i.test(code) ? countryNames.of(code.toUpperCase()) : code;
+		const store = location.storeName || location.source;
+		const identity = location.storeCode ? store + ' (' + location.storeCode + ')' : store;
+		return [identity, [location.region, country].filter(Boolean).join(', ')].filter(Boolean).join(' \u00b7 ');
+	}
+
+	origin.textContent = 'Ship from \u00b7 ' + locationText(routing.physicalOrigin);
+	panel.querySelectorAll('[data-tax-role]').forEach(row => {
+		row.textContent = locationText(routing[row.dataset.taxRole]);
+	});
 }
 
 function updateCheckoutTaxNotes(taxNotes, complete) {
@@ -625,4 +774,5 @@ function setVatCheckState(state) {
 	if (status.text() !== message) {
 		status.text(message);
 	}
+	input.trigger('checkout:vat-status');
 }

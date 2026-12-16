@@ -1,0 +1,66 @@
+<%@ taglib uri="/WEB-INF/shopizer-tags.tld" prefix="sm" %>
+<c:url var="saveBrandingImage" value="/admin/store/saveBranding.html" />
+<c:url var="saveBrandingTemplate" value="/admin/store/saveTemplate.html" />
+<c:url var="removeBrandingImage" value="/admin/store/removeImage.html" />
+<c:url var="brandingJs" value="/resources/js/store-branding.js" />
+<s:message var="brandingLogoAlt" code="label.storelogo" text="Store logo" />
+
+<section id="store-branding" class="storefront-editor store-branding" aria-labelledby="store-branding-heading"
+         data-csrf-name="<c:out value='${_csrf.parameterName}' />" data-csrf-value="<c:out value='${_csrf.token}' />">
+    <header class="storefront-editor-header">
+        <h3 id="store-branding-heading"><s:message code="menu.storeBranding" text="Store branding" /></h3>
+    </header>
+    <p class="storefront-editor-status" role="status" data-branding-saved ${brandingSaved ? '' : 'hidden'}>
+        <s:message code="message.success" text="Settings saved" />
+    </p>
+    <p class="storefront-editor-status" data-state="error" role="alert" data-branding-error ${empty brandingError ? 'hidden' : ''}>
+        <c:if test="${not empty brandingError}"><s:message code="${brandingError}" /></c:if>
+    </p>
+    <p class="storefront-editor-status" data-state="error" role="alert" data-branding-remove-error hidden>
+        <s:message code="message.store.branding.logoRemoveFailed" text="The logo could not be removed." />
+    </p>
+
+    <div class="storefront-editor-layout store-branding-layout">
+        <section class="storefront-editor-panel" aria-labelledby="store-logo-heading">
+            <h4 id="store-logo-heading"><c:out value="${brandingLogoAlt}" /></h4>
+            <div class="store-branding-logo">
+                <c:if test="${not empty store.storeLogo}">
+                    <img data-branding-logo src="<c:url value=''/><sm:contentImage imageName='${store.storeLogo}' imageType='LOGO'/>"
+                         alt="<c:out value='${brandingLogoAlt}' />">
+                </c:if>
+                <p data-branding-no-logo ${empty store.storeLogo ? '' : 'hidden'}>
+                    <s:message code="label.store.branding.noLogo" text="No logo uploaded" />
+                </p>
+            </div>
+            <form:form method="POST" enctype="multipart/form-data" modelAttribute="store" action="${saveBrandingImage}"
+                       cssClass="store-branding-form">
+                <label for="store-branding-file"><s:message code="label.store.branding.logoFile" text="Logo image" /></label>
+                <input class="form-control" id="store-branding-file" name="file" type="file" accept="image/*" required>
+                <div class="storefront-editor-actions">
+                    <button type="submit" class="btn btn-primary">
+                        <s:message code="button.label.store.branding.saveLogo" text="Save logo" />
+                    </button>
+                    <c:if test="${not empty store.storeLogo}">
+                        <button type="button" class="btn btn-outline-secondary" data-remove-branding-logo="${removeBrandingImage}">
+                            <s:message code="button.label.store.branding.removeLogo" text="Remove logo" />
+                        </button>
+                    </c:if>
+                </div>
+            </form:form>
+        </section>
+
+        <section class="storefront-editor-panel store-branding-theme" aria-labelledby="store-theme-heading">
+            <h4 id="store-theme-heading"><s:message code="label.store.template" text="Theme" /></h4>
+            <form:form method="POST" modelAttribute="store" action="${saveBrandingTemplate}" cssClass="store-branding-form">
+                <label for="store-branding-template"><s:message code="label.store.branding.template" text="Storefront theme" /></label>
+                <form:select id="store-branding-template" cssClass="form-select" path="storeTemplate" items="${templates}" />
+                <div class="storefront-editor-actions">
+                    <button type="submit" class="btn btn-primary">
+                        <s:message code="button.label.store.branding.saveTheme" text="Save theme" />
+                    </button>
+                </div>
+            </form:form>
+        </section>
+    </div>
+</section>
+<script defer src="${brandingJs}"></script>
