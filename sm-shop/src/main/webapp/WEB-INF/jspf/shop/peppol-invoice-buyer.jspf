@@ -1,0 +1,51 @@
+<c:if test="${not empty peppolInvoiceCountry}">
+    <div class="col-md-12" id="peppol-invoice-buyer" data-country="${peppolInvoiceCountry}" hidden>
+        <fieldset class="checkout-invoice-details">
+            <legend>Invoice details</legend>
+            <div class="checkout-invoice-fields">
+                <div class="checkout-b2g-option" ${peppolInvoiceCountry eq 'SK' ? 'hidden' : ''}>
+                    <label for="invoice-buyer-authority">
+                        <form:checkbox id="invoice-buyer-authority" path="customer.billing.buyerType" value="PUBLIC_AUTHORITY" role="switch" />
+                        <span>B2G</span>
+                    </label>
+                    <small>Purchasing for a public authority</small>
+                    <form:errors path="customer.billing.buyerType" cssClass="error" />
+                </div>
+                <div id="peppol-billing-fields" class="row"></div>
+                <p id="peppol-purchase-status" class="checkout-purchase-status" role="status">Personal purchase</p>
+                <div class="row" id="peppol-endpoint-fields" hidden>
+                    <div class="col-md-6 checkout-form-list" ${peppolInvoiceCountry eq 'SK' ? 'hidden' : ''}>
+                        <label for="invoice-peppol-scheme">Peppol endpoint scheme</label>
+                        <form:input id="invoice-peppol-scheme" path="customer.billing.peppolScheme"
+                                    maxlength="4" inputmode="numeric" placeholder="Four-digit scheme code" />
+                        <form:errors path="customer.billing.peppolScheme" cssClass="error" />
+                        <span id="error-customer.billing.peppolScheme" class="error"></span>
+                    </div>
+                    <div class="col-md-6 checkout-form-list">
+                        <label for="invoice-peppol-endpoint">${peppolInvoiceCountry eq 'SK' ? 'Tax identification number (DIČ)' : 'Peppol endpoint ID'}</label>
+                        <form:input id="invoice-peppol-endpoint" path="customer.billing.peppolEndpoint"
+                                    maxlength="${peppolInvoiceCountry eq 'SK' ? 10 : 100}" />
+                        <form:errors path="customer.billing.peppolEndpoint" cssClass="error" />
+                        <span id="error-customer.billing.peppolEndpoint" class="error"></span>
+                    </div>
+                </div>
+                <div id="belgium-buyer-reference-field" class="checkout-form-list" hidden>
+                    <label for="invoice-buyer-reference">Buyer reference</label>
+                    <form:input id="invoice-buyer-reference" path="customer.billing.buyerReference" maxlength="100"
+                                aria-describedby="invoice-buyer-reference-help" />
+                    <small id="invoice-buyer-reference-help">Use the reference supplied by the public authority.</small>
+                    <form:errors path="customer.billing.buyerReference" cssClass="error" />
+                    <span id="error-customer.billing.buyerReference" class="error"></span>
+                </div>
+                <div id="germany-leitweg-field" class="checkout-form-list" hidden>
+                    <label for="invoice-leitweg-id">Leitweg-ID</label>
+                    <form:input id="invoice-leitweg-id" path="customer.billing.leitwegId" maxlength="46"
+                                aria-describedby="invoice-leitweg-help" />
+                    <small id="invoice-leitweg-help">Use the routing ID provided by your public authority.</small>
+                    <form:errors path="customer.billing.leitwegId" cssClass="error" />
+                    <span id="error-customer.billing.leitwegId" class="error"></span>
+                </div>
+            </div>
+        </fieldset>
+    </div>
+</c:if>

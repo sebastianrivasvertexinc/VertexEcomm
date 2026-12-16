@@ -31,9 +31,10 @@ response.setDateHeader ("Expires", -1);
      
         	 	<meta http-equiv="Content-Type" content="text/html; charset=UTF-8">
         	 	<meta charset="utf-8">
+                <c:set var="isStoreHomePage" value="${requestScope.jspLayoutBody eq '/pages/admin/merchant/storeLanding.jsp'}" />
                 <c:set var="isStorefrontEditor" value="${requestScope.jspLayoutBody eq '/pages/admin/products/featured.jsp'}" />
-                <title><s:message code="${isStorefrontEditor ? 'menu.catalogue-storefront-editor' : 'label.storeadministration'}"
-                                  text="${isStorefrontEditor ? 'Storefront Editor' : 'Store administration'}" /></title>
+                <title><s:message code="${isStoreHomePage ? 'menu.storeLanding' : isStorefrontEditor ? 'menu.catalogue-storefront-editor' : 'label.storeadministration'}"
+                                  text="${isStoreHomePage ? 'Store home page' : isStorefrontEditor ? 'Storefront Editor' : 'Store administration'}" /></title>
     			<meta name="viewport" content="width=device-width, initial-scale=1.0">
     			<meta name="description" content="">
     			<meta name="author" content="">
@@ -172,9 +173,6 @@ response.setDateHeader ("Expires", -1);
 			});
 			$("#store-list-link").click(function() {
   				window.location='<c:url value="/admin/store/list.html" />';
-			});
-			$("#storeBranding-link").click(function() {
-  				window.location='<c:url value="/admin/store/storeBranding.html" />';
 			});
 			$("#storeLanding-link").click(function() {
   				window.location='<c:url value="/admin/store/storeLanding.html" />';

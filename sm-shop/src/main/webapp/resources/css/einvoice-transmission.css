@@ -1,0 +1,248 @@
+.invoice-transmission {
+    --invoice-accent: #9ddafa;
+    --invoice-active: #9ddafa;
+    --invoice-success: #9fe6c2;
+    --invoice-warning: #ffd390;
+    --invoice-error: #ffb5ad;
+    --invoice-muted: #b0bbd0;
+    --invoice-line: #384861;
+    display: grid;
+    gap: 13px;
+    inline-size: 100%;
+    min-inline-size: 0;
+    padding: clamp(12px, 2vw, 20px);
+    border: 1px solid #35445e;
+    border-radius: 14px;
+    background: #121c30;
+    color: #f4f7ff;
+    text-align: start;
+}
+
+.invoice-transmission:is([data-transmission-state="completed"], [data-transmission-state="transmitted"]) {
+    --invoice-accent: var(--invoice-success);
+}
+.invoice-transmission:is([data-transmission-state="submission-error"], [data-transmission-state="error"], [data-transmission-state="processing-issue"],
+    [data-transmission-state="reported-not-transmitted"]) {
+    --invoice-accent: var(--invoice-error);
+}
+
+.invoice-transmission[data-transmission-state="transient-error"] { --invoice-accent: var(--invoice-warning); }
+
+.invoice-transmission [hidden] { display: none !important; }
+.invoice-transmission-bar {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: space-between;
+    align-items: center;
+    gap: 8px 14px;
+}
+.invoice-transmission-bar h2,
+.invoice-transmission-bar p,
+.invoice-transmission-notice,
+.invoice-transmission-meta p { margin: 0; }
+.invoice-transmission-bar h2 { color: inherit; font-size: 1.05rem; }
+.invoice-transmission-label,
+.invoice-transmission-meta { color: var(--invoice-muted); font-size: .82rem; }
+.invoice-transmission-label { overflow-wrap: anywhere; }
+
+.invoice-transmission-badge {
+    display: inline-flex;
+    align-items: center;
+    gap: 7px;
+    inline-size: fit-content;
+    padding: 4px 10px;
+    border-radius: 999px;
+    background: #26354d;
+    color: var(--invoice-accent);
+    font-size: .85rem;
+    font-weight: 700;
+}
+.invoice-transmission-badge::before {
+    content: "";
+    flex: 0 0 7px;
+    inline-size: 7px;
+    block-size: 7px;
+    border: 1px solid currentColor;
+    border-radius: 50%;
+}
+.invoice-transmission-badge::before { background: currentColor; }
+
+.invoice-transmission-route {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    margin: 0;
+    padding: 0;
+    list-style: none;
+    --invoice-node-size: clamp(28px, 4vw, 40px);
+    padding: 12px 2px;
+    border-radius: 10px;
+    border: 1px solid var(--invoice-line);
+    background:
+        radial-gradient(circle at 50% 4%, #30557588, transparent 65%),
+        repeating-linear-gradient(120deg, transparent 0 12px, #b6d3ff0b 12px 13px),
+        #18263d;
+}
+.invoice-transmission-node {
+    --invoice-step-color: var(--invoice-muted);
+    position: relative;
+    display: grid;
+    grid-template-rows: auto auto 1fr auto;
+    justify-items: center;
+    gap: 3px;
+    min-inline-size: 0;
+    padding-inline: 4px;
+    text-align: center;
+}
+.invoice-transmission-node[data-step-state="complete"] { --invoice-step-color: var(--invoice-success); }
+.invoice-transmission-node:is([data-step-state="active"], [data-step-state="waiting"]) { --invoice-step-color: var(--invoice-active); }
+.invoice-transmission-node[data-step-state="warning"] { --invoice-step-color: var(--invoice-warning); }
+.invoice-transmission-node[data-step-state="failed"] { --invoice-step-color: var(--invoice-error); }
+
+.invoice-transmission-arrow {
+    --invoice-arrow-rotation: 45deg;
+    --invoice-arrow-travel: 20px;
+    position: absolute;
+    inset-block-start: calc(var(--invoice-node-size) / 2 - 1px);
+    inset-inline-start: calc(50% + var(--invoice-node-size) / 2 + 5px);
+    inline-size: max(0px, calc(100% - var(--invoice-node-size) - 10px));
+    block-size: 2px;
+    color: #617590;
+    background: currentColor;
+}
+.invoice-transmission-arrow:dir(rtl) {
+    --invoice-arrow-rotation: -135deg;
+    --invoice-arrow-travel: -20px;
+}
+.invoice-transmission-arrow::after {
+    content: "";
+    position: absolute;
+    inset-block-start: -3px;
+    inset-inline-end: 1px;
+    inline-size: 8px;
+    block-size: 8px;
+    box-sizing: border-box;
+    border-top: 2px solid currentColor;
+    border-right: 2px solid currentColor;
+    transform: rotate(var(--invoice-arrow-rotation));
+}
+.invoice-transmission-arrow[data-arrow-state="complete"] { color: var(--invoice-success); }
+.invoice-transmission-arrow[data-arrow-state="failed"] { color: var(--invoice-error); }
+.invoice-transmission-arrow[data-arrow-state="active"] {
+    color: var(--invoice-active);
+    background-image: repeating-linear-gradient(90deg, currentColor 0 10px, #486584 10px 20px);
+    background-size: 20px 2px;
+    animation: invoice-transmission-flow .85s linear infinite;
+}
+@keyframes invoice-transmission-flow { to { background-position: var(--invoice-arrow-travel) 0; } }
+@media (prefers-reduced-motion: reduce) {
+    .invoice-transmission-arrow[data-arrow-state="active"] { animation: none; }
+}
+
+.invoice-transmission-icon {
+    position: relative;
+    display: grid;
+    place-items: center;
+    inline-size: var(--invoice-node-size);
+    block-size: var(--invoice-node-size);
+    margin-block-end: 3px;
+    border: 1px solid #55718e;
+    border-radius: 9px;
+    background: #18283e;
+    color: var(--invoice-step-color);
+}
+.invoice-transmission-icon::before {
+    content: "";
+    inline-size: 42%;
+    block-size: 48%;
+    border: 1px solid currentColor;
+    border-radius: 2px;
+}
+.invoice-transmission-icon-seller::after,
+.invoice-transmission-icon-buyer::after {
+    content: "";
+    position: absolute;
+    inline-size: 19%;
+    block-size: 12%;
+    border-block: 1px solid currentColor;
+}
+.invoice-transmission-icon-vertex {
+    border-radius: 50%;
+}
+.invoice-transmission-node:is([data-reached], [aria-current="step"]) .invoice-transmission-icon { border-color: var(--invoice-step-color); }
+.invoice-transmission-icon-vertex::before { transform: rotate(45deg); border-radius: 3px; }
+.invoice-transmission-role { color: var(--invoice-muted); font-size: .74rem; }
+.invoice-transmission-node strong { font-size: .87rem; line-height: 1.25; overflow-wrap: anywhere; }
+
+.invoice-transmission-stage {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    min-inline-size: 0;
+    margin-block-start: 5px;
+    padding: 3px 7px;
+    border-radius: 5px;
+    color: var(--invoice-step-color);
+    font-size: .75rem;
+    line-height: 1.2;
+}
+.invoice-transmission-node:is([data-reached], [aria-current="step"]) .invoice-transmission-stage {
+    background: color-mix(in srgb, var(--invoice-step-color) 12%, transparent);
+}
+.invoice-transmission-marker {
+    display: grid;
+    place-items: center;
+    flex: 0 0 13px;
+    block-size: 13px;
+    border: 1px solid currentColor;
+    border-radius: 50%;
+}
+.invoice-transmission-node[data-step-state="complete"] .invoice-transmission-marker::after {
+    content: "";
+    inline-size: 6px;
+    block-size: 3px;
+    border-left: 1.5px solid currentColor;
+    border-bottom: 1.5px solid currentColor;
+    transform: translateY(-.5px) rotate(-45deg);
+}
+.invoice-transmission-node[aria-current="step"] .invoice-transmission-marker::after {
+    content: "";
+    inline-size: 5px;
+    block-size: 5px;
+    border-radius: 50%;
+    background: currentColor;
+}
+.invoice-transmission-node:is([data-step-state="failed"], [data-step-state="warning"]) .invoice-transmission-marker::after {
+    content: "!";
+    inline-size: auto;
+    block-size: auto;
+    background: none;
+    font-size: 9px;
+    font-weight: 700;
+    line-height: 1;
+}
+
+.invoice-transmission-notice { color: var(--invoice-muted); font-size: .85rem; }
+.invoice-transmission[data-transmission-failed] .invoice-transmission-notice {
+    padding: 9px 12px;
+    border-inline-start: 3px solid var(--invoice-accent);
+    border-radius: 5px;
+    background: #3b2835;
+    color: var(--invoice-accent);
+}
+.invoice-transmission-meta {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px 16px;
+    align-items: center;
+    overflow-wrap: anywhere;
+}
+.invoice-transmission-meta code { color: #d1ebff; }
+.invoice-transmission-copy {
+    padding: 3px 8px;
+    border: 1px solid #617590;
+    border-radius: 5px;
+    background: #203149;
+    color: #f4f7ff;
+    font: inherit;
+}
+.invoice-transmission-copy:is(:hover, :focus-visible) { background: #374b68; }

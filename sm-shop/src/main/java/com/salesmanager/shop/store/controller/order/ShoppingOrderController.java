@@ -35,6 +35,7 @@ import org.springframework.web.bind.annotation.RequestMethod;
 import org.springframework.web.bind.annotation.ResponseBody;
 
 import com.salesmanager.core.business.exception.ServiceException;
+import com.salesmanager.core.business.services.tax.TaxServiceVtx;
 import com.salesmanager.core.business.services.catalog.product.PricingService;
 import com.salesmanager.core.business.services.catalog.product.ProductService;
 import com.salesmanager.core.business.services.customer.CustomerService;
@@ -119,6 +120,9 @@ public class ShoppingOrderController extends AbstractController {
 	
 	@Inject
 	private OrderService orderService;
+
+	@Inject
+	private TaxServiceVtx taxService;
 	
 	@Inject
 	private CountryService countryService;
@@ -161,6 +165,7 @@ public class ShoppingOrderController extends AbstractController {
 
 		Language language = (Language)request.getAttribute("LANGUAGE");
 		MerchantStore store = (MerchantStore)request.getAttribute(Constants.MERCHANT_STORE);
+		addPeppolInvoiceSettings(model, store);
 		Customer customer = (Customer)request.getSession().getAttribute(Constants.CUSTOMER);
 
 		model.addAttribute("googleMapsKey",googleMapsKey);
@@ -243,6 +248,11 @@ public class ShoppingOrderController extends AbstractController {
 				if(anonymousCustomer!=null && anonymousCustomer.getBilling()!=null) {
 					Billing billing = customer.getBilling();
 					billing.setCity(anonymousCustomer.getBilling().getCity());
+					billing.setBuyerType(anonymousCustomer.getBilling().getBuyerType());
+					billing.setPeppolScheme(anonymousCustomer.getBilling().getPeppolScheme());
+					billing.setPeppolEndpoint(anonymousCustomer.getBilling().getPeppolEndpoint());
+					billing.setLeitwegId(anonymousCustomer.getBilling().getLeitwegId());
+					billing.setBuyerReference(anonymousCustomer.getBilling().getBuyerReference());
 					Map<String,Country> countriesMap = countryService.getCountriesMap(language);
 					Country anonymousCountry = countriesMap.get(anonymousCustomer.getBilling().getCountry());
 					if(anonymousCountry!=null) {
@@ -677,6 +687,7 @@ public class ShoppingOrderController extends AbstractController {
 
 		MerchantStore store = (MerchantStore)request.getAttribute(Constants.MERCHANT_STORE);
 		Language language = (Language)request.getAttribute("LANGUAGE");
+		addPeppolInvoiceSettings(model, store);
 		//validate if session has expired
 		model.addAttribute("googleMapsKey",googleMapsKey);
 	      //display hacks
@@ -867,7 +878,13 @@ public class ShoppingOrderController extends AbstractController {
 				order.setOrderTotalSummary(totalSummary);
 				
 			
-				orderFacade.validateOrder(order, bindingResult, new HashMap<String,String>(), store, locale);
+				Map<String, String> validationMessages = new HashMap<>();
+				orderFacade.validateOrder(order, bindingResult, validationMessages, store, locale);
+				if (!bindingResult.hasErrors()) {
+					Boolean verifiedVat = initialTransaction == null || sameVatRegistration(order, authorizedOrder)
+							? totalSummary.getVatNumberValid() : null;
+					orderFacade.validateGermanCheckoutVat(order, verifiedVat, bindingResult, validationMessages);
+				}
 		        
 		        if ( bindingResult.hasErrors() )
 		        {
@@ -1115,7 +1132,7 @@ public class ShoppingOrderController extends AbstractController {
 
 		} catch(Exception e) {
 			LOGGER.error("Error while getting shipping quotes",e);
-			readableOrder.setErrorMessage(messages.getMessage("message.error", locale));
+			showQuoteError(readableOrder, request, locale, e);
 		}
 
 		return readableOrder;
@@ -1245,10 +1262,46 @@ public class ShoppingOrderController extends AbstractController {
 
 		} catch(Exception e) {
 			LOGGER.error("Error while getting shipping quotes",e);
-			readableOrder.setErrorMessage(messages.getMessage("message.error", locale));
+			showQuoteError(readableOrder, request, locale, e);
 		}
 		
 		return readableOrder;
+	}
+
+	private void showQuoteError(ReadableShopOrder order, HttpServletRequest request, Locale locale, Exception error) {
+		String routingMessage = "message.checkout.tax.routing.unavailable";
+		if (error instanceof ServiceException serviceError && routingMessage.equals(serviceError.getMessageCode())) {
+			super.removeAttribute(Constants.ORDER_SUMMARY, request);
+			order.setRestCalls(com.salesmanager.core.business.services.common.ExternalApiTrace.snapshot());
+			order.setErrorMessage(messages.getMessage(routingMessage, locale));
+		} else {
+			order.setErrorMessage(messages.getMessage("message.error", locale));
+		}
+	}
+
+	private void addPeppolInvoiceSettings(Model model, MerchantStore store) throws ServiceException {
+		if (store.getCountry() == null) return;
+		String country = store.getCountry().getIsoCode();
+		if ("DE".equals(country) || "BE".equals(country) || "SK".equals(country)) {
+			var config = taxService.getTaxConfiguration(store);
+			if (config != null && switch (country) {
+				case "DE" -> config.isGermanyInvoicePreview();
+				case "BE" -> config.isBelgiumInvoicePreview();
+				default -> config.isSlovakiaInvoicePreview();
+			}) {
+				model.addAttribute("peppolInvoiceCountry", country);
+			}
+		}
+	}
+
+	private boolean sameVatRegistration(ShopOrder current, ShopOrder authorized) {
+		if (authorized == null || authorized.getCustomer() == null || authorized.getCustomer().getBilling() == null) {
+			return false;
+		}
+		Address currentBilling = current.getCustomer().getBilling();
+		Address authorizedBilling = authorized.getCustomer().getBilling();
+		return java.util.Objects.equals(currentBilling.getCountry(), authorizedBilling.getCountry())
+				&& StringUtils.trimToEmpty(currentBilling.getVatNumber()).equals(StringUtils.trimToEmpty(authorizedBilling.getVatNumber()));
 	}
 
 	private ShoppingCart checkoutQuoteCart(String cookie, ShopOrder order, MerchantStore store, HttpServletRequest request)
@@ -1305,6 +1358,7 @@ public class ShoppingOrderController extends AbstractController {
 		}
 		order.setSubTotals(subtotals);
 		order.setTaxNotes(summary.getTaxNotes());
+		order.setTaxRouting(summary.getTaxRouting());
 		order.setGrandTotal(pricingService.getDisplayAmount(summary.getTotal(), store));
 		if (summary.getTotalLocal() != null && StringUtils.isNotBlank(summary.getCurrency())) {
 			order.setGrandTotalLocal(summary.getTotalLocal().toPlainString());

@@ -2,7 +2,6 @@ package com.salesmanager.shop.admin.controller.merchant;
 
 
 import com.salesmanager.core.business.services.content.ContentService;
-import com.salesmanager.core.business.services.merchant.MerchantStoreService;
 import com.salesmanager.core.business.services.reference.language.LanguageService;
 import com.salesmanager.core.model.content.Content;
 import com.salesmanager.core.model.content.ContentDescription;
@@ -21,6 +20,7 @@ import org.springframework.web.bind.annotation.ModelAttribute;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestMethod;
 
+import jakarta.annotation.Resource;
 import jakarta.inject.Inject;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
@@ -33,8 +33,8 @@ import java.util.Map;
 @Controller
 public class StoreLandingController {
 	
-	@Inject
-	MerchantStoreService merchantStoreService;
+	@Resource(name = "templates")
+	private List<String> templates;
 
 	@Inject
 	LanguageService languageService;
@@ -46,7 +46,7 @@ public class StoreLandingController {
 	@RequestMapping(value="/admin/store/storeLanding.html", method=RequestMethod.GET)
 	public String displayStoreLanding(Model model, HttpServletRequest request, HttpServletResponse response) throws Exception {
 		
-		setMenu(model,request);
+		preparePage(model, request);
 
 		MerchantStore store = (MerchantStore)request.getAttribute(Constants.ADMIN_STORE);
 		
@@ -88,7 +88,6 @@ public class StoreLandingController {
 		landing.setDescriptions(descriptions);
 
 		
-		model.addAttribute("store", store);
 		model.addAttribute("storeLanding", landing);
 
 		
@@ -99,7 +98,7 @@ public class StoreLandingController {
 	@RequestMapping(value="/admin/store/saveLanding.html", method=RequestMethod.POST)
 	public String saveStoreLanding(@Valid @ModelAttribute("storeLanding") StoreLanding storeLanding, BindingResult result, Model model, HttpServletRequest request, HttpServletResponse response) throws Exception {
 		
-		setMenu(model,request);
+		preparePage(model, request);
 		
 		MerchantStore store = (MerchantStore)request.getAttribute(Constants.ADMIN_STORE);
 
@@ -217,7 +216,9 @@ public class StoreLandingController {
 		return "admin-store-landing";
 	}
 	
-	private void setMenu(Model model, HttpServletRequest request) throws Exception {
+	private void preparePage(Model model, HttpServletRequest request) {
+		model.addAttribute("store", request.getAttribute(Constants.ADMIN_STORE));
+		model.addAttribute("templates", templates);
 
 		//display menu
 		Map<String,String> activeMenus = new HashMap<String,String>();

@@ -1,6 +1,8 @@
 package com.salesmanager.shop.store.controller.customer;
 
+import com.salesmanager.core.business.services.order.OrderService;
 import com.salesmanager.core.business.services.order.orderproduct.OrderProductDownloadService;
+import com.salesmanager.core.business.services.tax.SandboxInvoiceReference;
 import com.salesmanager.core.model.customer.Customer;
 import com.salesmanager.core.model.merchant.MerchantStore;
 import com.salesmanager.core.model.order.orderproduct.OrderProductDownload;
@@ -14,6 +16,7 @@ import com.salesmanager.shop.store.controller.AbstractController;
 import com.salesmanager.shop.store.controller.ControllerConstants;
 import com.salesmanager.shop.store.controller.customer.facade.CustomerFacade;
 import com.salesmanager.shop.store.controller.order.facade.OrderFacade;
+import com.salesmanager.shop.store.controller.order.SandboxInvoiceView;
 import com.salesmanager.shop.store.model.paging.PaginationData;
 import org.apache.commons.collections4.CollectionUtils;
 import org.apache.commons.lang3.StringUtils;
@@ -40,6 +43,9 @@ public class CustomerOrdersController extends AbstractController {
 
     @Inject
     private OrderFacade orderFacade;
+
+    @Inject
+    private OrderService orderService;
     
     @Inject
     private CustomerFacade customerFacade;
@@ -125,7 +131,17 @@ public class CustomerOrdersController extends AbstractController {
     	if(customer==null) {
     		return "redirect:/"+Constants.SHOP_URI;
     	}
-    	
+
+        var savedOrder = orderService.getById(lOrderId);
+        if (savedOrder == null || savedOrder.getMerchant() == null
+                || !store.getId().equals(savedOrder.getMerchant().getId()) || !customer.getId().equals(savedOrder.getCustomerId())) {
+            return "redirect:" + Constants.SHOP_URI + "/customer/orders.html";
+        }
+        var invoice = SandboxInvoiceReference.parse(savedOrder.getEInvoiceId());
+        if (invoice != null && invoice.route().customerRevisit()) {
+            SandboxInvoiceView.addHistory(model, orderService, lOrderId, store, invoice);
+        }
+
     	ReadableOrder order = orderFacade.getReadableOrder(lOrderId, store, customer.getDefaultLanguage());
 
         model.addAttribute("order", order);

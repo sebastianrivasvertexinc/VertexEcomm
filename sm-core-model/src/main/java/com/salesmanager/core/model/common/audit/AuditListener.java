@@ -7,28 +7,18 @@ import jakarta.persistence.PreUpdate;
 public class AuditListener {
 
   @PrePersist
-  public void onSave(Object o) {
-    if (o instanceof Auditable) {
-      Auditable audit = (Auditable) o;
-      AuditSection auditSection = audit.getAuditSection();
-
-      auditSection.setDateModified(new Date());
-      if (auditSection.getDateCreated() == null) {
-        auditSection.setDateCreated(new Date());
-      }
-      audit.setAuditSection(auditSection);
-    }
-  }
-
   @PreUpdate
-  public void onUpdate(Object o) {
-    if (o instanceof Auditable) {
-      Auditable audit = (Auditable) o;
+  public void updateAuditSection(Object entity) {
+    if (entity instanceof Auditable audit) {
       AuditSection auditSection = audit.getAuditSection();
+      if (auditSection == null) {
+        auditSection = new AuditSection();
+      }
 
-      auditSection.setDateModified(new Date());
+      Date now = new Date();
+      auditSection.setDateModified(now);
       if (auditSection.getDateCreated() == null) {
-        auditSection.setDateCreated(new Date());
+        auditSection.setDateCreated(now);
       }
       audit.setAuditSection(auditSection);
     }

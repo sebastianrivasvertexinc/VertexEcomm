@@ -6,6 +6,8 @@ import java.math.RoundingMode;
 import java.net.URL;
 import java.net.URLConnection;
 import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
+import java.nio.file.StandardCopyOption;
 import java.nio.file.Path;
 import java.text.SimpleDateFormat;
 import java.time.*;
@@ -23,7 +25,15 @@ import javax.xml.datatype.DatatypeFactory;
 import com.salesmanager.core.business.repositories.order.orderproduct.OrderProductDownloadRepository;
 import com.salesmanager.core.business.services.tax.TaxServiceVtx;
 
+import com.salesmanager.core.business.services.tax.InvoiceRestCall;
+import com.salesmanager.core.business.services.tax.SandboxInvoiceReference;
+import com.salesmanager.core.business.services.tax.SandboxInvoiceReference.Route;
 import com.salesmanager.core.business.services.tax.VertexEInvoiceDocuments;
+import com.salesmanager.core.business.services.tax.VertexFranceSandbox;
+import com.salesmanager.core.business.services.tax.VertexFranceSandbox.GermanSample;
+import com.salesmanager.core.business.services.tax.VertexFranceSandbox.BelgianSample;
+import com.salesmanager.core.business.services.tax.VertexFranceSandbox.SlovakSample;
+import com.salesmanager.core.business.services.tax.VertexFranceSandbox.MessageStatus;
 import com.salesmanager.core.business.services.tax.ecosio.vrbl.DefaultNamespacePrefixMapper;
 import com.salesmanager.core.business.services.tax.ecosio.vrbl.oasis.names.specification.ubl.schema.xsd.commonaggregatecomponents_2.*;
 import com.salesmanager.core.business.services.tax.ecosio.vrbl.oasis.names.specification.ubl.schema.xsd.commonaggregatecomponents_2.LocationType;
@@ -41,6 +51,7 @@ import com.salesmanager.core.business.services.tax.taxamo.*;
 import com.salesmanager.core.business.services.tax.vertex.LineItem;
 import com.salesmanager.core.business.services.tax.vertex.VtxTaxCalc;
 import com.salesmanager.core.business.services.tax.vertex.VtxTaxItem;
+import com.salesmanager.core.business.services.tax.vertex.VtxTaxItem.RetailDeliveryFee;
 import com.salesmanager.core.model.catalog.product.description.ProductDescription;
 import com.salesmanager.core.model.tax.TaxConfiguration;
 
@@ -75,6 +86,7 @@ import com.salesmanager.core.model.catalog.product.Product;
 import com.salesmanager.core.model.catalog.product.availability.ProductAvailability;
 import com.salesmanager.core.model.catalog.product.price.FinalPrice;
 import com.salesmanager.core.model.common.Billing;
+import com.salesmanager.core.model.common.InvoiceBuyerType;
 import com.salesmanager.core.model.common.UserContext;
 import com.salesmanager.core.model.customer.Customer;
 import com.salesmanager.core.model.merchant.MerchantStore;
@@ -143,6 +155,157 @@ public class OrderServiceImpl  extends SalesManagerEntityServiceImpl<Long, Order
 OrderProductDownloadRepository orderProductDownloadRepository) {
         super(orderRepository);
         this.orderRepository = orderRepository;
+    }
+
+    @Override
+    @org.springframework.transaction.annotation.Transactional
+    public boolean linkFranceSandboxInvoice(Long orderId, MerchantStore store, UUID messageId) {
+        return linkFranceSandboxInvoice(orderId, store, messageId, null);
+    }
+
+    @Override
+    @org.springframework.transaction.annotation.Transactional
+    public boolean linkFranceSandboxInvoice(Long orderId, MerchantStore store, UUID messageId, String restCall) {
+        Order order = orderRepository.lockByIdAndStore(orderId, store.getId());
+        if (order == null
+                || !EInvoiceRouting.domesticFranceBusiness(order, EInvoiceRouting.domesticCountry(order, store, null))) {
+            return false;
+        }
+        String reference = VertexFranceSandbox.orderReference(messageId);
+        if (reference.equals(order.getEInvoiceId())) {
+            return true;
+        }
+        if (StringUtils.isNotBlank(order.getEInvoiceId())) {
+            return false;
+        }
+        order.setEInvoiceId(reference);
+        order.setEInvoiceRestCall(restCall);
+        String details = "Sandbox sample linked to order #%d for store %s. Profile %s. Receiver %s (9957)."
+                .formatted(orderId, store.getCode(), VertexFranceSandbox.DEFAULT_PROFILE, VertexFranceSandbox.PEPPOL_RECEIVER);
+        if (order.getTotal() != null && order.getCurrency() != null) {
+            details += " Order total " + order.getTotal().toPlainString() + " " + order.getCurrency().getCode() + ".";
+        }
+        appendSandboxHistory(order, messageId, "LINKED", details);
+        return true;
+    }
+
+    @Override
+    @org.springframework.transaction.annotation.Transactional
+    public void recordFranceSandboxStatus(Long orderId, MerchantStore store, UUID messageId, MessageStatus status) {
+        recordSandboxStatus(orderId, store, new SandboxInvoiceReference(Route.FRANCE_PEPPOL, messageId), status);
+    }
+
+    @Override
+    @org.springframework.transaction.annotation.Transactional
+    public boolean linkGermanSandboxInvoice(Long orderId, MerchantStore store, GermanSample sample) {
+        Order order = orderRepository.lockByIdAndStore(orderId, store.getId());
+        var reference = sample.reference();
+        if (order == null || !reference.route().germany()
+                || !"DE".equals(EInvoiceRouting.domesticCountry(order, store, null))) {
+            return false;
+        }
+        Billing billing = order.getBilling();
+        boolean matchesBuyer = reference.route() == Route.GERMANY_B2B
+                ? billing.getBuyerType() == InvoiceBuyerType.BUSINESS && EInvoiceRouting.verifiedBusiness(billing)
+                : billing.getBuyerType() == InvoiceBuyerType.PUBLIC_AUTHORITY && EInvoiceRouting.businessNamed(billing)
+                    && GermanyInvoice.validLeitwegId(billing.getLeitwegId());
+        if (!matchesBuyer) return false;
+        return linkPeppolSample(order, reference, sample.invoiceId(), sample.status());
+    }
+
+    @Override
+    @org.springframework.transaction.annotation.Transactional
+    public boolean linkBelgianSandboxInvoice(Long orderId, MerchantStore store, BelgianSample sample) {
+        Order order = orderRepository.lockByIdAndStore(orderId, store.getId());
+        var reference = sample.reference();
+        if (order == null || !reference.route().belgium()
+                || !"BE".equals(EInvoiceRouting.domesticCountry(order, store, null))
+                || !StringUtils.defaultString(order.getCustomerEmailAddress()).toLowerCase(Locale.ROOT).endsWith("@example.test")) {
+            return false;
+        }
+        Billing billing = order.getBilling();
+        boolean matchesBuyer = reference.route() == Route.BELGIUM_B2B
+                ? billing.getBuyerType() == InvoiceBuyerType.BUSINESS && EInvoiceRouting.verifiedBusiness(billing)
+                    && BelgiumInvoice.validVat(billing.getVatNumber())
+                    && PeppolOrderInvoice.compact(billing.getVatNumber()).equals(PeppolOrderInvoice.compact(sample.buyerVat()))
+                : billing.getBuyerType() == InvoiceBuyerType.PUBLIC_AUTHORITY && EInvoiceRouting.businessNamed(billing)
+                    && StringUtils.isNotBlank(sample.buyerReference())
+                    && sample.buyerReference().equals(StringUtils.trimToEmpty(billing.getBuyerReference()));
+        if (!matchesBuyer || !Objects.equals(sample.buyerScheme(), billing.getPeppolScheme())
+                || !Objects.equals(sample.buyerEndpoint(), billing.getPeppolEndpoint())) {
+            return false;
+        }
+        return linkPeppolSample(order, reference, sample.invoiceId(), sample.status());
+    }
+
+    @Override
+    @org.springframework.transaction.annotation.Transactional
+    public boolean linkSlovakSandboxInvoice(Long orderId, MerchantStore store, SlovakSample sample) {
+        var reference = sample.reference();
+        Order order = orderRepository.lockByIdAndStore(orderId, store.getId());
+        if (order == null || reference.route() != Route.SLOVAKIA_B2B
+                || !"SK".equals(EInvoiceRouting.domesticCountry(order, store, null))
+                || !StringUtils.endsWithIgnoreCase(order.getCustomerEmailAddress(), "@example.test")) {
+            return false;
+        }
+        var buyer = order.getBilling();
+        return buyer.getBuyerType() == InvoiceBuyerType.BUSINESS && EInvoiceRouting.businessNamed(buyer)
+                && StringUtils.isBlank(buyer.getVatNumber()) && SlovakiaInvoice.DIC_SCHEME.equals(buyer.getPeppolScheme())
+                && sample.buyerDic().equals(buyer.getPeppolEndpoint())
+                && linkPeppolSample(order, reference, sample.invoiceId(), sample.status());
+    }
+
+    private boolean linkPeppolSample(Order order, SandboxInvoiceReference reference, String invoiceId, MessageStatus status) {
+        if (reference.storedValue().equals(order.getEInvoiceId())) {
+            appendSandboxStatus(order, reference, status);
+            return true;
+        }
+        if (StringUtils.isNotBlank(order.getEInvoiceId())) return false;
+        order.setEInvoiceId(reference.storedValue());
+        appendSandboxHistory(order, reference.messageId(), "LINKED",
+                "%s sandbox sample %s linked to order #%d for store %s. Profile %s. Receiver %s."
+                        .formatted(reference.route().label(), invoiceId, order.getId(), order.getMerchant().getCode(),
+                                reference.profileName(), reference.route().receiver()));
+        appendSandboxStatus(order, reference, status);
+        return true;
+    }
+
+    @Override
+    @org.springframework.transaction.annotation.Transactional
+    public void recordSandboxStatus(Long orderId, MerchantStore store, SandboxInvoiceReference reference, MessageStatus status) {
+        Order order = orderRepository.lockByIdAndStore(orderId, store.getId());
+        if (order != null && reference.equals(SandboxInvoiceReference.parse(order.getEInvoiceId()))) {
+            appendSandboxStatus(order, reference, status);
+        }
+    }
+
+    @Override
+    public List<OrderStatusHistory> getSandboxStatusHistory(Long orderId, MerchantStore store) {
+        return orderRepository.findSandboxStatusHistory(orderId, store.getId());
+    }
+
+    private void appendSandboxStatus(Order order, SandboxInvoiceReference reference, MessageStatus status) {
+        String lastEvent = order.getOrderHistory().stream()
+                .map(OrderStatusHistory::getEinvoiceEvent)
+                .filter(Objects::nonNull)
+                .reduce((previous, current) -> current)
+                .orElse(null);
+        if (status.name().equals(lastEvent) || (!status.terminal() && MessageStatus.isTerminalEvent(lastEvent))) {
+            return;
+        }
+        String route = reference.route().customerRevisit() ? reference.route().label() + " · " : "";
+        appendSandboxHistory(order, reference.messageId(), status.name(), route + status.label() + " (" + status.name() + ").");
+    }
+
+    private void appendSandboxHistory(Order order, UUID messageId, String event, String details) {
+        OrderStatusHistory history = new OrderStatusHistory();
+        history.setOrder(order);
+        history.setStatus(order.getStatus());
+        history.setDateAdded(new Date());
+        history.setCustomerNotified(0);
+        history.setEinvoiceEvent(event);
+        history.setComments(details + " Vertex message " + messageId + ".");
+        order.getOrderHistory().add(history);
     }
 
     @Override
@@ -234,6 +397,7 @@ OrderProductDownloadRepository orderProductDownloadRepository) {
          */
     	LOGGER.debug( "Update inventory" );
         int itemcheck = 0;
+        boolean containsVirtualProduct = false;
         Set<OrderProduct> products = order.getOrderProducts();
         for(OrderProduct orderProduct : products) {
 
@@ -246,6 +410,7 @@ OrderProductDownloadRepository orderProductDownloadRepository) {
 
             if(p == null)
                 throw new ServiceException(ServiceException.EXCEPTION_INVENTORY_MISMATCH);
+            containsVirtualProduct |= p.isProductVirtual();
             // Hibernate tracks stock changes in this transaction. A catalog update would
             // also pass the managed product to the async search indexer.
             for(ProductAvailability availability : p.getAvailabilities()) {
@@ -281,29 +446,55 @@ OrderProductDownloadRepository orderProductDownloadRepository) {
         //create an invoice with Taxamo
         String urlInvoice = createInvoice(order, customer, vtxEngineCalculation.data.getlineItems(), store,
                 summary.getTaxDateOverride());
-        //Create the electronic invoice
-         if(!getHardcodedValue(order.getBilling().getCountry().getIsoCode(),"Sender").isEmpty())
-       /*          order.getBilling().getCountry().getIsoCode().equals("MY")||
-                order.getBilling().getCountry().getIsoCode().equals("RO")||
-                order.getBilling().getCountry().getIsoCode().equals("SA")||
-                order.getBilling().getCountry().getIsoCode().equals("ES")||
-                order.getBilling().getCountry().getIsoCode().equals("FR")||
-                order.getBilling().getCountry().getIsoCode().equals("DK")||
-                order.getBilling().getCountry().getIsoCode().equals("JP")||
-                order.getBilling().getCountry().getIsoCode().equals("BE")||
-                order.getBilling().getCountry().getIsoCode().equals("EE")||
-                order.getBilling().getCountry().getIsoCode().equals("FI")||
-                order.getBilling().getCountry().getIsoCode().equals("NL")||
-                order.getBilling().getCountry().getIsoCode().equals("LT")||
-                order.getBilling().getCountry().getIsoCode().equals("HR")||
-                order.getBilling().getCountry().getIsoCode().equals("SK")||
-                order.getBilling().getCountry().getIsoCode().equals("SI")||
-                order.getBilling().getCountry().getIsoCode().equals("GB")||
-                order.getBilling().getCountry().getIsoCode().equals("IT")||
-                order.getBilling().getCountry().getIsoCode().equals("DE")
-        )//*/
-        {
-            order.setEInvoiceId(createElectronicInvoice(order, customer, vtxEngineCalculation, store, urlInvoice));
+        TaxConfiguration invoiceConfiguration = taxService.getTaxConfiguration(store);
+        String invoiceCountry = EInvoiceRouting.configuredCountry(order, store, vtxEngineCalculation);
+        boolean franceB2b = EInvoiceRouting.franceB2bPreview(order, invoiceCountry, invoiceConfiguration);
+        if (StringUtils.isBlank(order.getEInvoiceId())) {
+            if (SlovakiaInvoice.handles(order, store, invoiceConfiguration)) {
+                if (!containsVirtualProduct && SlovakiaInvoice.eligible(order, store, vtxEngineCalculation, invoiceConfiguration)) {
+                    try {
+                        createElectronicInvoice(order, customer, vtxEngineCalculation, store, urlInvoice,
+                                SlovakiaInvoice.PREVIEW_DIRECTORY, invoiceConfiguration, false, SlovakiaInvoice.RECEIVER);
+                    } catch (RuntimeException e) {
+                        LOGGER.warn("Slovakia VRBL preview failed for order {}", order.getId(), e);
+                    }
+                }
+            } else if (BelgiumInvoice.handles(order)) {
+                if (!containsVirtualProduct && BelgiumInvoice.eligible(order, store, vtxEngineCalculation, invoiceConfiguration)) {
+                    try {
+                        createElectronicInvoice(order, customer, vtxEngineCalculation, store, urlInvoice,
+                                Path.of("belgium-invoice-preview"), invoiceConfiguration, false, BelgiumInvoice.RECEIVER);
+                    } catch (RuntimeException e) {
+                        LOGGER.warn("Belgium VRBL preview failed for order {}", order.getId(), e);
+                    }
+                }
+            } else if (GermanyInvoice.handles(order)) {
+                if (!containsVirtualProduct && order.getBilling().getBuyerType() != null) {
+                    try {
+                        createElectronicInvoice(order, customer, vtxEngineCalculation, store, urlInvoice,
+                                Path.of("germany-invoice-preview"));
+                    } catch (RuntimeException e) {
+                        LOGGER.warn("Germany VRBL preview failed for order {}", order.getId(), e);
+                    }
+                }
+            } else if (franceB2b) {
+                try {
+                    if (containsVirtualProduct) {
+                        LOGGER.warn("France B2B goods invoicing skipped for order {} containing a virtual product", order.getId());
+                    } else {
+                        createElectronicInvoice(order, customer, vtxEngineCalculation, store, urlInvoice,
+                                Path.of("france-b2b-preview"), invoiceConfiguration, true, null);
+                    }
+                } catch (RuntimeException e) {
+                    LOGGER.warn("France B2B VRBL preview failed for order {}", order.getId(), e);
+                }
+            } else if (invoiceCountry != null && !EInvoiceRouting.domesticFranceBusiness(order, invoiceCountry)
+                    && !getHardcodedValue(invoiceCountry, "Sender").isEmpty()) {
+                order.setEInvoiceId(createElectronicInvoice(order, customer, vtxEngineCalculation, store,
+                        urlInvoice, Path.of("."), invoiceConfiguration, false, null));
+            } else if (EInvoiceRouting.verifiedBusiness(order.getBilling())) {
+                LOGGER.warn("Order {} has no configured e-invoice route for its B2B transaction", order.getId());
+            }
         }
         order.setInvoiceUrl(urlInvoice);
         this.update(order);
@@ -450,12 +641,16 @@ OrderProductDownloadRepository orderProductDownloadRepository) {
         VtxTaxCalc vtxTaxCalc= taxService.calculateTax(summary, customer, store, language);//TODO DJR call vertex Oseries for quotation to be printed in the UI
 
         ArrayList<LineItem> vtxLineItems=null;
-        if ((vtxTaxCalc!=null) &&(vtxTaxCalc.data!=null))
-            vtxLineItems=vtxTaxCalc.data.getlineItems();
+        if (vtxTaxCalc != null && vtxTaxCalc.data != null) {
+            vtxLineItems = vtxTaxCalc.data.getlineItems();
+            totalSummary.setTaxRouting(vtxTaxCalc.taxRouting);
+        }
 
+        int totalSortOrder = 500;
         if (vtxLineItems!=null && !vtxLineItems.isEmpty()) {
             int taxCount = 200;
             BigDecimal totalTaxes = BigDecimal.ZERO;
+            Map<RetailDeliveryFee, BigDecimal> retailDeliveryFees = new EnumMap<>(RetailDeliveryFee.class);
             for (LineItem vtxItem : vtxLineItems) {
 
                 // Ordering of Product First, then Tax line items
@@ -467,14 +662,22 @@ OrderProductDownloadRepository orderProductDownloadRepository) {
                 taxLine.setSortOrder(taxCount);
                 taxCount++;
                 taxLine.setOrderTotalCode((vtxItem.product.productClass+"("+vtxItem.product.value + ") - TOTAL ITEM TAX"));
-                taxLine.setValue(vtxItem.totalTax);
                 orderTotals.add(taxLine);
-                totalTaxes = totalTaxes.add(vtxItem.totalTax);
+                OrderTotal itemTaxLine = taxLine;
+                BigDecimal itemTax = vtxItem.totalTax;
 
 
                 if (vtxItem.taxes != null && !vtxItem.taxes.isEmpty()) {
                     for (VtxTaxItem vtxItemtax : vtxItem.taxes) {
-                        if(vtxItemtax != null && vtxItemtax.imposition != null) {
+                        if (vtxItemtax == null) continue;
+                        BigDecimal amount = BigDecimal.valueOf(vtxItemtax.calculatedTax);
+                        RetailDeliveryFee fee = vtxItemtax.chargedRetailDeliveryFee();
+                        if (fee != null) {
+                            retailDeliveryFees.merge(fee, amount, BigDecimal::add);
+                            itemTax = itemTax.subtract(amount);
+                            continue;
+                        }
+                        if (vtxItemtax.imposition != null) {
                             taxLine = new OrderTotal();
                             taxLine.setModule(Constants.OT_TAX_MODULE_CODE);
                             taxLine.setOrderTotalType(OrderTotalType.TAX);
@@ -492,13 +695,15 @@ OrderProductDownloadRepository orderProductDownloadRepository) {
                            // Gson gson = new Gson();
                          //   taxLine.setOrderTotalCode(gson.toJson(vtxTaxCalc, VtxTaxCalc.class));
 
-                            taxLine.setValue(BigDecimal.valueOf(vtxItemtax.calculatedTax));
+                            taxLine.setValue(amount);
                             orderTotals.add(taxLine);
                         }
                     }
 
 
                 }
+                itemTaxLine.setValue(itemTax);
+                totalTaxes = totalTaxes.add(itemTax);
             }
             OrderTotal taxLine = new OrderTotal();
             taxLine.setModule(Constants.OT_TAX_MODULE_CODE);
@@ -537,6 +742,19 @@ OrderProductDownloadRepository orderProductDownloadRepository) {
 
             grandTotal = grandTotal.add(totalTaxes);
             totalSummary.setTaxTotal(totalTaxes);
+            for (Map.Entry<RetailDeliveryFee, BigDecimal> entry : retailDeliveryFees.entrySet()) {
+                if (entry.getValue().signum() == 0) continue;
+                OrderTotal fee = new OrderTotal();
+                fee.setModule("retail-delivery-fee");
+                fee.setOrderTotalType(OrderTotalType.PRODUCT);
+                fee.setTitle(entry.getKey().orderTotalCode());
+                fee.setOrderTotalCode(entry.getKey().orderTotalCode());
+                fee.setSortOrder(taxCount++);
+                fee.setValue(entry.getValue());
+                orderTotals.add(fee);
+                grandTotal = grandTotal.add(entry.getValue());
+            }
+            totalSortOrder = Math.max(totalSortOrder, taxCount);
             try {
                 com.salesmanager.core.business.services.tax.taxamo.Invoice currencyDetails =
                         taxService.currencyConversion(store, country, zone, grandTotal);
@@ -554,7 +772,7 @@ OrderProductDownloadRepository orderProductDownloadRepository) {
         orderTotal.setOrderTotalType(OrderTotalType.TOTAL);
         orderTotal.setOrderTotalCode("order.total.total");
         orderTotal.setTitle(Constants.OT_TOTAL_MODULE_CODE);
-        orderTotal.setSortOrder(500);
+        orderTotal.setSortOrder(totalSortOrder);
         orderTotal.setValue(grandTotal);
         orderTotals.add(orderTotal);
 
@@ -581,6 +799,8 @@ OrderProductDownloadRepository orderProductDownloadRepository) {
 
         try {
             return caculateOrder(orderSummary, customer, store, language);
+        } catch (ServiceException e) {
+            throw e;
         } catch (Exception e) {
             throw new ServiceException(e);
         }
@@ -953,24 +1173,80 @@ OrderProductDownloadRepository orderProductDownloadRepository) {
     }
 
     public String createElectronicInvoice(Order order, Customer customer, VtxTaxCalc vertexResponse, MerchantStore store, String TaxamoUrlInvoice)  {
-        return createElectronicInvoice(order, customer, vertexResponse, store, TaxamoUrlInvoice, Path.of("."));
+        return createElectronicInvoice(order, customer, vertexResponse, store, TaxamoUrlInvoice,
+                BelgiumInvoice.handles(order) ? Path.of("belgium-invoice-preview")
+                        : GermanyInvoice.handles(order) ? Path.of("germany-invoice-preview") : null);
     }
 
     String createElectronicInvoice(Order order, Customer customer, VtxTaxCalc vertexResponse, MerchantStore store,
             String TaxamoUrlInvoice, Path outputDirectory) {
-        com.salesmanager.core.business.services.tax.taxamo.Invoice currencyDetails = new com.salesmanager.core.business.services.tax.taxamo.Invoice();
         try {
-            currencyDetails = taxService.currencyConversion(store, order.getBilling().getCountry().getIsoCode(),
-                    billingRegion(order.getBilling()), BigDecimal.ONE);
-
+            TaxConfiguration configuration = taxService.getTaxConfiguration(store);
+            if (SlovakiaInvoice.handles(order, store, configuration)) {
+                if (!SlovakiaInvoice.eligible(order, store, vertexResponse, configuration)) {
+                    return null;
+                }
+                return createElectronicInvoice(order, customer, vertexResponse, store, TaxamoUrlInvoice,
+                        outputDirectory == null ? SlovakiaInvoice.PREVIEW_DIRECTORY : outputDirectory,
+                        configuration, false, SlovakiaInvoice.RECEIVER);
+            }
+            if (BelgiumInvoice.handles(order)) {
+                if (!BelgiumInvoice.eligible(order, store, vertexResponse, configuration)) {
+                    return null;
+                }
+                return createElectronicInvoice(order, customer, vertexResponse, store, TaxamoUrlInvoice,
+                        outputDirectory, configuration, false, BelgiumInvoice.RECEIVER);
+            }
+            if (GermanyInvoice.handles(order)) {
+                String receiver = GermanyInvoice.receiver(order, store, vertexResponse, configuration);
+                if (receiver == null || !GermanyInvoice.supportsTax(vertexResponse)) {
+                    return null;
+                }
+                return createElectronicInvoice(order, customer, vertexResponse, store, TaxamoUrlInvoice,
+                        outputDirectory, configuration, false, receiver);
+            }
+            String invoiceCountry = EInvoiceRouting.configuredCountry(order, store, vertexResponse);
+            if (invoiceCountry == null) {
+                return null;
+            }
+            boolean franceB2b = EInvoiceRouting.franceB2bPreview(order, invoiceCountry, configuration);
+            if (EInvoiceRouting.domesticFranceBusiness(order, invoiceCountry) && !franceB2b) {
+                return null;
+            }
+            return createElectronicInvoice(order, customer, vertexResponse, store, TaxamoUrlInvoice,
+                    outputDirectory == null ? Path.of(".") : outputDirectory, configuration, franceB2b, null);
         } catch (ServiceException e) {
-            throw new RuntimeException(e);
+            throw new IllegalStateException("Vertex e-invoice configuration could not be read", e);
+        }
+    }
+
+    private String createElectronicInvoice(Order order, Customer customer, VtxTaxCalc vertexResponse, MerchantStore store,
+            String TaxamoUrlInvoice, Path outputDirectory, TaxConfiguration configuration, boolean franceB2b,
+            String peppolReceiver) {
+        boolean peppolOrder = peppolReceiver != null;
+        boolean belgium = BelgiumInvoice.RECEIVER.equals(peppolReceiver);
+        boolean preview = franceB2b || peppolOrder;
+        com.salesmanager.core.business.services.tax.taxamo.Invoice currencyDetails;
+        try {
+            if (preview) {
+                currencyDetails = new com.salesmanager.core.business.services.tax.taxamo.Invoice();
+                currencyDetails.currency_code = order.getCurrency().getCode();
+                currencyDetails.amount = BigDecimal.ONE;
+            } else {
+                currencyDetails = taxService.currencyConversion(store, order.getBilling().getCountry().getIsoCode(),
+                        billingRegion(order.getBilling()), BigDecimal.ONE);
+            }
+        } catch (ServiceException e) {
+            throw new IllegalStateException("Taxamo invoice currency conversion failed", e);
         }
         if (currencyDetails == null) {
             throw new IllegalStateException("Taxamo invoice currency conversion is unavailable for order " + order.getId());
         }
 
         String eInvCountry=order.getBilling().getCountry().getIsoCode();
+        java.util.function.Function<String, String> invoiceSetting = peppolOrder ? PeppolOrderInvoice::invoiceSetting
+                : key -> getHardcodedValue(eInvCountry, key);
+        int decimalScale = Integer.parseInt(invoiceSetting.apply("DecimalScale"));
         InvoiceType eInv =new InvoiceType();
 
         eInv.setUBLExtensions(new UBLExtensionsType());
@@ -978,29 +1254,29 @@ OrderProductDownloadRepository orderProductDownloadRepository) {
         UBLExtensionType uBLExtension=new UBLExtensionType();
         ExtensionContentType extensionContentType=new ExtensionContentType();
         InvoiceExtensionType invoiceExtension=new InvoiceExtensionType();
-        if (!getHardcodedValue(eInvCountry,"InstallationSerialNumber").isEmpty())
-            invoiceExtension.setInstallationSerialNumber(getHardcodedValue(eInvCountry,"InstallationSerialNumber"));
-        if (!getHardcodedValue(eInvCountry,"InvoiceSeries").isEmpty())
-            invoiceExtension.setInvoiceSeries(getHardcodedValue(eInvCountry,"InvoiceSeries"));
-        if (!getHardcodedValue(eInvCountry,"InvoiceSubtypeCode").isEmpty())
-            invoiceExtension.setInvoiceSubtypeCode(getHardcodedValue(eInvCountry,"InvoiceSubtypeCode"));
+        if (!invoiceSetting.apply("InstallationSerialNumber").isEmpty())
+            invoiceExtension.setInstallationSerialNumber(invoiceSetting.apply("InstallationSerialNumber"));
+        if (!invoiceSetting.apply("InvoiceSeries").isEmpty())
+            invoiceExtension.setInvoiceSeries(invoiceSetting.apply("InvoiceSeries"));
+        if (!invoiceSetting.apply("InvoiceSubtypeCode").isEmpty())
+            invoiceExtension.setInvoiceSubtypeCode(invoiceSetting.apply("InvoiceSubtypeCode"));
 
         invoiceExtension.setRoutingDetails(new RoutingDetailsType());
-        invoiceExtension.getRoutingDetails().setSender(getHardcodedValue(eInvCountry,"Sender"));
-        invoiceExtension.getRoutingDetails().setReceiver(getHardcodedValue(eInvCountry,"Receiver"));
-        if (!getHardcodedValue(eInvCountry,"ReceiverEndpointIDSchemeID").isEmpty()) {
-              invoiceExtension.getRoutingDetails().setReceiverDetails(getHardcodedValue(eInvCountry,"ReceiverEndpointIDSchemeID")+":"+getHardcodedValue(eInvCountry,"ReceiverEndpointID"));
+        invoiceExtension.getRoutingDetails().setSender(invoiceSetting.apply("Sender"));
+        invoiceExtension.getRoutingDetails().setReceiver(invoiceSetting.apply("Receiver"));
+        if (!invoiceSetting.apply("ReceiverEndpointIDSchemeID").isEmpty()) {
+              invoiceExtension.getRoutingDetails().setReceiverDetails(invoiceSetting.apply("ReceiverEndpointIDSchemeID")+":"+invoiceSetting.apply("ReceiverEndpointID"));
         }
-        if (!getHardcodedValue(eInvCountry,"SdIReceiverCode").isEmpty())
-            invoiceExtension.setSdIReceiverCode((getHardcodedValue(eInvCountry,"SdIReceiverCode")));
-        if (!getHardcodedValue(eInvCountry,"TransmissionFormatCode").isEmpty())
-            invoiceExtension.setTransmissionFormatCode((getHardcodedValue(eInvCountry,"TransmissionFormatCode")));
+        if (!invoiceSetting.apply("SdIReceiverCode").isEmpty())
+            invoiceExtension.setSdIReceiverCode((invoiceSetting.apply("SdIReceiverCode")));
+        if (!invoiceSetting.apply("TransmissionFormatCode").isEmpty())
+            invoiceExtension.setTransmissionFormatCode((invoiceSetting.apply("TransmissionFormatCode")));
 
         invoiceExtension.setProcessDetails(new ProcessDetailsType());
         invoiceExtension.getProcessDetails().setCompanyCode(order.getMerchant().getStorename());
 
 
-       // invoiceExtension.setInvoiceSubtypeCode(getHardcodedValue(eInvCountry,"InvoiceSubtypeCode"));
+       // invoiceExtension.setInvoiceSubtypeCode(invoiceSetting.apply("InvoiceSubtypeCode"));
         extensionContentType.setAny(invoiceExtension);
 
         uBLExtension.setExtensionContent(extensionContentType);
@@ -1013,7 +1289,9 @@ OrderProductDownloadRepository orderProductDownloadRepository) {
         eInv.getProfileID().setValue("urn:vertexinc:vrbl:billing:1");
 
         eInv.setUUID(new UUIDType());
-        eInv.getUUID().setValue(UUID.randomUUID().toString());
+        String invoiceNumber = preview ? eInvCountry + "-" + store.getCode() + "-" + order.getId() : order.getId().toString();
+        eInv.getUUID().setValue((preview ? UUID.nameUUIDFromBytes(invoiceNumber.getBytes(StandardCharsets.UTF_8))
+                : UUID.randomUUID()).toString());
 
         eInv.setIssueDate(new IssueDateType());
         eInv.setIssueTime(new IssueTimeType());
@@ -1029,39 +1307,43 @@ OrderProductDownloadRepository orderProductDownloadRepository) {
         }
 
         eInv.setID(new IDType());
-        eInv.getID().setValue(order.getId().toString());
+        eInv.getID().setValue(invoiceNumber);
         eInv.setInvoiceTypeCode(new InvoiceTypeCodeType());
-        eInv.getInvoiceTypeCode().setValue(getHardcodedValue(eInvCountry,"InvoiceTypeCode"));
+        eInv.getInvoiceTypeCode().setValue(invoiceSetting.apply("InvoiceTypeCode"));
         eInv.setDocumentCurrencyCode(new DocumentCurrencyCodeType());
         eInv.getDocumentCurrencyCode().setValue(currencyDetails.currency_code);
 
         eInv.setBuyerReference(new BuyerReferenceType());
-        eInv.getBuyerReference().setValue(getHardcodedValue(eInvCountry,"BuyerReference"));
+        eInv.getBuyerReference().setValue(invoiceSetting.apply("BuyerReference"));
 
         NoteType noteType=new NoteType();
         noteType.setValue("This is an invoice generated by the SE team using Shopizer");
         noteType.setLanguageID("en");
         eInv.getNote().add(noteType);
 
-        eInv.setOrderReference(new OrderReferenceType());
-        eInv.getOrderReference().setID(new IDType());
-        eInv.getOrderReference().getID().setValue(order.getId().toString());
-        eInv.getOrderReference().setSalesOrderID(new SalesOrderIDType());
-        eInv.getOrderReference().getSalesOrderID().setValue(order.getCustomerId().toString());
+        if (!peppolOrder) {
+            eInv.setOrderReference(new OrderReferenceType());
+            eInv.getOrderReference().setID(new IDType());
+            eInv.getOrderReference().getID().setValue(order.getId().toString());
+            eInv.getOrderReference().setSalesOrderID(new SalesOrderIDType());
+            eInv.getOrderReference().getSalesOrderID().setValue(order.getCustomerId().toString());
+        }
 
 
 
-        if (!getHardcodedValue(eInvCountry,"DocumentDescription1").isEmpty()){//Add greece MARK
+        if (!invoiceSetting.apply("DocumentDescription1").isEmpty()){//Add greece MARK
             DocumentReferenceType documentReferenceType1=new DocumentReferenceType();
             documentReferenceType1.setID(new IDType());
             documentReferenceType1.getID().setValue(order.getId().toString());
             DocumentDescriptionType docDesc1=new DocumentDescriptionType();
-            docDesc1.setValue(getHardcodedValue(eInvCountry,"DocumentDescription1"));
+            docDesc1.setValue(invoiceSetting.apply("DocumentDescription1"));
             documentReferenceType1.getDocumentDescription().add(docDesc1);
             eInv.getAdditionalDocumentReference().add(documentReferenceType1);
         }
 
-        attachTaxamoInvoicePdf(eInv, order.getId(), eInvCountry, TaxamoUrlInvoice);
+        if (!preview) {
+            attachTaxamoInvoicePdf(eInv, order.getId(), eInvCountry, TaxamoUrlInvoice);
+        }
 
         eInv.setAccountingSupplierParty(new SupplierPartyType());
         eInv.getAccountingSupplierParty().setParty(new PartyType());
@@ -1076,23 +1358,23 @@ OrderProductDownloadRepository orderProductDownloadRepository) {
         //AccountingSupplierParty
         eInv.getAccountingSupplierParty().getParty().getPartyName().add(partyName);
 
-        if (!getHardcodedValue(eInvCountry,"SenderEndpointID").isEmpty()){
+        if (!invoiceSetting.apply("SenderEndpointID").isEmpty()){
             eInv.getAccountingSupplierParty().getParty().setEndpointID(new EndpointIDType());
-            eInv.getAccountingSupplierParty().getParty().getEndpointID().setValue(getHardcodedValue(eInvCountry,"SenderEndpointID"));
-            eInv.getAccountingSupplierParty().getParty().getEndpointID().setSchemeID(getHardcodedValue(eInvCountry,"SenderEndpointIDSchemeID"));
+            eInv.getAccountingSupplierParty().getParty().getEndpointID().setValue(invoiceSetting.apply("SenderEndpointID"));
+            eInv.getAccountingSupplierParty().getParty().getEndpointID().setSchemeID(invoiceSetting.apply("SenderEndpointIDSchemeID"));
         }
 
         eInv.getAccountingSupplierParty().getParty().setPostalAddress(new AddressType());
         eInv.getAccountingSupplierParty().getParty().getPostalAddress().setStreetName(new StreetNameType());
         eInv.getAccountingSupplierParty().getParty().getPostalAddress().getStreetName().setValue(store.getStoreaddress());
 
-        if (!getHardcodedValue(eInvCountry,"BuildingNumber").isEmpty()) {
+        if (!invoiceSetting.apply("BuildingNumber").isEmpty()) {
             eInv.getAccountingSupplierParty().getParty().getPostalAddress().setBuildingNumber(new BuildingNumberType());
-            eInv.getAccountingSupplierParty().getParty().getPostalAddress().getBuildingNumber().setValue(getHardcodedValue(eInvCountry, "BuildingNumber"));//TODO: fix hardcoded
+            eInv.getAccountingSupplierParty().getParty().getPostalAddress().getBuildingNumber().setValue(invoiceSetting.apply("BuildingNumber"));//TODO: fix hardcoded
         }
-        if (!getHardcodedValue(eInvCountry,"CitySubdivisionName").isEmpty()) {
+        if (!invoiceSetting.apply("CitySubdivisionName").isEmpty()) {
             eInv.getAccountingSupplierParty().getParty().getPostalAddress().setCitySubdivisionName(new CitySubdivisionNameType());
-            eInv.getAccountingSupplierParty().getParty().getPostalAddress().getCitySubdivisionName().setValue(getHardcodedValue(eInvCountry, "CitySubdivisionName"));//TODO: fix hardcoded
+            eInv.getAccountingSupplierParty().getParty().getPostalAddress().getCitySubdivisionName().setValue(invoiceSetting.apply("CitySubdivisionName"));//TODO: fix hardcoded
         }
         eInv.getAccountingSupplierParty().getParty().getPostalAddress().setCityName(new CityNameType());
         eInv.getAccountingSupplierParty().getParty().getPostalAddress().getCityName().setValue(store.getStorecity());
@@ -1100,16 +1382,16 @@ OrderProductDownloadRepository orderProductDownloadRepository) {
         eInv.getAccountingSupplierParty().getParty().getPostalAddress().getPostalZone().setValue(store.getStorepostalcode());
 
         eInv.getAccountingSupplierParty().getParty().getPostalAddress().setCountrySubentity(new CountrySubentityType());
-        eInv.getAccountingSupplierParty().getParty().getPostalAddress().getCountrySubentity().setValue(getHardcodedValue(eInvCountry,"CountrySubentity"));//TODO: fix hardcoded
+        eInv.getAccountingSupplierParty().getParty().getPostalAddress().getCountrySubentity().setValue(invoiceSetting.apply("CountrySubentity"));//TODO: fix hardcoded
 
         eInv.getAccountingSupplierParty().getParty().getPostalAddress().setCountry(new CountryType());
         eInv.getAccountingSupplierParty().getParty().getPostalAddress().getCountry().setIdentificationCode(new IdentificationCodeType());
         eInv.getAccountingSupplierParty().getParty().getPostalAddress().getCountry().getIdentificationCode().setValue(store.getCountry().getIsoCode());//TODO: testing country
 
-        if (!getHardcodedValue(eInvCountry,"IndustryClassificationCodeValue").isEmpty()) {
+        if (!invoiceSetting.apply("IndustryClassificationCodeValue").isEmpty()) {
             eInv.getAccountingSupplierParty().getParty().setIndustryClassificationCode(new IndustryClassificationCodeType());
-            eInv.getAccountingSupplierParty().getParty().getIndustryClassificationCode().setName(getHardcodedValue(eInvCountry, "IndustryClassificationCodeName"));
-            eInv.getAccountingSupplierParty().getParty().getIndustryClassificationCode().setValue(getHardcodedValue(eInvCountry, "IndustryClassificationCodeValue"));
+            eInv.getAccountingSupplierParty().getParty().getIndustryClassificationCode().setName(invoiceSetting.apply("IndustryClassificationCodeName"));
+            eInv.getAccountingSupplierParty().getParty().getIndustryClassificationCode().setValue(invoiceSetting.apply("IndustryClassificationCodeValue"));
         }
 
         PartyTaxSchemeType partyScheme=new PartyTaxSchemeType();
@@ -1118,26 +1400,29 @@ OrderProductDownloadRepository orderProductDownloadRepository) {
         partyScheme.setRegistrationName(new RegistrationNameType());
         partyScheme.getRegistrationName().setValue(store.getStorename());
         partyScheme.setCompanyID(new CompanyIDType());
-        partyScheme.getCompanyID().setValue(getHardcodedValue(eInvCountry,"AccountingSupplierPartyVAT"));
-        if(!getHardcodedValue(eInvCountry,"CompanyIDSchemeID").isEmpty())
-            partyScheme.getCompanyID().setSchemeID(getHardcodedValue(eInvCountry,"CompanyIDSchemeID"));
+        String sellerVat = store.getCountry() != null && eInvCountry.equalsIgnoreCase(store.getCountry().getIsoCode())
+                && StringUtils.isNotBlank(store.getVatNumber())
+                ? store.getVatNumber().trim() : invoiceSetting.apply("AccountingSupplierPartyVAT");
+        partyScheme.getCompanyID().setValue(sellerVat);
+        if(!invoiceSetting.apply("CompanyIDSchemeID").isEmpty())
+            partyScheme.getCompanyID().setSchemeID(invoiceSetting.apply("CompanyIDSchemeID"));
 
-        if(!getHardcodedValue(eInvCountry,"TaxLevelCode").isEmpty()) {
+        if(!invoiceSetting.apply("TaxLevelCode").isEmpty()) {
             partyScheme.setTaxLevelCode(new TaxLevelCodeType());
-            partyScheme.getTaxLevelCode().setValue(getHardcodedValue(eInvCountry, "TaxLevelCode"));
+            partyScheme.getTaxLevelCode().setValue(invoiceSetting.apply("TaxLevelCode"));
         }
         partyScheme.setTaxScheme(new TaxSchemeType());
         partyScheme.getTaxScheme().setID(new IDType());
-        partyScheme.getTaxScheme().getID().setValue(getHardcodedValue(eInvCountry,"TaxSchemeID"));
+        partyScheme.getTaxScheme().getID().setValue(invoiceSetting.apply("TaxSchemeID"));
         eInv.getAccountingSupplierParty().getParty().getPartyTaxScheme().add(partyScheme);
 
         PartyLegalEntityType partyLegalEntityType=new PartyLegalEntityType();
         partyLegalEntityType.setRegistrationName(new RegistrationNameType());
         partyLegalEntityType.getRegistrationName().setValue(store.getStorename());
         partyLegalEntityType.setCompanyID(new CompanyIDType());
-        partyLegalEntityType.getCompanyID().setValue(getHardcodedValue(eInvCountry,"AccountingSupplierPartyVAT"));
-        if(!getHardcodedValue(eInvCountry,"CompanyIDSchemeID").isEmpty())
-            partyLegalEntityType.getCompanyID().setSchemeID(getHardcodedValue(eInvCountry,"CompanyIDSchemeID"));
+        partyLegalEntityType.getCompanyID().setValue(sellerVat);
+        if(!invoiceSetting.apply("CompanyIDSchemeID").isEmpty())
+            partyLegalEntityType.getCompanyID().setSchemeID(invoiceSetting.apply("CompanyIDSchemeID"));
         eInv.getAccountingSupplierParty().getParty().getPartyLegalEntity().add(partyLegalEntityType);
 
         ContactType contact= new ContactType();
@@ -1165,28 +1450,28 @@ OrderProductDownloadRepository orderProductDownloadRepository) {
 
 
 
-        if (!getHardcodedValue(eInvCountry,"ReceiverEndpointID").isEmpty()) {
+        if (!invoiceSetting.apply("ReceiverEndpointID").isEmpty()) {
             eInv.getAccountingCustomerParty().getParty().setEndpointID(new EndpointIDType());
-            eInv.getAccountingCustomerParty().getParty().getEndpointID().setValue(getHardcodedValue(eInvCountry, "ReceiverEndpointID"));
-            eInv.getAccountingCustomerParty().getParty().getEndpointID().setSchemeID(getHardcodedValue(eInvCountry, "ReceiverEndpointIDSchemeID"));
+            eInv.getAccountingCustomerParty().getParty().getEndpointID().setValue(invoiceSetting.apply("ReceiverEndpointID"));
+            eInv.getAccountingCustomerParty().getParty().getEndpointID().setSchemeID(invoiceSetting.apply("ReceiverEndpointIDSchemeID"));
         }
         eInv.getAccountingCustomerParty().getParty().getPartyName().add(partyNameAc);
         eInv.getAccountingCustomerParty().getParty().setPostalAddress(new AddressType());
         eInv.getAccountingCustomerParty().getParty().getPostalAddress().setStreetName(new StreetNameType());
         eInv.getAccountingCustomerParty().getParty().getPostalAddress().getStreetName().setValue(order.getBilling().getAddress());
 
-        if (!getHardcodedValue(eInvCountry,"BuildingNumber").isEmpty()) {
+        if (!invoiceSetting.apply("BuildingNumber").isEmpty()) {
             eInv.getAccountingCustomerParty().getParty().getPostalAddress().setBuildingNumber(new BuildingNumberType());
-            eInv.getAccountingCustomerParty().getParty().getPostalAddress().getBuildingNumber().setValue(getHardcodedValue(eInvCountry, "BuildingNumber"));//TODO:fix hardcoded
+            eInv.getAccountingCustomerParty().getParty().getPostalAddress().getBuildingNumber().setValue(invoiceSetting.apply("BuildingNumber"));//TODO:fix hardcoded
         }
-        if (!getHardcodedValue(eInvCountry,"CitySubdivisionName").isEmpty()) {
+        if (!invoiceSetting.apply("CitySubdivisionName").isEmpty()) {
             eInv.getAccountingCustomerParty().getParty().getPostalAddress().setCitySubdivisionName(new CitySubdivisionNameType());
-            eInv.getAccountingCustomerParty().getParty().getPostalAddress().getCitySubdivisionName().setValue(getHardcodedValue(eInvCountry, "CitySubdivisionName"));//TODO:fix hardcoded
+            eInv.getAccountingCustomerParty().getParty().getPostalAddress().getCitySubdivisionName().setValue(invoiceSetting.apply("CitySubdivisionName"));//TODO:fix hardcoded
         }
         eInv.getAccountingCustomerParty().getParty().getPostalAddress().setPostalZone(new PostalZoneType());
         eInv.getAccountingCustomerParty().getParty().getPostalAddress().getPostalZone().setValue(order.getBilling().getPostalCode());
         eInv.getAccountingCustomerParty().getParty().getPostalAddress().setCountrySubentity(new CountrySubentityType());
-        eInv.getAccountingCustomerParty().getParty().getPostalAddress().getCountrySubentity().setValue(getHardcodedValue(eInvCountry,"CountrySubentity"));//TODO:fix hardcoded
+        eInv.getAccountingCustomerParty().getParty().getPostalAddress().getCountrySubentity().setValue(invoiceSetting.apply("CountrySubentity"));//TODO:fix hardcoded
         eInv.getAccountingCustomerParty().getParty().getPostalAddress().setCityName(new CityNameType());
         eInv.getAccountingCustomerParty().getParty().getPostalAddress().getCityName().setValue(order.getBilling().getCity());
         eInv.getAccountingCustomerParty().getParty().getPostalAddress().setCountry(new CountryType());
@@ -1206,22 +1491,23 @@ OrderProductDownloadRepository orderProductDownloadRepository) {
 
         String vatNumber = order.getBilling().getVatNumber();
         partyTaxScheme.getCompanyID().setValue(isMissingVatNumber(vatNumber)
-                ? getHardcodedValue(eInvCountry, "AccountingCustomerPartyVAT") : vatNumber);
+                ? invoiceSetting.apply("AccountingCustomerPartyVAT") : vatNumber);
 
         partyTaxScheme.setTaxScheme(new TaxSchemeType());
         partyTaxScheme.getTaxScheme().setID(new IDType());
         partyTaxScheme.getTaxScheme().getID().setValue("VAT");
-        if(!getHardcodedValue(eInvCountry,"CompanyIDSchemeID").isEmpty())
-            partyTaxScheme.getTaxScheme().getID().setSchemeID(getHardcodedValue(eInvCountry,"CompanyIDSchemeID"));
+        if(!invoiceSetting.apply("CompanyIDSchemeID").isEmpty())
+            partyTaxScheme.getTaxScheme().getID().setSchemeID(invoiceSetting.apply("CompanyIDSchemeID"));
         eInv.getAccountingCustomerParty().getParty().getPartyTaxScheme().add(partyTaxScheme);
 
         PartyLegalEntityType partyLegalEntityType1=new PartyLegalEntityType();
         partyLegalEntityType1.setRegistrationName(new RegistrationNameType());
-        partyLegalEntityType1.getRegistrationName().setValue(store.getStorename());
+        partyLegalEntityType1.getRegistrationName().setValue(EInvoiceRouting.verifiedBusiness(order.getBilling())
+                ? order.getBilling().getCompany() : store.getStorename());
         partyLegalEntityType1.setCompanyID(new CompanyIDType());
         partyLegalEntityType1.getCompanyID().setValue( partyTaxScheme.getCompanyID().getValue());
-        if(!getHardcodedValue(eInvCountry,"CompanyIDSchemeID").isEmpty())
-            partyLegalEntityType1.getCompanyID().setSchemeID(getHardcodedValue(eInvCountry,"CompanyIDSchemeID"));
+        if(!invoiceSetting.apply("CompanyIDSchemeID").isEmpty())
+            partyLegalEntityType1.getCompanyID().setSchemeID(invoiceSetting.apply("CompanyIDSchemeID"));
         eInv.getAccountingCustomerParty().getParty().getPartyLegalEntity().add(partyLegalEntityType1);
 
         PartyTaxSchemeType partyTaxSchemeType= new PartyTaxSchemeType();
@@ -1240,10 +1526,10 @@ OrderProductDownloadRepository orderProductDownloadRepository) {
 
         PaymentMeansType paymentMean=new PaymentMeansType();
         paymentMean.setPaymentMeansCode(new PaymentMeansCodeType());
-        paymentMean.getPaymentMeansCode().setName(getHardcodedValue(eInvCountry,"PaymentMeansCode"));
-        paymentMean.getPaymentMeansCode().setValue(getHardcodedValue(eInvCountry,"PaymentMeansValue"));
+        paymentMean.getPaymentMeansCode().setName(invoiceSetting.apply("PaymentMeansCode"));
+        paymentMean.getPaymentMeansCode().setValue(invoiceSetting.apply("PaymentMeansValue"));
         PaymentIDType paymentId = new PaymentIDType();
-        paymentId.setValue(getHardcodedValue(eInvCountry,"PaymentId"));
+        paymentId.setValue(invoiceSetting.apply("PaymentId"));
         paymentMean.getPaymentID().add(paymentId);
         paymentMean.setPayeeFinancialAccount(new FinancialAccountType());
         paymentMean.getPayeeFinancialAccount().setID(new IDType());
@@ -1252,14 +1538,14 @@ OrderProductDownloadRepository orderProductDownloadRepository) {
         paymentMean.getPayeeFinancialAccount().getName().setValue("[Payment account name]");
         paymentMean.getPayeeFinancialAccount().setFinancialInstitutionBranch(new BranchType());
         paymentMean.getPayeeFinancialAccount().getFinancialInstitutionBranch().setID(new IDType());
-        paymentMean.getPayeeFinancialAccount().getFinancialInstitutionBranch().getID().setValue(getHardcodedValue(eInvCountry,"FinancialInstitutionBranch"));
+        paymentMean.getPayeeFinancialAccount().getFinancialInstitutionBranch().getID().setValue(invoiceSetting.apply("FinancialInstitutionBranch"));
         eInv.getPaymentMeans().add(paymentMean);
 
 
         UBLExtensionsType ublextensionspaymentTerm=new UBLExtensionsType();
         UBLExtensionType ublExtensionpaymentTerm=new UBLExtensionType();
         PaymentTermsExtensionType paymentTermsExtensionType=new PaymentTermsExtensionType();
-        paymentTermsExtensionType.setPaymentTermsCode(getHardcodedValue(eInvCountry,"PaymentTermsCode"));
+        paymentTermsExtensionType.setPaymentTermsCode(invoiceSetting.apply("PaymentTermsCode"));
         ublExtensionpaymentTerm.setExtensionContent(new ExtensionContentType());
         ublExtensionpaymentTerm.getExtensionContent().setAny(paymentTermsExtensionType);
 
@@ -1269,7 +1555,7 @@ OrderProductDownloadRepository orderProductDownloadRepository) {
         paymentTermsType.setUBLExtensions(ublextensionspaymentTerm);
 
         NoteType note=new NoteType();
-        note.setValue(getHardcodedValue(eInvCountry,"PaymentTermsNote"));
+        note.setValue(invoiceSetting.apply("PaymentTermsNote"));
         paymentTermsType.getNote().add(note);
         eInv.getPaymentTerms().add(paymentTermsType);
 
@@ -1310,14 +1596,14 @@ OrderProductDownloadRepository orderProductDownloadRepository) {
             invoiceLine.setID(new IDType());
             invoiceLine.getID().setValue(String.valueOf(cont++));
             invoiceLine.setInvoicedQuantity(new InvoicedQuantityType());
-            invoiceLine.getInvoicedQuantity().setValue(BigDecimal.valueOf(itemProduct.quantity.value).setScale(new  Integer(getHardcodedValue(eInvCountry,"DecimalScale")), RoundingMode.HALF_UP));
+            invoiceLine.getInvoicedQuantity().setValue(BigDecimal.valueOf(itemProduct.quantity.value).setScale(decimalScale, RoundingMode.HALF_UP));
             if (itemProduct.quantity.unitOfMeasure==null)
-                invoiceLine.getInvoicedQuantity().setUnitCode("MTK");
+                invoiceLine.getInvoicedQuantity().setUnitCode(peppolOrder ? "C62" : "MTK");
             else
                 invoiceLine.getInvoicedQuantity().setUnitCode(itemProduct.quantity.unitOfMeasure);
             invoiceLine.setLineExtensionAmount(new LineExtensionAmountType());
             invoiceLine.getLineExtensionAmount().setCurrencyID(currencyDetails.currency_code);
-            invoiceLine.getLineExtensionAmount().setValue(itemProduct.extendedPrice.multiply(currencyDetails.amount).setScale(new  Integer(getHardcodedValue(eInvCountry,"DecimalScale")), RoundingMode.HALF_UP));
+            invoiceLine.getLineExtensionAmount().setValue(itemProduct.extendedPrice.multiply(currencyDetails.amount).setScale(decimalScale, RoundingMode.HALF_UP));
 
 
 
@@ -1336,7 +1622,7 @@ OrderProductDownloadRepository orderProductDownloadRepository) {
             priceExtention.setPriceAmountBeforeAllowanceCharge(new AmountType());
             BigDecimal unitPrice = itemProduct.extendedPrice.multiply(currencyDetails.amount)
                     .divide(BigDecimal.valueOf(itemProduct.quantity.value),
-                            Integer.parseInt(getHardcodedValue(eInvCountry, "DecimalScale")), RoundingMode.HALF_UP);
+                            preview ? 6 : decimalScale, RoundingMode.HALF_UP);
             priceExtention.getPriceAmountBeforeAllowanceCharge().setValue(unitPrice);
             priceExtention.getPriceAmountBeforeAllowanceCharge().setCurrencyID(currencyDetails.currency_code);
             extensionContentPrice.setAny(priceExtention);
@@ -1351,14 +1637,14 @@ OrderProductDownloadRepository orderProductDownloadRepository) {
 
             CommodityClassificationType commodityClassificationType= new CommodityClassificationType();
             commodityClassificationType.setItemClassificationCode(new ItemClassificationCodeType());
-            commodityClassificationType.getItemClassificationCode().setValue(getHardcodedValue(eInvCountry,"ItemClassificationCode"));
-            commodityClassificationType.getItemClassificationCode().setListID(getHardcodedValue(eInvCountry,"ItemClassificationListID"));
+            commodityClassificationType.getItemClassificationCode().setValue(invoiceSetting.apply("ItemClassificationCode"));
+            commodityClassificationType.getItemClassificationCode().setListID(invoiceSetting.apply("ItemClassificationListID"));
             if (! commodityClassificationType.getItemClassificationCode().getValue().isEmpty())
                 invoiceLine.getItem().getCommodityClassification().add(commodityClassificationType);
 
             invoiceLine.setItemPriceExtension(new PriceExtensionType());
             invoiceLine.getItemPriceExtension().setAmount(new AmountType());
-            invoiceLine.getItemPriceExtension().getAmount().setValue(itemProduct.extendedPrice.multiply(currencyDetails.amount).setScale(new  Integer(getHardcodedValue(eInvCountry,"DecimalScale")), RoundingMode.HALF_UP));
+            invoiceLine.getItemPriceExtension().getAmount().setValue(itemProduct.extendedPrice.multiply(currencyDetails.amount).setScale(decimalScale, RoundingMode.HALF_UP));
             invoiceLine.getItemPriceExtension().getAmount().setCurrencyID(currencyDetails.currency_code);
 
 
@@ -1368,16 +1654,18 @@ OrderProductDownloadRepository orderProductDownloadRepository) {
 
                 TaxCategoryType taxCategory = new TaxCategoryType();
                 taxCategory.setPercent(new PercentType());
-                taxCategory.getPercent().setValue(BigDecimal.valueOf(tax.getNominalRate()).multiply(BigDecimal.valueOf(100)).setScale(new Integer(getHardcodedValue(eInvCountry, "DecimalScalePercent")), RoundingMode.HALF_UP));
+                int percentScale = franceB2b ? 2 : Integer.parseInt(invoiceSetting.apply("DecimalScalePercent"));
+                taxCategory.getPercent().setValue(BigDecimal.valueOf(tax.getNominalRate()).movePointRight(2)
+                        .setScale(percentScale, RoundingMode.HALF_UP));
 
                 TaxableAmountType taxableAmount = new TaxableAmountType();
                 taxableAmount.setCurrencyID(currencyDetails.currency_code);
-                taxableAmount.setValue(BigDecimal.valueOf(tax.taxable).multiply(currencyDetails.amount).setScale(new Integer(getHardcodedValue(eInvCountry, "DecimalScale")), RoundingMode.HALF_UP));
+                taxableAmount.setValue(BigDecimal.valueOf(tax.taxable).multiply(currencyDetails.amount).setScale(decimalScale, RoundingMode.HALF_UP));
                 taxSubtotal.setTaxableAmount(taxableAmount);
 
                 TaxAmountType taxAmountItem = new TaxAmountType();
                 taxAmountItem.setCurrencyID(currencyDetails.currency_code);
-                taxAmountItem.setValue(taxableAmount.getValue().multiply(taxCategory.getPercent().getValue().divide(new BigDecimal(100))).setScale(new Integer(getHardcodedValue(eInvCountry, "DecimalScale")), RoundingMode.HALF_UP));
+                taxAmountItem.setValue(taxableAmount.getValue().multiply(taxCategory.getPercent().getValue().divide(new BigDecimal(100))).setScale(decimalScale, RoundingMode.HALF_UP));
                 taxSubtotal.setTaxAmount(taxAmountItem);
 
                 TaxInclusiveAmountType taxInclusiveAmountItem = new TaxInclusiveAmountType();
@@ -1388,23 +1676,23 @@ OrderProductDownloadRepository orderProductDownloadRepository) {
 
 
                 taxCategory.setID(new IDType());
-                taxCategory.getID().setValue(getHardcodedValue(eInvCountry, "TaxCategoryId"));
+                taxCategory.getID().setValue(invoiceSetting.apply("TaxCategoryId"));
 
                 if (BigDecimal.valueOf(tax.getNominalRate()).equals(BigDecimal.valueOf(0.0))) {
-                    taxCategory.getID().setValue(getHardcodedValue(eInvCountry, "TaxCategoryId_E"));
+                    taxCategory.getID().setValue(invoiceSetting.apply("TaxCategoryId_E"));
                     TaxExemptionReasonType taxExemptionReasonType = new TaxExemptionReasonType();
                     taxExemptionReasonType.setValue(tax.rateClassification);
                     taxCategory.getTaxExemptionReason().add(taxExemptionReasonType);
 
                     TaxExemptionReasonCodeType taxExemptionReasonCodeType = new TaxExemptionReasonCodeType();
-                    taxExemptionReasonCodeType.setValue(getHardcodedValue(eInvCountry, "TaxExemptionReasonCode"));
+                    taxExemptionReasonCodeType.setValue(invoiceSetting.apply("TaxExemptionReasonCode"));
                     taxCategory.setTaxExemptionReasonCode(taxExemptionReasonCodeType);
 
                 }
 
                 TaxSchemeType taxSchemeItem = new TaxSchemeType();
                 taxSchemeItem.setID(new IDType());
-                taxSchemeItem.getID().setValue(getHardcodedValue(eInvCountry, "TaxSchemeID"));
+                taxSchemeItem.getID().setValue(invoiceSetting.apply("TaxSchemeID"));
                 taxCategory.setTaxScheme(taxSchemeItem);
 
                 invoiceLine.getItem().getClassifiedTaxCategory().add(taxCategory);
@@ -1413,12 +1701,12 @@ OrderProductDownloadRepository orderProductDownloadRepository) {
                 if (itemProduct.fairMarketValue != null) {
                     taxTotalItem.setRoundingAmount(new RoundingAmountType());
                     taxTotalItem.getRoundingAmount().setValue(itemProduct.fairMarketValue.multiply(currencyDetails.amount)
-                            .setScale(Integer.parseInt(getHardcodedValue(eInvCountry, "DecimalScale")), RoundingMode.HALF_UP));
+                            .setScale(decimalScale, RoundingMode.HALF_UP));
                     taxTotalItem.getRoundingAmount().setCurrencyID(currencyDetails.currency_code);
                 }
 
                 taxTotalItem.setTaxAmount(new TaxAmountType());
-                taxTotalItem.getTaxAmount().setValue(taxableAmount.getValue().multiply(taxCategory.getPercent().getValue().divide(new BigDecimal(100))).setScale(new Integer(getHardcodedValue(eInvCountry, "DecimalScale")), RoundingMode.HALF_UP));
+                taxTotalItem.getTaxAmount().setValue(taxableAmount.getValue().multiply(taxCategory.getPercent().getValue().divide(new BigDecimal(100))).setScale(decimalScale, RoundingMode.HALF_UP));
                 taxTotalItem.getTaxAmount().setCurrencyID(currencyDetails.currency_code);
 
                 taxTotalItem.getTaxSubtotal().add(taxSubtotal);
@@ -1437,9 +1725,9 @@ OrderProductDownloadRepository orderProductDownloadRepository) {
         eInv.getInvoiceLine().add(invoiceLine);
         }
 
-        taxTotalHeader = addOrUpdateItem(taxTotalHeader,eInvCountry);//merge duplicated values for taxsubtotals from the header
-        legalMonetaryTotal.getLineExtensionAmount().setValue( legalMonetaryTotal.getLineExtensionAmount().getValue().setScale(new  Integer(getHardcodedValue(eInvCountry,"DecimalScale")), RoundingMode.HALF_UP));
-        legalMonetaryTotal.getTaxExclusiveAmount().setValue( legalMonetaryTotal.getTaxExclusiveAmount().getValue().setScale(new  Integer(getHardcodedValue(eInvCountry,"DecimalScale")), RoundingMode.HALF_UP));
+        taxTotalHeader = addOrUpdateItem(taxTotalHeader, decimalScale);//merge duplicated values for taxsubtotals from the header
+        legalMonetaryTotal.getLineExtensionAmount().setValue( legalMonetaryTotal.getLineExtensionAmount().getValue().setScale(decimalScale, RoundingMode.HALF_UP));
+        legalMonetaryTotal.getTaxExclusiveAmount().setValue( legalMonetaryTotal.getTaxExclusiveAmount().getValue().setScale(decimalScale, RoundingMode.HALF_UP));
 
         legalMonetaryTotal.getTaxInclusiveAmount().setValue( legalMonetaryTotal.getTaxExclusiveAmount().getValue().add(  taxTotalHeader.getTaxAmount().getValue()));
         legalMonetaryTotal.getPayableAmount().setValue( legalMonetaryTotal.getTaxExclusiveAmount().getValue().add( taxTotalHeader.getTaxAmount().getValue()));
@@ -1451,6 +1739,14 @@ OrderProductDownloadRepository orderProductDownloadRepository) {
 
 
 
+        if (SlovakiaInvoice.RECEIVER.equals(peppolReceiver)) {
+            SlovakiaInvoice.apply(eInv, invoiceExtension, order, store, configuration);
+        } else if (belgium) {
+            BelgiumInvoice.apply(eInv, invoiceExtension, order, store, configuration);
+        } else if (peppolOrder) {
+            GermanyInvoice.apply(eInv, invoiceExtension, order, store, configuration, peppolReceiver);
+        }
+
         /*prepare the XML*/
         String filename= "eInvXMLfile_"+eInv.getID().getValue()+"_"+eInvCountry+".xml";
         File file = outputDirectory.resolve(filename).toFile();
@@ -1458,37 +1754,57 @@ OrderProductDownloadRepository orderProductDownloadRepository) {
             Marshaller jaxbMarshaller = createInvoiceMarshaller();
             JAXBElement<InvoiceType> root = new ObjectFactory().createInvoice(eInv);
 
+            if (preview) {
+                Files.createDirectories(outputDirectory);
+                Path draft = Files.createTempFile(outputDirectory, "invoice-", ".tmp");
+                try {
+                    jaxbMarshaller.marshal(root, draft.toFile());
+                    Files.move(draft, file.toPath(), StandardCopyOption.REPLACE_EXISTING);
+                } finally {
+                    Files.deleteIfExists(draft);
+                }
+                return null;
+            }
             jaxbMarshaller.marshal(root, file);
 
 
-        } catch (JAXBException e) {
+        } catch (JAXBException | IOException e) {
             throw new RuntimeException(e);
         }
 
-
         try {
-            TaxConfiguration configuration = taxService.getTaxConfiguration(store);
             String token = electronicInvoices.token(configuration);
             HttpPost request = new HttpPost(configuration.getTaxEinvURL());
             request.setEntity(MultipartEntityBuilder.create()
                     .addBinaryBody("payload", file, ContentType.create("application/xml"), file.getName())
                     .build());
             request.setHeader("Authorization", "Bearer " + token);
+            String invoiceXml;
+            try (var input = Files.newInputStream(file.toPath())) {
+                invoiceXml = InvoiceRestCall.xml(input.readNBytes(InvoiceRestCall.MAX_XML_BYTES + 1));
+            }
             return IntegrationHttpClient.CLIENT.execute(request, response -> {
                 int status = response.getCode();
                 if (status < 200 || status >= 300 || response.getEntity() == null) {
+                    order.setEInvoiceRestCall(InvoiceRestCall.format(
+                            "Vertex VRBL submission", "POST", configuration.getTaxEinvURL(), status, invoiceXml,
+                            "Vertex did not return an invoice document ID."));
                     LOGGER.warn("Vertex e-invoice submission for order {} returned HTTP {}", order.getId(), status);
                     return null;
                 }
                 UUID documentId = VertexEInvoiceDocuments.documentId(
                         EntityUtils.toString(response.getEntity(), StandardCharsets.UTF_8));
+                order.setEInvoiceRestCall(InvoiceRestCall.format(
+                        "Vertex VRBL submission", "POST", configuration.getTaxEinvURL(), status, invoiceXml,
+                        documentId == null ? "Vertex did not return an invoice document ID."
+                                : "{\"documentId\":\"" + documentId + "\"}"));
                 if (documentId == null) {
                     LOGGER.warn("Vertex e-invoice submission for order {} did not return a document ID", order.getId());
                     return null;
                 }
                 return documentId.toString();
             });
-        } catch (IOException | ServiceException e) {
+        } catch (IOException e) {
             throw new IllegalStateException("Vertex e-invoice submission failed for order " + order.getId(), e);
         }
     }
@@ -1536,7 +1852,7 @@ OrderProductDownloadRepository orderProductDownloadRepository) {
         invoice.getAdditionalDocumentReference().add(reference);
     }
 
-    private  TaxTotalType  addOrUpdateItem(TaxTotalType taxTotalHeader,String countryId) {
+    private  TaxTotalType  addOrUpdateItem(TaxTotalType taxTotalHeader, int decimalScale) {
         // Search for an existing item with the same name
         if (taxTotalHeader == null || taxTotalHeader.getTaxSubtotal() == null) {
             return taxTotalHeader;
@@ -1557,7 +1873,7 @@ OrderProductDownloadRepository orderProductDownloadRepository) {
                 // Merge tax amounts
                 TaxSubtotalType existing = taxMap.get(key);
                 existing.getTaxableAmount().setValue(existing.getTaxableAmount().getValue().add( taxSubtotal.getTaxableAmount().getValue()));
-                existing.getTaxAmount().setValue( existing.getTaxableAmount().getValue().multiply(category.getPercent().getValue()).divide(new BigDecimal(100)).setScale(new  Integer(getHardcodedValue(countryId,"DecimalScale")), RoundingMode.HALF_UP));;
+                existing.getTaxAmount().setValue( existing.getTaxableAmount().getValue().multiply(category.getPercent().getValue()).divide(new BigDecimal(100)).setScale(decimalScale, RoundingMode.HALF_UP));;
 
             } else {
                 TaxSubtotalType newTaxSuTotal=new TaxSubtotalType();

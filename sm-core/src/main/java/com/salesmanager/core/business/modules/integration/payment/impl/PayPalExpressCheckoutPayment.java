@@ -1,5 +1,7 @@
 package com.salesmanager.core.business.modules.integration.payment.impl;
 
+import com.salesmanager.core.business.services.common.ExternalApiTrace;
+
 import java.math.BigDecimal;
 import java.util.ArrayList;
 import java.util.Date;
@@ -289,7 +291,7 @@ public class PayPalExpressCheckoutPayment implements PaymentModule {
 			configurationMap.put("acct1.Signature", configuration.getIntegrationKeys().get("signature"));
 			
 			PayPalAPIInterfaceServiceService service = new PayPalAPIInterfaceServiceService(configurationMap);
-			SetExpressCheckoutResponseType setExpressCheckoutResponse = service.setExpressCheckout(setExpressCheckoutReq);
+			SetExpressCheckoutResponseType setExpressCheckoutResponse = ExternalApiTrace.sdk("PayPal", "Set Express Checkout", () -> service.setExpressCheckout(setExpressCheckoutReq));
 			
 			String token = setExpressCheckoutResponse.getToken();
 			String correlationID = setExpressCheckoutResponse.getCorrelationID();
@@ -465,7 +467,7 @@ public class PayPalExpressCheckoutPayment implements PaymentModule {
 				
 			 
 			 PayPalAPIInterfaceServiceService service = new PayPalAPIInterfaceServiceService(configurationMap);
-			 GetExpressCheckoutDetailsResponseType getExpressCheckoutDetailsResponse = service.getExpressCheckoutDetails(getExpressCheckoutDetailsReq);
+			 GetExpressCheckoutDetailsResponseType getExpressCheckoutDetailsResponse = ExternalApiTrace.sdk("PayPal", "Get Express Checkout details", () -> service.getExpressCheckoutDetails(getExpressCheckoutDetailsReq));
 
 				
 			 String token = getExpressCheckoutDetailsResponse.getGetExpressCheckoutDetailsResponseDetails().getToken();
@@ -511,7 +513,7 @@ public class PayPalExpressCheckoutPayment implements PaymentModule {
 			 doExpressCheckoutPaymentReq.setDoExpressCheckoutPaymentRequest(doExpressCheckoutPaymentRequest);
 				
 
-			 DoExpressCheckoutPaymentResponseType doExpressCheckoutPaymentResponse = service.doExpressCheckoutPayment(doExpressCheckoutPaymentReq); 
+			 DoExpressCheckoutPaymentResponseType doExpressCheckoutPaymentResponse = ExternalApiTrace.sdk("PayPal", "Complete Express Checkout payment", () -> service.doExpressCheckoutPayment(doExpressCheckoutPaymentReq));
 			 String commitAck = doExpressCheckoutPaymentResponse.getAck().getValue();
 			 
 			 
@@ -615,8 +617,7 @@ public class PayPalExpressCheckoutPayment implements PaymentModule {
 					// ## Making API call
 					// Invoke the appropriate method corresponding to API in service
 					// wrapper object
-					 doCaptureResponse = service
-							.doCapture(doCaptureReq);
+					 doCaptureResponse = ExternalApiTrace.sdk("PayPal", "Capture payment", () -> service.doCapture(doCaptureReq));
 
 
 				// ## Accessing response parameters

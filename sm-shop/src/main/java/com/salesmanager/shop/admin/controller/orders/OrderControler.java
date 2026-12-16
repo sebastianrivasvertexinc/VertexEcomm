@@ -488,7 +488,8 @@ private static final Logger LOGGER = LoggerFactory.getLogger(OrderControler.clas
 
 	private OrderStatusHistory getOrderStatusHistory(com.salesmanager.shop.admin.model.orders.Order entityOrder, Locale customerLocale) {
 		OrderStatusHistory lastHistory = null;
-		List<OrderStatusHistory> lastHistories = orderStatusHistoryService.findByOrder(entityOrder.getOrder());
+		List<OrderStatusHistory> lastHistories = orderStatusHistoryService.findByOrder(entityOrder.getOrder()).stream()
+				.filter(history -> history.getEinvoiceEvent() == null).toList();
 		if(CollectionUtils.isEmpty(lastHistories)) {
 			lastHistory = new OrderStatusHistory();
 			lastHistory.setComments(messages.getMessage("label.order.PROCESSING", customerLocale));

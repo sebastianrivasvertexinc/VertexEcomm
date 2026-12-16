@@ -33,3 +33,6 @@ sm-shop/.project
 *.log
 
 /sm-shop/SALESMANAGER.h2.db
+france-b2b-preview/
+germany-invoice-preview/
+slovakia-invoice-preview/

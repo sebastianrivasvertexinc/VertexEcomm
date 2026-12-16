@@ -95,6 +95,8 @@ public class ShopApplicationConfiguration implements WebMvcConfigurer {
 
     // admin panel filter
     registry.addInterceptor(adminFilter()).addPathPatterns("/admin/**");
+    registry.addInterceptor(new com.salesmanager.shop.store.controller.order.CheckoutApiTraceInterceptor())
+        .addPathPatterns("/shop/order/**", "/shop/paypal/checkout.html/**");
   }
 
   @Override

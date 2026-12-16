@@ -7,6 +7,7 @@ import com.google.common.cache.CacheBuilder;
 import com.salesmanager.core.business.services.common.IntegrationHttpClient;
 import com.salesmanager.core.model.tax.TaxConfiguration;
 import org.apache.commons.lang3.StringUtils;
+import org.apache.hc.client5.http.classic.HttpClient;
 import org.apache.hc.client5.http.classic.methods.HttpGet;
 import org.apache.hc.client5.http.classic.methods.HttpPost;
 import org.apache.hc.client5.http.entity.UrlEncodedFormEntity;
@@ -25,9 +26,19 @@ import java.util.concurrent.TimeUnit;
 
 @Service
 public class VertexEInvoiceDocuments {
+    private static final URI SANDBOX_TOKEN_URL = URI.create("https://tokenguard.vertexcloud.com/cached/oauth/token");
     private static final ObjectMapper JSON = new ObjectMapper();
+    private final HttpClient client;
     private final Cache<Credentials, TokenInfo> tokens = CacheBuilder.newBuilder().maximumSize(100)
             .expireAfterAccess(1, TimeUnit.HOURS).build();
+
+    public VertexEInvoiceDocuments() {
+        this(IntegrationHttpClient.CLIENT);
+    }
+
+    VertexEInvoiceDocuments(HttpClient client) {
+        this.client = client;
+    }
 
     public enum Status {
         PENDING, IN_PROGRESS, COMPLETED, PROCESSING_ISSUE, ERROR
@@ -53,7 +64,7 @@ public class VertexEInvoiceDocuments {
         HttpGet request = new HttpGet(documentsUrl + "/" + documentId);
         request.setHeader("Accept", "application/json");
         request.setHeader("Authorization", "Bearer " + token(credentials));
-        return IntegrationHttpClient.CLIENT.execute(request, response -> {
+        return client.execute(request, response -> {
             int code = response.getCode();
             if (code == 401) {
                 tokens.invalidate(credentials);
@@ -80,6 +91,14 @@ public class VertexEInvoiceDocuments {
         return token(credentials(configuration));
     }
 
+    String sandboxToken(TaxConfiguration configuration) throws IOException {
+        if (configuration != null && (StringUtils.startsWith(configuration.getTaxEinvClientId(), "This value is")
+                || StringUtils.startsWith(configuration.getTaxEinvClientSecret(), "This value is"))) {
+            throw new IOException("Sandbox-enabled Vertex e-invoice credentials are missing.");
+        }
+        return token(credentials(configuration, SANDBOX_TOKEN_URL));
+    }
+
     private String token(Credentials credentials) throws IOException {
         TokenInfo cached = tokens.getIfPresent(credentials);
         if (cached != null && !Instant.now().plusSeconds(10).isBefore(cached.getExpirationTime())) {
@@ -99,7 +118,7 @@ public class VertexEInvoiceDocuments {
                 new BasicNameValuePair("client_secret", credentials.secret()),
                 new BasicNameValuePair("grant_type", "client_credentials"),
                 new BasicNameValuePair("audience", "verx://migration-api")), StandardCharsets.UTF_8));
-        return IntegrationHttpClient.CLIENT.execute(request, response -> {
+        return client.execute(request, response -> {
             if (response.getCode() != 200 || response.getEntity() == null) {
                 throw new IOException("Vertex e-invoice authentication returned HTTP " + response.getCode());
             }
@@ -113,11 +132,15 @@ public class VertexEInvoiceDocuments {
     }
 
     private Credentials credentials(TaxConfiguration configuration) throws IOException {
+        return credentials(configuration, null);
+    }
+
+    private Credentials credentials(TaxConfiguration configuration, URI authUrl) throws IOException {
         if (configuration == null || StringUtils.isAnyBlank(configuration.getTaxEinvClientId(),
                 configuration.getTaxEinvClientSecret())) {
             throw new IOException("Vertex e-invoice credentials are missing");
         }
-        return new Credentials(httpUri(configuration.getTaxAuthURL()), configuration.getTaxEinvClientId(),
+        return new Credentials(authUrl == null ? httpUri(configuration.getTaxAuthURL()) : authUrl, configuration.getTaxEinvClientId(),
                 configuration.getTaxEinvClientSecret());
     }
 

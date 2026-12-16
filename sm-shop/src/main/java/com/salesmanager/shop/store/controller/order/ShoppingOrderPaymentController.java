@@ -108,9 +108,17 @@ public class ShoppingOrderPaymentController extends AbstractController {
 
 			// validate order first
 			Map<String, String> messages = new TreeMap<String, String>();
-			orderFacade.validateOrder(order, new BeanPropertyBindingResult(order, "order"), messages, store, locale);
+			var orderErrors = new BeanPropertyBindingResult(order, "order");
+			orderFacade.validateOrder(order, orderErrors, messages, store, locale);
+			if (INIT_ACTION.equals(action) && !orderErrors.hasErrors()) {
+				ShippingSummary summary = super.getSessionAttribute(Constants.SHIPPING_SUMMARY, request);
+				order.setShippingSummary(summary);
+				OrderTotalSummary calculated = orderFacade.calculateOrderTotal(store, order, language);
+				order.setOrderTotalSummary(calculated);
+				orderFacade.validateGermanCheckoutVat(order, calculated.getVatNumberValid(), orderErrors, messages);
+			}
 
-			if (CollectionUtils.isNotEmpty(messages.values())) {
+			if (orderErrors.hasErrors() || CollectionUtils.isNotEmpty(messages.values())) {
 				for (String key : messages.keySet()) {
 					String value = messages.get(key);
 					ajaxResponse.addValidationMessage(key, value);
@@ -124,10 +132,7 @@ public class ShoppingOrderPaymentController extends AbstractController {
 					order.getPaymentModule());
 
 			if (action.equals(INIT_ACTION)) {
-				ShippingSummary summary = super.getSessionAttribute(Constants.SHIPPING_SUMMARY, request);
-				order.setShippingSummary(summary);
-				OrderTotalSummary orderTotalSummary = orderFacade.calculateOrderTotal(store, order, language);
-				order.setOrderTotalSummary(orderTotalSummary);
+				OrderTotalSummary orderTotalSummary = order.getOrderTotalSummary();
 				if (paymentmethod.equals("PAYPAL")) {
 					try {
 						PaymentModule module = paymentService.getPaymentModule("paypal-express-checkout");

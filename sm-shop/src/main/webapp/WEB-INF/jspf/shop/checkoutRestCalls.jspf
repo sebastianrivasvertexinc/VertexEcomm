@@ -1,10 +1,12 @@
-<details class="rest-calls-panel">
+<details class="rest-calls-panel" data-invoice-documents-url="<c:out value='${invoiceDocumentsUrl}'/>">
     <summary id="restCallsLabel">
         <s:message code="label.order.rest.calls" text="REST calls"/>
         <span id="checkoutRestUpdate" class="checkout-response-change" role="status" hidden></span>
     </summary>
-    <div id="restCalls" class="checkout-response-list">
-        <c:forEach items="${order.orderTotalSummary.restCalls}" var="restCall">
+    <p class="checkout-response-empty" id="invoiceDocumentsStatus" role="status" hidden></p>
+    <div id="restCalls" class="checkout-response-list"
+         data-empty-message="${orderCompleteRestCalls != null ? 'No external API calls recorded for this order.' : 'No tax service calls recorded.'}">
+        <c:forEach items="${orderCompleteRestCalls != null ? orderCompleteRestCalls : order.orderTotalSummary.restCalls}" var="restCall">
             <pre data-rest-source><c:out value="${restCall}"/></pre>
         </c:forEach>
     </div>

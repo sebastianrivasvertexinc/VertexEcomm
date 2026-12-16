@@ -26,18 +26,20 @@ public class EmailServiceImpl implements EmailService {
 	@Override
 	public void sendHtmlEmail(MerchantStore store, Email email) throws ServiceException, Exception {
 
-		boolean smtpEnabled = isSmtpEnabled(store);
-		sender.send(email, smtpEnabled ? getEmailConfiguration(store) : null, smtpEnabled);
+		if (!isEmailDeliveryEnabled(store)) {
+			return;
+		}
+		sender.send(email, getEmailConfiguration(store));
 	}
 
 	@Override
-	public boolean isSmtpEnabled(MerchantStore store) throws ServiceException {
+	public boolean isEmailDeliveryEnabled(MerchantStore store) throws ServiceException {
 		MerchantConfiguration configuration = merchantConfigurationService.getMerchantConfiguration(SMTP_ENABLED, store);
 		return configuration == null || !"false".equalsIgnoreCase(configuration.getValue());
 	}
 
 	@Override
-	public void setSmtpEnabled(MerchantStore store, boolean enabled) throws ServiceException {
+	public void setEmailDeliveryEnabled(MerchantStore store, boolean enabled) throws ServiceException {
 		MerchantConfiguration configuration = merchantConfigurationService.getMerchantConfiguration(SMTP_ENABLED, store);
 		if (configuration == null) {
 			configuration = new MerchantConfiguration();

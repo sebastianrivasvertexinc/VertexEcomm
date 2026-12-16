@@ -1,0 +1,55 @@
+<c:if test="${not empty orderEInvoiceIdMessage or not empty sandboxInvoiceMessageId}">
+    <c:url var="eInvoiceStatusUrl" value="/shop/order/${order.id}/einvoice-status.html" />
+    <link rel="stylesheet" href="<c:url value='/resources/css/einvoice-transmission.css?v=2' />">
+    <section class="order-confirmation-einvoice invoice-transmission" aria-labelledby="einvoice-title"
+             data-invoice-transmission data-transmission-state="checking">
+        <div class="invoice-transmission-bar">
+            <div>
+                <h2 id="einvoice-title"><s:message code="label.checkout.einvoice.status.title" /></h2>
+                <c:if test="${not empty sandboxInvoiceRoute}">
+                    <p class="invoice-transmission-label"><c:out value="${sandboxInvoiceRoute}" /></p>
+                </c:if>
+            </div>
+            <div class="order-confirmation-einvoice-actions" data-einvoice-status-url="<c:out value='${eInvoiceStatusUrl}' />" hidden>
+                <p class="invoice-transmission-badge" data-einvoice-state="checking" role="status">
+                    <s:message code="label.checkout.einvoice.status.checking" />
+                </p>
+                <p class="order-confirmation-status-live" data-einvoice-live hidden>
+                    <s:message code="label.checkout.einvoice.status.live" />
+                </p>
+            </div>
+        </div>
+        <p class="order-confirmation-status-error invoice-transmission-notice" role="status" hidden
+           data-einvoice-expired="<s:message code='label.checkout.einvoice.status.expired' htmlEscape='true' />">
+            <s:message code="label.checkout.einvoice.status.unavailable" />
+        </p>
+        <div class="invoice-transmission-meta">
+            <c:choose>
+                <c:when test="${not empty invoiceTransmissionId or not empty sandboxInvoiceMessageId}">
+                    <p>${sandboxInvoiceDocuments or not empty sandboxInvoiceMessageId ? 'Message ID' : 'Document ID'}
+                        <code data-transmission-message><c:out value="${empty invoiceTransmissionId ? sandboxInvoiceMessageId : invoiceTransmissionId}" /></code>
+                    </p>
+                    <button class="invoice-transmission-copy" type="button" data-transmission-copy>Copy ID</button>
+                </c:when>
+                <c:otherwise><p><c:out value="${orderEInvoiceIdMessage}" /></p></c:otherwise>
+            </c:choose>
+        </div>
+        <c:set var="transmissionSeller" value="${requestScope.MERCHANT_STORE.storename}" />
+        <c:set var="transmissionRecipient" value="${empty order.billing.company ? 'Invoice buyer' : order.billing.company}" />
+        <c:set var="transmissionFinalStep" value="${sandboxInvoiceDocuments or not empty sandboxInvoiceMessageId ? 'Transmitted' : 'Complete'}" />
+        <%@ include file="/WEB-INF/jspf/einvoice-transmission-route.jspf" %>
+        <details class="order-confirmation-status-history" data-einvoice-history ${empty savedInvoiceUpdates ? 'hidden' : ''}>
+            <summary><s:message code="label.checkout.einvoice.status.history" /></summary>
+            <ol>
+                <c:forEach items="${savedInvoiceUpdates}" var="update">
+                    <li data-state="<c:out value='${update.state}' />">
+                        <span><c:out value="${update.label}" /></span>
+                        <time datetime="<c:out value='${update.time}' />"><c:out value="${update.time}" /></time>
+                    </li>
+                </c:forEach>
+            </ol>
+        </details>
+    </section>
+    <script defer src="<c:url value='/resources/js/einvoice-transmission.js?v=2' />"></script>
+    <script defer src="<c:url value='/resources/js/order-einvoice-status.js?v=8' />"></script>
+</c:if>

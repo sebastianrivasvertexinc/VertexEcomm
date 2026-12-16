@@ -27,6 +27,7 @@ public class OrderTotalSummary implements Serializable {
 	private List<String> restCalls;
 	private Boolean vatNumberValid;
 	private String taxNotes;
+	private CheckoutTaxRouting taxRouting;
 	private LocalDate taxDateOverride;
 
 	public BigDecimal getSubTotal() {
@@ -84,6 +85,14 @@ public class OrderTotalSummary implements Serializable {
 
 	public void setVatNumberValid(Boolean vatNumberValid) {
 		this.vatNumberValid = vatNumberValid;
+	}
+
+	public CheckoutTaxRouting getTaxRouting() {
+		return taxRouting;
+	}
+
+	public void setTaxRouting(CheckoutTaxRouting taxRouting) {
+		this.taxRouting = taxRouting;
 	}
 
 	public String getTaxNotes() {

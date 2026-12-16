@@ -3,9 +3,11 @@ package com.salesmanager.core.business.services.tax;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.salesmanager.core.business.services.catalog.product.ProductService;
+import com.salesmanager.core.business.services.merchant.MerchantStoreService;
 import com.salesmanager.core.model.catalog.product.Product;
 import com.salesmanager.core.model.catalog.product.Product.TaxMeasurementUnit;
 import com.salesmanager.core.model.common.Billing;
+import com.salesmanager.core.model.common.Delivery;
 import com.salesmanager.core.model.customer.Customer;
 import com.salesmanager.core.model.merchant.MerchantStore;
 import com.salesmanager.core.model.order.Order;
@@ -15,7 +17,11 @@ import com.salesmanager.core.model.order.orderproduct.OrderProduct;
 import com.salesmanager.core.model.reference.country.Country;
 import com.salesmanager.core.model.reference.language.Language;
 import com.salesmanager.core.model.shoppingcart.ShoppingCartItem;
+import com.salesmanager.core.model.shipping.ShippingSummary;
 import com.salesmanager.core.model.tax.TaxConfiguration;
+import com.salesmanager.core.model.tax.TaxConfiguration.AddressSource;
+import com.salesmanager.core.model.tax.TaxConfiguration.ShippingPreset;
+import com.salesmanager.core.business.exception.ServiceException;
 import com.sun.net.httpserver.HttpServer;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
@@ -31,6 +37,9 @@ import java.util.concurrent.atomic.AtomicReference;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
 
@@ -50,7 +59,9 @@ class TaxServiceVtxVolumeTest {
     private final MerchantStore store = new MerchantStore();
     private final Customer customer = new Customer();
     private final ProductService productService = mock(ProductService.class);
+    private final MerchantStoreService merchantStoreService = mock(MerchantStoreService.class);
     private final AtomicReference<JsonNode> request = new AtomicReference<>();
+    private final AtomicReference<String> quoteResponse = new AtomicReference<>("{}");
     private HttpServer server;
 
     @BeforeEach
@@ -59,7 +70,7 @@ class TaxServiceVtxVolumeTest {
         server.createContext("/vertex-ws/v2/supplies", exchange -> {
             try {
                 request.set(new ObjectMapper().readTree(exchange.getRequestBody()));
-                byte[] response = "{}".getBytes(StandardCharsets.UTF_8);
+                byte[] response = quoteResponse.get().getBytes(StandardCharsets.UTF_8);
                 exchange.sendResponseHeaders(200, response.length);
                 exchange.getResponseBody().write(response);
             } finally {
@@ -76,6 +87,8 @@ class TaxServiceVtxVolumeTest {
         customer.setBilling(billing);
 
         ReflectionTestUtils.setField(taxService, "productService", productService);
+        ReflectionTestUtils.setField(taxService, "merchantStoreService", merchantStoreService);
+        when(merchantStoreService.getHeadquarters(store)).thenReturn(store);
     }
 
     @AfterEach
@@ -96,6 +109,8 @@ class TaxServiceVtxVolumeTest {
         taxService.calculateTax(summary, customer, store, new Language());
 
         assertEquals("QUOTATION", request.get().path("saleMessageType").asText());
+        assertEquals("US", request.get().at("/customer/destination/country").asText());
+        assertFalse(request.get().path("seller").has("physicalOrigin"));
         JsonNode lines = request.get().path("lineItems");
         assertUnitVolume(lines.get(0));
         assertPoundWeight(lines.get(1));
@@ -104,6 +119,207 @@ class TaxServiceVtxVolumeTest {
         assertEquals("SHIPPING", lines.get(4).path("product").path("value").asText());
         assertFalse(lines.get(4).has("volume"));
         assertFalse(lines.get(4).has("weight"));
+    }
+
+    @Test
+    void headquartersQuoteUsesQuotedShipToAndLocalAdministrativeDestination() throws Exception {
+        TaxConfiguration saved = new TaxConfiguration();
+        saved.setShippingPreset(ShippingPreset.HQ);
+        configuration.setShippingPreset(new ObjectMapper()
+                .readValue(saved.toJSONString(), TaxConfiguration.class).getShippingPreset());
+        setStoreAddress("STOREFRONT", "DE", "Berlin");
+        MerchantStore headquarters = new MerchantStore();
+        headquarters.setHeadquarters(true);
+        headquarters.setCountry(country("US"));
+        headquarters.setStorecity("Philadelphia");
+        when(merchantStoreService.getHeadquarters(store)).thenReturn(headquarters);
+        when(merchantStoreService.findLocalStores("STOREFRONT", "FR")).thenReturn(List.of(localStore()));
+        customer.setDelivery(delivery("DE", "Berlin"));
+        ShippingSummary shipping = new ShippingSummary();
+        shipping.setDeliveryAddress(delivery("FR", "Paris"));
+        OrderSummary summary = new OrderSummary();
+        summary.setProducts(List.of());
+        summary.setShippingSummary(shipping);
+
+        taxService.calculateTax(summary, customer, store, new Language());
+
+        assertEquals("Philadelphia", request.get().at("/seller/administrativeOrigin/city").asText());
+        assertEquals("Philadelphia", request.get().at("/seller/physicalOrigin/city").asText());
+        assertEquals("Lyon", request.get().at("/customer/administrativeDestination/city").asText());
+        assertEquals("Paris", request.get().at("/customer/destination/city").asText());
+        assertFalse(request.get().at("/customer/destination").has("mainDivision"));
+    }
+
+    @Test
+    void quoteKeepsEngineSitusSeparateFromResolvedStoreAddresses() throws Exception {
+        configuration.setShippingPreset(ShippingPreset.HQ);
+        configuration.setAdministrativeDestinationSource(AddressSource.NONE);
+        configuration.setPhysicalOriginSource(AddressSource.forStore("WEST"));
+        setStoreAddress("HQ", "US", "Philadelphia");
+        MerchantStore warehouse = new MerchantStore();
+        warehouse.setCode("WEST");
+        warehouse.setStorename("West fulfillment store");
+        warehouse.setCountry(country("US"));
+        warehouse.setStorestateprovince("CA");
+        when(merchantStoreService.getByCode("WEST")).thenReturn(warehouse);
+        customer.setDelivery(delivery("US", "San Francisco"));
+        quoteResponse.set("""
+                {"data":{"lineItems":[
+                  {"taxes":[{"situs":"DESTINATION"},{"situs":"ADMINISTRATIVE_ORIGIN"}]},
+                  {"taxes":[{"situs":"DESTINATION"}]}
+                ]}}
+                """);
+        OrderSummary summary = new OrderSummary();
+        summary.setProducts(List.of());
+
+        var routing = taxService.calculateTax(summary, customer, store, new Language()).taxRouting;
+
+        assertEquals(List.of("ADMINISTRATIVE_ORIGIN", "DESTINATION"), routing.situs());
+        assertEquals("West fulfillment store", routing.physicalOrigin().storeName());
+        assertEquals("WEST", routing.physicalOrigin().storeCode());
+        assertEquals("CA", routing.physicalOrigin().region());
+        assertEquals("US", routing.physicalOrigin().country());
+        assertEquals("HQ", routing.administrativeOrigin().storeCode());
+        assertEquals("Shipping address", routing.destination().source());
+        assertEquals(true, routing.alternativeAddresses());
+        assertNull(routing.administrativeDestination());
+        assertEquals("CA", request.get().at("/seller/physicalOrigin/mainDivision").asText());
+    }
+
+    @Test
+    void localInvoiceUsesOrderDeliveryAndSavedOverrides() throws Exception {
+        TaxConfiguration saved = new TaxConfiguration();
+        saved.setShippingPreset(ShippingPreset.LOCAL);
+        saved.setAdministrativeDestinationSource(AddressSource.NONE);
+        saved.setDestinationSource(AddressSource.BILLING);
+        TaxConfiguration reloaded = new ObjectMapper().readValue(saved.toJSONString(), TaxConfiguration.class);
+        configuration.setShippingPreset(reloaded.getShippingPreset());
+        configuration.setAdministrativeDestinationSource(reloaded.getAdministrativeDestinationSource());
+        configuration.setDestinationSource(reloaded.getDestinationSource());
+        setStoreAddress("HQ", "US", "Philadelphia");
+        when(merchantStoreService.findLocalStores("HQ", "FR")).thenReturn(List.of(localStore()));
+        customer.setDelivery(delivery("DE", "Berlin"));
+        Order order = new Order();
+        order.setDelivery(delivery("FR", "Paris"));
+        order.setOrderProducts(new LinkedHashSet<>());
+        OrderTotalSummary summary = new OrderTotalSummary();
+        summary.setTotals(List.of());
+
+        taxService.commitTax(order, customer, store, summary);
+
+        assertEquals("INVOICE", request.get().path("saleMessageType").asText());
+        assertEquals("Lyon", request.get().at("/seller/administrativeOrigin/city").asText());
+        assertEquals("Lyon", request.get().at("/seller/physicalOrigin/city").asText());
+        assertEquals("US", request.get().at("/customer/destination/country").asText());
+        assertFalse(request.get().path("customer").has("administrativeDestination"));
+    }
+
+    @Test
+    void headquartersCanQuoteWithoutLocalStoreButLocalOriginNeedsAMatch() throws Exception {
+        setStoreAddress("HQ", "US", "Philadelphia");
+        configuration.setShippingPreset(ShippingPreset.HQ);
+        customer.setDelivery(delivery("FR", "Paris"));
+        OrderSummary summary = new OrderSummary();
+        summary.setProducts(List.of());
+
+        taxService.calculateTax(summary, customer, store, new Language());
+
+        assertEquals("Paris", request.get().at("/customer/destination/city").asText());
+        assertFalse(request.get().path("customer").has("administrativeDestination"));
+        request.set(null);
+        configuration.setShippingPreset(ShippingPreset.LOCAL);
+        var failure = assertThrows(ServiceException.class,
+                () -> taxService.calculateTax(summary, customer, store, new Language()));
+        assertEquals("message.checkout.tax.routing.unavailable", failure.getMessageCode());
+        assertTrue(failure.getMessage().contains("administrative origin"));
+        assertTrue(failure.getMessage().contains("destination country FR"));
+        assertNull(request.get());
+    }
+
+    @Test
+    void localQuoteUsesSameCountryStorefrontWhenThereIsNoDedicatedLocalStore() throws Exception {
+        setStoreAddress("DEFAULT", "US", "Philadelphia");
+        configuration.setShippingPreset(ShippingPreset.LOCAL);
+        when(merchantStoreService.findLocalStores("DEFAULT", "US")).thenReturn(List.of());
+        OrderSummary summary = new OrderSummary();
+        summary.setProducts(List.of());
+
+        taxService.calculateTax(summary, customer, store, new Language());
+
+        assertEquals("Philadelphia", request.get().at("/seller/administrativeOrigin/city").asText());
+        assertEquals("Philadelphia", request.get().at("/seller/physicalOrigin/city").asText());
+        assertEquals("US", request.get().at("/customer/destination/country").asText());
+    }
+
+    @Test
+    void domesticFranceQuoteUsesStandaloneStore3433ForBothOrigins() throws Exception {
+        setStoreAddress("3433", "FR", "Paris");
+        customer.getBilling().setCountry(country("FR"));
+        customer.setDelivery(delivery("FR", "Lyon"));
+        configuration.setShippingPreset(ShippingPreset.LOCAL);
+        when(merchantStoreService.findLocalStores("3433", "FR")).thenReturn(List.of());
+        quoteResponse.set("{\"data\":{\"lineItems\":[{\"taxes\":[{\"situs\":\"DESTINATION\"}]}]}}");
+        OrderSummary summary = new OrderSummary();
+        summary.setProducts(List.of());
+
+        var quote = taxService.calculateTax(summary, customer, store, new Language());
+
+        assertEquals("FR", request.get().at("/seller/administrativeOrigin/country").asText());
+        assertEquals("Paris", request.get().at("/seller/physicalOrigin/city").asText());
+        assertEquals("Lyon", request.get().at("/customer/destination/city").asText());
+        assertEquals("3433", quote.taxRouting.physicalOrigin().storeCode());
+    }
+
+    private void setStoreAddress(String code, String country, String city) {
+        store.setCode(code);
+        store.setCountry(country(country));
+        store.setStorecity(city);
+    }
+
+    @Test
+    void explicitStoreUsesItsSavedAddressForBothSellerOrigins() throws Exception {
+        TaxConfiguration saved = new TaxConfiguration();
+        saved.setShippingPreset(ShippingPreset.HQ);
+        saved.setAdministrativeOriginSource(AddressSource.forStore("FR"));
+        saved.setPhysicalOriginSource(AddressSource.forStore("FR"));
+        saved.setAdministrativeDestinationSource(AddressSource.NONE);
+        TaxConfiguration reloaded = new ObjectMapper().readValue(saved.toJSONString(), TaxConfiguration.class);
+        configuration.setShippingPreset(reloaded.getShippingPreset());
+        configuration.setAdministrativeOriginSource(reloaded.getAdministrativeOriginSource());
+        configuration.setPhysicalOriginSource(reloaded.getPhysicalOriginSource());
+        configuration.setAdministrativeDestinationSource(reloaded.getAdministrativeDestinationSource());
+        when(merchantStoreService.getByCode("FR")).thenReturn(localStore());
+        customer.setDelivery(delivery("DE", "Berlin"));
+        OrderSummary summary = new OrderSummary();
+        summary.setProducts(List.of());
+
+        taxService.calculateTax(summary, customer, store, new Language());
+
+        assertEquals("Lyon", request.get().at("/seller/administrativeOrigin/city").asText());
+        assertEquals("Lyon", request.get().at("/seller/physicalOrigin/city").asText());
+        assertEquals("Berlin", request.get().at("/customer/destination/city").asText());
+    }
+
+    private MerchantStore localStore() {
+        MerchantStore local = new MerchantStore();
+        local.setCode("FR");
+        local.setParent(store);
+        local.setCountry(country("FR"));
+        local.setStorecity("Lyon");
+        return local;
+    }
+
+    private static Delivery delivery(String country, String city) {
+        Delivery delivery = new Delivery();
+        delivery.setCountry(country(country));
+        delivery.setCity(city);
+        return delivery;
+    }
+
+    private static Country country(String code) {
+        Country country = new Country();
+        country.setIsoCode(code);
+        return country;
     }
 
     @Test

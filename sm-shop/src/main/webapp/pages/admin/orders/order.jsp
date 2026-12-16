@@ -628,11 +628,17 @@ function captureOrder(orderId){
                        <label><s:message code="label.order.history" text="History"/></label>
                        <div class="controls">
 							 <dl class="dl-horizontal">
-								<c:forEach items="${order.order.orderHistory}" var="orderHistory" varStatus="counter">
-									<c:if test="${orderHistory.comments!=null}">
-									<dd><fmt:formatDate type="both" dateStyle="long" value="${orderHistory.dateAdded}" /> - <c:out value="${orderHistory.comments}"/>   
-									</c:if>                           
-	              				</c:forEach> 
+								<c:forEach items="${order.order.orderHistory}" var="orderHistory">
+									<c:if test="${orderHistory.comments != null}">
+										<dd>
+											<fmt:formatDate type="both" dateStyle="long" value="${orderHistory.dateAdded}" />
+											<c:if test="${not empty orderHistory.einvoiceEvent}">
+												<strong>France B2B Peppol</strong>
+											</c:if>
+											<c:out value="${orderHistory.comments}" />
+										</dd>
+									</c:if>
+								</c:forEach>
 							</dl> 
 					   </div>
               	   </div> 

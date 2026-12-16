@@ -1,6 +1,7 @@
 package com.salesmanager.core.business.services.merchant;
 
 import java.util.List;
+import java.util.Objects;
 import java.util.Optional;
 
 import jakarta.inject.Inject;
@@ -11,12 +12,14 @@ import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Pageable;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
 
 import com.salesmanager.core.business.exception.ServiceException;
 import com.salesmanager.core.business.repositories.merchant.MerchantRepository;
 import com.salesmanager.core.business.repositories.merchant.PageableMerchantRepository;
 import com.salesmanager.core.business.services.catalog.product.type.ProductTypeService;
 import com.salesmanager.core.business.services.common.generic.SalesManagerEntityServiceImpl;
+import com.salesmanager.core.business.services.system.EmailService;
 import com.salesmanager.core.model.common.GenericEntityList;
 import com.salesmanager.core.model.merchant.MerchantStore;
 import com.salesmanager.core.model.merchant.MerchantStoreCriteria;
@@ -31,6 +34,9 @@ public class MerchantStoreServiceImpl extends SalesManagerEntityServiceImpl<Inte
 	@Autowired
 	private PageableMerchantRepository pageableMerchantRepository;
 
+	@Inject
+	private EmailService emailService;
+
 	private MerchantRepository merchantRepository;
 
 	@Inject
@@ -40,9 +46,35 @@ public class MerchantStoreServiceImpl extends SalesManagerEntityServiceImpl<Inte
 	}
 
 	@Override
-	//@CacheEvict(value="store", key="#store.code")
+	@Transactional(rollbackFor = ServiceException.class)
 	public void saveOrUpdate(MerchantStore store) throws ServiceException {
+		save(store);
+	}
+
+	@Override
+	@Transactional(rollbackFor = ServiceException.class)
+	public void create(MerchantStore store) throws ServiceException {
+		save(store);
+	}
+
+	@Override
+	@Transactional(rollbackFor = ServiceException.class)
+	public void save(MerchantStore store) throws ServiceException {
+		boolean creating = store.getId() == null;
+		if (store.isHeadquarters()) {
+			if (store.getCountry() == null || store.getCountry().getId() == null) {
+				throw new ServiceException("A headquarters store requires a saved country.");
+			}
+			MerchantStore assigned = headquartersInCountry(findHeadquarters(), store);
+			if (assigned != null && !Objects.equals(assigned.getId(), store.getId())) {
+				throw new ServiceException("This country already has a headquarters store.");
+			}
+		}
+		store.updateHeadquartersCountry();
 		super.save(store);
+		if (creating) {
+			emailService.setEmailDeliveryEnabled(store, false);
+		}
 	}
 
 	@Override
@@ -57,6 +89,50 @@ public class MerchantStoreServiceImpl extends SalesManagerEntityServiceImpl<Inte
 	@Override
 	public boolean existByCode(String code) {
 		return merchantRepository.existsByCode(code);
+	}
+
+	@Override
+	public List<MerchantStore> findHeadquarters() {
+		return merchantRepository.findHeadquarters();
+	}
+
+	@Override
+	public MerchantStore getHeadquarters(MerchantStore store) throws ServiceException {
+		List<MerchantStore> headquarters = findHeadquarters();
+		if (headquarters.isEmpty()) {
+			return store.getParent() == null ? store : getParent(store.getCode());
+		}
+		MerchantStore localHeadquarters = headquartersInCountry(headquarters, store);
+		if (localHeadquarters != null) {
+			return localHeadquarters;
+		}
+		if (store.getParent() != null) {
+			MerchantStore parentHeadquarters = headquartersInCountry(headquarters, getParent(store.getCode()));
+			if (parentHeadquarters != null) {
+				return parentHeadquarters;
+			}
+		}
+		if (headquarters.size() == 1) {
+			return headquarters.getFirst();
+		}
+		throw new ServiceException("No headquarters matches the storefront or parent store country. "
+				+ "Choose a named headquarters store in the O Series address map.");
+	}
+
+	private MerchantStore headquartersInCountry(List<MerchantStore> headquarters, MerchantStore store) {
+		if (store.getCountry() == null) {
+			return null;
+		}
+		Integer countryId = store.getCountry().getId();
+		return headquarters.stream()
+				.filter(candidate -> candidate.getCountry().getId().equals(countryId))
+				.findFirst()
+				.orElse(null);
+	}
+
+	@Override
+	public List<MerchantStore> findLocalStores(String parentCode, String countryCode) {
+		return merchantRepository.findLocalStores(parentCode, countryCode);
 	}
 
 	@Override

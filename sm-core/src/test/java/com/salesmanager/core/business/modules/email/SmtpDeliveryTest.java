@@ -1,16 +1,19 @@
 package com.salesmanager.core.business.modules.email;
 
+import com.salesmanager.core.business.constants.Constants;
 import com.salesmanager.core.business.services.system.EmailServiceImpl;
 import com.salesmanager.core.business.services.system.MerchantConfigurationService;
 import com.salesmanager.core.model.merchant.MerchantStore;
 import com.salesmanager.core.model.system.MerchantConfiguration;
-import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 import org.mockito.ArgumentCaptor;
 import org.springframework.test.util.ReflectionTestUtils;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
@@ -29,12 +32,14 @@ class SmtpDeliveryTest {
         ReflectionTestUtils.setField(service, "sender", sender);
     }
 
-    @Test
-    void keepsTheDefaultEnabledAndSkipsSmtpOnlyForTheStoreThatTurnsItOff() throws Exception {
-        ReflectionTestUtils.setField(sender, "emailSender", "default");
+    @ParameterizedTest
+    @ValueSource(strings = {"default", "ses"})
+    void skipsDeliveryForTheStoreThatTurnsItOff(String transport) throws Exception {
+        ReflectionTestUtils.setField(sender, "emailSender", transport);
+        EmailModule activeSender = "ses".equals(transport) ? ses : smtp;
         MerchantStore disabledStore = new MerchantStore();
         MerchantStore otherStore = new MerchantStore();
-        service.setSmtpEnabled(disabledStore, false);
+        service.setEmailDeliveryEnabled(disabledStore, false);
 
         ArgumentCaptor<MerchantConfiguration> saved = ArgumentCaptor.forClass(MerchantConfiguration.class);
         verify(configurations).saveOrUpdate(saved.capture());
@@ -44,25 +49,15 @@ class SmtpDeliveryTest {
 
         service.sendHtmlEmail(disabledStore, new Email());
         verifyNoInteractions(smtp, ses);
+        verify(configurations, never()).getMerchantConfiguration(Constants.EMAIL_CONFIG, disabledStore);
 
         Email otherEmail = new Email();
         service.sendHtmlEmail(otherStore, otherEmail);
-        verify(smtp).send(otherEmail, null);
+        verify(activeSender).send(otherEmail, null);
 
-        service.setSmtpEnabled(disabledStore, true);
+        service.setEmailDeliveryEnabled(disabledStore, true);
         Email resumedEmail = new Email();
         service.sendHtmlEmail(disabledStore, resumedEmail);
-        verify(smtp).send(resumedEmail, null);
-    }
-
-    @Test
-    void letsSesSendWithSmtpDisabled() throws Exception {
-        ReflectionTestUtils.setField(sender, "emailSender", "ses");
-        Email email = new Email();
-
-        sender.send(email, null, false);
-
-        verify(ses).send(email, null);
-        verifyNoInteractions(smtp);
+        verify(activeSender).send(resumedEmail, null);
     }
 }

@@ -206,9 +206,11 @@ response.setDateHeader ("Expires", -1);
 	
 			  <header class="page-header row">
 			  <c:if test="${category.description.name!=null}">
-			  <div class="fixed-image section dark-translucent-bg parallax-bg-3">
+			  <c:set var="smoresCategory" value="${category.description.friendlyUrl eq 'smores'}"/>
+			  <div class="fixed-image section dark-translucent-bg parallax-bg-3${smoresCategory ? ' smores-category-banner' : ''}">
 					<div class="container">
 						<h1 class="shop-banner-title lead"><c:out value="${category.description.name}"/></h1>
+						<%@ include file="/WEB-INF/jspf/shop/smores-campfire-icon.jspf" %>
 					</div>
 			  </div>
 			  </c:if>

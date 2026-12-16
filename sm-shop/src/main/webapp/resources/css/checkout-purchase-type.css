@@ -1,0 +1,58 @@
+#peppol-invoice-buyer {
+    margin-bottom: 20px;
+}
+
+#peppol-invoice-buyer [hidden] {
+    display: none !important;
+}
+
+.checkout-invoice-details {
+    width: 100%;
+    min-width: 0;
+    margin-top: 12px;
+    border: 1px solid #d8cddb;
+    border-radius: 8px;
+}
+
+.checkout-invoice-details legend {
+    float: none;
+    width: auto;
+    margin: 0 10px;
+    padding: 0 6px;
+    font-size: 1rem;
+    font-weight: 600;
+}
+
+.checkout-invoice-fields {
+    padding: 8px 14px 14px;
+}
+
+.checkout-b2g-option {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 6px 10px;
+    margin-bottom: 12px;
+}
+
+.checkout-b2g-option label {
+    display: inline-flex;
+    align-items: center;
+    gap: 7px;
+    margin: 0;
+    font-weight: 600;
+    cursor: pointer;
+}
+
+.checkout-b2g-option input[type="checkbox"] {
+    margin: 0;
+    accent-color: #84316f;
+}
+
+.checkout-purchase-status {
+    padding: 7px 10px;
+    border-radius: 5px;
+    background: #f6eef7;
+    color: #54204a;
+    font-size: .875rem;
+}

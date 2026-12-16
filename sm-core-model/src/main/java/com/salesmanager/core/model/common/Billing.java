@@ -52,6 +52,26 @@ public class Billing {
 	@Column (name ="VAT_NUMBER", length=20)
 	private String vatNumber;
 
+	@jakarta.persistence.Enumerated(jakarta.persistence.EnumType.STRING)
+	@Column(name = "BILLING_BUYER_TYPE", length = 16)
+	private InvoiceBuyerType buyerType;
+
+	@Column(name = "BILLING_PEPPOL_SCHEME", length = 4)
+	@jakarta.validation.constraints.Size(max = 4)
+	private String peppolScheme;
+
+	@Column(name = "BILLING_PEPPOL_ENDPOINT", length = 100)
+	@jakarta.validation.constraints.Size(max = 100)
+	private String peppolEndpoint;
+
+	@Column(name = "BILLING_LEITWEG_ID", length = 46)
+	@jakarta.validation.constraints.Size(max = 46)
+	private String leitwegId;
+
+	@Column(name = "BILLING_BUYER_REFERENCE", length = 100)
+	@jakarta.validation.constraints.Size(max = 100)
+	private String buyerReference;
+
 	@Column (name ="VAT_VALID", length=5)
 	private String isVatValid;
 
@@ -65,6 +85,46 @@ public class Billing {
 	private Zone zone;
 
 
+
+	public InvoiceBuyerType getBuyerType() {
+		return buyerType;
+	}
+
+	public void setBuyerType(InvoiceBuyerType buyerType) {
+		this.buyerType = buyerType;
+	}
+
+	public String getPeppolScheme() {
+		return peppolScheme;
+	}
+
+	public void setPeppolScheme(String peppolScheme) {
+		this.peppolScheme = peppolScheme;
+	}
+
+	public String getPeppolEndpoint() {
+		return peppolEndpoint;
+	}
+
+	public void setPeppolEndpoint(String peppolEndpoint) {
+		this.peppolEndpoint = peppolEndpoint;
+	}
+
+	public String getBuyerReference() {
+		return buyerReference;
+	}
+
+	public void setBuyerReference(String buyerReference) {
+		this.buyerReference = buyerReference;
+	}
+
+	public String getLeitwegId() {
+		return leitwegId;
+	}
+
+	public void setLeitwegId(String leitwegId) {
+		this.leitwegId = leitwegId;
+	}
 
 	public String getCompany() {
 		return company;

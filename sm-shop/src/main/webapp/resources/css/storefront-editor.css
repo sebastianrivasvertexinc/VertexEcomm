@@ -142,6 +142,42 @@
 .storefront-editor [draggable=true] { cursor: grab; }
 .storefront-editor button[aria-pressed=true] { background: var(--editor-surface); color: var(--editor-accent); }
 
+.store-branding {
+    padding-block-start: 18px;
+    border-block-start: 1px solid var(--editor-border);
+    scroll-margin-top: 16px;
+}
+
+.store-branding-layout {
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 300px), 1fr));
+}
+
+.store-branding-logo {
+    display: grid;
+    place-items: center;
+    min-block-size: 132px;
+    padding: clamp(12px, 3vw, 24px);
+    border: 1px dashed var(--editor-border);
+    border-radius: 8px;
+    background: var(--editor-surface);
+    color: var(--editor-muted);
+    text-align: center;
+}
+
+.store-branding-logo img {
+    max-inline-size: 100%;
+    max-block-size: 96px;
+}
+
+.store-branding-form {
+    display: grid;
+    gap: 8px;
+    margin: 0;
+}
+
+.store-branding-theme { background: var(--editor-surface); }
+.store-branding-form .storefront-editor-actions { margin-block-start: 4px; }
+
 @media (max-width: 760px) {
     .storefront-editor-layout { grid-template-columns: minmax(0, 1fr); }
 }

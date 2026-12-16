@@ -46,6 +46,7 @@ import com.salesmanager.core.business.services.catalog.product.ProductService;
 import com.salesmanager.core.model.catalog.category.Category;
 import com.salesmanager.core.model.catalog.product.Product;
 import com.salesmanager.core.model.catalog.product.ProductCriteria;
+import com.salesmanager.core.model.catalog.product.RentalStatus;
 import com.salesmanager.core.model.merchant.MerchantStore;
 import com.salesmanager.core.model.reference.language.Language;
 import com.salesmanager.shop.model.catalog.product.LightPersistableProduct;
@@ -214,7 +215,12 @@ public class ProductApi {
 			criteria.setLanguage(language.getCode());
 		}
 		if (!StringUtils.isBlank(status)) {
-			criteria.setStatus(status);
+			try {
+				criteria.setStatus(RentalStatus.parseFilter(status).name());
+			} catch (IllegalArgumentException e) {
+				response.sendError(HttpStatus.BAD_REQUEST.value(), "Rental status must be AVAILABLE or RENTED.");
+				return null;
+			}
 		}
 		if (category != null) {
 			List<Long> categoryIds = new ArrayList<Long>();

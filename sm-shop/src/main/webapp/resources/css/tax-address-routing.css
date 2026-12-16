@@ -1,0 +1,164 @@
+.tax-routing {
+    --routing-ink: #321527;
+    --routing-muted: #6d5365;
+    --routing-border: #e3d5e0;
+    --routing-paper: #fff;
+    --routing-accent: #85366d;
+    --routing-wire: #9a7497;
+    --routing-wire-active: #8d2677;
+    min-width: 0;
+    margin-inline: 0;
+    color: var(--routing-ink);
+}
+
+.tax-routing-presets {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: .75rem;
+}
+
+.tax-routing-preset {
+    display: flex;
+    align-items: flex-start;
+    gap: .65rem;
+    padding: .8rem .9rem;
+    border: 1px solid var(--routing-border);
+    border-radius: .65rem;
+    background: var(--routing-paper);
+    cursor: pointer;
+}
+
+.tax-routing-preset:has(input:checked) {
+    border-color: var(--routing-accent);
+    background: #faf0f7;
+    box-shadow: inset 0 0 0 1px var(--routing-accent);
+}
+
+.tax-routing-preset input { flex: none; }
+.tax-routing-preset small { display: block; margin-top: .15rem; color: var(--routing-muted); }
+.tax-routing-instructions { margin: .8rem 0 .45rem; color: var(--routing-muted); font-size: .875rem; }
+.tax-routing-instructions.is-routing-warning {
+    padding: .55rem .7rem;
+    border-left: 3px solid #bd7119;
+    border-radius: .25rem;
+    background: #fff5e4;
+    color: #78400c;
+    font-weight: 600;
+}
+
+.tax-routing-flow {
+    --routing-diagram-active: 1;
+    position: relative;
+    display: grid;
+    grid-template-columns: minmax(10rem, 1fr) minmax(0, 1.7fr);
+    align-items: start;
+    gap: clamp(3rem, 7vw, 6rem);
+    padding: .85rem;
+    border: 1px solid var(--routing-border);
+    border-radius: .8rem;
+    background: #fcf8fb radial-gradient(#e5d4e2 1px, transparent 1px) 0 0 / 16px 16px;
+}
+
+.tax-routing-connections {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    pointer-events: none;
+}
+
+.tax-routing-connections[hidden] { display: none; }
+.tax-routing-flow h3 { font-size: .9rem; font-weight: 700; margin: 0 0 .55rem; }
+.tax-routing-source-list {
+    display: grid;
+    gap: .7rem;
+    max-height: 28rem;
+    overflow: auto;
+    padding: .1rem .55rem .25rem .1rem;
+    scrollbar-width: thin;
+}
+.tax-routing-addresses { min-width: 0; }
+.tax-routing-source-group { display: grid; gap: .3rem; }
+.tax-routing-source-group h4 {
+    margin: 0 0 .1rem;
+    font-size: .72rem;
+    font-weight: 650;
+    color: var(--routing-muted);
+}
+
+.tax-routing-node {
+    display: flex;
+    align-items: center;
+    gap: .45rem;
+    padding: .32rem .55rem;
+    position: relative;
+    min-height: 2rem;
+    border: 1px solid var(--routing-border);
+    border-radius: .4rem;
+    background: var(--routing-paper);
+    color: var(--routing-ink);
+    font-size: .8rem;
+    cursor: grab;
+}
+.tax-routing-node::before {
+    content: '';
+    flex: 0 0 .6rem;
+    height: .6rem;
+    border: 1px solid currentColor;
+    border-radius: 50%;
+    color: var(--routing-accent);
+}
+.tax-routing-node.is-connected::before { background: currentColor; }
+.tax-routing-node[draggable="true"]:hover, .tax-routing-node.is-connected { border-color: #b584ad; }
+.tax-routing-node[draggable="false"] { cursor: not-allowed; opacity: .68; }
+.tax-routing-store { background: #f8eff9; }
+.tax-routing-store span { overflow-wrap: anywhere; }
+.tax-routing-store small {
+    margin-left: auto;
+    padding: .1rem .3rem;
+    border-radius: .25rem;
+    background: var(--routing-paper);
+    color: var(--routing-muted);
+    font-size: .72rem;
+    overflow-wrap: anywhere;
+}
+
+.tax-routing-roles { display: grid; gap: .45rem; }
+.tax-routing-roles h3 { margin-bottom: .1rem; }
+.tax-routing-role {
+    position: relative;
+    display: grid;
+    gap: .2rem;
+    min-width: 0;
+    padding: .55rem .65rem;
+    border: 1px solid var(--routing-border);
+    border-left: 3px solid #b584ad;
+    border-radius: .45rem;
+    background: var(--routing-paper);
+}
+.tax-routing-role label { font-size: .8rem; font-weight: 650; }
+.tax-routing-role .form-select { min-width: 0; font-size: .83rem; }
+.tax-routing-role.has-address-override { border-left-color: var(--routing-accent); }
+.tax-routing-role.is-drop-target {
+    outline: 2px solid var(--routing-accent);
+    background: #fcf2fb;
+}
+.tax-routing-footer {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: .5rem;
+    margin-top: .6rem;
+}
+.tax-routing-footer p { margin: 0; }
+.tax-routing-actions { display: flex; flex-wrap: wrap; gap: .5rem; }
+.tax-routing-status { margin: .5rem 0 0; color: var(--routing-muted); font-size: .85rem; }
+.tax-routing-status:empty { margin: 0; }
+.tax-routing-status.is-unsaved { color: #82440c; font-weight: 600; }
+
+@media (max-width: 767px) {
+    .tax-routing-presets, .tax-routing-flow { grid-template-columns: minmax(0, 1fr); }
+    .tax-routing-flow { --routing-diagram-active: 0; gap: 1rem; }
+    .tax-routing-source-list { max-height: 17rem; }
+}

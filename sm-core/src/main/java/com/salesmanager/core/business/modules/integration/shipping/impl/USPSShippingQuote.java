@@ -444,8 +444,10 @@ public class USPSShippingQuote implements ShippingQuoteModule {
 			// StringRequestEntity(xmlbuffer.toString(),"text/plain","UTF-8");
 			// httpget.setRequestEntity(entity);
 
+            var endpoint = httpget.getURI();
             ResponseHandler<String> responseHandler = response -> {
 				int status = response.getStatusLine().getStatusCode();
+				com.salesmanager.core.business.services.common.ExternalApiTrace.record("GET", endpoint, status);
 				if (status >= 200 && status < 300) {
 					HttpEntity entity = response.getEntity();
 					return entity != null ? EntityUtils.toString(entity) : null;

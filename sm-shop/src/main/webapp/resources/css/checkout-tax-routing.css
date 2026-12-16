@@ -1,0 +1,116 @@
+.checkout-details .checkout-billing-heading {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 240px), 1fr));
+    align-items: start;
+    gap: 14px 22px;
+}
+
+.checkout-billing-title {
+    min-width: 0;
+}
+
+.checkout-billing-title .checkout-tax-date {
+    margin-top: 12px;
+}
+
+.checkout-tax-routing {
+    min-width: 0;
+    overflow-wrap: anywhere;
+    border: 1px solid var(--store-line, #e2d9e5);
+    border-radius: 12px;
+    background: #fbf8fc;
+    color: #29172b;
+}
+
+.checkout-tax-routing [hidden] {
+    display: none !important;
+}
+
+.checkout-tax-routing summary {
+    display: block;
+    position: relative;
+    padding: 12px 38px 12px 14px;
+    cursor: pointer;
+    list-style: none;
+}
+
+.checkout-tax-routing summary::-webkit-details-marker {
+    display: none;
+}
+
+.checkout-tax-routing summary::after {
+    content: "";
+    position: absolute;
+    inset: 17px 16px auto auto;
+    width: 8px;
+    height: 8px;
+    border: solid currentColor;
+    border-width: 0 2px 2px 0;
+    transform: rotate(45deg);
+}
+
+.checkout-tax-routing[open] summary::after {
+    transform: rotate(225deg);
+}
+
+.checkout-tax-routing summary:focus-visible {
+    outline: 2px solid #84316f;
+    outline-offset: -3px;
+    border-radius: inherit;
+}
+
+.checkout-tax-routing-label,
+#checkout-tax-ship-from {
+    display: block;
+    color: var(--store-muted, #66546b);
+    font-size: .79rem;
+    line-height: 1.4;
+}
+
+#checkout-tax-treatment {
+    display: block;
+    font-size: 1rem;
+    line-height: 1.35;
+    margin-top: 2px;
+}
+
+#checkout-tax-ship-from {
+    margin-top: 5px;
+}
+
+#checkout-tax-alternate {
+    display: inline-block;
+    margin-top: 7px;
+    padding: 2px 8px;
+    border-radius: 5px;
+    background: #f1e2f2;
+    color: #6c255d;
+    font-size: .75rem;
+    font-weight: 600;
+}
+
+.checkout-tax-routing-body {
+    padding: 10px 14px 12px;
+    border-top: 1px solid var(--store-line, #e2d9e5);
+    font-size: .85rem;
+}
+
+.checkout-tax-routing-body p {
+    margin: 0 0 7px;
+}
+
+.checkout-tax-routing-body dl {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 125px), 1fr));
+    gap: 8px 12px;
+    margin: 0;
+}
+
+.checkout-tax-routing-body dt {
+    font-weight: 600;
+}
+
+.checkout-tax-routing-body dd {
+    margin: 0;
+    color: var(--store-muted, #66546b);
+}

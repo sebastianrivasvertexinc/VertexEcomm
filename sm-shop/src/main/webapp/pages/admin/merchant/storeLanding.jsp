@@ -1,14 +1,27 @@
 <%@ taglib uri="jakarta.tags.core" prefix="c" %>
 <%@ taglib uri="http://www.springframework.org/tags" prefix="s" %>
 <%@ taglib uri="http://www.springframework.org/tags/form" prefix="form" %>
+<%@ taglib uri="http://www.springframework.org/security/tags" prefix="sec" %>
 <%@ page session="false" %>
 
 <jsp:include page="/common/adminRichText.jsp" />
 <jsp:include page="/common/adminTabs.jsp" />
 <c:url var="saveLanding" value="/admin/store/saveLanding.html" />
+<c:url var="editorCss" value="/resources/css/storefront-editor.css"><c:param name="v" value="3" /></c:url>
+<link rel="stylesheet" href="${editorCss}">
 
+<sec:authorize access="hasRole('PRODUCTS')" var="canEditStorefront" />
+<c:if test="${canEditStorefront}">
+    <c:set var="showBrandingShortcut" value="${true}" />
+    <%@ include file="/WEB-INF/jspf/admin/storefront-editor.jspf" %>
+</c:if>
+
+<%@ include file="/WEB-INF/jspf/admin/store-branding.jspf" %>
+
+<s:hasBindErrors name="storeLanding"><c:set var="landingHasErrors" value="${true}" /></s:hasBindErrors>
+<details class="admin-page-card" ${not canEditStorefront or landingHasErrors or not empty success ? 'open' : ''}>
+    <summary><s:message code="label.storefront.landingpage" text="Landing page information" /></summary>
 <form:form method="POST" modelAttribute="storeLanding" action="${saveLanding}" cssClass="admin-page">
-    <h3><s:message code="label.storefront.landingpage" text="Landing page information" /></h3>
     <form:errors path="*" cssClass="alert alert-danger" element="div" />
     <c:if test="${success != null}">
         <div class="alert alert-success" role="status"><s:message code="message.success" text="Settings saved" /></div>
@@ -57,3 +70,4 @@
         <button type="submit" class="btn btn-success"><s:message code="button.label.submit" text="Save" /></button>
     </div>
 </form:form>
+</details>

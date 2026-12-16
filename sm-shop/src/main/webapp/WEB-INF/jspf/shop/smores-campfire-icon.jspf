@@ -1,0 +1,4 @@
+<c:if test="${smoresCategory}">
+    <img class="smores-campfire-icon" src="<c:url value='/resources/img/smores-campfire-icon.png' />"
+         width="480" height="480" alt="S’more toasting over a stone fire pit">
+</c:if>

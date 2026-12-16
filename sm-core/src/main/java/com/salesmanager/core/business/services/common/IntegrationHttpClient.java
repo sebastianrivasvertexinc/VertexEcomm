@@ -24,6 +24,17 @@ public final class IntegrationHttpClient {
             .useSystemProperties()
             .disableCookieManagement()
             .disableAutomaticRetries()
+            .addExecInterceptorLast("checkout-external-api-trace", (request, scope, chain) -> {
+                int status = 0;
+                try {
+                    var response = chain.proceed(request, scope);
+                    status = response.getCode();
+                    return response;
+                } finally {
+                    ExternalApiTrace.record(request.getMethod(), scope.route.getTargetHost().toURI(),
+                            request.getRequestUri(), status);
+                }
+            })
             .setConnectionManager(PoolingHttpClientConnectionManagerBuilder.create()
                     .useSystemProperties()
                     .setDefaultConnectionConfig(ConnectionConfig.custom()

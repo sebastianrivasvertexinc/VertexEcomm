@@ -1,6 +1,6 @@
 <%
 response.setCharacterEncoding("UTF-8");
-response.setHeader("Cache-Control","no-cache");
+response.setHeader("Cache-Control","no-store");
 response.setHeader("Pragma","no-cache");
 response.setDateHeader ("Expires", -1);
 %>
@@ -14,6 +14,7 @@ response.setDateHeader ("Expires", -1);
 <%@page contentType="text/html"%>
 <%@page pageEncoding="UTF-8"%> 
 
+<c:if test="${not orderConfirmationRevisit}">
 <script type="text/javascript">
 
 $(document).ready(function() {
@@ -22,6 +23,7 @@ $(document).ready(function() {
 });
 
 </script>
+</c:if>
 
 
 
@@ -86,7 +88,9 @@ $(document).ready(function() {
 
 </c:if>
 
-<link rel="stylesheet" href="<c:url value='/resources/css/order-confirmation.css?v=5' />">
+<link rel="stylesheet" href="<c:url value='/resources/css/order-confirmation.css?v=8' />">
+<link rel="stylesheet" href="<c:url value='/resources/css/checkout-response-details.css?v=2' />">
+<script defer src="<c:url value='/resources/js/checkout-response-details.js?v=5' />"></script>
 
 <div id="main-content" class="container order-confirmation">
     <section class="order-confirmation-card" aria-labelledby="order-confirmation-title">
@@ -105,32 +109,7 @@ $(document).ready(function() {
             <c:if test="${not empty orderemail}">
                 <p class="order-confirmation-email"><s:message code="label.generic.email" /> &middot; <c:out value="${orderemail}" /></p>
             </c:if>
-            <c:if test="${not empty orderEInvoiceIdMessage}">
-                <c:url var="eInvoiceStatusUrl" value="/shop/order/${order.id}/einvoice-status.html" />
-                <section class="order-confirmation-einvoice" aria-labelledby="einvoice-title">
-                    <div>
-                        <h2 id="einvoice-title"><s:message code="label.checkout.einvoice.status.title" /></h2>
-                        <p class="order-confirmation-document"><c:out value="${orderEInvoiceIdMessage}" /></p>
-                    </div>
-                    <div class="order-confirmation-einvoice-actions" data-einvoice-status-url="<c:out value='${eInvoiceStatusUrl}' />" hidden>
-                        <p class="order-confirmation-status" data-einvoice-state="checking" role="status">
-                            <s:message code="label.checkout.einvoice.status.checking" />
-                        </p>
-                        <p class="order-confirmation-status-live" data-einvoice-live hidden>
-                            <s:message code="label.checkout.einvoice.status.live" />
-                        </p>
-                        <p class="order-confirmation-status-error" role="status" hidden
-                           data-einvoice-expired="<s:message code='label.checkout.einvoice.status.expired' htmlEscape='true' />">
-                            <s:message code="label.checkout.einvoice.status.unavailable" />
-                        </p>
-                    </div>
-                    <details class="order-confirmation-status-history" data-einvoice-history hidden>
-                        <summary><s:message code="label.checkout.einvoice.status.history" /></summary>
-                        <ol></ol>
-                    </details>
-                </section>
-                <script defer src="<c:url value='/resources/js/order-einvoice-status.js?v=3' />"></script>
-            </c:if>
+            <%@ include file="/WEB-INF/jspf/shop/einvoice-status.jspf" %>
             <c:if test="${not empty orderInvoiceUrl}">
                 <a class="order-confirmation-invoice" href="<c:out value='${orderInvoiceUrl}' />">
                     <span class="order-confirmation-download" aria-hidden="true">↓</span>
@@ -138,6 +117,11 @@ $(document).ready(function() {
                 </a>
             </c:if>
         </div>
+
+        <c:if test="${sandboxInvoiceDocuments}">
+            <c:url var="invoiceDocumentsUrl" value="/shop/order/${order.id}/einvoice-rest-calls.html"/>
+        </c:if>
+        <%@ include file="/WEB-INF/jspf/shop/checkoutRestCalls.jspf" %>
 
         <c:if test="${not empty downloads}">
             <div class="order-confirmation-downloads">

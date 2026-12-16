@@ -256,6 +256,8 @@ public class BeanStreamPayment implements PaymentModule {
 		DataInputStream in = null;
 		BufferedReader is = null;
 		HttpURLConnection conn =null;
+		boolean postStarted = false;
+		int responseCode = 0;
 		try {
 			
 			//transaction = "requestType=BACKEND&merchant_id=300200260&trnType=P&username=carlito&password=shopizer001&orderNumber=caa71106-7e3f-4975-a657-a35904dc32a0&trnCardOwner=Carl Samson&trnCardNumber=5100000020002000&trnExpMonth=10&trnExpYear=14&trnCardCvd=123&trnAmount=77.01&ordName=Carl S&ordAddress1=358 Du Languedoc&ordCity=Victoria&ordProvince=BC&ordPostalCode=V8T2E7&ordCountry=CA&ordPhoneNumber=(444) 555-6666&ordEmailAddress=csamson777@yahoo.com";
@@ -346,14 +348,16 @@ public class BeanStreamPayment implements PaymentModule {
 			conn.setRequestMethod("POST");
 
 			// get the output stream to POST to.
+			postStarted = true;
 			output = new DataOutputStream(conn.getOutputStream());
 			output.writeBytes(transaction);
 			output.flush();
 
 
 			// Read input from the input stream.
-			in = new DataInputStream(conn.getInputStream());
 			int rc = conn.getResponseCode();
+			responseCode = rc;
+			in = new DataInputStream(conn.getInputStream());
 			if (rc != -1) {
 				is = new BufferedReader(new InputStreamReader(conn
 						.getInputStream()));
@@ -418,6 +422,10 @@ public class BeanStreamPayment implements PaymentModule {
 			throw new IntegrationException("Error while processing BeanStream transaction",e);
 
 		} finally {
+			if (postStarted) {
+				com.salesmanager.core.business.services.common.ExternalApiTrace.record(
+						"POST", conn.getURL().toExternalForm(), "", responseCode);
+			}
 			if (is != null) {
 				try {
 					is.close();

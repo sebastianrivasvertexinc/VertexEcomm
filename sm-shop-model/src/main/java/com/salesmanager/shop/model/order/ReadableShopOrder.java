@@ -3,6 +3,8 @@ package com.salesmanager.shop.model.order;
 import java.io.Serializable;
 import java.util.List;
 
+import com.salesmanager.core.model.order.CheckoutTaxRouting;
+
 import com.salesmanager.shop.model.order.shipping.ReadableShippingSummary;
 import com.salesmanager.shop.model.order.total.ReadableOrderTotal;
 import com.salesmanager.shop.model.order.v0.ReadableOrder;
@@ -23,6 +25,7 @@ public class ReadableShopOrder extends ReadableOrder implements Serializable {
 	private List<String> restCalls;
 	private Boolean vatNumberValid;
 	private String taxNotes;
+	private CheckoutTaxRouting taxRouting;
 	
 
 	public String getErrorMessage() {
@@ -71,6 +74,14 @@ public class ReadableShopOrder extends ReadableOrder implements Serializable {
 
 	public void setVatNumberValid(Boolean vatNumberValid) {
 		this.vatNumberValid = vatNumberValid;
+	}
+
+	public CheckoutTaxRouting getTaxRouting() {
+		return taxRouting;
+	}
+
+	public void setTaxRouting(CheckoutTaxRouting taxRouting) {
+		this.taxRouting = taxRouting;
 	}
 
 	public String getTaxNotes() {

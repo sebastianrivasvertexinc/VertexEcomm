@@ -40,7 +40,7 @@
 		<link href="<c:url value="/resources/templates/generic/css/style.css" />" rel="stylesheet" type="text/css">
 		<link href="<c:url value="/resources/templates/generic/css/template.css" />" rel="stylesheet" type="text/css">
 		<link href="<c:url value="/resources/templates/generic/css/responsive.css" />" rel="stylesheet" type="text/css">
-		<link href="<c:url value="/resources/templates/generic/css/modern.css?v=3" />" rel="stylesheet" type="text/css">
+		<link href="<c:url value="/resources/templates/generic/css/modern.css?v=4" />" rel="stylesheet" type="text/css">
 
 		<script src="<c:url value="/resources/templates/generic/js/vendor/modernizr-2.8.3.min.js" />"></script>
 		<script src="<c:url value="/resources/templates/generic/js/vendor/jquery-1.12.0.min.js" />"></script>

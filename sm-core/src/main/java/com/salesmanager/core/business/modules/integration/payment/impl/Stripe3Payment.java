@@ -1,5 +1,7 @@
 package com.salesmanager.core.business.modules.integration.payment.impl;
 
+import com.salesmanager.core.business.services.common.ExternalApiTrace;
+
 import java.math.BigDecimal;
 import java.util.ArrayList;
 import java.util.Date;
@@ -39,6 +41,10 @@ import com.stripe.param.PaymentIntentCreateParams;
 // import com.stripe.exception.APIConnectionException;
 
 public class Stripe3Payment implements PaymentModule {
+
+	private PaymentIntent retrieveIntent(String id) throws StripeException {
+		return ExternalApiTrace.sdk("Stripe", "Retrieve payment intent", () -> PaymentIntent.retrieve(id));
+	}
 
 	private static final Logger LOGGER = LoggerFactory.getLogger(Stripe3Payment.class);
 
@@ -83,7 +89,7 @@ public class Stripe3Payment implements PaymentModule {
 					.build();
 
 			// Create a PaymentIntent with the order amount and currency
-			PaymentIntent intent = PaymentIntent.create(createParams);
+			PaymentIntent intent = ExternalApiTrace.sdk("Stripe", "Create payment intent", () -> PaymentIntent.create(createParams));
 
 			intent.getClientSecret();
 
@@ -178,9 +184,7 @@ public class Stripe3Payment implements PaymentModule {
 
 			Stripe.apiKey = apiKey;
 			
-			PaymentIntent paymentIntent = PaymentIntent.retrieve(
-					token
-			);
+			PaymentIntent paymentIntent = retrieveIntent(token);
 			
 			transaction.setAmount(amount);
 			//transaction.setOrder(order);
@@ -241,9 +245,7 @@ public class Stripe3Payment implements PaymentModule {
 			Stripe.apiKey = apiKey;
 
 
-			PaymentIntent paymentIntent = PaymentIntent.retrieve(
-					chargeId
-			);
+			PaymentIntent paymentIntent = retrieveIntent(chargeId);
 
 			PaymentIntentCaptureParams params =
 					PaymentIntentCaptureParams.builder()
@@ -255,7 +257,8 @@ public class Stripe3Payment implements PaymentModule {
 							)
 					.build();
 
-			paymentIntent = paymentIntent.capture(params);
+			PaymentIntent captureTarget = paymentIntent;
+			paymentIntent = ExternalApiTrace.sdk("Stripe", "Capture payment intent", () -> captureTarget.capture(params));
 
 			transaction.setAmount(order.getTotal());
 			transaction.setOrder(order);
@@ -331,9 +334,7 @@ public class Stripe3Payment implements PaymentModule {
 			Stripe.apiKey = apiKey;
 			
 
-			PaymentIntent paymentIntent = PaymentIntent.retrieve(
-					token
-		  	);
+			PaymentIntent paymentIntent = retrieveIntent(token);
 
 			PaymentIntentCaptureParams params =
 					PaymentIntentCaptureParams.builder()
@@ -345,7 +346,8 @@ public class Stripe3Payment implements PaymentModule {
 							)
 					.build();
 
-			paymentIntent = paymentIntent.capture(params);
+			PaymentIntent captureTarget = paymentIntent;
+			paymentIntent = ExternalApiTrace.sdk("Stripe", "Capture payment intent", () -> captureTarget.capture(params));
 	
 			//Map<String,String> metadata = ch.getMetadata();
 			
@@ -407,9 +409,7 @@ public class Stripe3Payment implements PaymentModule {
 			String strAmount = String.valueOf(amnt);
 			strAmount = strAmount.replace(".","");
 
-			PaymentIntent paymentIntent = PaymentIntent.retrieve(
-					trnID
-			);
+			PaymentIntent paymentIntent = retrieveIntent(trnID);
 
 			Map<String, Object> params = new HashMap<>();
 			params.put("payment_intent", paymentIntent.getId());

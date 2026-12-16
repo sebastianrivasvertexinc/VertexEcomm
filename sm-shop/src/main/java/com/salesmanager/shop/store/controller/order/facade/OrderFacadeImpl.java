@@ -21,6 +21,11 @@ import java.util.stream.Collectors;
 
 import jakarta.inject.Inject;
 
+import com.salesmanager.core.business.services.order.GermanyInvoice;
+import com.salesmanager.core.business.services.order.BelgiumInvoice;
+import com.salesmanager.core.business.services.order.SlovakiaInvoice;
+import com.salesmanager.core.model.common.InvoiceBuyerType;
+import com.salesmanager.core.business.services.tax.TaxServiceVtx;
 import com.salesmanager.core.model.order.*;
 import org.apache.commons.collections4.CollectionUtils;
 import org.apache.commons.lang3.Validate;
@@ -139,6 +144,8 @@ public class OrderFacadeImpl implements OrderFacade {
 	private CountryService countryService;
 	@Inject
 	private ZoneService zoneService;
+	@Inject
+	private TaxServiceVtx taxService;
 
 	@Autowired
 	private PersistableOrderApiPopulator persistableOrderApiPopulator;
@@ -730,6 +737,7 @@ public class OrderFacadeImpl implements OrderFacade {
 
 			// Language language = (Language)request.getAttribute("LANGUAGE");
 
+			validateGermanyBuyer(order.getCustomer().getBilling(), store, bindingResult, messagesResult);
 			// validate order shipping and billing
 			if (StringUtils.isBlank(order.getCustomer().getBilling().getFirstName())) {
 				FieldError error = new FieldError("customer.billing.firstName", "customer.billing.firstName",
@@ -1450,7 +1458,8 @@ public class OrderFacadeImpl implements OrderFacade {
 		}
 
 		Set<OrderStatusHistory> historyList = order.getOrderHistory();
-		List<ReadableOrderStatusHistory> returnList = historyList.stream().map(f -> mapToReadbleOrderStatusHistory(f))
+		List<ReadableOrderStatusHistory> returnList = historyList.stream()
+				.filter(history -> history.getEinvoiceEvent() == null).map(this::mapToReadbleOrderStatusHistory)
 				.collect(Collectors.toList());
 		return returnList;
 	}
@@ -1520,6 +1529,116 @@ public class OrderFacadeImpl implements OrderFacade {
 
 	}
 
+	void validateGermanyBuyer(Address billing, MerchantStore store, BindingResult result, Map<String, String> messages)
+			throws ServiceException {
+		boolean belgium = "BE".equals(billing.getCountry());
+		boolean germany = "DE".equals(billing.getCountry());
+		boolean slovakia = "SK".equals(billing.getCountry());
+		if ((!belgium && !germany && !slovakia) || store.getCountry() == null || !billing.getCountry().equals(store.getCountry().getIsoCode())) {
+			billing.setBuyerType(null);
+			return;
+		}
+		var configuration = taxService.getTaxConfiguration(store);
+		if (configuration == null || !switch (billing.getCountry()) {
+			case "BE" -> configuration.isBelgiumInvoicePreview();
+			case "DE" -> configuration.isGermanyInvoicePreview();
+			default -> configuration.isSlovakiaInvoicePreview();
+		}) {
+			billing.setBuyerType(null);
+			return;
+		}
+		if (slovakia) {
+			validateSlovakiaBuyer(billing, result, messages);
+			return;
+		}
+
+		boolean authority = billing.getBuyerType() == InvoiceBuyerType.PUBLIC_AUTHORITY;
+		boolean hasCompany = StringUtils.isNotBlank(billing.getCompany());
+		String vat = StringUtils.trimToNull(billing.getVatNumber());
+		boolean hasVat = vat != null && !"n/a".equalsIgnoreCase(vat);
+		billing.setVatNumber(hasVat ? vat : null);
+		billing.setBuyerReference(belgium ? StringUtils.trimToNull(billing.getBuyerReference()) : null);
+		if (!authority || belgium) {
+			billing.setLeitwegId(null);
+		}
+		if (!authority) {
+			billing.setBuyerType(hasCompany && hasVat ? InvoiceBuyerType.BUSINESS : null);
+		}
+		if (!authority && !hasCompany && !hasVat) {
+			billing.setPeppolScheme(null);
+			billing.setPeppolEndpoint(null);
+			return;
+		}
+		if (!hasCompany) {
+			rejectGermanyBuyerField(result, messages, "company", "Enter the business or public authority name.");
+		}
+		if (!authority && !hasVat) {
+			rejectGermanyBuyerField(result, messages, "vatNumber", "Enter the VAT number for the business.");
+		}
+		boolean validEndpoint = belgium ? BelgiumInvoice.validEndpoint(billing.getPeppolScheme(), billing.getPeppolEndpoint())
+				: GermanyInvoice.validEndpoint(billing.getPeppolScheme(), billing.getPeppolEndpoint());
+		if ((authority || (hasCompany && hasVat)) && !validEndpoint) {
+			rejectGermanyBuyerField(result, messages, "peppolEndpoint", "Enter a four-digit Peppol scheme and the buyer endpoint ID.");
+		}
+		if (belgium) {
+			if (authority && billing.getBuyerReference() == null) {
+				rejectGermanyBuyerField(result, messages, "buyerReference", "Enter the buyer reference supplied by the public authority.");
+			}
+			if (!authority && hasVat && !BelgiumInvoice.validVat(vat)) {
+				rejectGermanyBuyerField(result, messages, "vatNumber", "Enter a Belgian VAT number with valid check digits.");
+			}
+			return;
+		}
+		if (authority && !GermanyInvoice.validLeitwegId(billing.getLeitwegId())) {
+			rejectGermanyBuyerField(result, messages, "leitwegId", "Enter the Leitweg-ID supplied by the public authority, including its check digits.");
+		} else if (authority) {
+			billing.setLeitwegId(billing.getLeitwegId().trim().toUpperCase(Locale.ROOT));
+		}
+	}
+
+	@Override
+	public void validateGermanCheckoutVat(ShopOrder order, Boolean verifiedVat, BindingResult result, Map<String, String> messages) {
+		Address billing = order.getCustomer().getBilling();
+		if (billing.getBuyerType() == InvoiceBuyerType.BUSINESS) {
+			if ("SK".equals(billing.getCountry()) && StringUtils.isBlank(billing.getVatNumber())) {
+				billing.setIsVatValid(null);
+				return;
+			}
+			billing.setIsVatValid(verifiedVat == null ? null : verifiedVat.toString());
+			if (!Boolean.TRUE.equals(verifiedVat)) {
+				rejectGermanyBuyerField(result, messages, "vatNumber", "Verify the VAT number before completing a business purchase.");
+			}
+		}
+	}
+
+	private void validateSlovakiaBuyer(Address billing, BindingResult result, Map<String, String> messages) {
+		String vat = StringUtils.deleteWhitespace(StringUtils.trimToEmpty(billing.getVatNumber())).toUpperCase(Locale.ROOT);
+		String dic = StringUtils.deleteWhitespace(StringUtils.trimToEmpty(billing.getPeppolEndpoint()));
+		boolean hasVat = !vat.isEmpty() && !"N/A".equals(vat);
+		boolean business = StringUtils.isNotBlank(billing.getCompany()) || hasVat || !dic.isEmpty();
+		billing.setBuyerType(business ? InvoiceBuyerType.BUSINESS : null);
+		billing.setVatNumber(hasVat ? vat : null);
+		billing.setPeppolScheme(business ? SlovakiaInvoice.DIC_SCHEME : null);
+		billing.setPeppolEndpoint(business ? dic : null);
+		billing.setLeitwegId(null);
+		billing.setBuyerReference(null);
+		if (business && StringUtils.isBlank(billing.getCompany())) {
+			rejectGermanyBuyerField(result, messages, "company", "Enter the business name.");
+		}
+		if (business && !SlovakiaInvoice.validDic(dic)) {
+			rejectGermanyBuyerField(result, messages, "peppolEndpoint", "Enter a valid 10-digit Slovak tax identification number (DIČ).");
+		}
+		if (hasVat && !SlovakiaInvoice.validVat(vat)) {
+			rejectGermanyBuyerField(result, messages, "vatNumber", "Enter SK followed by the 10-digit Slovak VAT number (IČ DPH).");
+		}
+	}
+
+	private void rejectGermanyBuyerField(BindingResult result, Map<String, String> messages, String name, String message) {
+		String path = "customer.billing." + name;
+		result.rejectValue(path, "checkout.germany." + name, message);
+		messages.put(path, message);
+	}
+
 	private Billing convertBilling(Address source) throws ServiceException {
 		Billing target = new Billing();
         target.setCity(source.getCity());
@@ -1530,6 +1649,11 @@ public class OrderFacadeImpl implements OrderFacade {
         target.setTelephone(source.getPhone());
         target.setAddress(source.getAddress());
 		target.setVatNumber(source.getVatNumber());
+		target.setBuyerType(source.getBuyerType());
+		target.setPeppolScheme(source.getPeppolScheme());
+		target.setPeppolEndpoint(source.getPeppolEndpoint());
+		target.setLeitwegId(source.getLeitwegId());
+		target.setBuyerReference(source.getBuyerReference());
 		target.setIsVatValid(source.getIsVatValid());
         if(source.getCountry()!=null) {
         	target.setCountry(countryService.getByCode(source.getCountry()));

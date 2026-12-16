@@ -387,8 +387,10 @@ public class UPSShippingQuote implements ShippingQuoteModule {
 			//		xmlbuffer.toString(), "text/plain", "UTF-8");
 			httppost.setEntity(entity);
             // Create a custom response handler
+            var endpoint = httppost.getURI();
             ResponseHandler<String> responseHandler = response -> {
 				int status = response.getStatusLine().getStatusCode();
+				com.salesmanager.core.business.services.common.ExternalApiTrace.record("POST", endpoint, status);
 				if (status >= 200 && status < 300) {
 					HttpEntity entity1 = response.getEntity();
 					return entity1 != null ? EntityUtils.toString(entity1) : null;

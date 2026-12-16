@@ -4,7 +4,7 @@
     const taxStatus = document.getElementById('checkoutTaxUpdate');
     const restCalls = document.getElementById('restCalls');
     const restStatus = document.getElementById('checkoutRestUpdate');
-    if (!taxSource || !taxBreakdown) return;
+    if (!taxSource && !restCalls) return;
 
     let previousTaxes;
     let displayedTaxes;
@@ -99,6 +99,7 @@
     }
 
     function updateTaxes(notes, complete = true) {
+        if (!taxSource || !taxBreakdown) return;
         const value = typeof notes === 'string' ? notes : '';
         taxSource.value = value;
         taxSource.hidden = true;
@@ -155,10 +156,10 @@
 
     function parseCall(raw) {
         const text = String(raw).trim();
-        const parts = /^(.+?) - ([A-Z]+) ([^\r\n]*?) - (HTTP \d+|NO RESPONSE)\r?\nRequest:\r?\n([\s\S]*?)\r?\nResponse:\r?\n([\s\S]*)$/.exec(text);
+        const parts = /^(.+?) - ([A-Z]+) ([^\r\n]*?) - (HTTP \d+|NO RESPONSE|SDK RESPONSE|SDK ERROR)\r?\nRequest:\r?\n([\s\S]*?)\r?\nResponse:(?:\r?\n([\s\S]*))?$/.exec(text);
         if (!parts) return {service: 'Tax service message', method: '', endpoint: '', outcome: '', request: '', response: text};
         const [, service, method, endpoint, outcome, request, response] = parts;
-        return {service, method, endpoint, outcome, request, response};
+        return {service, method, endpoint, outcome, request, response: response || ''};
     }
 
     function payloadChanges(before, after) {
@@ -273,7 +274,7 @@
         });
         const removed = previousCalls ? [...previousCalls.keys()].filter(key => !current.has(key)).length : 0;
         restCalls.replaceChildren(...(content.length ? content
-            : [element('p', 'No tax service calls recorded.', 'checkout-response-empty')]));
+            : [element('p', restCalls.dataset.emptyMessage, 'checkout-response-empty')]));
         if (restStatus) {
             restStatus.hidden = !changedCalls && !removed;
             restStatus.textContent = [changedCalls && changedCalls + ' updated or new', removed && removed + ' no longer present']
@@ -283,6 +284,55 @@
     }
 
     window.checkoutResponseDetails = {updateTaxes, updateCalls};
-    updateTaxes(taxSource.value);
-    if (restCalls) updateCalls([...restCalls.querySelectorAll('[data-rest-source]')].map(node => node.textContent));
+    if (taxSource) updateTaxes(taxSource.value);
+    if (!restCalls) return;
+    const savedCalls = [...restCalls.querySelectorAll('[data-rest-source]')].map(node => node.textContent);
+    updateCalls(savedCalls);
+
+    const restPanel = restCalls.closest('.rest-calls-panel');
+    const documentsUrl = restPanel.dataset.invoiceDocumentsUrl;
+    const invoiceRequests = new Map();
+    function showInvoiceRequests(calls) {
+        for (const raw of calls) {
+            const {service, method, endpoint} = parseCall(raw);
+            invoiceRequests.set(JSON.stringify([service, method, endpoint]), raw);
+        }
+        updateCalls([...savedCalls, ...invoiceRequests.values()]);
+    }
+    document.addEventListener('einvoice-rest-calls', event => showInvoiceRequests(event.detail));
+    if (!documentsUrl) return;
+    const documentsStatus = document.getElementById('invoiceDocumentsStatus');
+    let loading = false;
+    let refreshPending = false;
+    async function loadDocuments() {
+        if (!restPanel.open) return;
+        if (loading) {
+            refreshPending = true;
+            return;
+        }
+        loading = true;
+        documentsStatus.textContent = 'Checking Vertex invoice documents…';
+        documentsStatus.hidden = false;
+        try {
+            const response = await fetch(documentsUrl, {
+                headers: {Accept: 'application/json'},
+                cache: 'no-store',
+                signal: window.AbortSignal?.timeout?.(30000)
+            });
+            const calls = await response.json();
+            if (Array.isArray(calls)) showInvoiceRequests(calls);
+            if (!response.ok) throw new Error('Invoice document lookup failed');
+            documentsStatus.hidden = true;
+        } catch {
+            documentsStatus.textContent = 'Vertex invoice documents are unavailable. Reopen REST calls to try again.';
+        } finally {
+            loading = false;
+            if (refreshPending) {
+                refreshPending = false;
+                loadDocuments();
+            }
+        }
+    }
+    restPanel.addEventListener('toggle', loadDocuments);
+    document.addEventListener('einvoice-processing-complete', loadDocuments);
 })();

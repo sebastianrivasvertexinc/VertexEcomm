@@ -1,5 +1,7 @@
 package com.salesmanager.core.business.modules.integration.payment.impl;
 
+import com.salesmanager.core.business.services.common.ExternalApiTrace;
+
 import java.math.BigDecimal;
 import java.util.ArrayList;
 import java.util.Date;
@@ -159,7 +161,7 @@ public class StripePayment implements PaymentModule {
 			Stripe.apiKey = apiKey;
 			
 			
-			Charge ch = Charge.create(chargeParams);
+			Charge ch = ExternalApiTrace.sdk("Stripe", "Create charge", () -> Charge.create(chargeParams));
 
 			//Map<String,String> metadata = ch.getMetadata();
 			
@@ -221,8 +223,8 @@ public class StripePayment implements PaymentModule {
 
 				Stripe.apiKey = apiKey;
 				
-				Charge ch = Charge.retrieve(chargeId);
-				ch.capture();
+				Charge ch = ExternalApiTrace.sdk("Stripe", "Retrieve charge", () -> Charge.retrieve(chargeId));
+				ExternalApiTrace.sdk("Stripe", "Capture charge", () -> ch.capture());
 				
 				
 				transaction.setAmount(order.getTotal());
@@ -304,7 +306,7 @@ public class StripePayment implements PaymentModule {
 			Stripe.apiKey = apiKey;
 			
 			
-			Charge ch = Charge.create(chargeParams);
+			Charge ch = ExternalApiTrace.sdk("Stripe", "Create charge", () -> Charge.create(chargeParams));
 	
 			//Map<String,String> metadata = ch.getMetadata();
 			

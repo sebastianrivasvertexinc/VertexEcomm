@@ -5,9 +5,15 @@ import java.io.IOException;
 import java.util.ArrayList;
 import java.util.Date;
 import java.util.List;
+import java.util.UUID;
 
 import com.salesmanager.core.business.exception.ServiceException;
 import com.salesmanager.core.business.services.common.generic.SalesManagerEntityService;
+import com.salesmanager.core.business.services.tax.VertexFranceSandbox.MessageStatus;
+import com.salesmanager.core.business.services.tax.VertexFranceSandbox.GermanSample;
+import com.salesmanager.core.business.services.tax.VertexFranceSandbox.BelgianSample;
+import com.salesmanager.core.business.services.tax.VertexFranceSandbox.SlovakSample;
+import com.salesmanager.core.business.services.tax.SandboxInvoiceReference;
 import com.salesmanager.core.business.services.tax.vertex.LineItem;
 import com.salesmanager.core.model.customer.Customer;
 import com.salesmanager.core.model.merchant.MerchantStore;
@@ -80,6 +86,22 @@ public interface OrderService extends SalesManagerEntityService<Long, Order> {
                                           Language language) throws ServiceException;
 
     Order getOrder(Long id, MerchantStore store);
+
+    boolean linkFranceSandboxInvoice(Long orderId, MerchantStore store, UUID messageId);
+
+    boolean linkFranceSandboxInvoice(Long orderId, MerchantStore store, UUID messageId, String restCall);
+
+    void recordFranceSandboxStatus(Long orderId, MerchantStore store, UUID messageId, MessageStatus status);
+
+    boolean linkGermanSandboxInvoice(Long orderId, MerchantStore store, GermanSample sample);
+
+    boolean linkBelgianSandboxInvoice(Long orderId, MerchantStore store, BelgianSample sample);
+
+    boolean linkSlovakSandboxInvoice(Long orderId, MerchantStore store, SlovakSample sample);
+
+    void recordSandboxStatus(Long orderId, MerchantStore store, SandboxInvoiceReference reference, MessageStatus status);
+
+    List<OrderStatusHistory> getSandboxStatusHistory(Long orderId, MerchantStore store);
 
     
     /**

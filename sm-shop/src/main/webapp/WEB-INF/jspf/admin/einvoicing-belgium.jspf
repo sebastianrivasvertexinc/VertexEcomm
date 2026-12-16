@@ -1,0 +1,46 @@
+<section class="tab-pane ${belgiumActive ? 'active' : ''}" id="einvoicing-belgium" role="tabpanel"
+         aria-labelledby="einvoicing-belgium-tab" tabindex="0">
+    <div class="einvoicing-country">
+        <c:set var="countryStoreCode" value="BE" />
+        <%@ include file="/WEB-INF/jspf/admin/einvoicing-country-store.jspf" %>
+        <c:forEach var="taxIdStore" items="${belgianVatStores}">
+            <c:set var="storeTaxIdField" value="einvoicing-be-store-tax-id-${taxIdStore.id}" />
+            <%@ include file="/WEB-INF/jspf/admin/einvoicing-store-tax-id.jspf" %>
+        </c:forEach>
+        <fieldset class="tax-configuration-card einvoicing-card">
+            <legend>Belgium domestic B2B and B2G</legend>
+            <c:choose>
+                <c:when test="${belgianStore}">
+                    <div class="form-check mb-3">
+                        <form:checkbox path="belgiumInvoicePreview" id="belgium-invoice-preview" cssClass="form-check-input" />
+                        <label for="belgium-invoice-preview" class="form-check-label">Generate local Peppol VRBL drafts</label>
+                    </div>
+                    <div class="row g-3">
+                        <div class="col-md-6">
+                            <label class="form-label" for="belgium-invoice-sender">Vertex sender ID</label>
+                            <form:input path="belgiumInvoiceSender" id="belgium-invoice-sender" cssClass="form-control" maxlength="100" />
+                        </div>
+                        <div class="col-md-6">
+                            <label class="form-label" for="belgium-seller-iban">Belgian payee IBAN</label>
+                            <form:input path="belgiumPayeeIban" id="belgium-seller-iban" cssClass="form-control" maxlength="24" spellcheck="false" />
+                        </div>
+                        <div class="col-md-4">
+                            <label class="form-label" for="belgium-seller-scheme">Seller Peppol scheme</label>
+                            <form:input path="belgiumSellerPeppolScheme" id="belgium-seller-scheme" cssClass="form-control" maxlength="4" />
+                        </div>
+                        <div class="col-md-8">
+                            <label class="form-label" for="belgium-seller-endpoint">Seller Peppol endpoint ID</label>
+                            <form:input path="belgiumSellerPeppolEndpoint" id="belgium-seller-endpoint" cssClass="form-control" maxlength="100" />
+                        </div>
+                    </div>
+                </c:when>
+                <c:otherwise>
+                    <p class="form-text mb-0">Select a Belgian merchant store to enable invoice drafts.</p>
+                </c:otherwise>
+            </c:choose>
+        </fieldset>
+        <c:if test="${belgianStore}">
+            <%@ include file="/WEB-INF/jspf/admin/einvoicing-sandbox.jspf" %>
+        </c:if>
+    </div>
+</section>

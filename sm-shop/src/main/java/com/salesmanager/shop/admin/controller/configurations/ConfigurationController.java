@@ -172,7 +172,7 @@ public class ConfigurationController {
 		}
 		
 		model.addAttribute("configuration", emailConfig);
-		model.addAttribute("smtpEnabled", emailService.isSmtpEnabled(store));
+		model.addAttribute("smtpEnabled", emailService.isEmailDeliveryEnabled(store));
 		return ControllerConstants.Tiles.Configuration.email;
 	}
 
@@ -181,7 +181,7 @@ public class ConfigurationController {
 	public String saveSmtpDelivery(@RequestParam(name = "smtpEnabled", defaultValue = "false") boolean enabled,
 			HttpServletRequest request, RedirectAttributes redirect) throws Exception {
 		MerchantStore store = (MerchantStore) request.getAttribute(Constants.ADMIN_STORE);
-		emailService.setSmtpEnabled(store, enabled);
+		emailService.setEmailDeliveryEnabled(store, enabled);
 		redirect.addFlashAttribute("smtpSaved", true);
 		return "redirect:/admin/configuration/email.html";
 	}
@@ -213,7 +213,7 @@ public class ConfigurationController {
 		emailService.saveEmailConfiguration(emailConfig, store);
 		
 		model.addAttribute("configuration", emailConfig);
-		model.addAttribute("smtpEnabled", emailService.isSmtpEnabled(store));
+		model.addAttribute("smtpEnabled", emailService.isEmailDeliveryEnabled(store));
 		model.addAttribute("success","success");
 		return ControllerConstants.Tiles.Configuration.email;
 	}

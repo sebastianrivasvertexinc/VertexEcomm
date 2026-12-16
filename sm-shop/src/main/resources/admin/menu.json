@@ -28,7 +28,6 @@
 			}}
 		]
 	}},
-	{"menu":{"code":"storeBranding","url":"/admin/store/storeBranding.html","role":"STORE","order":1}},
 	{"menu":{"code":"storeLanding","url":"/admin/store/storeLanding.html","role":"STORE","order":2}}
 ]
 }},
@@ -75,7 +74,7 @@
 "menu":{
 "code":"catalogue",
 "icon":"icon-tags", 
-"url":"/admin/catalogue/featured/list.html",
+"url":"/admin/products/products.html",
 "role":"PRODUCTS",
 "order":3,
 "menus":[
@@ -248,11 +247,12 @@
 	{"menu":{
 		"code":"taxconfiguration","url":"/admin/tax/taxconfiguration/edit.html","role":"TAX","order":0
 	}},
+	{"menu":{"code":"e-invoicing","url":"/admin/tax/e-invoicing/edit.html","role":"TAX","order":1}},
 	{"menu":{
-		"code":"taxclass","url":"/admin/tax/taxclass/list.html","role":"TAX","order":1
+		"code":"taxclass","url":"/admin/tax/taxclass/list.html","role":"TAX","order":2
 	}},
 		{"menu":{
-		"code":"taxrates","url":"/admin/tax/taxrates/list.html","role":"TAX","order":2
+		"code":"taxrates","url":"/admin/tax/taxrates/list.html","role":"TAX","order":3
 	}}
 ]
 }},
