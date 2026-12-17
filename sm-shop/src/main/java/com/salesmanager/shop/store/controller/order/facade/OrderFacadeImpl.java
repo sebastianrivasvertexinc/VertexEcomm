@@ -382,7 +382,9 @@ public class OrderFacadeImpl implements OrderFacade {
 			modelOrder.setDelivery(customer.getDelivery());
 			modelOrder.setPaymentModuleCode(order.getPaymentModule());
 			modelOrder.setPaymentType(PaymentType.valueOf(order.getPaymentMethodType()));
-			modelOrder.setShippingModuleCode(order.getShippingModule());
+			ShippingSummary shippingSummary = order.getShippingSummary();
+			modelOrder.setShippingModuleCode(shippingSummary == null || StringUtils.isBlank(shippingSummary.getShippingModule())
+					? order.getShippingModule() : shippingSummary.getShippingModule());
 			modelOrder.setCustomerAgreement(order.isCustomerAgreed());
 			modelOrder.setLocale(LocaleUtils.getLocale(store));// set the store
 																// locale based
@@ -471,11 +473,6 @@ public class OrderFacadeImpl implements OrderFacade {
 
 			// customer object
 			orderCustomer(customer, modelOrder, language);
-
-			// populate shipping information
-			if (!StringUtils.isBlank(order.getShippingModule())) {
-				modelOrder.setShippingModuleCode(order.getShippingModule());
-			}
 
 			String paymentType = order.getPaymentMethodType();
 			Payment payment = new Payment();
@@ -715,7 +712,8 @@ public class OrderFacadeImpl implements OrderFacade {
 			summary.setHandling(quote.getHandlingFees());
 			summary.setShipping(quote.getSelectedShippingOption().getOptionPrice());
 			summary.setShippingOption(quote.getSelectedShippingOption().getOptionName());
-			summary.setShippingModule(quote.getShippingModuleCode());
+			summary.setShippingModule(StringUtils.defaultIfBlank(quote.getSelectedShippingOption().getShippingModuleCode(),
+					quote.getShippingModuleCode()));
 			summary.setShippingOptionCode(quote.getSelectedShippingOption().getOptionCode());
 
 			if (quote.getDeliveryAddress() != null) {

@@ -2,6 +2,7 @@ package com.salesmanager.core.business.services.order;
 
 import com.salesmanager.core.business.repositories.order.OrderRepository;
 import com.salesmanager.core.business.repositories.order.orderproduct.OrderProductDownloadRepository;
+import com.salesmanager.core.business.services.catalog.product.ProductService;
 import com.salesmanager.core.business.services.tax.TaxServiceVtx;
 import com.salesmanager.core.business.services.tax.VertexEInvoiceDocuments;
 import com.salesmanager.core.business.services.tax.ecosio.vrbl.oasis.names.specification.ubl.schema.xsd.commonbasiccomponents_2.IDType;
@@ -19,13 +20,16 @@ import com.salesmanager.core.business.services.tax.vertex.VtxTaxCalc;
 import com.salesmanager.core.business.services.tax.vertex.VtxTaxCalcResp;
 import com.salesmanager.core.business.services.tax.vertex.VtxTaxItem;
 import com.salesmanager.core.model.common.Billing;
+import com.salesmanager.core.model.catalog.product.description.ProductDescription;
 import com.salesmanager.core.model.common.Delivery;
 import com.salesmanager.core.model.common.InvoiceBuyerType;
 import com.salesmanager.core.model.customer.Customer;
 import com.salesmanager.core.model.merchant.MerchantStore;
 import com.salesmanager.core.model.order.Order;
+import com.salesmanager.core.model.order.orderproduct.OrderProduct;
 import com.salesmanager.core.model.reference.country.Country;
 import com.salesmanager.core.model.reference.currency.Currency;
+import com.salesmanager.core.model.reference.language.Language;
 import com.salesmanager.core.model.tax.TaxConfiguration;
 import com.sun.net.httpserver.HttpExchange;
 import com.sun.net.httpserver.HttpServer;
@@ -38,6 +42,7 @@ import org.w3c.dom.Element;
 
 import javax.xml.parsers.DocumentBuilderFactory;
 import java.io.IOException;
+import java.io.ByteArrayInputStream;
 import java.io.StringWriter;
 import java.math.BigDecimal;
 import java.net.InetSocketAddress;
@@ -156,10 +161,26 @@ class InvoiceXmlTest {
             store.setCountry(order.getBilling().getCountry());
             Customer customer = new Customer();
             customer.setBilling(order.getBilling());
+            var french = new Language();
+            french.setCode("fr");
+            customer.setDefaultLanguage(french);
+            var orderedProduct = new OrderProduct();
+            orderedProduct.setSku("CB100");
+            orderedProduct.setProductName("Sac de voyage");
+            order.getOrderProducts().add(orderedProduct);
+            var catalogProduct = new com.salesmanager.core.model.catalog.product.Product();
+            var description = new ProductDescription();
+            description.setLanguage(french);
+            description.setDescription("<p>Coton &amp; cuir</p><p>Fabrication locale.</p>");
+            catalogProduct.getDescriptions().add(description);
+            var products = mock(ProductService.class);
+            when(products.getByCode("CB100", store)).thenReturn(catalogProduct);
+            ReflectionTestUtils.setField(service, "productService", products);
 
             VtxTaxCalc tax = new VtxTaxCalc();
             tax.data = new VtxTaxCalcResp();
             LineItem merchandise = line("CB100", new BigDecimal("10"), 3);
+            merchandise.product.value = "CB100";
             VtxTaxItem vat = new VtxTaxItem();
             vat.nominalRate = 0.20;
             vat.taxable = 10;
@@ -188,6 +209,23 @@ class InvoiceXmlTest {
             assertEquals(0, ((Element) invoiceLines.item(1)).getElementsByTagNameNS("*", "TaxTotal").getLength());
             assertNotNull(submission.get());
             assertTrue(submission.get().contains(expectedVat));
+            String body = submission.get();
+            String payload = body.substring(body.indexOf("\r\n\r\n") + 4, body.lastIndexOf("\r\n--"));
+            var posted = DocumentBuilderFactory.newDefaultNSInstance().newDocumentBuilder()
+                    .parse(new ByteArrayInputStream(payload.getBytes(StandardCharsets.UTF_8)));
+            var postedLines = posted.getElementsByTagNameNS("*", "InvoiceLine");
+            var productLine = (Element) postedLines.item(0);
+            var item = (Element) productLine.getElementsByTagNameNS("*", "Item").item(0);
+            assertEquals("Sac de voyage", item.getElementsByTagNameNS("*", "Name").item(0).getTextContent());
+            assertEquals("Coton & cuir Fabrication locale.", item.getElementsByTagNameNS("*", "Description").item(0).getTextContent());
+            var sellerId = (Element) item.getElementsByTagNameNS("*", "SellersItemIdentification").item(0);
+            assertEquals("CB100", sellerId.getElementsByTagNameNS("*", "ID").item(0).getTextContent());
+            var quantity = (Element) productLine.getElementsByTagNameNS("*", "InvoicedQuantity").item(0);
+            assertEquals("3.00", quantity.getTextContent());
+            assertEquals("C62", quantity.getAttribute("unitCode"));
+            assertEquals("10.00", productLine.getElementsByTagNameNS("*", "LineExtensionAmount").item(0).getTextContent());
+            assertEquals("2.00", productLine.getElementsByTagNameNS("*", "TaxAmount").item(0).getTextContent());
+            assertEquals(0, ((Element) postedLines.item(1)).getElementsByTagNameNS("*", "SellersItemIdentification").getLength());
         } finally {
             server.stop(0);
         }

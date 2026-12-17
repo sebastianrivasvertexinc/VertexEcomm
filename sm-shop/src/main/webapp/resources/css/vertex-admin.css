@@ -540,6 +540,32 @@
 .tax-configuration-card legend { font-weight: 700; }
 .tax-configuration-card .form-control { width: 100%; box-sizing: border-box; }
 
+.tax-admin-banner {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(180px, 300px);
+    align-items: center;
+    gap: clamp(12px, 2vw, 24px);
+    overflow: hidden;
+    padding: clamp(18px, 3vw, 36px);
+    border-radius: 16px;
+    background: radial-gradient(ellipse at top right, #285a87 0%, #121c30 72%);
+    color: #fff;
+}
+
+.vertex-admin .tax-admin-banner h3 {
+    margin: 0 0 8px;
+    color: inherit;
+    font-size: clamp(1.75rem, 3vw, 2.75rem);
+}
+
+.tax-admin-banner p { max-width: 50ch; margin: 0; color: #d9e9fa; }
+.tax-admin-banner img { display: block; width: 100%; height: auto; border-radius: 10px; }
+
+@media (max-width: 620px) {
+    .tax-admin-banner { grid-template-columns: minmax(0, 1fr); }
+    .tax-admin-banner img { max-width: 230px; justify-self: center; }
+}
+
 
 .admin-header {
     position: relative;

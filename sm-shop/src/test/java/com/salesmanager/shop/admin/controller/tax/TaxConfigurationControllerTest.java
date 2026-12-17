@@ -1,5 +1,6 @@
 package com.salesmanager.shop.admin.controller.tax;
 
+import com.salesmanager.core.business.services.tax.CroatiaSandboxStatus;
 import com.salesmanager.core.business.services.tax.TaxService;
 import com.salesmanager.core.business.services.tax.SandboxInvoiceReference;
 import com.salesmanager.core.business.services.tax.VertexFranceSandbox;
@@ -138,14 +139,22 @@ class TaxConfigurationControllerTest {
         verifyNoInteractions(sandbox, orders);
 
         var configuration = taxService.getTaxConfiguration(store);
-        when(sandbox.submitStoreSample(route, store, configuration, null, null)).thenReturn(new VertexFranceSandbox.StoreSubmission(
-                new VertexFranceSandbox.Submission(reference.messageId(), "fixture"), "123", "sender"));
-        assertEquals(200, controller.submitStoreSandbox(route, null, null, token, request).getStatusCode().value());
+        var endpoints = new VertexFranceSandbox.SlovakEndpoints("0245:2022749619", "0245:2020001005");
+        when(sandbox.submitStoreSample(route, store, configuration, null, "SK2022749619")).thenReturn(new VertexFranceSandbox.StoreSubmission(
+                new VertexFranceSandbox.Submission(reference.messageId(), "fixture"), "123", "sender", endpoints));
+        var sent = controller.submitStoreSandbox(route, null, "SK2022749619", null, null, token, request);
+        assertEquals(200, sent.getStatusCode().value());
+        assertEquals(endpoints.seller(), sent.getBody().get("sellerPeppolEndpoint"));
+        assertEquals(endpoints.buyer(), sent.getBody().get("buyerPeppolEndpoint"));
         var sample = new VertexFranceSandbox.SlovakSample(reference, "SK-SK_TEST-123", "2020001005",
                 VertexFranceSandbox.MessageStatus.PROCESSING);
         when(sandbox.verifySlovakSample(reference, configuration)).thenReturn(sample);
         when(orders.linkSlovakSandboxInvoice(12L, store, sample)).thenReturn(true);
         assertEquals(200, controller.linkSlovakSandboxOrder(link, token, request).getStatusCode().value());
+
+        var reopened = new ExtendedModelMap();
+        controller.displayEinvoicingConfiguration(reopened, request);
+        assertEquals(endpoints, reopened.get("storeSandboxSlovakEndpoints"));
 
         when(sandbox.messageStatus(reference)).thenReturn(VertexFranceSandbox.MessageStatus.TRANSMITTED);
         assertEquals(200, controller.storeSandboxStatus(route, reference.messageId(), token, request).getStatusCode().value());
@@ -272,8 +281,34 @@ class TaxConfigurationControllerTest {
         assertEquals("replacement", saved.getTaxEinvClientSecret());
     }
 
+    @Test
+    void savesTheCroatiaCheckoutSandboxAndItsProductClassificationsForTheSelectedStore() throws Exception {
+        var country = new Country();
+        country.setIsoCode("HR");
+        store.setCountry(country);
+        store.setVatNumber("HR82101375789");
+        submitted.setCroatiaCheckoutSandbox(true);
+        submitted.setCroatiaCheckoutKpd("SUPPORT=62.90.90\nSHIPPING=53.20.19");
+
+        var configuration = saveEinvoicing();
+        assertTrue(configuration.isCroatiaCheckoutSandbox());
+        assertEquals(submitted.getCroatiaCheckoutKpd(), configuration.getCroatiaCheckoutKpd());
+    }
+
+    @Test
+    void listsTheUnitedStatesFirstAndSortsTheRemainingCountryTabsByName() throws Exception {
+        var model = new ExtendedModelMap();
+
+        controller.displayEinvoicingConfiguration(model, saveRequest());
+
+        var tabs = (List<?>) model.getAttribute("einvoicingCountryTabs");
+        assertEquals(List.of("United States", "Belgium", "Croatia", "France", "Germany", "Poland", "Slovakia"),
+                tabs.stream().map(TaxConfigurationController.EinvoicingCountryTab.class::cast)
+                        .map(TaxConfigurationController.EinvoicingCountryTab::label).toList());
+    }
+
     @ParameterizedTest
-    @CsvSource({"DE, DE", "FR, FR", "BE, BE", "US, US", "IE, DE"})
+    @CsvSource({"DE, DE", "FR, FR", "BE, BE", "HR, HR", "PL, PL", "SK, SK", "US, US", "IE, DE"})
     void defaultsToTheStoreCountryWhenSupported(String countryCode, String activeTab) throws Exception {
         Country country = new Country();
         country.setIsoCode(countryCode);
@@ -286,7 +321,7 @@ class TaxConfigurationControllerTest {
     }
 
     @ParameterizedTest
-    @CsvSource({"FR", "US"})
+    @CsvSource({"FR", "HR", "US"})
     void keepsTheSelectedTabAfterSaving(String country) throws Exception {
         var request = saveRequest();
         request.setParameter("countryTab", country);
@@ -514,19 +549,99 @@ class TaxConfigurationControllerTest {
         when(sandbox.messageStatus(reference)).thenReturn(VertexFranceSandbox.MessageStatus.TRANSMITTED);
 
         request.addHeader("Origin", "https://other.example.test");
-        assertEquals(403, controller.submitStoreSandbox(route, null, null, token, request).getStatusCode().value());
+        assertEquals(403, controller.submitStoreSandbox(route, null, null, null, null, token, request).getStatusCode().value());
         request.removeHeader("Origin");
         request.addHeader("Origin", "http://localhost");
-        assertEquals(403, controller.submitStoreSandbox(SandboxInvoiceReference.Route.GERMANY_B2G, null, null, token, request)
+        assertEquals(403, controller.submitStoreSandbox(SandboxInvoiceReference.Route.GERMANY_B2G, null, null, null, null, token, request)
                 .getStatusCode().value());
         verifyNoInteractions(sandbox);
 
-        var submission = controller.submitStoreSandbox(route, "ignored-for-belgium", "BE0999000327", token, request);
+        var submission = controller.submitStoreSandbox(route, "ignored-for-belgium", "BE0999000327", null, null, token, request);
         assertEquals(messageId.toString(), submission.getBody().get("messageId"));
         assertEquals("BE-SYNTHETIC-PUBLIC-PO-1", submission.getBody().get("buyerReference"));
         assertEquals(404, controller.storeSandboxStatus(SandboxInvoiceReference.Route.BELGIUM_B2B, messageId, token, request)
                 .getStatusCode().value());
         assertEquals("transmitted", controller.storeSandboxStatus(route, messageId, token, request).getBody().get("state"));
+    }
+
+    @Test
+    void sendsOnlyOnePaymentInTheCurrentCroatiaSessionAndChecksItSeparately() throws Exception {
+        store.setId(1);
+        var country = new Country();
+        country.setIsoCode("HR");
+        store.setCountry(country);
+        var request = saveRequest();
+        request.addHeader("Origin", "http://localhost");
+        var model = new ExtendedModelMap();
+        controller.displayEinvoicingConfiguration(model, request);
+        String token = (String) model.getAttribute("storeSandboxToken");
+        var invoiceId = UUID.randomUUID();
+        var paymentId = UUID.randomUUID();
+        var invoice = new VertexFranceSandbox.Submission(invoiceId, "Redacted invoice");
+        when(sandbox.submitStoreSample(SandboxInvoiceReference.Route.CROATIA_B2B, store, taxService.getTaxConfiguration(store),
+                null, null, "65782857021")).thenReturn(new VertexFranceSandbox.StoreSubmission(invoice, "1/TEST/1", "test-sender"));
+        when(sandbox.submitCroatiaPayment(invoiceId)).thenReturn(new VertexFranceSandbox.Submission(paymentId, "Redacted report"));
+        when(sandbox.croatiaPaymentStatus(invoiceId, paymentId, false)).thenReturn(new VertexFranceSandbox.CroatiaPaymentStatus(
+                "Temporary processing error", "No payment e-report acknowledgement returned", "test-reference", "",
+                "Vertex has not released the report documents (HTTP 409).", false));
+
+        assertEquals(403, controller.submitCroatiaSandboxPayment(invoiceId, token, request).getStatusCode().value());
+        controller.submitStoreSandbox(SandboxInvoiceReference.Route.CROATIA_B2B, null, null, null, "65782857021", token, request);
+        assertEquals(paymentId.toString(), controller.submitCroatiaSandboxPayment(invoiceId, token, request).getBody().get("paymentMessageId"));
+        assertEquals(paymentId.toString(), controller.submitCroatiaSandboxPayment(invoiceId, token, request).getBody().get("paymentMessageId"));
+        verify(sandbox).submitCroatiaPayment(invoiceId);
+        assertEquals(403, controller.croatiaSandboxPaymentStatus(invoiceId, UUID.randomUUID(), token, request).getStatusCode().value());
+        var status = controller.croatiaSandboxPaymentStatus(invoiceId, paymentId, token, request).getBody();
+        assertEquals("test-reference", status.get("reportingId"));
+        assertEquals("No payment e-report acknowledgement returned", status.get("acknowledgement"));
+        assertEquals("Vertex has not released the report documents (HTTP 409).", status.get("diagnostic"));
+        assertEquals("false", status.get("terminal"));
+    }
+
+    @Test
+    void historicalCroatiaPaymentLookupRequiresSuperadminAndVerifiesTheInvoiceLink() throws Exception {
+        store.setId(1);
+        var request = saveRequest();
+        var model = new ExtendedModelMap();
+        controller.displayEinvoicingConfiguration(model, request);
+        String token = (String) model.getAttribute("storeSandboxToken");
+        var invoiceId = UUID.randomUUID();
+        var paymentId = UUID.randomUUID();
+        assertEquals(403, controller.croatiaSandboxPaymentStatus(invoiceId, paymentId, token, request).getStatusCode().value());
+        request.addUserRole("SUPERADMIN");
+        when(sandbox.croatiaPaymentStatus(invoiceId, paymentId, true)).thenReturn(new VertexFranceSandbox.CroatiaPaymentStatus(
+                "Transmitted", "Payment e-report accepted by Croatian Tax Administration", "test-reference", "test-request", "", true));
+        assertEquals("test-request", controller.croatiaSandboxPaymentStatus(invoiceId, paymentId, token, request).getBody().get("requestId"));
+        verify(sandbox).croatiaPaymentStatus(invoiceId, paymentId, true);
+    }
+
+    @Test
+    void croatianSandboxSubmitsBuyerOibAndReturnsIndependentStatuses() throws Exception {
+        store.setId(1);
+        var country = new Country();
+        country.setIsoCode("HR");
+        store.setCountry(country);
+        var request = saveRequest();
+        request.addHeader("Origin", "http://localhost");
+        var model = new ExtendedModelMap();
+        controller.displayEinvoicingConfiguration(model, request);
+        String token = (String) model.getAttribute("storeSandboxToken");
+        var route = SandboxInvoiceReference.Route.CROATIA_B2B;
+        var messageId = UUID.randomUUID();
+        var receipt = new VertexFranceSandbox.Submission(messageId, "Redacted VRBL");
+        when(sandbox.submitStoreSample(route, store, taxService.getTaxConfiguration(store), null, null, "65782857021"))
+                .thenReturn(new VertexFranceSandbox.StoreSubmission(receipt, "1/TEST/1", "test-sender"));
+        when(sandbox.croatiaStatus(messageId)).thenReturn(new CroatiaSandboxStatus(
+                VertexFranceSandbox.MessageStatus.TRANSMITTED, "Buyer access point acknowledged receipt (AS4)",
+                "Accepted by Croatian Tax Administration", "No e-reporting acknowledgement returned", "", true));
+
+        assertEquals(List.of(route), model.getAttribute("storeSandboxRoutes"));
+        assertEquals(messageId.toString(), controller.submitStoreSandbox(route, null, null, null, "65782857021", token, request)
+                .getBody().get("messageId"));
+        var statuses = controller.storeSandboxStatus(route, messageId, token, request).getBody();
+        assertEquals("Buyer access point acknowledged receipt (AS4)", statuses.get("buyerDelivery"));
+        assertEquals("Accepted by Croatian Tax Administration", statuses.get("fiscalisation"));
+        assertEquals("No e-reporting acknowledgement returned", statuses.get("eReporting"));
     }
 
     private void save(BeanPropertyBindingResult errors) throws Exception {

@@ -7,7 +7,8 @@
 <jsp:include page="/common/adminTabs.jsp" />
 <c:url var="saveTaxConfiguration" value="/admin/tax/taxconfiguration/save.html" />
 <c:url var="einvoicingUrl" value="/admin/tax/e-invoicing/edit.html" />
-<c:url var="taxAddressRoutingStyles" value="/resources/css/tax-address-routing.css"><c:param name="v" value="3" /></c:url>
+<c:url var="addressRoutingMap" value="/resources/img/address-routing-map.jpg" />
+<c:url var="taxAddressRoutingStyles" value="/resources/css/tax-address-routing.css"><c:param name="v" value="5" /></c:url>
 <link rel="stylesheet" href="${taxAddressRoutingStyles}">
 
 <form:form method="POST" modelAttribute="taxConfiguration" action="${saveTaxConfiguration}">
@@ -18,13 +19,17 @@
         </div>
     </c:if>
 
-    <fieldset class="tax-configuration-card tax-routing" id="tax-address-routing"
+    <fieldset class="tax-configuration-card tax-routing" id="tax-address-routing" aria-labelledby="address-routing-title"
               data-saved-preset="<c:out value='${savedAddressRouting.shippingPreset}' />">
-        <legend>O Series address routing</legend>
-        <c:if test="${addressMapSaved}">
-            <div class="alert alert-success" id="tax-routing-saved" role="status">
-                <s:message code="message.success" text="Settings saved" />
+        <header class="tax-admin-banner">
+            <div>
+                <h3 id="address-routing-title">Address Routing</h3>
+                <p>Map store and order addresses to the roles used in tax calculations.</p>
             </div>
+            <img src="${addressRoutingMap}" alt="" width="960" height="480">
+        </header>
+        <c:if test="${addressMapSaved}">
+            <div class="alert alert-success" id="tax-routing-saved" role="status">Settings saved</div>
         </c:if>
         <div class="tax-routing-presets">
             <label class="tax-routing-preset" for="ship-from-hq">

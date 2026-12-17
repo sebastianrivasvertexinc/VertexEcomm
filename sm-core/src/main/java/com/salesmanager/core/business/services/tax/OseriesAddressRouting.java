@@ -25,20 +25,24 @@ import java.util.Map;
 import java.util.Objects;
 
 final class OseriesAddressRouting {
+    private static final String PICKUP = "PICKUP";
+
     private OseriesAddressRouting() {
     }
 
     static CheckoutTaxRouting apply(TaxConfiguration config, MerchantStore store, MerchantStoreService stores, Billing billing,
-                      Delivery delivery, Seller seller, Customer customer) throws ServiceException {
+                      Delivery delivery, boolean storePickup, Seller seller, Customer customer) throws ServiceException {
         Destination billTo = address(billing.getCountry(), billing.getZone(), billing.getState(), billing.getCity(),
                 billing.getPostalCode(), billing.getAddress());
-        boolean hasShippingAddress = delivery != null && countryCode(delivery.getCountry()) != null;
-        Destination shipTo = hasShippingAddress
+        Destination storefront = address(store);
+        boolean hasShippingAddress = !storePickup && delivery != null && countryCode(delivery.getCountry()) != null;
+        Destination shipTo = storePickup ? storefront : hasShippingAddress
                 ? address(delivery.getCountry(), delivery.getZone(), delivery.getState(), delivery.getCity(),
                         delivery.getPostalCode(), delivery.getAddress()) : billTo;
         if (config.getShippingPreset() == null) {
-            customer.destination = billTo;
-            return new CheckoutTaxRouting(null, null, null, describe(billTo, AddressSource.BILLING, null),
+            customer.destination = storePickup ? storefront : billTo;
+            return new CheckoutTaxRouting(null, null, null, storePickup
+                    ? describe(storefront, PICKUP, store) : describe(billTo, AddressSource.BILLING, null),
                     !sameAddress(billTo, shipTo), List.of());
         }
 
@@ -47,7 +51,7 @@ final class OseriesAddressRouting {
         String administrativeOrigin = source(config.getAdministrativeOriginSource(), presetOrigin);
         String physicalOrigin = source(config.getPhysicalOriginSource(), presetOrigin);
         String administrativeDestination = source(config.getAdministrativeDestinationSource(), AddressSource.LOCAL);
-        String destination = source(config.getDestinationSource(), AddressSource.SHIPPING);
+        String destination = storePickup ? PICKUP : source(config.getDestinationSource(), AddressSource.SHIPPING);
         List<String> required = List.of(administrativeOrigin, physicalOrigin, destination);
         if (required.contains(AddressSource.NONE)) {
             throw new ServiceException("O Series requires an address source for both origins and the destination.");
@@ -57,6 +61,11 @@ final class OseriesAddressRouting {
         Map<String, MerchantStore> storeSources = new HashMap<>();
         addresses.put(AddressSource.BILLING, billTo);
         addresses.put(AddressSource.SHIPPING, shipTo);
+        if (storePickup) {
+            addresses.put(PICKUP, storefront);
+            storeSources.put(PICKUP, store);
+            storeSources.put(AddressSource.SHIPPING, store);
+        }
         if (required.contains(AddressSource.HQ) || AddressSource.HQ.equals(administrativeDestination)) {
             MerchantStore headquarters = stores.getHeadquarters(store);
             addresses.put(AddressSource.HQ, address(headquarters));
@@ -91,13 +100,14 @@ final class OseriesAddressRouting {
                 || AddressSource.NONE.equals(administrativeDestination)
                 ? addresses.get(administrativeDestination)
                 : requiredAddress(addresses, administrativeDestination, "administrative destination", store, shipTo.country);
-        Destination storefront = address(store);
         boolean alternative = customer.administrativeDestination != null || !sameAddress(storefront, shipFrom)
                 || !sameAddress(storefront, seller.administrativeOrigin) || !sameAddress(shipTo, customer.destination);
         return new CheckoutTaxRouting(
                 describe(seller.administrativeOrigin, administrativeOrigin, storeSources.get(administrativeOrigin)),
                 describe(shipFrom, physicalOrigin, storeSources.get(physicalOrigin)),
-                describe(customer.administrativeDestination, administrativeDestination, storeSources.get(administrativeDestination)),
+                describe(customer.administrativeDestination,
+                        storePickup && AddressSource.SHIPPING.equals(administrativeDestination) ? PICKUP : administrativeDestination,
+                        storeSources.get(administrativeDestination)),
                 describe(customer.destination, !hasShippingAddress && AddressSource.SHIPPING.equals(destination)
                         ? AddressSource.BILLING : destination, storeSources.get(destination)),
                 alternative, List.of());
@@ -110,6 +120,7 @@ final class OseriesAddressRouting {
             case AddressSource.LOCAL -> "Local country store";
             case AddressSource.BILLING -> "Billing address";
             case AddressSource.SHIPPING -> "Shipping address";
+            case PICKUP -> "Store pickup";
             default -> "Merchant store";
         };
         return new Location(label, store == null ? null : store.getStorename(),

@@ -1,17 +1,19 @@
 <c:set var="einIsDisplayed" value="${taxIdStore.country.isoCode eq 'US'}" />
+<c:set var="nipIsDisplayed" value="${taxIdStore.country.isoCode eq 'PL'}" />
+<c:set var="croatianVatIsDisplayed" value="${taxIdStore.country.isoCode eq 'HR'}" />
 <c:url var="einvoicingStoreDetails" value="/admin/store/editStore.html">
     <c:param name="id" value="${taxIdStore.id}" />
 </c:url>
 <div class="einvoicing-store-id">
     <div class="einvoicing-store-id-context">
-        <label for="${storeTaxIdField}">${einIsDisplayed ? 'IRS FEIN / EIN' : 'Store VAT number'}</label>
+        <label for="${storeTaxIdField}">${einIsDisplayed ? 'IRS FEIN / EIN' : (nipIsDisplayed ? 'Seller NIP' : (croatianVatIsDisplayed ? 'Seller VAT ID (HR + OIB)' : 'Store VAT number'))}</label>
         <div id="${storeTaxIdField}-store" class="einvoicing-store-id-name">
             <c:out value="${taxIdStore.storename}" /> &middot; <c:out value="${taxIdStore.country.isoCode}" />
         </div>
     </div>
     <div class="einvoicing-store-id-actions">
         <input id="${storeTaxIdField}" class="form-control" readonly value="<c:out value='${taxIdStore.vatNumber}' />"
-               placeholder="${einIsDisplayed ? 'No EIN on file' : 'No VAT number on file'}" aria-describedby="${storeTaxIdField}-store">
+               placeholder="${einIsDisplayed ? 'No EIN on file' : (nipIsDisplayed ? 'No NIP on file' : 'No VAT number on file')}" aria-describedby="${storeTaxIdField}-store">
         <a class="btn btn-outline-secondary" href="${einvoicingStoreDetails}">Store Details</a>
     </div>
 </div>

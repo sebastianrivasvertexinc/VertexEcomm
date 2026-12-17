@@ -4,6 +4,7 @@ import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.salesmanager.core.business.services.catalog.product.ProductService;
 import com.salesmanager.core.business.services.merchant.MerchantStoreService;
+import com.salesmanager.core.business.modules.integration.shipping.impl.StorePickupShippingQuote;
 import com.salesmanager.core.model.catalog.product.Product;
 import com.salesmanager.core.model.catalog.product.Product.TaxMeasurementUnit;
 import com.salesmanager.core.model.common.Billing;
@@ -12,6 +13,7 @@ import com.salesmanager.core.model.customer.Customer;
 import com.salesmanager.core.model.merchant.MerchantStore;
 import com.salesmanager.core.model.order.Order;
 import com.salesmanager.core.model.order.OrderSummary;
+import com.salesmanager.core.model.order.OrderTotal;
 import com.salesmanager.core.model.order.OrderTotalSummary;
 import com.salesmanager.core.model.order.orderproduct.OrderProduct;
 import com.salesmanager.core.model.reference.country.Country;
@@ -105,6 +107,10 @@ class TaxServiceVtxVolumeTest {
         weighedItem.getProduct().setTaxMeasurementUnit(TaxMeasurementUnit.POUNDS);
         summary.setProducts(List.of(cartItem(new BigDecimal("12.5")), weighedItem,
                 cartItem(null), cartItem(BigDecimal.ZERO)));
+        ShippingSummary shipping = new ShippingSummary();
+        shipping.setShippingOption("ground");
+        shipping.setShipping(new BigDecimal("7.50"));
+        summary.setShippingSummary(shipping);
 
         taxService.calculateTax(summary, customer, store, new Language());
 
@@ -117,8 +123,61 @@ class TaxServiceVtxVolumeTest {
         assertFalse(lines.get(2).has("volume"));
         assertFalse(lines.get(3).has("volume"));
         assertEquals("SHIPPING", lines.get(4).path("product").path("value").asText());
+        assertEquals("SHIPPING", lines.get(4).at("/product/productClass").asText());
+        assertEquals(7.5, lines.get(4).path("extendedPrice").asDouble());
         assertFalse(lines.get(4).has("volume"));
         assertFalse(lines.get(4).has("weight"));
+    }
+
+    @Test
+    void pickupQuotationUsesTheStoreAndOmitsShippingEvenWithACarrierInTheSummary() throws Exception {
+        configuration.setShippingPreset(ShippingPreset.HQ);
+        configuration.setDestinationSource(AddressSource.BILLING);
+        configuration.setAdministrativeDestinationSource(AddressSource.SHIPPING);
+        setStoreAddress("STOREFRONT", "US", "King of Prussia");
+        customer.setDelivery(delivery("US", "Lone Tree"));
+        ShippingSummary shipping = new ShippingSummary();
+        shipping.setShippingModule("customWeightBased");
+        shipping.setShippingOptionCode(StorePickupShippingQuote.MODULE_CODE);
+        shipping.setShipping(BigDecimal.ZERO);
+        shipping.setDeliveryAddress(delivery("US", "Lone Tree"));
+        OrderSummary summary = new OrderSummary();
+        summary.setProducts(List.of(cartItem(null)));
+        summary.setShippingSummary(shipping);
+
+        taxService.calculateTax(summary, customer, store, new Language());
+
+        assertEquals("QUOTATION", request.get().path("saleMessageType").asText());
+        assertEquals(1, request.get().path("lineItems").size());
+        assertEquals("King of Prussia", request.get().at("/customer/destination/city").asText());
+        assertEquals("King of Prussia", request.get().at("/customer/administrativeDestination/city").asText());
+
+        shipping.setShippingOptionCode("ground");
+        taxService.calculateTax(summary, customer, store, new Language());
+
+        assertEquals(2, request.get().path("lineItems").size());
+        assertEquals("SHIPPING", request.get().at("/lineItems/1/product/productClass").asText());
+        assertEquals("Lone Tree", request.get().at("/customer/administrativeDestination/city").asText());
+    }
+
+    @Test
+    void pickupInvoiceUsesTheStoreAndOmitsPersistedShippingTotals() throws Exception {
+        setStoreAddress("STOREFRONT", "US", "King of Prussia");
+        Order order = new Order();
+        order.setShippingModuleCode(StorePickupShippingQuote.MODULE_CODE);
+        order.setDelivery(delivery("US", "Lone Tree"));
+        order.setOrderProducts(new LinkedHashSet<>(List.of(new OrderProduct())));
+        OrderTotal shipping = new OrderTotal();
+        shipping.setOrderTotalCode("order.total.shipping");
+        shipping.setValue(BigDecimal.ZERO);
+        OrderTotalSummary summary = new OrderTotalSummary();
+        summary.setTotals(List.of(shipping));
+
+        taxService.commitTax(order, customer, store, summary);
+
+        assertEquals("INVOICE", request.get().path("saleMessageType").asText());
+        assertEquals(1, request.get().path("lineItems").size());
+        assertEquals("King of Prussia", request.get().at("/customer/destination/city").asText());
     }
 
     @Test
@@ -334,6 +393,7 @@ class TaxServiceVtxVolumeTest {
         OrderProduct soldProduct = new OrderProduct();
         soldProduct.setSku("CB100");
         soldProduct.setProductQuantity(3);
+        soldProduct.setOneTimeCharge(new BigDecimal("10.25"));
         OrderProduct soldByWeight = new OrderProduct();
         soldByWeight.setSku("WEIGHED");
         soldByWeight.setProductQuantity(3);
@@ -342,16 +402,25 @@ class TaxServiceVtxVolumeTest {
         Order order = new Order();
         order.setOrderProducts(new LinkedHashSet<>(List.of(soldProduct, soldByWeight, missingProduct)));
         OrderTotalSummary summary = new OrderTotalSummary();
-        summary.setTotals(List.of());
+        OrderTotal shipping = new OrderTotal();
+        shipping.setOrderTotalCode("order.total.shipping");
+        shipping.setModule("shipping");
+        shipping.setValue(new BigDecimal("7.50"));
+        summary.setTotals(List.of(shipping));
 
         taxService.commitTax(order, customer, store, summary);
 
         assertEquals("INVOICE", request.get().path("saleMessageType").asText());
         JsonNode lines = request.get().path("lineItems");
         assertUnitVolume(lines.get(0));
+        assertEquals(10.25, lines.get(0).path("unitPrice").asDouble());
+        assertEquals(30.75, lines.get(0).path("extendedPrice").asDouble());
         assertPoundWeight(lines.get(1));
         assertFalse(lines.get(2).has("volume"));
         assertFalse(lines.get(2).has("weight"));
+        assertEquals("SHIPPING", lines.get(3).at("/product/productClass").asText());
+        assertEquals("shipping", lines.get(3).at("/product/value").asText());
+        assertEquals(7.5, lines.get(3).path("extendedPrice").asDouble());
     }
 
     @Test

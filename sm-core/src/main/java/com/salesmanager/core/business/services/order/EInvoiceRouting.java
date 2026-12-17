@@ -61,7 +61,7 @@ final class EInvoiceRouting {
         return StringUtils.isNotBlank(actual) && !expected.equalsIgnoreCase(actual);
     }
 
-    private static String countryCode(Country country) {
+    static String countryCode(Country country) {
         String code = country == null ? null : StringUtils.trimToNull(country.getIsoCode());
         return code == null ? null : code.toUpperCase(Locale.ROOT);
     }

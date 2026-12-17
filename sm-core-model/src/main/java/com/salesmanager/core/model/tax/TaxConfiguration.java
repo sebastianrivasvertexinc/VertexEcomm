@@ -112,6 +112,8 @@ public class TaxConfiguration implements JSONAware {
 	private String slovakiaSellerDic = "";
 	private String slovakiaPayeeIban = "";
 	private String slovakiaSandboxBuyerDic = "";
+	private boolean croatiaCheckoutSandbox;
+	private String croatiaCheckoutKpd = "";
 	private boolean franceB2bPreview;
 	private String franceB2bSender = "";
 	private String franceB2bSellerVat = "";
@@ -165,6 +167,8 @@ public class TaxConfiguration implements JSONAware {
 		data.put("slovakiaSellerDic", slovakiaSellerDic);
 		data.put("slovakiaPayeeIban", slovakiaPayeeIban);
 		data.put("slovakiaSandboxBuyerDic", slovakiaSandboxBuyerDic);
+		data.put("croatiaCheckoutSandbox", croatiaCheckoutSandbox);
+		data.put("croatiaCheckoutKpd", croatiaCheckoutKpd);
 		data.put("franceB2bPreview", franceB2bPreview);
 		data.put("franceB2bSender", franceB2bSender);
 		data.put("franceB2bSellerVat", franceB2bSellerVat);
@@ -243,6 +247,11 @@ public class TaxConfiguration implements JSONAware {
 	public void setSlovakiaSandboxBuyerDic(String slovakiaSandboxBuyerDic) {
 		this.slovakiaSandboxBuyerDic = slovakiaSandboxBuyerDic;
 	}
+
+	public boolean isCroatiaCheckoutSandbox() { return croatiaCheckoutSandbox; }
+	public void setCroatiaCheckoutSandbox(boolean enabled) { this.croatiaCheckoutSandbox = enabled; }
+	public String getCroatiaCheckoutKpd() { return croatiaCheckoutKpd; }
+	public void setCroatiaCheckoutKpd(String classifications) { this.croatiaCheckoutKpd = classifications; }
 
 	public void setBelgiumInvoicePreview(boolean belgiumInvoicePreview) {
 		this.belgiumInvoicePreview = belgiumInvoicePreview;

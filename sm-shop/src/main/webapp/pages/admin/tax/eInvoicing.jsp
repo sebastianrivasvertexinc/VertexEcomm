@@ -8,12 +8,12 @@
 <c:url var="saveEinvoicing" value="/admin/tax/e-invoicing/save.html" />
 <c:url var="selectEinvoicingStore" value="/admin/tax/e-invoicing/edit.html" />
 <c:url var="taxAuthentication" value="/admin/tax/taxconfiguration/edit.html#taxAuthURL" />
-<c:url var="einvoicingStyle" value="/resources/css/e-invoicing.css"><c:param name="v" value="10" /></c:url>
+<c:url var="einvoicingStyle" value="/resources/css/e-invoicing.css"><c:param name="v" value="13" /></c:url>
 <c:url var="einvoicingGlobe" value="/resources/img/e-invoicing-globe.jpg" />
 <link rel="stylesheet" href="${einvoicingStyle}">
 
 <section class="einvoicing-page" aria-labelledby="einvoicing-title">
-    <header class="einvoicing-hero">
+    <header class="tax-admin-banner">
         <div>
             <h3 id="einvoicing-title">E-invoicing</h3>
             <p>Manage the Vertex connection, country workflows, and sandbox settings for <strong><c:out value="${einvoicingStore.storename}" /></strong>.</p>
@@ -24,9 +24,13 @@
     <c:set var="franceActive" value="${activeEinvoicingCountry eq 'FR'}" />
     <c:set var="usActive" value="${activeEinvoicingCountry eq 'US'}" />
     <c:set var="belgiumActive" value="${activeEinvoicingCountry eq 'BE'}" />
+    <c:set var="croatiaActive" value="${activeEinvoicingCountry eq 'HR'}" />
     <c:set var="slovakiaActive" value="${activeEinvoicingCountry eq 'SK'}" />
+    <c:set var="polandActive" value="${activeEinvoicingCountry eq 'PL'}" />
     <c:set var="belgianStore" value="${einvoicingStore.country.isoCode eq 'BE'}" />
     <c:set var="slovakStore" value="${einvoicingStore.country.isoCode eq 'SK'}" />
+    <c:set var="polishStore" value="${einvoicingStore.country.isoCode eq 'PL'}" />
+    <c:set var="croatianStore" value="${einvoicingStore.country.isoCode eq 'HR'}" />
     <c:set var="germanStore" value="${einvoicingStore.country.isoCode eq 'DE'}" />
     <c:set var="frenchStore" value="${einvoicingStore.country.isoCode eq 'FR'}" />
     <c:set var="usStore" value="${einvoicingStore.country.isoCode eq 'US'}" />
@@ -86,31 +90,14 @@
         </fieldset>
 
         <div class="nav nav-tabs einvoicing-country-tabs" id="einvoicing-country-tabs" role="tablist" aria-label="Country settings">
-            <button type="button" class="nav-link ${germanyActive ? 'active' : ''}" id="einvoicing-germany-tab"
-                    data-bs-toggle="tab" data-bs-target="#einvoicing-germany" data-country="DE" role="tab"
-                    aria-controls="einvoicing-germany" aria-selected="${germanyActive}" tabindex="${germanyActive ? 0 : -1}">
-                <span class="einvoicing-flag einvoicing-flag-de" aria-hidden="true"></span>Germany
-            </button>
-            <button type="button" class="nav-link ${franceActive ? 'active' : ''}" id="einvoicing-france-tab"
-                    data-bs-toggle="tab" data-bs-target="#einvoicing-france" data-country="FR" role="tab"
-                    aria-controls="einvoicing-france" aria-selected="${franceActive}" tabindex="${franceActive ? 0 : -1}">
-                <span class="einvoicing-flag einvoicing-flag-fr" aria-hidden="true"></span>France
-            </button>
-            <button type="button" class="nav-link ${belgiumActive ? 'active' : ''}" id="einvoicing-belgium-tab"
-                    data-bs-toggle="tab" data-bs-target="#einvoicing-belgium" data-country="BE" role="tab"
-                    aria-controls="einvoicing-belgium" aria-selected="${belgiumActive}" tabindex="${belgiumActive ? 0 : -1}">
-                <span class="einvoicing-flag einvoicing-flag-be" aria-hidden="true"></span>Belgium
-            </button>
-            <button type="button" class="nav-link ${slovakiaActive ? 'active' : ''}" id="einvoicing-slovakia-tab"
-                    data-bs-toggle="tab" data-bs-target="#einvoicing-slovakia" data-country="SK" role="tab"
-                    aria-controls="einvoicing-slovakia" aria-selected="${slovakiaActive}" tabindex="${slovakiaActive ? 0 : -1}">
-                <span class="einvoicing-flag einvoicing-flag-sk" aria-hidden="true"></span>Slovakia
-            </button>
-            <button type="button" class="nav-link ${usActive ? 'active' : ''}" id="einvoicing-us-tab"
-                    data-bs-toggle="tab" data-bs-target="#einvoicing-us" data-country="US" role="tab"
-                    aria-controls="einvoicing-us" aria-selected="${usActive}" tabindex="${usActive ? 0 : -1}">
-                <span class="einvoicing-flag einvoicing-flag-us" aria-hidden="true"></span>United States
-            </button>
+            <c:forEach items="${einvoicingCountryTabs}" var="tab">
+                <c:set var="tabActive" value="${activeEinvoicingCountry eq tab.code()}" />
+                <button type="button" class="nav-link ${tabActive ? 'active' : ''}" id="${tab.panelId()}-tab"
+                        data-bs-toggle="tab" data-bs-target="#${tab.panelId()}" data-country="${tab.code()}" role="tab"
+                        aria-controls="${tab.panelId()}" aria-selected="${tabActive}" tabindex="${tabActive ? 0 : -1}">
+                    <span class="einvoicing-flag einvoicing-flag-${tab.flagCode()}" aria-hidden="true"></span><c:out value="${tab.label()}" />
+                </button>
+            </c:forEach>
         </div>
         <div class="tab-content">
             <section class="tab-pane ${germanyActive ? 'active' : ''}" id="einvoicing-germany" role="tabpanel" aria-labelledby="einvoicing-germany-tab" tabindex="0">
@@ -192,7 +179,9 @@
                 </div>
             </section>
             <%@ include file="/WEB-INF/jspf/admin/einvoicing-belgium.jspf" %>
+            <%@ include file="/WEB-INF/jspf/admin/einvoicing-croatia.jspf" %>
             <%@ include file="/WEB-INF/jspf/admin/einvoicing-slovakia.jspf" %>
+            <%@ include file="/WEB-INF/jspf/admin/einvoicing-poland.jspf" %>
             <section class="tab-pane ${usActive ? 'active' : ''}" id="einvoicing-us" role="tabpanel" aria-labelledby="einvoicing-us-tab" tabindex="0">
                 <div class="einvoicing-country">
                     <c:set var="countryStoreCode" value="US" />
@@ -215,8 +204,9 @@
         </div>
     </form:form>
 </section>
-<c:url var="storeSandboxScript" value="/resources/js/e-invoicing-sandbox.js?v=4" />
+<c:url var="storeSandboxScript" value="/resources/js/e-invoicing-sandbox.js?v=8" />
 <c:url var="einvoicingTabsScript" value="/resources/js/e-invoicing-tabs.js" />
 <script defer src="<c:url value='/resources/js/einvoice-transmission.js?v=2' />"></script>
 <script defer src="${storeSandboxScript}"></script>
+<script defer src="<c:url value='/resources/js/e-invoicing-croatia-payment.js?v=2' />"></script>
 <script defer src="${einvoicingTabsScript}"></script>

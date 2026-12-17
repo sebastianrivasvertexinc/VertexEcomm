@@ -1,10 +1,13 @@
 package com.salesmanager.shop.store.controller.order;
 
+import com.salesmanager.core.business.modules.integration.shipping.impl.StorePickupShippingQuote;
 import com.salesmanager.core.business.repositories.customer.CustomerRepository;
 import com.salesmanager.core.business.services.catalog.product.PricingService;
 import com.salesmanager.core.model.merchant.MerchantStore;
 import com.salesmanager.core.model.order.OrderTotalSummary;
 import com.salesmanager.core.model.reference.language.Language;
+import com.salesmanager.core.model.shipping.ShippingOption;
+import com.salesmanager.core.model.shipping.ShippingSummary;
 import com.salesmanager.core.model.shoppingcart.ShoppingCart;
 import com.salesmanager.core.model.shoppingcart.ShoppingCartItem;
 import com.salesmanager.shop.constants.Constants;
@@ -20,11 +23,13 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.ValueSource;
+import org.springframework.mock.web.MockHttpSession;
 import org.springframework.test.util.ReflectionTestUtils;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilder;
 import org.springframework.test.web.servlet.setup.MockMvcBuilders;
 
+import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.ArgumentMatchers.eq;
@@ -77,6 +82,35 @@ class CheckoutCartRecoveryTest {
                 .andExpect(status().isOk())
                 .andExpect(request().sessionAttribute(Constants.SHOPPING_CART, "saved-cart"))
                 .andExpect(jsonPath("$.grandTotal").value("$4.99"));
+    }
+
+    @Test
+    void switchesTheSessionShippingModuleBetweenPickupAndDelivery() throws Exception {
+        ShippingOption delivery = new ShippingOption();
+        delivery.setOptionId("ground");
+        delivery.setShippingModuleCode("carrier");
+        delivery.setOptionPrice(new BigDecimal("12.00"));
+        ShippingOption pickup = new ShippingOption();
+        pickup.setOptionId("pickup");
+        pickup.setOptionCode(StorePickupShippingQuote.MODULE_CODE);
+        pickup.setShippingModuleCode(StorePickupShippingQuote.MODULE_CODE);
+        pickup.setOptionPrice(BigDecimal.ZERO);
+        ShippingSummary summary = new ShippingSummary();
+        summary.setShippingModule(delivery.getShippingModuleCode());
+        summary.setShipping(delivery.getOptionPrice());
+        MockHttpSession session = new MockHttpSession();
+        session.setAttribute(Constants.SHOPPING_CART, "saved-cart");
+        session.setAttribute(Constants.SHIPPING_SUMMARY, summary);
+        session.setAttribute(Constants.SHIPPING_OPTIONS, List.of(delivery, pickup));
+
+        for (ShippingOption option : List.of(pickup, delivery)) {
+            mvc.perform(quote("calculateOrderTotal").session(session)
+                            .param("selectedShippingOption.optionId", option.getOptionId()))
+                    .andExpect(status().isOk())
+                    .andExpect(jsonPath("$.shippingSummary.shippingModule").value(option.getShippingModuleCode()))
+                    .andExpect(jsonPath("$.grandTotal").value("$4.99"));
+            assertEquals(option.getShippingModuleCode(), summary.getShippingModule());
+        }
     }
 
     @Test

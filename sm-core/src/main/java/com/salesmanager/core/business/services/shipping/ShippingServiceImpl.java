@@ -49,6 +49,7 @@ import com.salesmanager.core.model.shipping.ShippingOrigin;
 import com.salesmanager.core.model.shipping.ShippingPackageType;
 import com.salesmanager.core.model.shipping.ShippingProduct;
 import com.salesmanager.core.model.shipping.ShippingQuote;
+import com.salesmanager.core.business.modules.integration.shipping.impl.StorePickupShippingQuote;
 import com.salesmanager.core.model.shipping.ShippingSummary;
 import com.salesmanager.core.model.shipping.ShippingType;
 import com.salesmanager.core.model.shoppingcart.ShoppingCartItem;
@@ -366,7 +367,9 @@ public class ShippingServiceImpl implements ShippingService {
 		shippingSummary.setFreeShipping(shippingQuote.isFreeShipping());
 		shippingSummary.setHandling(shippingQuote.getHandlingFees());
 		shippingSummary.setShipping(selectedShippingOption.getOptionPrice());
-		shippingSummary.setShippingModule(shippingQuote.getShippingModuleCode());
+		shippingSummary.setShippingModule(StringUtils.defaultIfBlank(selectedShippingOption.getShippingModuleCode(),
+				shippingQuote.getShippingModuleCode()));
+		shippingSummary.setShippingOptionCode(selectedShippingOption.getOptionCode());
 		shippingSummary.setShippingOption(selectedShippingOption.getDescription());
 		
 		return shippingSummary;
@@ -711,7 +714,7 @@ public class ShippingServiceImpl implements ShippingService {
 						}
 					}
 					
-					if(freeShipping) {
+					if (freeShipping && !StorePickupShippingQuote.MODULE_CODE.equals(option.getShippingModuleCode())) {
 						q.setFreeShipping(true);
 						q.setPrice(new BigDecimal(0));
 						q.setModule("FREE");
