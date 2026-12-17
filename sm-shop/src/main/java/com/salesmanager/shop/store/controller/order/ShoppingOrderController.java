@@ -1232,9 +1232,11 @@ public class ShoppingOrderController extends AbstractController {
 							
 							readableSummary.setSelectedShippingOption(quoteOption);
 							readableSummary.setShippingOptions(options);							
+							readableSummary.setShippingModule(quoteOption.getShippingModuleCode());
 
 							summary.setShippingOption(quoteOption.getOptionId());
 							summary.setShippingOptionCode(quoteOption.getOptionCode());
+							summary.setShippingModule(quoteOption.getShippingModuleCode());
 							summary.setShipping(quoteOption.getOptionPrice());
 							order.setShippingSummary(summary);//override with new summary
 							

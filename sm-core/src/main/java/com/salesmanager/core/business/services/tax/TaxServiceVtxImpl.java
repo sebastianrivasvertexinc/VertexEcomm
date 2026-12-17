@@ -6,6 +6,7 @@ import com.fasterxml.jackson.databind.node.ObjectNode;
 import com.google.gson.Gson;
 import com.salesmanager.core.business.exception.ServiceException;
 import com.salesmanager.core.business.services.catalog.product.ProductService;
+import com.salesmanager.core.business.modules.integration.shipping.impl.StorePickupShippingQuote;
 import com.salesmanager.core.business.services.merchant.MerchantStoreService;
 import com.salesmanager.core.business.services.system.MerchantConfigurationService;
 import com.salesmanager.core.business.services.tax.taxamo.*;
@@ -141,8 +142,12 @@ public class  TaxServiceVtxImpl
 		}
 
 		boolean validVAT = validateBillingVat(customer.getBilling(), taxConfiguration);
+		ShippingSummary shippingSummary = orderSummary.getShippingSummary();
+		boolean storePickup = shippingSummary != null
+				&& (StorePickupShippingQuote.MODULE_CODE.equals(shippingSummary.getShippingModule())
+				|| StorePickupShippingQuote.MODULE_CODE.equals(shippingSummary.getShippingOptionCode()));
 
-		if (taxConfiguration.getShippingPreset() == null && customer.getBilling().getZone() == null
+		if (!storePickup && taxConfiguration.getShippingPreset() == null && customer.getBilling().getZone() == null
 				&& StringUtils.isBlank(customer.getBilling().getState())) {
 			return null;
 		}
@@ -168,11 +173,11 @@ public class  TaxServiceVtxImpl
 			cust.customerCode=custCode;
 		/*	if (validVAT==Boolean.TRUE)//TODO need to make sure this logic is valid for US
 				cust.isTaxExempt= true;*/
-			ShippingSummary routingSummary = orderSummary.getShippingSummary();
-			Delivery quotedDelivery = routingSummary == null ? null : routingSummary.getDeliveryAddress();
+			Delivery quotedDelivery = shippingSummary == null ? null : shippingSummary.getDeliveryAddress();
 			Delivery shipTo = quotedDelivery != null && quotedDelivery.getCountry() != null
 					? quotedDelivery : customer.getDelivery();
-			var routing = OseriesAddressRouting.apply(taxConfiguration, store, merchantStoreService, customer.getBilling(), shipTo, seller, cust);
+			var routing = OseriesAddressRouting.apply(taxConfiguration, store, merchantStoreService,
+					customer.getBilling(), shipTo, storePickup, seller, cust);
 
 			cust.taxRegistrations = new ArrayList<TaxRegistration>();
 			TaxRegistration tr = new TaxRegistration();
@@ -219,25 +224,25 @@ public class  TaxServiceVtxImpl
 
 			}
 
-			//ADD SHIPPING
-			BigDecimal shippingAmnt = BigDecimal.ZERO;
-			ShippingSummary shippingSummary = orderSummary.getShippingSummary();
-			if(shippingSummary!=null && shippingSummary.getShipping()!=null && shippingSummary.getShipping().doubleValue()>0) {
-				shippingAmnt = shippingAmnt.add(shippingSummary.getShipping());
-				if(shippingSummary.getHandling()!=null && shippingSummary.getHandling().doubleValue()>0) {
-					shippingAmnt = shippingAmnt.add(shippingSummary.getHandling());
+			if (!storePickup) {
+				BigDecimal shippingAmount = BigDecimal.ZERO;
+				if (shippingSummary != null && shippingSummary.getShipping() != null
+						&& shippingSummary.getShipping().signum() > 0) {
+					shippingAmount = shippingSummary.getShipping();
+					if (shippingSummary.getHandling() != null && shippingSummary.getHandling().signum() > 0) {
+						shippingAmount = shippingAmount.add(shippingSummary.getHandling());
+					}
 				}
+				LineItem shippingLine = new LineItem();
+				shippingLine.extendedPrice = shippingAmount;
+				shippingLine.unitPrice = shippingAmount;
+				shippingLine.quantity = new Quantity();
+				shippingLine.quantity.value = 1;
+				shippingLine.product = new Product();
+				shippingLine.product.value = SHIPPING_PRODUCT_CLASS;
+				shippingLine.product.productClass = SHIPPING_PRODUCT_CLASS;
+				itemsVtx.add(shippingLine);
 			}
-			LineItem itVtx=new LineItem();
-			itVtx.extendedPrice=shippingAmnt;
-			itVtx.unitPrice=shippingAmnt;
-			itVtx.quantity=new Quantity();
-			itVtx.quantity.value=1;
-			itVtx.product=new Product();
-			itVtx.product.value = SHIPPING_PRODUCT_CLASS;
-			itVtx.product.productClass = SHIPPING_PRODUCT_CLASS;
-			itemsVtx.add(itVtx);
-			//SHIPPING ADDED
 
 			calcRequest.setLineItems(itemsVtx);
 
@@ -286,7 +291,8 @@ public class  TaxServiceVtxImpl
 			return null;
 		}
 
-		if (taxConfiguration.getShippingPreset() == null && billing.getZone() == null
+		boolean storePickup = StorePickupShippingQuote.MODULE_CODE.equals(order.getShippingModuleCode());
+		if (!storePickup && taxConfiguration.getShippingPreset() == null && billing.getZone() == null
 				&& StringUtils.isBlank(billing.getState())) {
 			return null;
 		}
@@ -315,7 +321,7 @@ public class  TaxServiceVtxImpl
 			Delivery orderDelivery = order.getDelivery();
 			Delivery shipTo = orderDelivery != null && orderDelivery.getCountry() != null
 					? orderDelivery : customer.getDelivery();
-			OseriesAddressRouting.apply(taxConfiguration, store, merchantStoreService, billing, shipTo, seller, cust);
+			OseriesAddressRouting.apply(taxConfiguration, store, merchantStoreService, billing, shipTo, storePickup, seller, cust);
 
 			cust.taxRegistrations = new ArrayList<TaxRegistration>();
 			TaxRegistration tr = new TaxRegistration();
@@ -350,8 +356,11 @@ public class  TaxServiceVtxImpl
 
 			}
 
-			for (OrderTotal total : summary.getTotals()) {
-				if ("order.total.shipping".equals(total.getOrderTotalCode())) {
+			if (!storePickup) {
+				for (OrderTotal total : summary.getTotals()) {
+					if (!"order.total.shipping".equals(total.getOrderTotalCode())) {
+						continue;
+					}
 					LineItem shippingLine = new LineItem();
 					shippingLine.extendedPrice = total.getValue();
 					shippingLine.quantity = new Quantity();

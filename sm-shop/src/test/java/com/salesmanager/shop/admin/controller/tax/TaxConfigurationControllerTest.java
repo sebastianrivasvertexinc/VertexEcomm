@@ -280,8 +280,20 @@ class TaxConfigurationControllerTest {
         assertEquals("replacement", saved.getTaxEinvClientSecret());
     }
 
+    @Test
+    void listsTheUnitedStatesFirstAndSortsTheRemainingCountryTabsByName() throws Exception {
+        var model = new ExtendedModelMap();
+
+        controller.displayEinvoicingConfiguration(model, saveRequest());
+
+        var tabs = (List<?>) model.getAttribute("einvoicingCountryTabs");
+        assertEquals(List.of("United States", "Belgium", "France", "Germany", "Poland", "Slovakia"),
+                tabs.stream().map(TaxConfigurationController.EinvoicingCountryTab.class::cast)
+                        .map(TaxConfigurationController.EinvoicingCountryTab::label).toList());
+    }
+
     @ParameterizedTest
-    @CsvSource({"DE, DE", "FR, FR", "BE, BE", "US, US", "IE, DE"})
+    @CsvSource({"DE, DE", "FR, FR", "BE, BE", "PL, PL", "SK, SK", "US, US", "IE, DE"})
     void defaultsToTheStoreCountryWhenSupported(String countryCode, String activeTab) throws Exception {
         Country country = new Country();
         country.setIsoCode(countryCode);

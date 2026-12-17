@@ -88,36 +88,14 @@
         </fieldset>
 
         <div class="nav nav-tabs einvoicing-country-tabs" id="einvoicing-country-tabs" role="tablist" aria-label="Country settings">
-            <button type="button" class="nav-link ${germanyActive ? 'active' : ''}" id="einvoicing-germany-tab"
-                    data-bs-toggle="tab" data-bs-target="#einvoicing-germany" data-country="DE" role="tab"
-                    aria-controls="einvoicing-germany" aria-selected="${germanyActive}" tabindex="${germanyActive ? 0 : -1}">
-                <span class="einvoicing-flag einvoicing-flag-de" aria-hidden="true"></span>Germany
-            </button>
-            <button type="button" class="nav-link ${franceActive ? 'active' : ''}" id="einvoicing-france-tab"
-                    data-bs-toggle="tab" data-bs-target="#einvoicing-france" data-country="FR" role="tab"
-                    aria-controls="einvoicing-france" aria-selected="${franceActive}" tabindex="${franceActive ? 0 : -1}">
-                <span class="einvoicing-flag einvoicing-flag-fr" aria-hidden="true"></span>France
-            </button>
-            <button type="button" class="nav-link ${belgiumActive ? 'active' : ''}" id="einvoicing-belgium-tab"
-                    data-bs-toggle="tab" data-bs-target="#einvoicing-belgium" data-country="BE" role="tab"
-                    aria-controls="einvoicing-belgium" aria-selected="${belgiumActive}" tabindex="${belgiumActive ? 0 : -1}">
-                <span class="einvoicing-flag einvoicing-flag-be" aria-hidden="true"></span>Belgium
-            </button>
-            <button type="button" class="nav-link ${slovakiaActive ? 'active' : ''}" id="einvoicing-slovakia-tab"
-                    data-bs-toggle="tab" data-bs-target="#einvoicing-slovakia" data-country="SK" role="tab"
-                    aria-controls="einvoicing-slovakia" aria-selected="${slovakiaActive}" tabindex="${slovakiaActive ? 0 : -1}">
-                <span class="einvoicing-flag einvoicing-flag-sk" aria-hidden="true"></span>Slovakia
-            </button>
-            <button type="button" class="nav-link ${polandActive ? 'active' : ''}" id="einvoicing-poland-tab"
-                    data-bs-toggle="tab" data-bs-target="#einvoicing-poland" data-country="PL" role="tab"
-                    aria-controls="einvoicing-poland" aria-selected="${polandActive}" tabindex="${polandActive ? 0 : -1}">
-                <span class="einvoicing-flag einvoicing-flag-pl" aria-hidden="true"></span>Poland
-            </button>
-            <button type="button" class="nav-link ${usActive ? 'active' : ''}" id="einvoicing-us-tab"
-                    data-bs-toggle="tab" data-bs-target="#einvoicing-us" data-country="US" role="tab"
-                    aria-controls="einvoicing-us" aria-selected="${usActive}" tabindex="${usActive ? 0 : -1}">
-                <span class="einvoicing-flag einvoicing-flag-us" aria-hidden="true"></span>United States
-            </button>
+            <c:forEach items="${einvoicingCountryTabs}" var="tab">
+                <c:set var="tabActive" value="${activeEinvoicingCountry eq tab.code()}" />
+                <button type="button" class="nav-link ${tabActive ? 'active' : ''}" id="${tab.panelId()}-tab"
+                        data-bs-toggle="tab" data-bs-target="#${tab.panelId()}" data-country="${tab.code()}" role="tab"
+                        aria-controls="${tab.panelId()}" aria-selected="${tabActive}" tabindex="${tabActive ? 0 : -1}">
+                    <span class="einvoicing-flag einvoicing-flag-${tab.flagCode()}" aria-hidden="true"></span><c:out value="${tab.label()}" />
+                </button>
+            </c:forEach>
         </div>
         <div class="tab-content">
             <section class="tab-pane ${germanyActive ? 'active' : ''}" id="einvoicing-germany" role="tabpanel" aria-labelledby="einvoicing-germany-tab" tabindex="0">

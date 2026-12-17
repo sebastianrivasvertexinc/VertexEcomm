@@ -4,6 +4,7 @@ import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.salesmanager.core.business.services.catalog.product.ProductService;
 import com.salesmanager.core.business.services.merchant.MerchantStoreService;
+import com.salesmanager.core.business.modules.integration.shipping.impl.StorePickupShippingQuote;
 import com.salesmanager.core.model.catalog.product.Product;
 import com.salesmanager.core.model.catalog.product.Product.TaxMeasurementUnit;
 import com.salesmanager.core.model.common.Billing;
@@ -126,6 +127,57 @@ class TaxServiceVtxVolumeTest {
         assertEquals(7.5, lines.get(4).path("extendedPrice").asDouble());
         assertFalse(lines.get(4).has("volume"));
         assertFalse(lines.get(4).has("weight"));
+    }
+
+    @Test
+    void pickupQuotationUsesTheStoreAndOmitsShippingEvenWithACarrierInTheSummary() throws Exception {
+        configuration.setShippingPreset(ShippingPreset.HQ);
+        configuration.setDestinationSource(AddressSource.BILLING);
+        configuration.setAdministrativeDestinationSource(AddressSource.SHIPPING);
+        setStoreAddress("STOREFRONT", "US", "King of Prussia");
+        customer.setDelivery(delivery("US", "Lone Tree"));
+        ShippingSummary shipping = new ShippingSummary();
+        shipping.setShippingModule("customWeightBased");
+        shipping.setShippingOptionCode(StorePickupShippingQuote.MODULE_CODE);
+        shipping.setShipping(BigDecimal.ZERO);
+        shipping.setDeliveryAddress(delivery("US", "Lone Tree"));
+        OrderSummary summary = new OrderSummary();
+        summary.setProducts(List.of(cartItem(null)));
+        summary.setShippingSummary(shipping);
+
+        taxService.calculateTax(summary, customer, store, new Language());
+
+        assertEquals("QUOTATION", request.get().path("saleMessageType").asText());
+        assertEquals(1, request.get().path("lineItems").size());
+        assertEquals("King of Prussia", request.get().at("/customer/destination/city").asText());
+        assertEquals("King of Prussia", request.get().at("/customer/administrativeDestination/city").asText());
+
+        shipping.setShippingOptionCode("ground");
+        taxService.calculateTax(summary, customer, store, new Language());
+
+        assertEquals(2, request.get().path("lineItems").size());
+        assertEquals("SHIPPING", request.get().at("/lineItems/1/product/productClass").asText());
+        assertEquals("Lone Tree", request.get().at("/customer/administrativeDestination/city").asText());
+    }
+
+    @Test
+    void pickupInvoiceUsesTheStoreAndOmitsPersistedShippingTotals() throws Exception {
+        setStoreAddress("STOREFRONT", "US", "King of Prussia");
+        Order order = new Order();
+        order.setShippingModuleCode(StorePickupShippingQuote.MODULE_CODE);
+        order.setDelivery(delivery("US", "Lone Tree"));
+        order.setOrderProducts(new LinkedHashSet<>(List.of(new OrderProduct())));
+        OrderTotal shipping = new OrderTotal();
+        shipping.setOrderTotalCode("order.total.shipping");
+        shipping.setValue(BigDecimal.ZERO);
+        OrderTotalSummary summary = new OrderTotalSummary();
+        summary.setTotals(List.of(shipping));
+
+        taxService.commitTax(order, customer, store, summary);
+
+        assertEquals("INVOICE", request.get().path("saleMessageType").asText());
+        assertEquals(1, request.get().path("lineItems").size());
+        assertEquals("King of Prussia", request.get().at("/customer/destination/city").asText());
     }
 
     @Test

@@ -71,7 +71,22 @@ public class TaxConfigurationController {
 			"germanySandboxB2b.senderId", "germanySandboxB2b.peppolScheme", "germanySandboxB2b.peppolEndpoint",
 			"germanySandboxB2g.senderId", "germanySandboxB2g.peppolScheme", "germanySandboxB2g.peppolEndpoint",
 			"germanySandboxLeitwegId");
-	private static final List<String> EINVOICING_COUNTRIES = List.of("DE", "FR", "BE", "SK", "PL", "US");
+	private static final List<EinvoicingCountryTab> EINVOICING_COUNTRIES = Stream.of(
+			new EinvoicingCountryTab("DE", "Germany", "einvoicing-germany"),
+			new EinvoicingCountryTab("FR", "France", "einvoicing-france"),
+			new EinvoicingCountryTab("BE", "Belgium", "einvoicing-belgium"),
+			new EinvoicingCountryTab("SK", "Slovakia", "einvoicing-slovakia"),
+			new EinvoicingCountryTab("PL", "Poland", "einvoicing-poland"),
+			new EinvoicingCountryTab("US", "United States", "einvoicing-us"))
+			.sorted(Comparator.comparing((EinvoicingCountryTab tab) -> !"US".equals(tab.code()))
+					.thenComparing(EinvoicingCountryTab::label, String.CASE_INSENSITIVE_ORDER))
+			.toList();
+
+	public record EinvoicingCountryTab(String code, String label, String panelId) {
+		public String flagCode() {
+			return code.toLowerCase(Locale.ROOT);
+		}
+	}
 	private static final List<String> BELGIUM_DRAFT_FIELDS = List.of("belgiumInvoicePreview", "belgiumInvoiceSender",
 			"belgiumSellerPeppolScheme", "belgiumSellerPeppolEndpoint", "belgiumPayeeIban");
 	private static final List<String> SLOVAKIA_DRAFT_FIELDS = List.of("slovakiaInvoicePreview", "slovakiaInvoiceSender",
@@ -569,9 +584,10 @@ public class TaxConfigurationController {
 			model.addAttribute("einvoicingStores", availableStores);
 		}
 		Map<String, List<MerchantStore>> countryStores = new LinkedHashMap<>();
-		for (String country : EINVOICING_COUNTRIES) {
-			countryStores.put(country, availableStores.stream().filter(candidate -> isStoreCountry(candidate, country)).toList());
+		for (EinvoicingCountryTab tab : EINVOICING_COUNTRIES) {
+			countryStores.put(tab.code(), availableStores.stream().filter(candidate -> isStoreCountry(candidate, tab.code())).toList());
 		}
+		model.addAttribute("einvoicingCountryTabs", EINVOICING_COUNTRIES);
 		model.addAttribute("einvoicingCountryStores", countryStores);
 		model.addAttribute("germanVatStores", isStoreCountry(store, "DE") ? List.of(store) : countryStores.get("DE"));
 		model.addAttribute("frenchVatStores", isStoreCountry(store, "FR") ? List.of(store) : countryStores.get("FR"));
@@ -609,12 +625,9 @@ public class TaxConfigurationController {
 
 	private String requestedEinvoicingCountry(HttpServletRequest request, MerchantStore store) {
 		String tab = Objects.toString(request.getParameter("countryTab"), "");
-		if (EINVOICING_COUNTRIES.contains(tab)) return tab;
-		if (isStoreCountry(store, "US")) return "US";
-		if (isStoreCountry(store, "BE")) return "BE";
-		if (isStoreCountry(store, "SK")) return "SK";
-		if (isStoreCountry(store, "PL")) return "PL";
-		return isStoreCountry(store, "FR") ? "FR" : "DE";
+		if (EINVOICING_COUNTRIES.stream().anyMatch(country -> country.code().equals(tab))) return tab;
+		return EINVOICING_COUNTRIES.stream().map(EinvoicingCountryTab::code)
+				.filter(country -> isStoreCountry(store, country)).findFirst().orElse("DE");
 	}
 
 	private void copyEinvoicingFields(TaxConfiguration source, TaxConfiguration target, boolean includeGermanyDrafts,
