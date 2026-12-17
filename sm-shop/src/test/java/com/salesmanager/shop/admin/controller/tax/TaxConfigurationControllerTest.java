@@ -138,14 +138,22 @@ class TaxConfigurationControllerTest {
         verifyNoInteractions(sandbox, orders);
 
         var configuration = taxService.getTaxConfiguration(store);
-        when(sandbox.submitStoreSample(route, store, configuration, null, null)).thenReturn(new VertexFranceSandbox.StoreSubmission(
-                new VertexFranceSandbox.Submission(reference.messageId(), "fixture"), "123", "sender"));
-        assertEquals(200, controller.submitStoreSandbox(route, null, null, token, request).getStatusCode().value());
+        var endpoints = new VertexFranceSandbox.SlovakEndpoints("0245:2022749619", "0245:2020001005");
+        when(sandbox.submitStoreSample(route, store, configuration, null, "SK2022749619")).thenReturn(new VertexFranceSandbox.StoreSubmission(
+                new VertexFranceSandbox.Submission(reference.messageId(), "fixture"), "123", "sender", endpoints));
+        var sent = controller.submitStoreSandbox(route, null, "SK2022749619", null, token, request);
+        assertEquals(200, sent.getStatusCode().value());
+        assertEquals(endpoints.seller(), sent.getBody().get("sellerPeppolEndpoint"));
+        assertEquals(endpoints.buyer(), sent.getBody().get("buyerPeppolEndpoint"));
         var sample = new VertexFranceSandbox.SlovakSample(reference, "SK-SK_TEST-123", "2020001005",
                 VertexFranceSandbox.MessageStatus.PROCESSING);
         when(sandbox.verifySlovakSample(reference, configuration)).thenReturn(sample);
         when(orders.linkSlovakSandboxInvoice(12L, store, sample)).thenReturn(true);
         assertEquals(200, controller.linkSlovakSandboxOrder(link, token, request).getStatusCode().value());
+
+        var reopened = new ExtendedModelMap();
+        controller.displayEinvoicingConfiguration(reopened, request);
+        assertEquals(endpoints, reopened.get("storeSandboxSlovakEndpoints"));
 
         when(sandbox.messageStatus(reference)).thenReturn(VertexFranceSandbox.MessageStatus.TRANSMITTED);
         assertEquals(200, controller.storeSandboxStatus(route, reference.messageId(), token, request).getStatusCode().value());
@@ -514,14 +522,14 @@ class TaxConfigurationControllerTest {
         when(sandbox.messageStatus(reference)).thenReturn(VertexFranceSandbox.MessageStatus.TRANSMITTED);
 
         request.addHeader("Origin", "https://other.example.test");
-        assertEquals(403, controller.submitStoreSandbox(route, null, null, token, request).getStatusCode().value());
+        assertEquals(403, controller.submitStoreSandbox(route, null, null, null, token, request).getStatusCode().value());
         request.removeHeader("Origin");
         request.addHeader("Origin", "http://localhost");
-        assertEquals(403, controller.submitStoreSandbox(SandboxInvoiceReference.Route.GERMANY_B2G, null, null, token, request)
+        assertEquals(403, controller.submitStoreSandbox(SandboxInvoiceReference.Route.GERMANY_B2G, null, null, null, token, request)
                 .getStatusCode().value());
         verifyNoInteractions(sandbox);
 
-        var submission = controller.submitStoreSandbox(route, "ignored-for-belgium", "BE0999000327", token, request);
+        var submission = controller.submitStoreSandbox(route, "ignored-for-belgium", "BE0999000327", null, token, request);
         assertEquals(messageId.toString(), submission.getBody().get("messageId"));
         assertEquals("BE-SYNTHETIC-PUBLIC-PO-1", submission.getBody().get("buyerReference"));
         assertEquals(404, controller.storeSandboxStatus(SandboxInvoiceReference.Route.BELGIUM_B2B, messageId, token, request)

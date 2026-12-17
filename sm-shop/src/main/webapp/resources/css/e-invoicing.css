@@ -7,27 +7,13 @@
     gap: 16px;
 }
 
-.einvoicing-page { margin-block: 16px 24px; }
-
-.einvoicing-hero {
-    display: grid;
-    grid-template-columns: minmax(0, 1fr) minmax(180px, 300px);
-    align-items: center;
-    gap: clamp(12px, 2vw, 24px);
-    overflow: hidden;
-    padding: clamp(18px, 3vw, 36px);
-    border-radius: 16px;
-    background: radial-gradient(ellipse at top right, #512555 0%, #28142f 64%);
-    color: #fff;
-}
-
-.einvoicing-hero h3 { margin: 0 0 8px; font-size: clamp(1.75rem, 3vw, 2.75rem); }
-.einvoicing-hero p { max-width: 50ch; margin: 0; color: #f1e4f5; }
-.einvoicing-hero img {
-    display: block;
-    width: 100%;
-    height: auto;
-    border-radius: 10px;
+.einvoicing-page {
+    --admin-accent: #235b99;
+    --admin-wash: #f1f6fc;
+    --admin-line: #d7e2ee;
+    --einvoicing-navy: #121c30;
+    --einvoicing-blue: #235b99;
+    margin-block: 16px 24px;
 }
 
 .vertex-admin .einvoicing-country-tabs { margin: 0; gap: 8px; }
@@ -43,10 +29,10 @@
 }
 .einvoicing-country-tabs .nav-link:is(:hover, :focus-visible) { background: var(--admin-wash); }
 .einvoicing-country-tabs .nav-link.active {
-    background: #28142f;
-    border-color: #28142f;
+    background: var(--einvoicing-blue);
+    border-color: var(--einvoicing-blue);
     color: #fff;
-    box-shadow: inset 0 -3px var(--vertex-lime, #cde866), 0 2px 5px #28142f26;
+    box-shadow: 0 2px 5px #121c3026;
 }
 .einvoicing-country-tabs .nav-link:focus-visible { outline: 2px solid var(--admin-accent); outline-offset: 2px; }
 
@@ -60,6 +46,7 @@
 .einvoicing-flag-de { background: linear-gradient(#000 33.33%, #d00 33.33% 66.67%, #ffce00 66.67%); }
 .einvoicing-flag-fr { background: linear-gradient(to right, #002654 33.33%, #fff 33.33% 66.67%, #ed2939 66.67%); }
 .einvoicing-flag-be { background: linear-gradient(to right, #151515 33.33%, #fdda24 33.33% 66.67%, #ef3340 66.67%); }
+.einvoicing-flag-pl { background: linear-gradient(#fff 50%, #dc143c 50%); }
 .einvoicing-flag-sk {
     position: relative;
     background: linear-gradient(#fff 33.33%, #0b4ea2 33.33% 66.67%, #ee1c25 66.67%);
@@ -97,8 +84,31 @@
         radial-gradient(circle, #fff 0 23%, transparent 40%) .665px .7px / 1.33px 1.4px #0a3161;
 }
 
-.einvoicing-card { margin: 0; background: var(--admin-surface); }
-.einvoicing-card > legend { margin-block-end: 12px; }
+.einvoicing-page .einvoicing-card {
+    margin: 0;
+    min-inline-size: 0;
+    padding: clamp(16px, 2vw, 24px);
+    border: 1px solid var(--admin-line);
+    border-radius: 14px;
+    background: var(--admin-surface);
+    box-shadow: 0 2px 8px #121c3009;
+}
+.einvoicing-card > legend {
+    margin-block-end: 12px;
+    color: var(--einvoicing-navy);
+    font-size: clamp(1.15rem, 2vw, 1.45rem);
+}
+.einvoicing-page .btn-primary {
+    background: var(--einvoicing-blue);
+    border-color: var(--einvoicing-blue);
+    color: #fff;
+}
+.einvoicing-page .btn-primary:hover {
+    background: #194879;
+    border-color: #194879;
+}
+.einvoicing-page .form-text { color: #485a70; }
+.einvoicing-page .form-label { font-weight: 600; }
 .einvoicing-card, .einvoicing-country { scroll-margin-top: 16px; }
 .einvoicing-form .alert, .einvoicing-form .form-actions { margin: 0; }
 .einvoicing-form [hidden] { display: none !important; }
@@ -155,10 +165,4 @@
 .einvoicing-store-id-actions .btn {
     flex: 0 0 auto;
     white-space: nowrap;
-}
-
-
-@media (max-width: 620px) {
-    .einvoicing-hero { grid-template-columns: minmax(0, 1fr); }
-    .einvoicing-hero img { max-width: 230px; justify-self: center; }
 }

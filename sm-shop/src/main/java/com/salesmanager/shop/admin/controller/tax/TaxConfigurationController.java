@@ -71,7 +71,7 @@ public class TaxConfigurationController {
 			"germanySandboxB2b.senderId", "germanySandboxB2b.peppolScheme", "germanySandboxB2b.peppolEndpoint",
 			"germanySandboxB2g.senderId", "germanySandboxB2g.peppolScheme", "germanySandboxB2g.peppolEndpoint",
 			"germanySandboxLeitwegId");
-	private static final List<String> EINVOICING_COUNTRIES = List.of("DE", "FR", "BE", "SK", "US");
+	private static final List<String> EINVOICING_COUNTRIES = List.of("DE", "FR", "BE", "SK", "PL", "US");
 	private static final List<String> BELGIUM_DRAFT_FIELDS = List.of("belgiumInvoicePreview", "belgiumInvoiceSender",
 			"belgiumSellerPeppolScheme", "belgiumSellerPeppolEndpoint", "belgiumPayeeIban");
 	private static final List<String> SLOVAKIA_DRAFT_FIELDS = List.of("slovakiaInvoicePreview", "slovakiaInvoiceSender",
@@ -98,6 +98,7 @@ public class TaxConfigurationController {
 	@PostMapping(value = EINVOICING_PATH + "/sandbox.html", produces = MediaType.APPLICATION_JSON_VALUE)
 	public ResponseEntity<Map<String, String>> submitStoreSandbox(@RequestParam Route route,
 			@RequestParam(required = false) String senderId, @RequestParam(required = false) String sellerVatId,
+			@RequestParam(required = false) String buyerNip,
 			@RequestHeader("X-Vertex-Sandbox-Token") String token,
 			HttpServletRequest request) throws Exception {
 		MerchantStore store = einvoicingStore(request);
@@ -107,18 +108,26 @@ public class TaxConfigurationController {
 			return sandboxResponse(HttpStatus.FORBIDDEN, "Open the matching merchant store before sending a sandbox invoice.");
 		}
 		try {
-			var sample = franceSandbox.submitStoreSample(route, store, taxService.getTaxConfiguration(store),
-					route == Route.FRANCE_PEPPOL ? senderId : null, sellerVatId);
+			var configuration = taxService.getTaxConfiguration(store);
+			var sample = route == Route.POLAND_B2B
+					? franceSandbox.submitStoreSample(route, store, configuration, senderId, sellerVatId, buyerNip)
+					: franceSandbox.submitStoreSample(route, store, configuration,
+							route == Route.FRANCE_PEPPOL ? senderId : null, sellerVatId);
 			var receipt = sample.receipt();
 			synchronized (session) {
 				if (sandboxSession(request, store, token) != null) {
 					session.setAttribute(FRANCE_SANDBOX_SESSION, new SandboxSession(store.getId(), token,
-							receipt.messageId(), null, receipt.restCall(), route, sample.buyerReference(), sample.sender()));
+							receipt.messageId(), null, receipt.restCall(), route, sample.buyerReference(), sample.sender(), sample.slovakEndpoints()));
 				}
 			}
-			return ResponseEntity.ok().cacheControl(CacheControl.noStore()).body(Map.of(
+			Map<String, String> response = new LinkedHashMap<>(Map.of(
 					"messageId", receipt.messageId().toString(), "buyerReference", sample.buyerReference(),
 					"message", "Synthetic invoice queued in the Vertex sandbox."));
+			if (sample.slovakEndpoints() != null) {
+				response.put("sellerPeppolEndpoint", sample.slovakEndpoints().seller());
+				response.put("buyerPeppolEndpoint", sample.slovakEndpoints().buyer());
+			}
+			return ResponseEntity.ok().cacheControl(CacheControl.noStore()).body(response);
 		} catch (IllegalArgumentException e) {
 			return sandboxResponse(HttpStatus.BAD_REQUEST, e.getMessage());
 		} catch (IOException e) {
@@ -199,7 +208,7 @@ public class TaxConfigurationController {
 				return sandboxResponse(HttpStatus.CONFLICT, "Choose a domestic French B2B test order in this store without a different electronic invoice.");
 			}
 			session.setAttribute(FRANCE_SANDBOX_SESSION, new SandboxSession(store.getId(), token, messageId, orderId,
-					sandbox.restCall(), sandbox.route(), sandbox.buyerReference(), sandbox.sender()));
+					sandbox.restCall(), sandbox.route(), sandbox.buyerReference(), sandbox.sender(), sandbox.slovakEndpoints()));
 		}
 		return sandboxResponse(HttpStatus.OK, "Sandbox invoice linked. Reopen Order Complete to see its live status.");
 	}
@@ -333,7 +342,7 @@ public class TaxConfigurationController {
 					return sandboxResponse(HttpStatus.CONFLICT, "Choose the domestic Slovak test order with the sandbox buyer DIČ and no other linked invoice.");
 				}
 				session.setAttribute(FRANCE_SANDBOX_SESSION, new SandboxSession(store.getId(), token, link.messageId(),
-						link.orderId(), sandbox.restCall(), sandbox.route(), sandbox.buyerReference(), sandbox.sender()));
+						link.orderId(), sandbox.restCall(), sandbox.route(), sandbox.buyerReference(), sandbox.sender(), sandbox.slovakEndpoints()));
 			}
 			return sandboxResponse(HttpStatus.OK, "Sandbox sample linked. Vertex status: " + sample.status().label() + ".");
 		} catch (IllegalArgumentException e) {
@@ -360,6 +369,7 @@ public class TaxConfigurationController {
 			model.addAttribute("storeSandboxMessageId", sandbox.messageId());
 			model.addAttribute("storeSandboxRoute", sandbox.route());
 			model.addAttribute("storeSandboxBuyerReference", sandbox.buyerReference());
+			model.addAttribute("storeSandboxSlovakEndpoints", sandbox.slovakEndpoints());
 			model.addAttribute("storeSandboxProfile", VertexFranceSandbox.DEFAULT_PROFILE);
 			model.addAttribute("storeSandboxRoutes", Stream.of(Route.values())
 					.filter(route -> isStoreCountry(store, route.country())).toList());
@@ -371,9 +381,9 @@ public class TaxConfigurationController {
 	}
 
 	private record SandboxSession(Integer storeId, String token, UUID messageId, Long linkedOrderId, String restCall,
-								  Route route, String buyerReference, String sender) implements java.io.Serializable {
+								  Route route, String buyerReference, String sender, VertexFranceSandbox.SlovakEndpoints slovakEndpoints) implements java.io.Serializable {
 		private SandboxSession(Integer storeId, String token, UUID messageId, Long linkedOrderId, String restCall) {
-			this(storeId, token, messageId, linkedOrderId, restCall, Route.FRANCE_PEPPOL, null, null);
+			this(storeId, token, messageId, linkedOrderId, restCall, Route.FRANCE_PEPPOL, null, null, null);
 		}
 	}
 
@@ -567,6 +577,10 @@ public class TaxConfigurationController {
 		model.addAttribute("frenchVatStores", isStoreCountry(store, "FR") ? List.of(store) : countryStores.get("FR"));
 		model.addAttribute("belgianVatStores", isStoreCountry(store, "BE") ? List.of(store) : countryStores.get("BE"));
 		model.addAttribute("slovakVatStores", isStoreCountry(store, "SK") ? List.of(store) : countryStores.get("SK"));
+		if (isStoreCountry(store, "SK") && configuration != null) {
+			model.addAttribute("storeSandboxSellerDic", configuration.getSlovakiaSellerDic());
+			model.addAttribute("storeSandboxBuyerDic", configuration.getSlovakiaSandboxBuyerDic());
+		}
 		addSandboxControls(model, request, store);
 	}
 
@@ -599,6 +613,7 @@ public class TaxConfigurationController {
 		if (isStoreCountry(store, "US")) return "US";
 		if (isStoreCountry(store, "BE")) return "BE";
 		if (isStoreCountry(store, "SK")) return "SK";
+		if (isStoreCountry(store, "PL")) return "PL";
 		return isStoreCountry(store, "FR") ? "FR" : "DE";
 	}
 

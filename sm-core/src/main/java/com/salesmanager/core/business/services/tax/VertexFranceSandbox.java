@@ -73,7 +73,13 @@ public class VertexFranceSandbox {
     }
 
     public record Submission(UUID messageId, String restCall) { }
-    public record StoreSubmission(Submission receipt, String buyerReference, String sender) { }
+    public record SlovakEndpoints(String seller, String buyer) implements java.io.Serializable { }
+
+    public record StoreSubmission(Submission receipt, String buyerReference, String sender, SlovakEndpoints slovakEndpoints) {
+        public StoreSubmission(Submission receipt, String buyerReference, String sender) {
+            this(receipt, buyerReference, sender, null);
+        }
+    }
 
     public Submission submitSampleWithReceipt(String sandboxSenderId) throws IOException {
         JsonNode profile = profile(DEFAULT_PROFILE);
@@ -90,6 +96,11 @@ public class VertexFranceSandbox {
 
     public StoreSubmission submitStoreSample(Route route, MerchantStore store, TaxConfiguration configuration,
                                              String senderOverride, String sellerVatOverride) throws IOException {
+        return submitStoreSample(route, store, configuration, senderOverride, sellerVatOverride, null);
+    }
+
+    public StoreSubmission submitStoreSample(Route route, MerchantStore store, TaxConfiguration configuration,
+                                             String senderOverride, String sellerVatOverride, String buyerNip) throws IOException {
         JsonNode profile = profile(DEFAULT_PROFILE);
         if (!(profile.path(route.country()) instanceof ObjectNode configured)) {
             throw new IllegalArgumentException("The selected profile has no sandbox settings for this country.");
@@ -97,6 +108,7 @@ public class VertexFranceSandbox {
         ObjectNode countryProfile = configured.deepCopy();
         String sellerVat = SandboxStoreInvoice.sellerVat(route, store, sellerVatOverride);
         String sender = countryProfile.path("Sender").asText();
+        SlovakEndpoints slovakEndpoints = null;
         if (route.germany() && configuration != null) {
             var recipient = route.authority() ? configuration.getGermanySandboxB2g() : configuration.getGermanySandboxB2b();
             sender = StringUtils.defaultIfBlank(StringUtils.trimToEmpty(recipient.getSenderId()), sender);
@@ -122,15 +134,20 @@ public class VertexFranceSandbox {
                 throw new IllegalArgumentException("Save the Slovak seller settings and the registered sandbox buyer DIČ before sending a sample.");
             }
             sender = configuration.getSlovakiaInvoiceSender().strip();
+            String buyerDic = StringUtils.deleteWhitespace(configuration.getSlovakiaSandboxBuyerDic());
             countryProfile.put("SenderEndpointIDSchemeID", SlovakiaInvoice.DIC_SCHEME);
             countryProfile.put("SenderEndpointID", sellerDic);
             countryProfile.put("ReceiverEndpointIDSchemeID", SlovakiaInvoice.DIC_SCHEME);
-            countryProfile.put("ReceiverEndpointID", StringUtils.deleteWhitespace(configuration.getSlovakiaSandboxBuyerDic()));
+            countryProfile.put("ReceiverEndpointID", buyerDic);
             countryProfile.put("PayeeIban", StringUtils.deleteWhitespace(configuration.getSlovakiaPayeeIban()).toUpperCase(Locale.ROOT));
+            slovakEndpoints = new SlovakEndpoints(SlovakiaInvoice.DIC_SCHEME + ":" + sellerDic,
+                    SlovakiaInvoice.DIC_SCHEME + ":" + buyerDic);
         }
         sender = StringUtils.defaultIfBlank(StringUtils.trimToEmpty(senderOverride), sender);
-        var draft = SandboxStoreInvoice.build(syntheticInvoice(sender), route, store, countryProfile, sender, sellerVat);
-        return new StoreSubmission(submit(profile, draft.xml()), draft.buyerReference(), sender);
+        var draft = route == Route.POLAND_B2B
+                ? SandboxStoreInvoice.buildPoland(syntheticInvoice(sender), store, sender, sellerVat, buyerNip)
+                : SandboxStoreInvoice.build(syntheticInvoice(sender), route, store, countryProfile, sender, sellerVat);
+        return new StoreSubmission(submit(profile, draft.xml()), draft.buyerReference(), sender, slovakEndpoints);
     }
 
     private Submission submit(JsonNode profile, byte[] xml) throws IOException {

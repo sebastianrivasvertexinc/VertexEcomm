@@ -4,7 +4,11 @@
     const route = panel.querySelector('[data-sandbox-route]');
     const sender = panel.querySelector('[data-sandbox-sender]');
     const sellerVat = panel.querySelector('[data-sandbox-seller-vat]');
+    const buyerNip = panel.querySelector('[data-sandbox-buyer-nip]');
     const sellerEndpoint = panel.querySelector('[data-sandbox-seller-endpoint]');
+    const buyerEndpoint = panel.querySelector('[data-sandbox-buyer-endpoint]');
+    const submittedSeller = panel.querySelector('[data-sandbox-submitted-seller]');
+    const submittedBuyer = panel.querySelector('[data-sandbox-submitted-buyer]');
     const message = panel.querySelector('[data-sandbox-message]');
     const order = panel.querySelector('[data-sandbox-order]');
     const send = panel.querySelector('[data-sandbox-send]');
@@ -20,6 +24,8 @@
     let latestId = panel.dataset.messageId;
     let latestRoute = panel.dataset.lastRoute;
     let buyerReference = panel.dataset.buyerReference;
+    let submittedSellerEndpoint = panel.dataset.submittedSeller;
+    let submittedBuyerEndpoint = panel.dataset.submittedBuyer;
     let latestState = 'queued';
     let latestLabel = 'Submitted';
     let deadline = latestId ? Date.now() + 300000 : 0;
@@ -27,24 +33,38 @@
     let busy = false;
 
     function update() {
-        const matches = latestId && latestRoute === route.value && latestId === message.value.trim();
-        send.disabled = busy;
+        const matches = latestId && latestRoute === route.value && (!message || latestId === message.value.trim());
+        send.disabled = busy || Boolean(buyerNip && !buyerNip.value.trim());
         if (sellerVat) sellerVat.disabled = busy;
         check.disabled = busy || !matches;
-        link.disabled = busy || !/^[1-9]\d{0,18}$/.test(order.value.trim())
+        if (sender) sender.disabled = busy;
+        if (buyerNip) buyerNip.disabled = busy;
+        if (link) link.disabled = busy || !/^[1-9]\d{0,18}$/.test(order.value.trim())
             || !/^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/i.test(message.value.trim())
             || (route.value === 'FRANCE_PEPPOL' && !matches);
         metadata.hidden = !matches || card.dataset.transmissionState === 'sending';
         metadata.querySelector('[data-transmission-message]').textContent = latestId || '';
         reference.hidden = !buyerReference;
         reference.querySelector('code').textContent = buyerReference || '';
+        if (submittedSeller && submittedBuyer) {
+            submittedSeller.hidden = !submittedSellerEndpoint;
+            submittedBuyer.hidden = !submittedBuyerEndpoint;
+            submittedSeller.querySelector('code').textContent = submittedSellerEndpoint || '';
+            submittedBuyer.querySelector('code').textContent = submittedBuyerEndpoint || '';
+        }
+    }
+
+    function validDic(value) {
+        return /^[1-7]\d{9}$/.test(value) && Number(value) % 11 === 0;
     }
 
     function previewSellerEndpoint() {
         if (!sellerEndpoint) return;
         const normalized = sellerVat.value.replace(/\s/g, '').toUpperCase();
-        const dic = /^(?:SK)?([1-7]\d{9})$/.exec(normalized)?.[1];
-        sellerEndpoint.textContent = dic && Number(dic) % 11 === 0 ? `Seller Peppol endpoint 0245:${dic}` : '';
+        const dic = normalized ? normalized.replace(/^SK/, '') : sellerEndpoint.dataset.savedSellerDic.replace(/\s/g, '');
+        sellerEndpoint.textContent = validDic(dic)
+            ? `Seller Peppol endpoint 0245:${dic} (${normalized ? 'VAT override' : 'saved seller DIČ'})`
+            : normalized ? 'Enter a VAT ID with a valid Slovak DIČ.' : 'Save a seller DIČ or enter a VAT override.';
     }
 
     function show(state, label, notice = '') {
@@ -69,8 +89,9 @@
         });
         const matches = latestId && latestRoute === route.value;
         routeLabel.textContent = route.selectedOptions[0].textContent.trim();
-        recipient.textContent = route.value.endsWith('_B2G') ? 'Synthetic public authority' : 'Synthetic business buyer';
-        message.value = matches ? latestId : '';
+        recipient.textContent = route.value === 'POLAND_B2B' ? 'KSeF sandbox'
+            : route.value.endsWith('_B2G') ? 'Synthetic public authority' : 'Synthetic business buyer';
+        if (message) message.value = matches ? latestId : '';
         show(matches ? latestState : 'ready', matches ? latestLabel : 'Ready to send');
         update();
         scheduleStatus();
@@ -83,7 +104,8 @@
         const options = {method: action === 'status' ? 'GET' : 'POST', headers, cache: 'no-store'};
         if (action === 'send') {
             options.body = new URLSearchParams({
-                route: selected, senderId: sender?.value.trim() || '', sellerVatId: sellerVat?.value.trim() || ''
+                route: selected, senderId: sender?.value.trim() || '', sellerVatId: sellerVat?.value.trim() || '',
+                buyerNip: buyerNip?.value.trim() || ''
             });
         } else if (action === 'status') {
             url.searchParams.set('route', selected);
@@ -113,17 +135,22 @@
                 latestId = data.messageId;
                 latestRoute = selected;
                 buyerReference = data.buyerReference;
+                submittedSellerEndpoint = data.sellerPeppolEndpoint;
+                submittedBuyerEndpoint = data.buyerPeppolEndpoint;
                 latestState = 'queued';
                 latestLabel = 'Submitted';
-                message.value = latestId;
+                if (message) message.value = latestId;
                 deadline = Date.now() + 300000;
                 show(latestState, latestLabel);
             } else if (response.ok && action === 'status') {
                 latestState = data.state;
-                latestLabel = data.message;
+                latestLabel = selected === 'POLAND_B2B' && latestState === 'transmitted'
+                    ? 'Transmitted by Vertex' : data.message;
                 if (data.terminal === 'true') deadline = 0;
-                show(latestState, latestLabel, ['error', 'transient-error', 'reported-not-transmitted'].includes(latestState)
-                    ? data.message : '');
+                const notice = latestState === 'transient-error' && selected === 'SLOVAKIA_B2B'
+                    ? 'Vertex has not confirmed delivery. Check this message again or view its details in the ecosio TEST Monitor.'
+                    : ['error', 'transient-error', 'reported-not-transmitted'].includes(latestState) ? data.message : '';
+                show(latestState, latestLabel, notice);
             } else if (action === 'send') {
                 deadline = 0;
                 show('submission-error', 'Submission unavailable', data.message || 'The sandbox result is unavailable.');
@@ -149,7 +176,7 @@
     }
 
     route.addEventListener('change', selectRoute);
-    for (const field of [sender, sellerVat, message, order].filter(Boolean)) {
+    for (const field of [sender, sellerVat, buyerNip, message, order].filter(Boolean)) {
         field.addEventListener('input', update);
         field.addEventListener('keydown', event => {
             if (event.key === 'Enter') event.preventDefault();
@@ -157,9 +184,13 @@
     }
     sellerVat?.addEventListener('input', previewSellerEndpoint);
     previewSellerEndpoint();
+    if (buyerEndpoint) {
+        const dic = buyerEndpoint.dataset.savedBuyerDic.replace(/\s/g, '');
+        buyerEndpoint.textContent = validDic(dic) ? `Buyer Peppol endpoint 0245:${dic}` : 'Save a sandbox buyer DIČ.';
+    }
     send.addEventListener('click', () => request('send'));
     check.addEventListener('click', () => request('status'));
-    link.addEventListener('click', () => request('link'));
+    link?.addEventListener('click', () => request('link'));
     document.addEventListener('visibilitychange', scheduleStatus);
     selectRoute();
 })();

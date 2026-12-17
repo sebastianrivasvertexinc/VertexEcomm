@@ -12,6 +12,7 @@ import com.salesmanager.core.model.customer.Customer;
 import com.salesmanager.core.model.merchant.MerchantStore;
 import com.salesmanager.core.model.order.Order;
 import com.salesmanager.core.model.order.OrderSummary;
+import com.salesmanager.core.model.order.OrderTotal;
 import com.salesmanager.core.model.order.OrderTotalSummary;
 import com.salesmanager.core.model.order.orderproduct.OrderProduct;
 import com.salesmanager.core.model.reference.country.Country;
@@ -105,6 +106,10 @@ class TaxServiceVtxVolumeTest {
         weighedItem.getProduct().setTaxMeasurementUnit(TaxMeasurementUnit.POUNDS);
         summary.setProducts(List.of(cartItem(new BigDecimal("12.5")), weighedItem,
                 cartItem(null), cartItem(BigDecimal.ZERO)));
+        ShippingSummary shipping = new ShippingSummary();
+        shipping.setShippingOption("ground");
+        shipping.setShipping(new BigDecimal("7.50"));
+        summary.setShippingSummary(shipping);
 
         taxService.calculateTax(summary, customer, store, new Language());
 
@@ -117,6 +122,8 @@ class TaxServiceVtxVolumeTest {
         assertFalse(lines.get(2).has("volume"));
         assertFalse(lines.get(3).has("volume"));
         assertEquals("SHIPPING", lines.get(4).path("product").path("value").asText());
+        assertEquals("SHIPPING", lines.get(4).at("/product/productClass").asText());
+        assertEquals(7.5, lines.get(4).path("extendedPrice").asDouble());
         assertFalse(lines.get(4).has("volume"));
         assertFalse(lines.get(4).has("weight"));
     }
@@ -342,7 +349,11 @@ class TaxServiceVtxVolumeTest {
         Order order = new Order();
         order.setOrderProducts(new LinkedHashSet<>(List.of(soldProduct, soldByWeight, missingProduct)));
         OrderTotalSummary summary = new OrderTotalSummary();
-        summary.setTotals(List.of());
+        OrderTotal shipping = new OrderTotal();
+        shipping.setOrderTotalCode("order.total.shipping");
+        shipping.setModule("shipping");
+        shipping.setValue(new BigDecimal("7.50"));
+        summary.setTotals(List.of(shipping));
 
         taxService.commitTax(order, customer, store, summary);
 
@@ -352,6 +363,9 @@ class TaxServiceVtxVolumeTest {
         assertPoundWeight(lines.get(1));
         assertFalse(lines.get(2).has("volume"));
         assertFalse(lines.get(2).has("weight"));
+        assertEquals("SHIPPING", lines.get(3).at("/product/productClass").asText());
+        assertEquals("shipping", lines.get(3).at("/product/value").asText());
+        assertEquals(7.5, lines.get(3).path("extendedPrice").asDouble());
     }
 
     @Test

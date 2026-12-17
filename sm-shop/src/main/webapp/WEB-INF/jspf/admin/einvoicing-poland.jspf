@@ -1,0 +1,30 @@
+<%@ page pageEncoding="UTF-8" %>
+<section class="tab-pane ${polandActive ? 'active' : ''}" id="einvoicing-poland" role="tabpanel"
+         aria-labelledby="einvoicing-poland-tab" tabindex="0">
+    <div class="einvoicing-country">
+        <c:set var="countryStoreCode" value="PL" />
+        <%@ include file="/WEB-INF/jspf/admin/einvoicing-country-store.jspf" %>
+        <c:choose>
+            <c:when test="${polishStore}">
+                <c:set var="taxIdStore" value="${einvoicingStore}" />
+                <c:set var="storeTaxIdField" value="einvoicing-pl-store-tax-id" />
+                <%@ include file="/WEB-INF/jspf/admin/einvoicing-store-tax-id.jspf" %>
+                <%@ include file="/WEB-INF/jspf/admin/einvoicing-sandbox.jspf" %>
+            </c:when>
+            <c:otherwise>
+                <div class="tax-configuration-card einvoicing-card">
+                    <c:choose>
+                        <c:when test="${empty countryStoreChoices}">
+                            <p class="mb-0">Add a Polish merchant store to run a KSeF sandbox test.</p>
+                            <sec:authorize access="hasRole('SUPERADMIN') and hasRole('STORE')">
+                                <c:url var="createPolishStore" value="/admin/store/storeCreate.html" />
+                                <a class="btn btn-outline-secondary mt-2" href="${createPolishStore}">Add Store</a>
+                            </sec:authorize>
+                        </c:when>
+                        <c:otherwise><p class="mb-0">Open a Polish merchant store to run a KSeF sandbox test.</p></c:otherwise>
+                    </c:choose>
+                </div>
+            </c:otherwise>
+        </c:choose>
+    </div>
+</section>

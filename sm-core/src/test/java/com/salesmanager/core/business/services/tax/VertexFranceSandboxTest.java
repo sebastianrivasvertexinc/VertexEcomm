@@ -127,7 +127,8 @@ class VertexFranceSandboxTest {
     }
 
     private static Stream<Arguments> storeSellerInputs() {
-        return Stream.of(Route.values()).flatMap(route -> Stream.of(Arguments.of(route, false), Arguments.of(route, true)));
+        return Stream.of(Route.values()).filter(route -> route != Route.POLAND_B2B)
+                .flatMap(route -> Stream.of(Arguments.of(route, false), Arguments.of(route, true)));
     }
 
     @ParameterizedTest
@@ -218,9 +219,69 @@ class VertexFranceSandboxTest {
         configuration.setSlovakiaSandboxBuyerDic("2020001005");
         var sample = service.submitStoreSample(route, seller, configuration, null, vatInput);
         assertEquals(MESSAGE_ID, sample.receipt().messageId());
+        if (route == Route.SLOVAKIA_B2B) {
+            assertEquals("0245:" + effectiveVat.substring(2), sample.slovakEndpoints().seller());
+            assertEquals("0245:2020001005", sample.slovakEndpoints().buyer());
+        }
         assertFalse(sample.receipt().restCall().contains("seller@example.test"));
         assertFalse(sample.buyerReference().isBlank());
         assertEquals(savedVat, seller.getVatNumber());
+    }
+
+    @Test
+    void sendsPolishFa3InvoiceUsingNipsAndPln() throws Exception {
+        var documents = mock(VertexEInvoiceDocuments.class);
+        stubEnd2EndToken(documents);
+        var client = mock(HttpClient.class);
+        var country = new Country();
+        country.setIsoCode("PL");
+        var seller = new MerchantStore(45, "PL_TEST", "Polish test seller");
+        seller.setCountry(country);
+        seller.setStoreaddress("Testowa 1");
+        seller.setStorecity("Warszawa");
+        seller.setStorepostalcode("00-001");
+        seller.setStorephone("+48225550100");
+        seller.setStoreEmailAddress("seller@example.test");
+        seller.setVatNumber("PL1200000005");
+        var service = new VertexFranceSandbox(documents, client, profileFile());
+
+        assertThrows(IllegalArgumentException.class,
+                () -> service.submitStoreSample(Route.POLAND_B2B, seller, null, null, null, "2300000004"));
+        assertThrows(IllegalArgumentException.class,
+                () -> service.submitStoreSample(Route.POLAND_B2B, seller, null, null, null, "2000000001"));
+        verifyNoInteractions(client);
+        respond(client, "{\"messageId\":\"" + MESSAGE_ID + "\"}", request -> {
+            assertEquals("POST", request.getMethod());
+            assertEquals(SANDBOX, request.getUri().toString());
+            var json = new ObjectMapper().readTree(EntityUtils.toString(request.getEntity()));
+            var invoice = InvoiceRestCall.parse(Base64.getDecoder().decode(json.path("message").asText()));
+            assertEquals("GENERIC_PL_KSeF-FA_3p0", invoice.getElementsByTagNameNS("*", "Receiver").item(0).getTextContent());
+            assertEquals("PLN", invoice.getElementsByTagNameNS("*", "DocumentCurrencyCode").item(0).getTextContent());
+            var payable = (org.w3c.dom.Element) invoice.getElementsByTagNameNS("*", "PayableAmount").item(0);
+            assertEquals("PLN", payable.getAttribute("currencyID"));
+            assertEquals("12.30", payable.getTextContent());
+            var priceBeforeAllowance = (org.w3c.dom.Element) invoice
+                    .getElementsByTagNameNS("*", "PriceAmountBeforeAllowanceCharge").item(0);
+            assertEquals("PLN", priceBeforeAllowance.getAttribute("currencyID"));
+            var elements = invoice.getElementsByTagName("*");
+            for (int i = 0; i < elements.getLength(); i++) {
+                var element = (org.w3c.dom.Element) elements.item(i);
+                if (element.hasAttribute("currencyID")) {
+                    assertEquals("PLN", element.getAttribute("currencyID"), element.getTagName());
+                }
+            }
+            assertEquals("PL1200000005", invoice.getElementsByTagNameNS("*", "CompanyID").item(0).getTextContent());
+            assertEquals("2300000005", invoice.getElementsByTagNameNS("*", "CompanyID").item(1).getTextContent());
+            assertEquals("Warszawa", invoice.getElementsByTagNameNS("*", "CityName").item(0).getTextContent());
+            var line = (org.w3c.dom.Element) invoice.getElementsByTagNameNS("*", "InvoiceLine").item(0);
+            assertEquals("1", line.getElementsByTagNameNS("*", "ID").item(0).getTextContent());
+            assertEquals(0, invoice.getElementsByTagNameNS("*", "PlaceOfIssue").getLength());
+            assertEquals(0, invoice.getElementsByTagNameNS("*", "EndpointID").getLength());
+            assertEquals(0, invoice.getElementsByTagNameNS("*", "UUID").getLength());
+        });
+        var sample = service.submitStoreSample(Route.POLAND_B2B, seller, null, null, null, "PL 230-000-00-05");
+        assertEquals(MESSAGE_ID, sample.receipt().messageId());
+        assertTrue(sample.buyerReference().startsWith("PL-TEST-"));
     }
 
     @Test
@@ -418,7 +479,8 @@ class VertexFranceSandboxTest {
                     "BE": {"Sender": "END2END_BE_SENDER", "SenderEndpointIDSchemeID": "9925",
                            "SenderEndpointID": "END2END_BE_SENDER", "ReceiverEndpointIDSchemeID": "9925",
                            "ReceiverEndpointID": "END2END_BE_BUYER"},
-                    "SK": {"Sender": "END2END_SK_SENDER"}
+                    "SK": {"Sender": "END2END_SK_SENDER"},
+                    "PL": {"Sender": "END2END_PL_SENDER", "Receiver": "GENERIC_PL_KSeF-FA_2p0p0"}
                   }
                 }
                 """);

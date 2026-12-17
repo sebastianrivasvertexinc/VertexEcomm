@@ -51,6 +51,7 @@ public class  TaxServiceVtxImpl
 	
 	private final static String TAX_CONFIGURATION = "TAX_CONFIG";
 	private final static String DEFAULT_TAX_CLASS = "DEFAULT";
+	private static final String SHIPPING_PRODUCT_CLASS = "SHIPPING";
 	private static final BigDecimal KILOGRAMS_PER_POUND = new BigDecimal("0.45359237");
 
 	private final ObjectMapper mapper = new ObjectMapper();
@@ -233,8 +234,8 @@ public class  TaxServiceVtxImpl
 			itVtx.quantity=new Quantity();
 			itVtx.quantity.value=1;
 			itVtx.product=new Product();
-			itVtx.product.value= "SHIPPING";
-			itVtx.product.productClass="SHIPPING";
+			itVtx.product.value = SHIPPING_PRODUCT_CLASS;
+			itVtx.product.productClass = SHIPPING_PRODUCT_CLASS;
 			itemsVtx.add(itVtx);
 			//SHIPPING ADDED
 
@@ -349,21 +350,18 @@ public class  TaxServiceVtxImpl
 
 			}
 
-			//ADD SHIPPING
-			LineItem itVtx=new LineItem();
-			for(OrderTotal tot:summary.getTotals()){
-				if (tot.getOrderTotalCode().equals("order.total.shipping"))
-				{
-					itVtx.extendedPrice=tot.getValue();
-					itVtx.quantity=new Quantity();
-					itVtx.quantity.value=1;
-					itVtx.product=new Product();
-					itVtx.product.value= tot.getModule();
-					itVtx.product.productClass=tot.getOrderTotalType().name();
-					itemsVtx.add(itVtx);
+			for (OrderTotal total : summary.getTotals()) {
+				if ("order.total.shipping".equals(total.getOrderTotalCode())) {
+					LineItem shippingLine = new LineItem();
+					shippingLine.extendedPrice = total.getValue();
+					shippingLine.quantity = new Quantity();
+					shippingLine.quantity.value = 1;
+					shippingLine.product = new Product();
+					shippingLine.product.value = total.getModule();
+					shippingLine.product.productClass = SHIPPING_PRODUCT_CLASS;
+					itemsVtx.add(shippingLine);
 				}
 			}
-			//SHIPPING ADDED
 
 			calcRequest.setLineItems(itemsVtx);
 
