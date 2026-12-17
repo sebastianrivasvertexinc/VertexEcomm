@@ -46,6 +46,30 @@
 .einvoicing-flag-de { background: linear-gradient(#000 33.33%, #d00 33.33% 66.67%, #ffce00 66.67%); }
 .einvoicing-flag-fr { background: linear-gradient(to right, #002654 33.33%, #fff 33.33% 66.67%, #ed2939 66.67%); }
 .einvoicing-flag-be { background: linear-gradient(to right, #151515 33.33%, #fdda24 33.33% 66.67%, #ef3340 66.67%); }
+.einvoicing-flag-hr {
+    position: relative;
+    background: linear-gradient(#f00 33.33%, #fff 33.33% 66.67%, #171796 66.67%);
+}
+.einvoicing-flag-hr::before, .einvoicing-flag-hr::after {
+    content: "";
+    position: absolute;
+    left: 50%;
+    transform: translateX(-50%);
+}
+.einvoicing-flag-hr::before {
+    top: 2px;
+    inline-size: 7px;
+    block-size: 2px;
+    border-radius: 50% 50% 0 0;
+    background: linear-gradient(to right, #4d96ce 20%, #19457c 20% 40%, #4d96ce 40% 60%, #19457c 60% 80%, #4d96ce 80%);
+}
+.einvoicing-flag-hr::after {
+    top: 4px;
+    inline-size: 5px;
+    block-size: 6px;
+    border-radius: 0 0 50% 50%;
+    background: conic-gradient(#fff 25%, #e00000 0 50%, #fff 0 75%, #e00000 0) 0 0 / 2px 2px;
+}
 .einvoicing-flag-pl { background: linear-gradient(#fff 50%, #dc143c 50%); }
 .einvoicing-flag-sk {
     position: relative;

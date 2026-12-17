@@ -14,14 +14,14 @@
     </c:url>
     <fieldset class="tax-configuration-card einvoicing-card" id="einvoicing-sandbox"
               data-endpoint="<c:out value='${storeSandboxUrl}' />"
-              data-link-endpoint="<c:out value='${polishStore ? "" : storeSandboxLinkUrl}' />"
+              data-link-endpoint="<c:out value='${polishStore or croatianStore ? "" : storeSandboxLinkUrl}' />"
               data-token="<c:out value='${storeSandboxToken}' />"
               data-message-id="<c:out value='${storeSandboxMessageId}' />"
               data-last-route="<c:out value='${storeSandboxRoute}' />"
               data-buyer-reference="<c:out value='${storeSandboxBuyerReference}' />"
               data-submitted-seller="<c:out value='${storeSandboxSlovakEndpoints.seller()}' />"
               data-submitted-buyer="<c:out value='${storeSandboxSlovakEndpoints.buyer()}' />">
-        <legend>${polishStore ? 'Poland domestic B2B sandbox' : 'Vertex sandbox test'}</legend>
+        <legend>${croatianStore ? 'Croatia domestic B2B sandbox' : (polishStore ? 'Poland domestic B2B sandbox' : 'Vertex sandbox test')}</legend>
         <p class="form-text">
             Uses seller details from <strong><c:out value="${einvoicingStore.storename}" /></strong>.
             The buyer and items are synthetic. Sends to <strong><c:out value="${storeSandboxProfile}" /></strong>.
@@ -29,6 +29,9 @@
         <c:if test="${polishStore}">
             <p class="form-text">Sends a domestic invoice in PLN through the Vertex FA(3) route.
                 Use the Vertex message ID in the ecosio TEST Monitor to check KSeF acceptance and find the KSeF invoice number.</p>
+        </c:if>
+        <c:if test="${croatianStore}">
+            <p class="form-text">Sends a CIUS-HR invoice in EUR. Use an OIB registered for the buyer in the Croatia test directory.</p>
         </c:if>
         <c:if test="${slovakStore}">
             <p class="form-text">Check the Tax Data Document and the tax authority’s Message Level Status in the ecosio Monitor. The status below tracks the Peppol invoice.</p>
@@ -52,6 +55,7 @@
                 <div id="einvoicing-sandbox-vat-help" class="form-text">
                     Applies only to this test invoice.
                     <c:if test="${polishStore}">Enter a 10-digit NIP with an optional PL prefix.</c:if>
+                    <c:if test="${croatianStore}">Enter an 11-digit OIB with an optional HR prefix.</c:if>
                     <c:if test="${slovakStore}">Enter an SK VAT ID or its 10 digits to set the seller’s Peppol endpoint.</c:if>
                 </div>
                 <c:if test="${slovakStore}">
@@ -61,11 +65,18 @@
                          data-saved-buyer-dic="<c:out value='${storeSandboxBuyerDic}' />"></div>
                 </c:if>
             </div>
-            <c:if test="${frenchStore or polishStore}">
+            <c:if test="${frenchStore or polishStore or croatianStore}">
                 <div class="col-md-6">
                     <label for="einvoicing-sandbox-sender" class="form-label">Sandbox sender ID (optional)</label>
                     <input id="einvoicing-sandbox-sender" class="form-control" maxlength="100"
                            placeholder="Use profile sender" spellcheck="false" data-sandbox-sender>
+                </div>
+            </c:if>
+            <c:if test="${croatianStore}">
+                <div class="col-md-6">
+                    <label for="einvoicing-sandbox-buyer-oib" class="form-label">Sandbox buyer OIB</label>
+                    <input id="einvoicing-sandbox-buyer-oib" class="form-control" maxlength="24"
+                           placeholder="Enter 11-digit OIB" spellcheck="false" autocomplete="off" data-sandbox-buyer-oib>
                 </div>
             </c:if>
             <c:if test="${polishStore}">
@@ -97,18 +108,27 @@
             <div class="invoice-transmission-meta" data-sandbox-message-meta hidden>
                 <p>Message ID <code data-transmission-message></code></p>
                 <button class="invoice-transmission-copy" type="button" data-transmission-copy>Copy message ID</button>
-                <p data-sandbox-reference hidden>${polishStore ? 'Test invoice number' : 'Buyer reference'} <code></code></p>
+                <p data-sandbox-reference hidden>${polishStore or croatianStore ? 'Test invoice number' : 'Buyer reference'} <code></code></p>
                 <c:if test="${slovakStore}">
                     <p data-sandbox-submitted-seller hidden>Submitted seller <code></code></p>
                     <p data-sandbox-submitted-buyer hidden>Submitted buyer <code></code></p>
                 </c:if>
             </div>
-            <c:set var="transmissionSeller" value="${einvoicingStore.storename}" />
-            <c:set var="transmissionRecipient" value="${polishStore ? 'KSeF sandbox' : 'Synthetic buyer'}" />
-            <c:set var="transmissionFinalStep" value="Transmitted" />
-            <%@ include file="/WEB-INF/jspf/einvoice-transmission-route.jspf" %>
+            <c:if test="${croatianStore}">
+                <dl class="row mt-3 mb-0" data-croatia-status aria-live="polite">
+                    <dt class="col-sm-4">Buyer delivery</dt><dd class="col-sm-8" data-buyer-delivery>Awaiting test invoice</dd>
+                    <dt class="col-sm-4">Fiscalisation</dt><dd class="col-sm-8" data-fiscalisation>Awaiting test invoice</dd>
+                    <dt class="col-sm-4">E-reporting</dt><dd class="col-sm-8" data-e-reporting>Awaiting test invoice</dd>
+                </dl>
+            </c:if>
+            <c:if test="${not croatianStore}">
+                <c:set var="transmissionSeller" value="${einvoicingStore.storename}" />
+                <c:set var="transmissionRecipient" value="${polishStore ? 'KSeF sandbox' : 'Synthetic buyer'}" />
+                <c:set var="transmissionFinalStep" value="Transmitted" />
+                <%@ include file="/WEB-INF/jspf/einvoice-transmission-route.jspf" %>
+            </c:if>
         </div>
-        <c:if test="${not polishStore}">
+        <c:if test="${not polishStore and not croatianStore}">
         <fieldset class="mt-3 pt-3 border-top">
             <legend class="fs-6 float-none w-auto">Link sample to test order</legend>
             <div class="row g-3">

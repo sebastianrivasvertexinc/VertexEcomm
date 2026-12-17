@@ -26,6 +26,7 @@ import com.salesmanager.core.business.repositories.order.orderproduct.OrderProdu
 import com.salesmanager.core.business.services.tax.TaxServiceVtx;
 
 import com.salesmanager.core.business.services.tax.InvoiceRestCall;
+import com.salesmanager.core.business.services.tax.CroatiaCheckoutInvoice;
 import com.salesmanager.core.business.services.tax.SandboxInvoiceReference;
 import com.salesmanager.core.business.services.tax.SandboxInvoiceReference.Route;
 import com.salesmanager.core.business.services.tax.VertexEInvoiceDocuments;
@@ -65,6 +66,7 @@ import org.apache.hc.core5.http.io.entity.EntityUtils;
 import org.apache.commons.collections4.CollectionUtils;
 import org.apache.commons.lang3.StringUtils;
 import org.apache.commons.lang3.Validate;
+import org.jsoup.Jsoup;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Service;
@@ -120,6 +122,9 @@ public class OrderServiceImpl  extends SalesManagerEntityServiceImpl<Long, Order
 
     @Inject
     private VertexEInvoiceDocuments electronicInvoices;
+
+    @Inject
+    private VertexFranceSandbox franceSandbox;
 
     @Inject
     private InvoiceModule invoiceModule;
@@ -396,49 +401,33 @@ OrderProductDownloadRepository orderProductDownloadRepository) {
          * decrement inventory
          */
     	LOGGER.debug( "Update inventory" );
-        int itemcheck = 0;
         boolean containsVirtualProduct = false;
-        Set<OrderProduct> products = order.getOrderProducts();
-        for(OrderProduct orderProduct : products) {
-
-            orderProduct.getProductQuantity();
-
-            //Product p = productService.getById((8L));
-            // fixing bug /issue with ProductId being mapped to ProductOrder - will do checks in place here to avoid error
-            // check and see if the actual product is the same as the order no, then update p
-            Product p = productService.getById(items.get(itemcheck).getProductId());
-
-            if(p == null)
+        Map<String, String> localizedNames = new HashMap<>();
+        for (ShoppingCartItem item : items) {
+            Product p = productService.getById(item.getProductId());
+            if (p == null) {
                 throw new ServiceException(ServiceException.EXCEPTION_INVENTORY_MISMATCH);
+            }
             containsVirtualProduct |= p.isProductVirtual();
             // Hibernate tracks stock changes in this transaction. A catalog update would
             // also pass the managed product to the async search indexer.
             for(ProductAvailability availability : p.getAvailabilities()) {
                 int qty = availability.getProductQuantity();
-                if(qty < orderProduct.getProductQuantity()) {
+                if(qty < item.getQuantity()) {
                     //throw new ServiceException(ServiceException.EXCEPTION_INVENTORY_MISMATCH);
                 	LOGGER.error("APP-BACKEND [" + ServiceException.EXCEPTION_INVENTORY_MISMATCH + "]");
                 }
-                qty = qty - orderProduct.getProductQuantity();
+                qty = qty - item.getQuantity();
                 availability.setProductQuantity(qty);
             }
-            // Get order object product name
-
-            Set<ProductDescription> desc = p.getDescriptions();
-
-            for(ProductDescription d : desc)
-            {
-               // String l = d.getLanguage().getCode();
-               // String pn = d.getName();
-               // String c = customer.getDefaultLanguage().getCode();
-
-                if(customer.getDefaultLanguage().getCode().equals(d.getLanguage().getCode()))
-                {
-                    orderProduct.setProductName(d.getName());
-                }
+            var description = invoiceProductDescription(p, customer.getDefaultLanguage());
+            if (description != null && StringUtils.isNotBlank(description.getName()) && StringUtils.isNotBlank(p.getSku())) {
+                localizedNames.put(p.getSku(), description.getName());
             }
-
-            itemcheck++; //increment for item check
+        }
+        for (OrderProduct orderProduct : order.getOrderProducts()) {
+            String localizedName = localizedNames.get(orderProduct.getSku());
+            if (localizedName != null) orderProduct.setProductName(localizedName);
         }
         //Do an invoice call to vertex
         VtxTaxCalc vtxEngineCalculation = taxService.commitTax(order, customer, store, summary);
@@ -450,7 +439,15 @@ OrderProductDownloadRepository orderProductDownloadRepository) {
         String invoiceCountry = EInvoiceRouting.configuredCountry(order, store, vtxEngineCalculation);
         boolean franceB2b = EInvoiceRouting.franceB2bPreview(order, invoiceCountry, invoiceConfiguration);
         if (StringUtils.isBlank(order.getEInvoiceId())) {
-            if (SlovakiaInvoice.handles(order, store, invoiceConfiguration)) {
+            if (croatiaBusinessOrder(order, store)) {
+                if (invoiceConfiguration != null && invoiceConfiguration.isCroatiaCheckoutSandbox()) {
+                    var reference = submitCroatiaOrder(order, customer, vtxEngineCalculation, store, invoiceConfiguration);
+                    if (reference != null) {
+                        order.setEInvoiceId(reference.storedValue());
+                        appendSandboxHistory(order, reference.messageId(), null, "Submitted Croatia checkout invoice to the Vertex sandbox.");
+                    }
+                }
+            } else if (SlovakiaInvoice.handles(order, store, invoiceConfiguration)) {
                 if (!containsVirtualProduct && SlovakiaInvoice.eligible(order, store, vtxEngineCalculation, invoiceConfiguration)) {
                     try {
                         createElectronicInvoice(order, customer, vtxEngineCalculation, store, urlInvoice,
@@ -1123,7 +1120,7 @@ OrderProductDownloadRepository orderProductDownloadRepository) {
             cont++;
             tLine.setDescription(itemProduct.product.productClass+"("+itemProduct.product.value+")");
             tLine.setQuantity( itemProduct.quantity.value);
-            tLine.setAmount((itemProduct.extendedPrice).multiply(new BigDecimal(itemProduct.quantity.value)));
+            tLine.setAmount(itemProduct.extendedPrice);
             double taxRate = 0;
             if (itemProduct.extendedPrice.signum() != 0) {
                 double taxAmount = CollectionUtils.emptyIfNull(itemProduct.getTaxes()).stream()
@@ -1172,6 +1169,121 @@ OrderProductDownloadRepository orderProductDownloadRepository) {
         return StringUtils.trimToNull(billing.getZone() == null ? billing.getState() : billing.getZone().getCode());
     }
 
+    private static ProductDescription invoiceProductDescription(Product product, Language language) {
+        if (language == null || StringUtils.isBlank(language.getCode())) return null;
+        return CollectionUtils.emptyIfNull(product.getDescriptions()).stream()
+                .filter(description -> description.getLanguage() != null && language.getCode().equals(description.getLanguage().getCode()))
+                .findFirst().orElse(null);
+    }
+
+    private String invoiceProductText(String sku, MerchantStore store, Language preferredLanguage) {
+        Product product = productService.getByCode(sku, store);
+        if (product == null) return "";
+        var description = invoiceProductDescription(product, preferredLanguage);
+        if (description == null || StringUtils.isBlank(description.getDescription())) {
+            description = invoiceProductDescription(product, store.getDefaultLanguage());
+        }
+        return description == null ? "" : Jsoup.parse(StringUtils.defaultString(description.getDescription())).text();
+    }
+
+    private record InvoiceItem(String sku, String name, String description, boolean shipping, OrderProduct orderedProduct) { }
+
+    private static Map<String, OrderProduct> orderProductsBySku(Order order) {
+        Map<String, OrderProduct> products = new HashMap<>();
+        for (OrderProduct product : CollectionUtils.emptyIfNull(order.getOrderProducts())) {
+            String sku = StringUtils.trimToNull(product.getSku());
+            if (sku != null) products.putIfAbsent(sku, product);
+        }
+        return products;
+    }
+
+    private InvoiceItem invoiceItem(LineItem line, Map<String, OrderProduct> orderProducts, Map<String, String> descriptions,
+                                    MerchantStore store, Customer customer) {
+        String sku = line.product == null ? null : StringUtils.trimToNull(line.product.value);
+        String productClass = line.product == null ? null : line.product.productClass;
+        OrderProduct product = orderProducts.get(sku);
+        boolean shipping = product == null && CroatiaCheckoutInvoice.SHIPPING.equals(productClass);
+        String name = product == null ? productClass : StringUtils.defaultIfBlank(product.getProductName(), productClass);
+        name = StringUtils.defaultIfBlank(name, StringUtils.defaultIfBlank(sku, "Item"));
+        String description = product == null ? "" : descriptions.computeIfAbsent(sku,
+                code -> invoiceProductText(product.getSku(), store, customer.getDefaultLanguage()));
+        return new InvoiceItem(shipping ? null : sku, name, StringUtils.defaultIfBlank(description, name), shipping, product);
+    }
+
+    private static boolean croatiaBusinessOrder(Order order, MerchantStore store) {
+        return EInvoiceRouting.businessNamed(order.getBilling())
+                && "HR".equals(EInvoiceRouting.countryCode(order.getBilling().getCountry()))
+                && "HR".equals(EInvoiceRouting.countryCode(store.getCountry()));
+    }
+
+    private SandboxInvoiceReference submitCroatiaOrder(Order order, Customer customer, VtxTaxCalc tax, MerchantStore store,
+                                                       TaxConfiguration configuration) {
+        if (!"HR".equals(EInvoiceRouting.domesticCountry(order, store, tax)) || order.getCurrency() == null
+                || !"EUR".equals(order.getCurrency().getCode()) || order.getId() == null) return null;
+        try {
+            var lines = croatiaCheckoutLines(order, customer, tax, store, configuration);
+            var receipt = franceSandbox.submitCroatiaCheckout(store, order.getBilling().getVatNumber(), order.getId(), lines);
+            order.setEInvoiceRestCall(receipt.restCall());
+            return new SandboxInvoiceReference(Route.CROATIA_B2B, receipt.messageId());
+        } catch (IOException | IllegalArgumentException e) {
+            LOGGER.warn("Croatia checkout sandbox invoice unavailable for order {}: {}", order.getId(), e.getMessage());
+            return null;
+        }
+    }
+
+    private List<CroatiaCheckoutInvoice.Line> croatiaCheckoutLines(Order order, Customer customer, VtxTaxCalc calculation,
+                                                                  MerchantStore store, TaxConfiguration configuration) {
+        var classifications = CroatiaCheckoutInvoice.classifications(configuration.getCroatiaCheckoutKpd());
+        var products = orderProductsBySku(order);
+        Map<String, Integer> remaining = new HashMap<>();
+        for (var product : order.getOrderProducts()) {
+            remaining.merge(StringUtils.trimToNull(product.getSku()), product.getProductQuantity(), Integer::sum);
+        }
+        Map<String, String> descriptions = new HashMap<>();
+        List<CroatiaCheckoutInvoice.Line> lines = new ArrayList<>();
+        BigDecimal total = BigDecimal.ZERO;
+        for (var line : calculation.data.getlineItems()) {
+            var item = invoiceItem(line, products, descriptions, store, customer);
+            if (line.extendedPrice == null) throw new IllegalArgumentException("A Croatia checkout line is missing its net amount.");
+            if (item.shipping() && line.extendedPrice.signum() == 0) continue;
+            if (item.orderedProduct() == null && !item.shipping()) {
+                throw new IllegalArgumentException("A tax line does not match a Croatia checkout product.");
+            }
+            String classification = classifications.get(item.shipping() ? CroatiaCheckoutInvoice.SHIPPING : item.sku());
+            if (classification == null) throw new IllegalArgumentException("A Croatia checkout line is missing a KPD code.");
+            var taxes = CollectionUtils.emptyIfNull(line.getTaxes());
+            if (taxes.size() != 1 || line.quantity == null || line.quantity.value <= 0 || line.extendedPrice.signum() < 0) {
+                throw new IllegalArgumentException("The Croatia checkout sandbox requires positive quantities and a single VAT rate per line.");
+            }
+            var quantity = BigDecimal.valueOf(line.quantity.value).stripTrailingZeros();
+            if (!item.shipping()) {
+                if (quantity.scale() > 0 || quantity.compareTo(BigDecimal.valueOf(Integer.MAX_VALUE)) > 0) {
+                    throw new IllegalArgumentException("The Croatia checkout quantity does not match the ordered item count.");
+                }
+                remaining.merge(item.sku(), -quantity.intValue(), Integer::sum);
+            }
+            var tax = taxes.iterator().next();
+            var rate = BigDecimal.valueOf(tax.getNominalRate()).movePointRight(2).stripTrailingZeros();
+            if (rate.scale() > 0 || !Set.of(5, 13, 25).contains(rate.intValue())) {
+                throw new IllegalArgumentException("The Croatia checkout sandbox supports 5%, 13% and 25% VAT.");
+            }
+            var net = line.extendedPrice.setScale(2, RoundingMode.HALF_UP);
+            var vat = BigDecimal.valueOf(tax.getTaxAmount()).setScale(2, RoundingMode.HALF_UP);
+            if (net.multiply(rate).movePointLeft(2).setScale(2, RoundingMode.HALF_UP).compareTo(vat) != 0) {
+                throw new IllegalArgumentException("A Croatia checkout line does not reconcile to the committed VAT.");
+            }
+            var unitPrice = net.divide(quantity, 6, RoundingMode.HALF_UP).stripTrailingZeros();
+            lines.add(new CroatiaCheckoutInvoice.Line(item.sku(), item.name(), item.description(), classification, quantity,
+                    StringUtils.defaultIfBlank(line.quantity.unitOfMeasure, "C62"), unitPrice, net, rate.intValue(), vat));
+            total = total.add(net).add(vat);
+        }
+        if (lines.isEmpty() || remaining.values().stream().anyMatch(quantity -> quantity != 0)
+                || order.getTotal() == null || total.compareTo(order.getTotal()) != 0) {
+            throw new IllegalArgumentException("The Croatia sandbox invoice does not reconcile to the checkout quantities and total.");
+        }
+        return lines;
+    }
+
     public String createElectronicInvoice(Order order, Customer customer, VtxTaxCalc vertexResponse, MerchantStore store, String TaxamoUrlInvoice)  {
         return createElectronicInvoice(order, customer, vertexResponse, store, TaxamoUrlInvoice,
                 BelgiumInvoice.handles(order) ? Path.of("belgium-invoice-preview")
@@ -1182,6 +1294,7 @@ OrderProductDownloadRepository orderProductDownloadRepository) {
             String TaxamoUrlInvoice, Path outputDirectory) {
         try {
             TaxConfiguration configuration = taxService.getTaxConfiguration(store);
+            if (croatiaBusinessOrder(order, store)) return null;
             if (SlovakiaInvoice.handles(order, store, configuration)) {
                 if (!SlovakiaInvoice.eligible(order, store, vertexResponse, configuration)) {
                     return null;
@@ -1587,10 +1700,12 @@ OrderProductDownloadRepository orderProductDownloadRepository) {
         taxTotalHeader.getTaxAmount().setCurrencyID(currencyDetails.currency_code);
         taxTotalHeader.getTaxAmount().setValue(BigDecimal.valueOf(0));
 
+        var orderProductsBySku = orderProductsBySku(order);
+        Map<String, String> descriptionsBySku = new HashMap<>();
         Integer cont=0;
         for (LineItem itemProduct :vertexResponse.data.getlineItems()) {
             TaxTotalType taxTotalItem=new TaxTotalType();
-
+            var merchandise = invoiceItem(itemProduct, orderProductsBySku, descriptionsBySku, store, customer);
 
             InvoiceLineType invoiceLine=new InvoiceLineType();
             invoiceLine.setID(new IDType());
@@ -1598,7 +1713,7 @@ OrderProductDownloadRepository orderProductDownloadRepository) {
             invoiceLine.setInvoicedQuantity(new InvoicedQuantityType());
             invoiceLine.getInvoicedQuantity().setValue(BigDecimal.valueOf(itemProduct.quantity.value).setScale(decimalScale, RoundingMode.HALF_UP));
             if (itemProduct.quantity.unitOfMeasure==null)
-                invoiceLine.getInvoicedQuantity().setUnitCode(peppolOrder ? "C62" : "MTK");
+                invoiceLine.getInvoicedQuantity().setUnitCode(peppolOrder || merchandise.orderedProduct() != null || merchandise.shipping() ? "C62" : "MTK");
             else
                 invoiceLine.getInvoicedQuantity().setUnitCode(itemProduct.quantity.unitOfMeasure);
             invoiceLine.setLineExtensionAmount(new LineExtensionAmountType());
@@ -1609,10 +1724,16 @@ OrderProductDownloadRepository orderProductDownloadRepository) {
 
             invoiceLine.setItem(new ItemType());
             invoiceLine.getItem().setName(new NameType());
-            invoiceLine.getItem().getName().setValue(itemProduct.product.productClass);
+            invoiceLine.getItem().getName().setValue(merchandise.name());
             DescriptionType description =new DescriptionType();
-            description.setValue(itemProduct.product.productClass);
+            description.setValue(merchandise.description());
             invoiceLine.getItem().getDescription().add(description);
+            if (merchandise.sku() != null) {
+                var sellerItem = new ItemIdentificationType();
+                sellerItem.setID(new IDType());
+                sellerItem.getID().setValue(merchandise.sku());
+                invoiceLine.getItem().setSellersItemIdentification(sellerItem);
+            }
 
             invoiceLine.setPrice(new PriceType());
             UBLExtensionsType ublExtensionsPrice=new UBLExtensionsType();

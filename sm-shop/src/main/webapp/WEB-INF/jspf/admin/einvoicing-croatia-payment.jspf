@@ -1,0 +1,43 @@
+<%@ page pageEncoding="UTF-8" %>
+<c:url var="croatiaPaymentUrl" value="/admin/tax/e-invoicing/sandbox/croatia-payment.html">
+    <c:param name="storeId" value="${einvoicingStore.id}" />
+</c:url>
+<fieldset class="tax-configuration-card einvoicing-card" data-croatia-payment
+          data-endpoint="<c:out value='${croatiaPaymentUrl}' />" data-token="<c:out value='${storeSandboxToken}' />"
+          data-current-invoice="<c:out value='${croatiaSandboxInvoiceId}' />">
+    <legend>Croatia payment e-report</legend>
+    <c:if test="${croatianStore}">
+        <p class="form-text">Report a simulated full payment for the fiscalised invoice in this sandbox session.</p>
+    </c:if>
+    <div class="row g-3 mb-3">
+        <div class="col-md-6">
+            <label class="form-label" for="croatia-payment-invoice-id">Invoice message ID</label>
+            <input class="form-control" id="croatia-payment-invoice-id" data-payment-invoice maxlength="36"
+                   autocomplete="off" spellcheck="false" value="<c:out value='${croatiaSandboxInvoiceId}' />"
+                   ${canLookUpCroatiaPayment ? '' : 'readonly'}>
+        </div>
+        <div class="col-md-6">
+            <label class="form-label" for="croatia-payment-report-id">Payment report message ID</label>
+            <input class="form-control" id="croatia-payment-report-id" data-payment-report maxlength="36"
+                   autocomplete="off" spellcheck="false" value="<c:out value='${croatiaSandboxPaymentId}' />"
+                   ${canLookUpCroatiaPayment ? '' : 'readonly'}>
+        </div>
+    </div>
+    <div class="d-flex flex-wrap gap-2">
+        <c:if test="${croatianStore}">
+            <button class="btn btn-primary" type="button" data-payment-submit disabled>Send synthetic payment report</button>
+        </c:if>
+        <button class="btn btn-outline-secondary" type="button" data-payment-check disabled>Check payment acknowledgement</button>
+    </div>
+    <p class="form-text mt-3 mb-0" role="status" data-payment-notice hidden></p>
+    <dl class="row mt-3 mb-0" data-payment-result aria-live="polite" hidden>
+        <dt class="col-sm-4">Vertex message status</dt><dd class="col-sm-8" data-payment-transport></dd>
+        <dt class="col-sm-4">Payment e-report acknowledgement</dt><dd class="col-sm-8" data-payment-ack></dd>
+        <dt class="col-sm-4" data-payment-reporting-label hidden>E-reporting ID</dt>
+        <dd class="col-sm-8" data-payment-reporting-id hidden></dd>
+        <dt class="col-sm-4" data-payment-request-label hidden>Authority request ID</dt>
+        <dd class="col-sm-8" data-payment-request-id hidden></dd>
+        <dt class="col-sm-4" data-payment-diagnostic-label hidden>Vertex details</dt>
+        <dd class="col-sm-8" data-payment-diagnostic hidden></dd>
+    </dl>
+</fieldset>

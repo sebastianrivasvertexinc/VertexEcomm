@@ -5,6 +5,7 @@
     const sender = panel.querySelector('[data-sandbox-sender]');
     const sellerVat = panel.querySelector('[data-sandbox-seller-vat]');
     const buyerNip = panel.querySelector('[data-sandbox-buyer-nip]');
+    const buyerOib = panel.querySelector('[data-sandbox-buyer-oib]');
     const sellerEndpoint = panel.querySelector('[data-sandbox-seller-endpoint]');
     const buyerEndpoint = panel.querySelector('[data-sandbox-buyer-endpoint]');
     const submittedSeller = panel.querySelector('[data-sandbox-submitted-seller]');
@@ -21,6 +22,7 @@
     const result = panel.querySelector('[data-sandbox-result]');
     const reference = panel.querySelector('[data-sandbox-reference]');
     const metadata = panel.querySelector('[data-sandbox-message-meta]');
+    const croatia = panel.querySelector('[data-croatia-status]');
     let latestId = panel.dataset.messageId;
     let latestRoute = panel.dataset.lastRoute;
     let buyerReference = panel.dataset.buyerReference;
@@ -34,11 +36,12 @@
 
     function update() {
         const matches = latestId && latestRoute === route.value && (!message || latestId === message.value.trim());
-        send.disabled = busy || Boolean(buyerNip && !buyerNip.value.trim());
+        send.disabled = busy || Boolean(buyerNip && !buyerNip.value.trim()) || Boolean(buyerOib && !buyerOib.value.trim());
         if (sellerVat) sellerVat.disabled = busy;
         check.disabled = busy || !matches;
         if (sender) sender.disabled = busy;
         if (buyerNip) buyerNip.disabled = busy;
+        if (buyerOib) buyerOib.disabled = busy;
         if (link) link.disabled = busy || !/^[1-9]\d{0,18}$/.test(order.value.trim())
             || !/^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/i.test(message.value.trim())
             || (route.value === 'FRANCE_PEPPOL' && !matches);
@@ -51,6 +54,19 @@
             submittedBuyer.hidden = !submittedBuyerEndpoint;
             submittedSeller.querySelector('code').textContent = submittedSellerEndpoint || '';
             submittedBuyer.querySelector('code').textContent = submittedBuyerEndpoint || '';
+        }
+    }
+
+    function showCroatiaStatus(data, fallback) {
+        if (!croatia) return;
+        for (const [selector, status] of [
+            ['[data-buyer-delivery]', data.buyerDelivery],
+            ['[data-fiscalisation]', data.fiscalisation],
+            ['[data-e-reporting]', data.eReporting]
+        ]) {
+            const field = croatia.querySelector(selector);
+            const label = status || fallback;
+            if (field.textContent !== label) field.textContent = label;
         }
     }
 
@@ -89,10 +105,13 @@
         });
         const matches = latestId && latestRoute === route.value;
         routeLabel.textContent = route.selectedOptions[0].textContent.trim();
-        recipient.textContent = route.value === 'POLAND_B2B' ? 'KSeF sandbox'
-            : route.value.endsWith('_B2G') ? 'Synthetic public authority' : 'Synthetic business buyer';
+        if (recipient) {
+            recipient.textContent = route.value === 'POLAND_B2B' ? 'KSeF sandbox'
+                : route.value.endsWith('_B2G') ? 'Synthetic public authority' : 'Synthetic business buyer';
+        }
         if (message) message.value = matches ? latestId : '';
         show(matches ? latestState : 'ready', matches ? latestLabel : 'Ready to send');
+        showCroatiaStatus({}, matches ? 'Awaiting status' : 'Awaiting test invoice');
         update();
         scheduleStatus();
     }
@@ -105,7 +124,7 @@
         if (action === 'send') {
             options.body = new URLSearchParams({
                 route: selected, senderId: sender?.value.trim() || '', sellerVatId: sellerVat?.value.trim() || '',
-                buyerNip: buyerNip?.value.trim() || ''
+                buyerNip: buyerNip?.value.trim() || '', buyerOib: buyerOib?.value.trim() || ''
             });
         } else if (action === 'status') {
             url.searchParams.set('route', selected);
@@ -141,11 +160,16 @@
                 latestLabel = 'Submitted';
                 if (message) message.value = latestId;
                 deadline = Date.now() + 300000;
+                showCroatiaStatus({}, 'Awaiting status');
                 show(latestState, latestLabel);
+                if (selected === 'CROATIA_B2B') {
+                    document.dispatchEvent(new CustomEvent('croatia-sandbox-invoice', {detail: latestId}));
+                }
             } else if (response.ok && action === 'status') {
                 latestState = data.state;
-                latestLabel = selected === 'POLAND_B2B' && latestState === 'transmitted'
+                latestLabel = (selected === 'POLAND_B2B' || selected === 'CROATIA_B2B') && latestState === 'transmitted'
                     ? 'Transmitted by Vertex' : data.message;
+                showCroatiaStatus(data, 'No confirmation returned');
                 if (data.terminal === 'true') deadline = 0;
                 const notice = latestState === 'transient-error' && selected === 'SLOVAKIA_B2B'
                     ? 'Vertex has not confirmed delivery. Check this message again or view its details in the ecosio TEST Monitor.'
@@ -176,7 +200,7 @@
     }
 
     route.addEventListener('change', selectRoute);
-    for (const field of [sender, sellerVat, buyerNip, message, order].filter(Boolean)) {
+    for (const field of [sender, sellerVat, buyerNip, buyerOib, message, order].filter(Boolean)) {
         field.addEventListener('input', update);
         field.addEventListener('keydown', event => {
             if (event.key === 'Enter') event.preventDefault();

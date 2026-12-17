@@ -155,13 +155,16 @@
                         </div>
                         <div class="store-tax-field admin-page-wide">
                             <c:set var="usStore" value="${store.country.isoCode eq 'US'}" />
+                            <c:set var="croatianStore" value="${store.country.isoCode eq 'HR'}" />
                             <c:set var="vatHelp" value="Prefilled from the e-invoicing profile when available. Enter the VAT number for this store if it differs." />
                             <c:set var="einHelp" value="Enter the 9-digit Employer Identification Number issued by the IRS." />
-                            <label id="store-vat-label" class="form-label" for="store-vat-number">${usStore ? 'IRS FEIN / EIN' : 'VAT number'}</label>
+                            <c:set var="croatianVatHelp" value="For a VAT-registered store, enter HR followed by its 11-digit OIB." />
+                            <label id="store-vat-label" class="form-label" for="store-vat-number">${usStore ? 'IRS FEIN / EIN' : (croatianStore ? 'Croatian VAT ID (HR + OIB)' : 'VAT number')}</label>
                             <input id="store-vat-number" name="vatNumber" class="form-control" maxlength="32" spellcheck="false"
                                    value="<c:out value='${storeVatNumber}' />" data-defaulted="${storeVatDefaulted}"
                                    aria-describedby="store-vat-help">
-                            <div id="store-vat-help" class="form-text" data-vat-help="${vatHelp}" data-ein-help="${einHelp}">${usStore ? einHelp : vatHelp}</div>
+                            <div id="store-vat-help" class="form-text" data-vat-help="${vatHelp}" data-ein-help="${einHelp}"
+                                 data-croatian-vat-help="${croatianVatHelp}">${usStore ? einHelp : (croatianStore ? croatianVatHelp : vatHelp)}</div>
                             <form:errors path="vatNumber" cssClass="error" />
                             <template id="store-vat-defaults">
                                 <c:forEach items="${configuredVatNumbers}" var="vatDefault">
@@ -303,4 +306,4 @@
         </form:form>
     </div>
 </section>
-<script defer src="<c:url value='/resources/js/store-workspace.js?v=3' />"></script>
+<script defer src="<c:url value='/resources/js/store-workspace.js?v=4' />"></script>

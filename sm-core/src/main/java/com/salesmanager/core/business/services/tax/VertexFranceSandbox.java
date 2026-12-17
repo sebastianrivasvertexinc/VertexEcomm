@@ -30,9 +30,13 @@ import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.time.OffsetDateTime;
+import java.time.ZoneId;
 import java.time.ZoneOffset;
+import java.time.ZonedDateTime;
 import java.time.format.DateTimeFormatter;
+import java.util.ArrayList;
 import java.util.Base64;
+import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.UUID;
@@ -100,7 +104,7 @@ public class VertexFranceSandbox {
     }
 
     public StoreSubmission submitStoreSample(Route route, MerchantStore store, TaxConfiguration configuration,
-                                             String senderOverride, String sellerVatOverride, String buyerNip) throws IOException {
+                                             String senderOverride, String sellerVatOverride, String buyerTaxId) throws IOException {
         JsonNode profile = profile(DEFAULT_PROFILE);
         if (!(profile.path(route.country()) instanceof ObjectNode configured)) {
             throw new IllegalArgumentException("The selected profile has no sandbox settings for this country.");
@@ -144,9 +148,12 @@ public class VertexFranceSandbox {
                     SlovakiaInvoice.DIC_SCHEME + ":" + buyerDic);
         }
         sender = StringUtils.defaultIfBlank(StringUtils.trimToEmpty(senderOverride), sender);
-        var draft = route == Route.POLAND_B2B
-                ? SandboxStoreInvoice.buildPoland(syntheticInvoice(sender), store, sender, sellerVat, buyerNip)
-                : SandboxStoreInvoice.build(syntheticInvoice(sender), route, store, countryProfile, sender, sellerVat);
+        byte[] template = syntheticInvoice(sender);
+        var draft = switch (route) {
+            case POLAND_B2B -> SandboxStoreInvoice.buildPoland(template, store, sender, sellerVat, buyerTaxId);
+            case CROATIA_B2B -> SandboxStoreInvoice.buildCroatia(template, store, sender, sellerVat, buyerTaxId);
+            default -> SandboxStoreInvoice.build(template, route, store, countryProfile, sender, sellerVat);
+        };
         return new StoreSubmission(submit(profile, draft.xml()), draft.buyerReference(), sender, slovakEndpoints);
     }
 
@@ -161,6 +168,24 @@ public class VertexFranceSandbox {
         }
         return new Submission(id, InvoiceRestCall.format("Vertex sandbox VRBL submission", "POST", MESSAGES, 200,
                 InvoiceRestCall.xml(xml), JSON.writeValueAsString(Map.of("messageId", id))));
+    }
+
+    public Submission submitCroatiaCheckout(MerchantStore store, String buyerVat, Long orderId,
+                                            List<CroatiaCheckoutInvoice.Line> lines) throws IOException {
+        var account = profile(DEFAULT_PROFILE);
+        var settings = account.path("HR");
+        String buyerOib = SandboxStoreInvoice.croatianOib(buyerVat, "sandbox buyer");
+        String testBuyer = SandboxStoreInvoice.croatianOib(settings.path("AccountingCustomerPartyVAT").asText(), "configured sandbox buyer");
+        if (!testBuyer.equals(buyerOib)) {
+            throw new IllegalArgumentException("Use the Croatia buyer registered in the End2End sandbox profile.");
+        }
+        String sender = settings.path("Sender").asText();
+        String sellerVat = SandboxStoreInvoice.sellerVat(Route.CROATIA_B2B, store, null);
+        String key = sellerVat + ":" + store.getCode() + ":" + orderId;
+        UUID invoiceId = UUID.nameUUIDFromBytes(key.getBytes(StandardCharsets.UTF_8));
+        String invoiceNumber = Long.toUnsignedString(invoiceId.getLeastSignificantBits()) + "/TEST/1";
+        return submit(account, SandboxStoreInvoice.buildCroatia(syntheticInvoice(sender), store, sender,
+                sellerVat, testBuyer, invoiceNumber, lines).xml());
     }
 
     public String documentExchange(UUID messageId) throws IOException {
@@ -303,16 +328,21 @@ public class VertexFranceSandbox {
     }
 
     private InvoiceArchive archive(String endpoint, UUID messageId, JsonNode profile) throws IOException {
+        return archive(endpoint, messageId, profile, false);
+    }
+
+    private InvoiceArchive archive(String endpoint, UUID messageId, JsonNode profile, boolean includeAcknowledgements) throws IOException {
         HttpGet request = new HttpGet(URI.create(endpoint));
         authorize(profile, request, "application/zip");
         return client.execute(request, response -> response.getCode() == 200 && response.getEntity() != null
-                ? invoiceDocuments(response.getEntity().getContent(), messageId)
-                : new InvoiceArchive(response.getCode(), null, null));
+                ? invoiceDocuments(response.getEntity().getContent(), messageId, includeAcknowledgements)
+                : new InvoiceArchive(response.getCode(), null, null, null, List.of()));
     }
 
-    private record InvoiceArchive(int status, byte[] original, byte[] transformed) { }
+    private record InvoiceArchive(int status, byte[] original, byte[] transformed, byte[] fiscalisation,
+                                  List<byte[]> acknowledgements) { }
 
-    private static InvoiceArchive invoiceDocuments(InputStream input, UUID messageId) throws IOException {
+    private static InvoiceArchive invoiceDocuments(InputStream input, UUID messageId, boolean includeAcknowledgements) throws IOException {
         int remaining = 2 * 1024 * 1024;
         byte[] archive = input.readNBytes(remaining + 1);
         if (archive.length > remaining) {
@@ -321,6 +351,8 @@ public class VertexFranceSandbox {
         byte[] original = null;
         byte[] vrbl = null;
         byte[] transformed = null;
+        byte[] fiscalisation = null;
+        List<byte[]> acknowledgements = new ArrayList<>();
         try (var zip = new ZipInputStream(new ByteArrayInputStream(archive))) {
             for (var entry = zip.getNextEntry(); entry != null; entry = zip.getNextEntry()) {
                 byte[] bytes = zip.readNBytes(remaining + 1);
@@ -335,10 +367,14 @@ public class VertexFranceSandbox {
                     vrbl = bytes;
                 } else if (name.equals(messageId + "_final.xml")) {
                     transformed = bytes;
+                } else if (includeAcknowledgements && name.equals(messageId + "_fiscalization.xml") && bytes.length > 0) {
+                    fiscalisation = bytes;
+                } else if (includeAcknowledgements && name.toLowerCase(Locale.ROOT).endsWith(".xml") && bytes.length > 0) {
+                    acknowledgements.add(bytes);
                 }
             }
         }
-        return new InvoiceArchive(200, original == null ? vrbl : original, transformed);
+        return new InvoiceArchive(200, original == null ? vrbl : original, transformed, fiscalisation, acknowledgements);
     }
 
     public String status(UUID messageId) throws IOException {
@@ -359,13 +395,7 @@ public class VertexFranceSandbox {
     }
 
     public MessageStatus messageStatus(SandboxInvoiceReference reference) throws IOException {
-        UUID messageId = reference.messageId();
-        var request = new HttpGet(URI.create(MESSAGES + "/" + messageId + "?view=details"));
-        var result = execute(profile(reference.profileName()), request);
-        var info = result.path("messageInfo");
-        if (!messageId.equals(VertexEInvoiceDocuments.documentId(info.path("messageId").asText()))) {
-            throw new IOException("The Vertex sandbox returned a different message.");
-        }
+        var result = messageDetails(reference.messageId(), profile(reference.profileName()));
         if (reference.route() == Route.FRANCE_PEPPOL) {
             for (JsonNode event : result.path("history")) {
                 if (event.path("message").asText().contains("FLOW:SUBMITTED_NOT_TRANSMITTED")) {
@@ -373,11 +403,121 @@ public class VertexFranceSandbox {
                 }
             }
         }
-        return switch (info.path("status").asText()) {
+        return readMessageStatus(result);
+    }
+
+    public CroatiaSandboxStatus croatiaStatus(UUID messageId) throws IOException {
+        var account = profile(DEFAULT_PROFILE);
+        var details = messageDetails(messageId, account);
+        var status = readMessageStatus(details);
+        List<byte[]> acknowledgements = List.of();
+        if (status == MessageStatus.TRANSMITTED || status == MessageStatus.ERROR || status == MessageStatus.RETAINED) {
+            try {
+                acknowledgements = archive(MESSAGES + "/" + messageId + "/documents", messageId, account, true).acknowledgements();
+            } catch (IOException ignored) {
+                // Message details are still usable when Vertex cannot return the optional archive.
+            }
+        }
+        return CroatiaSandboxStatus.from(status, details, acknowledgements);
+    }
+
+    public Submission submitCroatiaPayment(UUID invoiceMessageId) throws IOException {
+        var account = profile(DEFAULT_PROFILE);
+        var details = messageDetails(invoiceMessageId, account);
+        if (readMessageStatus(details) != MessageStatus.TRANSMITTED
+                || VertexEInvoiceDocuments.documentId(details.path("externalReferences").path("FISCALIZATION_ID").asText()) == null) {
+            throw new IllegalArgumentException("Wait for the test invoice to be transmitted and fiscalised before reporting payment.");
+        }
+        var invoice = croatiaInvoice(invoiceMessageId, account).fiscalised();
+        var statement = invoice.statement(ZonedDateTime.now(ZoneId.of("Europe/Zagreb")), invoiceMessageId);
+        return submit(account, statement);
+    }
+
+    public record CroatiaPaymentStatus(String messageStatus, String acknowledgement, String reportingId,
+                                       String requestId, String diagnostic, boolean terminal) { }
+
+    public CroatiaPaymentStatus croatiaPaymentStatus(UUID invoiceMessageId, UUID paymentMessageId, boolean verifyInvoice)
+            throws IOException {
+        var account = profile(DEFAULT_PROFILE);
+        var response = messageDetails(paymentMessageId, account);
+        var status = readMessageStatus(response);
+        var info = response.path("messageInfo");
+        var report = archive(MESSAGES + "/" + paymentMessageId + "/documents", paymentMessageId, account, true);
+        if (verifyInvoice) {
+            var invoice = croatiaInvoice(invoiceMessageId, account);
+            boolean matches = report.original() != null ? invoice.matches(report.original())
+                    : "XML_CROATIA_1p0_PAYMENTS".equals(info.path("documentTypeId").asText())
+                    && invoiceMessageId.toString().equals(info.path("reference").asText());
+            if (!matches) {
+                throw new IllegalArgumentException("The payment report does not match the selected Croatia test invoice.");
+            }
+        }
+        CroatiaSandboxPayment.Acknowledgement acknowledgement = null;
+        for (byte[] document : report.acknowledgements()) {
+            acknowledgement = CroatiaSandboxPayment.acknowledgement(document);
+            if (acknowledgement != null) break;
+        }
+        String encoded = response.path("acknowledgment").asText();
+        if (acknowledgement == null && !encoded.isBlank() && encoded.length() <= CroatiaSandboxStatus.MAX_ENCODED_ACKNOWLEDGEMENT) {
+            try {
+                acknowledgement = CroatiaSandboxPayment.acknowledgement(Base64.getDecoder().decode(encoded));
+            } catch (IllegalArgumentException ignored) {
+                // This message has no readable XML acknowledgement in its details.
+            }
+        }
+        UUID reportingId = VertexEInvoiceDocuments.documentId(response.path("externalReferences").path("EREPORTING_ID").asText());
+        String reference = reportingId == null ? "" : reportingId.toString();
+        if (acknowledgement == null) return new CroatiaPaymentStatus(status.label(),
+                "No payment e-report acknowledgement returned", reference, "", paymentDiagnostic(response, report.status()),
+                status == MessageStatus.ERROR);
+        String label = acknowledgement.accepted() ? "Payment e-report accepted by Croatian Tax Administration"
+                : "Payment e-report rejected by Croatian Tax Administration";
+        if (!acknowledgement.errorCode().isEmpty()) label += " (" + acknowledgement.errorCode() + ")";
+        return new CroatiaPaymentStatus(status.label(), label, reference, acknowledgement.requestId(), "", true);
+    }
+
+    private static String paymentDiagnostic(JsonNode details, int archiveStatus) {
+        String error = details.path("error").path("code").asText();
+        if (error.matches("[A-Za-z0-9_-]{1,32}")) return "Vertex reported error code " + error + ".";
+        return switch (archiveStatus) {
+            case 202, 409 -> "Vertex has not released the report documents (HTTP " + archiveStatus + ").";
+            case 200 -> "";
+            default -> "Vertex returned HTTP " + archiveStatus + " when checking for report documents.";
+        };
+    }
+
+    private record CroatiaPaymentInvoice(CroatiaSandboxPayment original, byte[] fiscalisation) {
+        CroatiaSandboxPayment fiscalised() throws IOException {
+            if (fiscalisation == null) throw new IOException("The Croatia invoice fiscalisation request is unavailable from Vertex.");
+            return original.withFiscalisedParties(fiscalisation);
+        }
+
+        boolean matches(byte[] report) throws IOException {
+            return original.matchesStatement(report) || (fiscalisation != null && fiscalised().matchesStatement(report));
+        }
+    }
+
+    private CroatiaPaymentInvoice croatiaInvoice(UUID messageId, JsonNode account) throws IOException {
+        var archive = archive(MESSAGES + "/" + messageId + "/documents", messageId, account, true);
+        if (archive.original() == null) throw new IOException("The Croatia sandbox invoice is not available from Vertex yet.");
+        return new CroatiaPaymentInvoice(CroatiaSandboxPayment.fromInvoice(archive.original()), archive.fiscalisation());
+    }
+
+    private JsonNode messageDetails(UUID messageId, JsonNode account) throws IOException {
+        var request = new HttpGet(URI.create(MESSAGES + "/" + messageId + "?view=details"));
+        var result = execute(account, request);
+        if (!messageId.equals(VertexEInvoiceDocuments.documentId(result.path("messageInfo").path("messageId").asText()))) {
+            throw new IOException("The Vertex sandbox returned a different message.");
+        }
+        return result;
+    }
+
+    private static MessageStatus readMessageStatus(JsonNode result) throws IOException {
+        return switch (result.path("messageInfo").path("status").asText()) {
             case "PROCESSING" -> MessageStatus.PROCESSING;
             case "TRANSMITTED" -> MessageStatus.TRANSMITTED;
             case "ERROR" -> MessageStatus.ERROR;
-            case "TRANSIENT_ERROR" -> MessageStatus.TRANSIENT_ERROR;
+            case "TRANSIENT_ERROR", "TRANSIENT ERROR" -> MessageStatus.TRANSIENT_ERROR;
             case "HANDLED" -> MessageStatus.HANDLED;
             case "RETAINED" -> MessageStatus.RETAINED;
             default -> throw new IOException("The Vertex sandbox returned an unrecognized status.");

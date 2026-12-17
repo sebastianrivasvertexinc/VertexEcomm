@@ -340,7 +340,10 @@ public class  TaxServiceVtxImpl
 			{
 				LineItem itVtx=new LineItem();
 
-				itVtx.extendedPrice=it.getOneTimeCharge();
+				itVtx.unitPrice = it.getOneTimeCharge();
+				if (itVtx.unitPrice != null) {
+					itVtx.extendedPrice = itVtx.unitPrice.multiply(BigDecimal.valueOf(it.getProductQuantity()));
+				}
 				itVtx.quantity=new Quantity();
 				itVtx.quantity.value=it.getProductQuantity();
 				itVtx.product=new Product();

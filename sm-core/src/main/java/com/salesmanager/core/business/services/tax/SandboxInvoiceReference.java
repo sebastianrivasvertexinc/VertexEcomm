@@ -20,7 +20,8 @@ public record SandboxInvoiceReference(Route route, UUID messageId, boolean sales
         BELGIUM_B2B("BE", false, "BELGIUM_PEPPOL_B2B_SANDBOX:", BelgiumInvoice.RECEIVER, "Belgium B2B Peppol", "Peppol UBL"),
         BELGIUM_B2G("BE", true, "BELGIUM_PEPPOL_B2G_SANDBOX:", BelgiumInvoice.RECEIVER, "Belgium B2G Peppol", "Peppol UBL"),
         SLOVAKIA_B2B("SK", false, "SLOVAKIA_PEPPOL_SANDBOX:", SlovakiaInvoice.RECEIVER, "Slovakia B2B Peppol", "Peppol UBL"),
-        POLAND_B2B("PL", false, "POLAND_KSEF_SANDBOX:", "GENERIC_PL_KSeF-FA_3p0", "Poland B2B KSeF", "FA(3)");
+        POLAND_B2B("PL", false, "POLAND_KSEF_SANDBOX:", "GENERIC_PL_KSeF-FA_3p0", "Poland B2B KSeF", "FA(3)"),
+        CROATIA_B2B("HR", false, "CROATIA_CIUS_SANDBOX:", "GENERIC_HR_FISKAPLIKACIJA_1p0", "Croatia B2B Fiscalisation 2.0", "CIUS-HR UBL");
 
         private final String prefix;
         private final String receiver;

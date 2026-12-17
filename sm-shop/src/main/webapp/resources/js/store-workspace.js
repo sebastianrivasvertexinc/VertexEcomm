@@ -31,8 +31,9 @@
 
     function updateTaxIdentifierLabel() {
         const isUsStore = country.value === 'US';
-        vatLabel.textContent = isUsStore ? 'IRS FEIN / EIN' : 'VAT number';
-        vatHelp.textContent = isUsStore ? vatHelp.dataset.einHelp : vatHelp.dataset.vatHelp;
+        const isCroatianStore = country.value === 'HR';
+        vatLabel.textContent = isUsStore ? 'IRS FEIN / EIN' : (isCroatianStore ? 'Croatian VAT ID (HR + OIB)' : 'VAT number');
+        vatHelp.textContent = isUsStore ? vatHelp.dataset.einHelp : (isCroatianStore ? vatHelp.dataset.croatianVatHelp : vatHelp.dataset.vatHelp);
     }
 
     updateTaxIdentifierLabel();

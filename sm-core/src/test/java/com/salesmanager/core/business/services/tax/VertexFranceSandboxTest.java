@@ -24,10 +24,12 @@ import org.junit.jupiter.params.provider.ValueSource;
 
 import java.io.IOException;
 import java.io.ByteArrayOutputStream;
+import java.math.BigDecimal;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.Base64;
+import java.util.List;
 import java.util.UUID;
 import java.util.concurrent.atomic.AtomicInteger;
 import java.util.stream.Stream;
@@ -127,7 +129,7 @@ class VertexFranceSandboxTest {
     }
 
     private static Stream<Arguments> storeSellerInputs() {
-        return Stream.of(Route.values()).filter(route -> route != Route.POLAND_B2B)
+        return Stream.of(Route.values()).filter(route -> route != Route.POLAND_B2B && route != Route.CROATIA_B2B)
                 .flatMap(route -> Stream.of(Arguments.of(route, false), Arguments.of(route, true)));
     }
 
@@ -282,6 +284,171 @@ class VertexFranceSandboxTest {
         var sample = service.submitStoreSample(Route.POLAND_B2B, seller, null, null, null, "PL 230-000-00-05");
         assertEquals(MESSAGE_ID, sample.receipt().messageId());
         assertTrue(sample.buyerReference().startsWith("PL-TEST-"));
+    }
+
+    @Test
+    void sendsCroatianCiusInvoiceWithOibsAndStandardVat() throws Exception {
+        var documents = mock(VertexEInvoiceDocuments.class);
+        stubEnd2EndToken(documents);
+        var client = mock(HttpClient.class);
+        var country = new Country();
+        country.setIsoCode("HR");
+        var store = new MerchantStore(45, "HR_TEST", "Croatian test seller");
+        store.setCountry(country);
+        store.setStoreaddress("Testna ulica 1");
+        store.setStorecity("Zagreb");
+        store.setStorepostalcode("10000");
+        store.setStorephone("+38515550100");
+        store.setStoreEmailAddress("seller@example.test");
+        store.setVatNumber("HR82101375789");
+        var service = new VertexFranceSandbox(documents, client, profileFile());
+
+        assertThrows(IllegalArgumentException.class,
+                () -> service.submitStoreSample(Route.CROATIA_B2B, store, null, null, null, "65782857020"));
+        verifyNoInteractions(client);
+        respond(client, "{\"messageId\":\"" + MESSAGE_ID + "\"}", request -> {
+            assertEquals("POST", request.getMethod());
+            assertEquals(SANDBOX, request.getUri().toString());
+            var json = new ObjectMapper().readTree(EntityUtils.toString(request.getEntity()));
+            byte[] xml = Base64.getDecoder().decode(json.path("message").asText());
+            var invoice = InvoiceRestCall.parse(xml);
+            String source = new String(xml, StandardCharsets.UTF_8);
+            assertTrue(source.indexOf("<vrbl:InvoiceSubtypeCode>") < source.indexOf("<vrbl:ProcessDetails>"));
+            assertEquals("GENERIC_HR_FISKAPLIKACIJA_1p0", invoice.getElementsByTagNameNS("*", "Receiver").item(0).getTextContent());
+            assertEquals("65782857021", invoice.getElementsByTagNameNS("*", "EndpointID").item(1).getTextContent());
+            assertEquals("62.90.90", invoice.getElementsByTagNameNS("*", "ItemClassificationCode").item(0).getTextContent());
+            assertEquals("12.50", invoice.getElementsByTagNameNS("*", "PayableAmount").item(0).getTextContent());
+        });
+        var result = service.submitStoreSample(Route.CROATIA_B2B, store, null, null, null, "HR65782857021");
+        assertEquals(MESSAGE_ID, result.receipt().messageId());
+        assertTrue(result.buyerReference().matches("[0-9]+/TEST/1"));
+    }
+
+    @Test
+    void sendsTheCheckoutSkusAndAmountsToCroatiaWithoutUsingTheLegacyReceiver() throws Exception {
+        var documents = mock(VertexEInvoiceDocuments.class);
+        stubEnd2EndToken(documents);
+        var client = mock(HttpClient.class);
+        var hr = new Country();
+        hr.setIsoCode("HR");
+        var store = new MerchantStore(45, "HR_TEST", "Croatian test seller");
+        store.setCountry(hr);
+        store.setStoreaddress("Testna ulica 1");
+        store.setStorecity("Zagreb");
+        store.setStorepostalcode("10000");
+        store.setStorephone("+38515550100");
+        store.setStoreEmailAddress("seller@example.test");
+        store.setVatNumber("HR82101375789");
+        var lines = List.of(
+                new CroatiaCheckoutInvoice.Line("SUPPORT", "IT support", "Remote help & troubleshooting", "62.90.90",
+                        new BigDecimal("3"), "C62", new BigDecimal("10.25"), new BigDecimal("30.75"), 25, new BigDecimal("7.69")),
+                new CroatiaCheckoutInvoice.Line("SECOND", "Second product", "Second description", "58.11.11",
+                        new BigDecimal("2"), "C62", new BigDecimal("4.00"), new BigDecimal("8.00"), 5, new BigDecimal("0.40")));
+        var sandbox = new VertexFranceSandbox(documents, client, profileFile());
+        assertThrows(IllegalArgumentException.class, () -> sandbox.submitCroatiaCheckout(store, "HR42523247815", 6250L, lines));
+        verifyNoInteractions(client);
+        respond(client, "{\"messageId\":\"" + MESSAGE_ID + "\"}", request -> {
+            assertEquals(SANDBOX, request.getUri().toString());
+            var json = new ObjectMapper().readTree(EntityUtils.toString(request.getEntity()));
+            var invoice = InvoiceRestCall.parse(Base64.getDecoder().decode(json.path("message").asText()));
+            assertEquals(Route.CROATIA_B2B.receiver(), invoice.getElementsByTagNameNS("*", "Receiver").item(0).getTextContent());
+            var invoiceLines = invoice.getElementsByTagNameNS("*", "InvoiceLine");
+            assertEquals(2, invoiceLines.getLength());
+            var first = (org.w3c.dom.Element) invoiceLines.item(0);
+            var sellerItem = (org.w3c.dom.Element) first.getElementsByTagNameNS("*", "SellersItemIdentification").item(0);
+            assertEquals("SUPPORT", sellerItem.getElementsByTagNameNS("*", "ID").item(0).getTextContent());
+            assertEquals("Remote help & troubleshooting", first.getElementsByTagNameNS("*", "Description").item(0).getTextContent());
+            assertEquals("3", first.getElementsByTagNameNS("*", "InvoicedQuantity").item(0).getTextContent());
+            assertEquals("30.75", first.getElementsByTagNameNS("*", "LineExtensionAmount").item(0).getTextContent());
+            assertEquals(2, invoice.getElementsByTagNameNS("*", "TaxSubtotal").getLength());
+            assertEquals("46.84", invoice.getElementsByTagNameNS("*", "PayableAmount").item(0).getTextContent());
+        });
+        assertEquals(MESSAGE_ID, sandbox.submitCroatiaCheckout(store, "HR65782857021", 6250L, lines).messageId());
+    }
+
+    @Test
+    void croatianInvoiceAcknowledgementsDescribeSeparateStages() throws Exception {
+        var details = new ObjectMapper().readTree("""
+                {"externalReferences":{"PEPPOL_MESSAGE_ID":"as4-test-message",
+                 "FISCALIZATION_ID":"8f01e59a-73a6-49f4-95a8-a854b2e00c55"}}
+                """);
+        var status = CroatiaSandboxStatus.from(VertexFranceSandbox.MessageStatus.TRANSMITTED, details, List.of());
+        assertEquals("Transmitted to buyer access point (Vertex)", status.buyerDelivery());
+        assertTrue(status.fiscalisation().contains("8f01e59a-73a6-49f4-95a8-a854b2e00c55"));
+        assertEquals("No e-reporting acknowledgement returned", status.eReporting());
+
+        byte[] receipt = """
+                <SignalMessage xmlns:eb="http://docs.oasis-open.org/ebxml-msg/ebms/v3.0/ns/core/200704/">
+                  <eb:MessageInfo><eb:RefToMessageId>as4-test-message</eb:RefToMessageId></eb:MessageInfo>
+                  <eb:Receipt/>
+                </SignalMessage>
+                """.getBytes(StandardCharsets.UTF_8);
+        var acknowledged = CroatiaSandboxStatus.from(VertexFranceSandbox.MessageStatus.TRANSMITTED, details, List.of(receipt));
+        assertEquals("Buyer access point acknowledged receipt (AS4)", acknowledged.buyerDelivery());
+        assertEquals("No e-reporting acknowledgement returned", acknowledged.eReporting());
+
+        byte[] report = """
+                <hr:EvidentirajNaplatuOdgovor xmlns:hr="http://www.porezna-uprava.gov.hr/fin/2024/types/eIzvjestavanje">
+                  <hr:Odgovor><hr:prihvacenZahtjev>false</hr:prihvacenZahtjev></hr:Odgovor>
+                </hr:EvidentirajNaplatuOdgovor>
+                """.getBytes(StandardCharsets.UTF_8);
+        var reportOnly = CroatiaSandboxStatus.from(VertexFranceSandbox.MessageStatus.TRANSMITTED,
+                new ObjectMapper().createObjectNode(), List.of(report));
+        assertEquals("No delivery confirmation returned", reportOnly.buyerDelivery());
+        assertEquals("No fiscalisation acknowledgement returned", reportOnly.fiscalisation());
+        assertEquals("Rejected by Croatian Tax Administration", reportOnly.eReporting());
+    }
+
+    @Test
+    void paymentUsesTheIssuerAndBuyerRecordedInFiscalisation() throws Exception {
+        var original = new CroatiaSandboxPayment("123/TEST/1", java.time.LocalDate.of(2026, 12, 16),
+                "82101375789", "65782857021", "TEST_SENDER", new BigDecimal("48.44"));
+        String fiscalisation = """
+                <hr:EvidentirajERacunZahtjev xmlns:hr="http://www.porezna-uprava.gov.hr/fin/2024/types/eFiskalizacija">
+                  <hr:ERacun>
+                    <hr:brojDokumenta>123/TEST/1</hr:brojDokumenta><hr:datumIzdavanja>2026-12-16</hr:datumIzdavanja>
+                    <hr:Izdavatelj><hr:oibPorezniBroj>42523247815</hr:oibPorezniBroj><hr:oibOperatera>82101375789</hr:oibOperatera></hr:Izdavatelj>
+                    <hr:Primatelj><hr:oibPorezniBroj>65782857021</hr:oibPorezniBroj></hr:Primatelj>
+                  </hr:ERacun>
+                </hr:EvidentirajERacunZahtjev>
+                """;
+        var fiscalised = original.withFiscalisedParties(fiscalisation.getBytes(StandardCharsets.UTF_8));
+        byte[] statement = fiscalised.statement(java.time.ZonedDateTime.parse("2026-12-17T05:15:00+01:00[Europe/Zagreb]"), MESSAGE_ID);
+        var report = InvoiceRestCall.parse(statement);
+        var parties = report.getElementsByTagNameNS("*", "AccountingSupplierParty");
+        assertEquals(2, parties.getLength());
+        for (int i = 0; i < parties.getLength(); i++) {
+            var party = (org.w3c.dom.Element) parties.item(i);
+            assertEquals("42523247815", party.getElementsByTagNameNS("*", "CompanyID").item(0).getTextContent());
+        }
+        assertEquals("48.44", report.getElementsByTagNameNS("*", "PaidAmount").item(0).getTextContent());
+        assertTrue(fiscalised.matchesStatement(statement));
+        assertFalse(original.matchesStatement(statement));
+        assertThrows(IOException.class, () -> original.withFiscalisedParties(
+                fiscalisation.replace("123/TEST/1", "124/TEST/1").getBytes(StandardCharsets.UTF_8)));
+    }
+
+    @Test
+    void buildsFullPaymentForTheOriginalInvoiceAndRecognizesOnlyPaymentAcknowledgements() throws Exception {
+        var invoice = new CroatiaSandboxPayment("123/TEST/1", java.time.LocalDate.of(2026, 12, 16),
+                "82101375789", "65782857021", "TEST_SENDER", new java.math.BigDecimal("12.50"));
+        byte[] statement = invoice.statement(java.time.ZonedDateTime.parse("2026-12-17T05:15:00+01:00[Europe/Zagreb]"), MESSAGE_ID);
+        var document = InvoiceRestCall.parse(statement);
+        assertTrue(invoice.matchesStatement(statement));
+        assertFalse(new CroatiaSandboxPayment("124/TEST/1", invoice.invoiceDate(), invoice.sellerOib(), invoice.buyerOib(),
+                invoice.sender(), invoice.amount()).matchesStatement(statement));
+        assertEquals("12.50", document.getElementsByTagNameNS("*", "PaidAmount").item(0).getTextContent());
+        assertEquals("2026-12-17", document.getElementsByTagNameNS("*", "PaidDate").item(0).getTextContent());
+
+        String response = """
+                <hr:EvidentirajNaplatuOdgovor xmlns:hr="http://www.porezna-uprava.gov.hr/fin/2024/types/eIzvjestavanje">
+                  <hr:Odgovor><hr:idZahtjeva>test-request</hr:idZahtjeva><hr:prihvacenZahtjev>true</hr:prihvacenZahtjev></hr:Odgovor>
+                </hr:EvidentirajNaplatuOdgovor>
+                """;
+        var acknowledgement = CroatiaSandboxPayment.acknowledgement(response.getBytes(StandardCharsets.UTF_8));
+        assertEquals(new CroatiaSandboxPayment.Acknowledgement(true, "test-request", ""), acknowledgement);
+        assertEquals(null, CroatiaSandboxPayment.acknowledgement(response.replace("EvidentirajNaplatuOdgovor", "EvidentirajOdbijanjeOdgovor")
+                .getBytes(StandardCharsets.UTF_8)));
     }
 
     @Test
@@ -480,7 +647,8 @@ class VertexFranceSandboxTest {
                            "SenderEndpointID": "END2END_BE_SENDER", "ReceiverEndpointIDSchemeID": "9925",
                            "ReceiverEndpointID": "END2END_BE_BUYER"},
                     "SK": {"Sender": "END2END_SK_SENDER"},
-                    "PL": {"Sender": "END2END_PL_SENDER", "Receiver": "GENERIC_PL_KSeF-FA_2p0p0"}
+                    "PL": {"Sender": "END2END_PL_SENDER", "Receiver": "GENERIC_PL_KSeF-FA_2p0p0"},
+                    "HR": {"Sender": "END2END_HR_SENDER", "Receiver": "GENERIC_PEPPOL_UBL_HR_1p0p0", "AccountingCustomerPartyVAT": "HR65782857021"}
                   }
                 }
                 """);

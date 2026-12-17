@@ -8,7 +8,7 @@
 <c:url var="saveEinvoicing" value="/admin/tax/e-invoicing/save.html" />
 <c:url var="selectEinvoicingStore" value="/admin/tax/e-invoicing/edit.html" />
 <c:url var="taxAuthentication" value="/admin/tax/taxconfiguration/edit.html#taxAuthURL" />
-<c:url var="einvoicingStyle" value="/resources/css/e-invoicing.css"><c:param name="v" value="12" /></c:url>
+<c:url var="einvoicingStyle" value="/resources/css/e-invoicing.css"><c:param name="v" value="13" /></c:url>
 <c:url var="einvoicingGlobe" value="/resources/img/e-invoicing-globe.jpg" />
 <link rel="stylesheet" href="${einvoicingStyle}">
 
@@ -24,11 +24,13 @@
     <c:set var="franceActive" value="${activeEinvoicingCountry eq 'FR'}" />
     <c:set var="usActive" value="${activeEinvoicingCountry eq 'US'}" />
     <c:set var="belgiumActive" value="${activeEinvoicingCountry eq 'BE'}" />
+    <c:set var="croatiaActive" value="${activeEinvoicingCountry eq 'HR'}" />
     <c:set var="slovakiaActive" value="${activeEinvoicingCountry eq 'SK'}" />
     <c:set var="polandActive" value="${activeEinvoicingCountry eq 'PL'}" />
     <c:set var="belgianStore" value="${einvoicingStore.country.isoCode eq 'BE'}" />
     <c:set var="slovakStore" value="${einvoicingStore.country.isoCode eq 'SK'}" />
     <c:set var="polishStore" value="${einvoicingStore.country.isoCode eq 'PL'}" />
+    <c:set var="croatianStore" value="${einvoicingStore.country.isoCode eq 'HR'}" />
     <c:set var="germanStore" value="${einvoicingStore.country.isoCode eq 'DE'}" />
     <c:set var="frenchStore" value="${einvoicingStore.country.isoCode eq 'FR'}" />
     <c:set var="usStore" value="${einvoicingStore.country.isoCode eq 'US'}" />
@@ -177,6 +179,7 @@
                 </div>
             </section>
             <%@ include file="/WEB-INF/jspf/admin/einvoicing-belgium.jspf" %>
+            <%@ include file="/WEB-INF/jspf/admin/einvoicing-croatia.jspf" %>
             <%@ include file="/WEB-INF/jspf/admin/einvoicing-slovakia.jspf" %>
             <%@ include file="/WEB-INF/jspf/admin/einvoicing-poland.jspf" %>
             <section class="tab-pane ${usActive ? 'active' : ''}" id="einvoicing-us" role="tabpanel" aria-labelledby="einvoicing-us-tab" tabindex="0">
@@ -201,8 +204,9 @@
         </div>
     </form:form>
 </section>
-<c:url var="storeSandboxScript" value="/resources/js/e-invoicing-sandbox.js?v=6" />
+<c:url var="storeSandboxScript" value="/resources/js/e-invoicing-sandbox.js?v=8" />
 <c:url var="einvoicingTabsScript" value="/resources/js/e-invoicing-tabs.js" />
 <script defer src="<c:url value='/resources/js/einvoice-transmission.js?v=2' />"></script>
 <script defer src="${storeSandboxScript}"></script>
+<script defer src="<c:url value='/resources/js/e-invoicing-croatia-payment.js?v=2' />"></script>
 <script defer src="${einvoicingTabsScript}"></script>

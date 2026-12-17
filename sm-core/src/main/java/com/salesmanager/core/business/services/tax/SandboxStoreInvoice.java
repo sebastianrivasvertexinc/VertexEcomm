@@ -18,12 +18,17 @@ import java.io.ByteArrayOutputStream;
 import java.io.IOException;
 import java.math.BigDecimal;
 import java.util.ArrayList;
+import java.util.LinkedHashMap;
+import java.util.List;
 import java.util.Locale;
 import java.util.UUID;
+import java.util.stream.Collectors;
 
 final class SandboxStoreInvoice {
     private static final String CBC = "urn:oasis:names:specification:ubl:schema:xsd:CommonBasicComponents-2";
     private static final String CAC = "urn:oasis:names:specification:ubl:schema:xsd:CommonAggregateComponents-2";
+    private static final String CEC = "urn:oasis:names:specification:ubl:schema:xsd:CommonExtensionComponents-2";
+    private static final String VRBL = "urn:vertexinc:vrbl:ExtensionComponent:1";
 
     record Draft(byte[] xml, String buyerReference) { }
 
@@ -36,6 +41,9 @@ final class SandboxStoreInvoice {
         String vat = StringUtils.deleteWhitespace(StringUtils.defaultString(value)).toUpperCase(Locale.ROOT);
         if (route == Route.POLAND_B2B) {
             return polishNip(value, "seller");
+        }
+        if (route == Route.CROATIA_B2B) {
+            return "HR" + croatianOib(value, "seller");
         }
         if (hasOverride && route == Route.SLOVAKIA_B2B && vat.matches("[0-9]{10}")) {
             vat = "SK" + vat;
@@ -162,6 +170,119 @@ final class SandboxStoreInvoice {
         party.insertBefore(identification, at(party, "PartyName"));
     }
 
+    static Draft buildCroatia(byte[] template, MerchantStore store, String sender, String sellerVat, String buyerTaxId)
+            throws IOException {
+        String invoiceId = Long.toUnsignedString(UUID.randomUUID().getLeastSignificantBits()) + "/TEST/1";
+        return buildCroatia(template, store, sender, sellerVat, buyerTaxId, invoiceId, List.of(
+                new CroatiaCheckoutInvoice.Line(null, "Synthetic IT support service", null, "62.90.90", BigDecimal.ONE,
+                        "C62", new BigDecimal("10.00"), new BigDecimal("10.00"), 25, new BigDecimal("2.50"))));
+    }
+
+    static Draft buildCroatia(byte[] template, MerchantStore store, String sender, String sellerVat, String buyerTaxId,
+                             String invoiceId, List<CroatiaCheckoutInvoice.Line> lines) throws IOException {
+        var route = Route.CROATIA_B2B;
+        requireSeller(route, store);
+        String sellerOib = croatianOib(sellerVat, "seller");
+        String buyerOib = croatianOib(buyerTaxId, "sandbox buyer");
+        if (sellerOib.equals(buyerOib)) {
+            throw new IllegalArgumentException("Use different OIBs for the seller and sandbox buyer.");
+        }
+        var invoice = InvoiceRestCall.parse(template);
+        set(invoice, "ID", invoiceId);
+        set(invoice, "CustomizationID", "urn:vertexinc:vrbl:billing:1#Invoice#VRBL-Invoice-HR-CIUS-1p0");
+        remove(invoice, "UUID");
+        var extension = routeInvoice(invoice, route, store, sender);
+        var seller = populateSeller(invoice, store, "HR", sellerVat);
+        var buyer = at(invoice, "AccountingCustomerParty/Party");
+        clearTemplateFields(invoice, extension, seller, buyer);
+        insert(extension, VRBL, "vrbl:InvoiceSubtypeCode", "VRBL:HR:P1", at(extension, "ProcessDetails"));
+        endpoint(seller, "9934", sellerOib);
+        endpoint(buyer, "9934", buyerOib);
+        var identification = insert(seller, CAC, "cac:PartyIdentification", "", at(seller, "PartyName"));
+        add(identification, "ID", sellerOib).setAttribute("schemeID", "VRBL:HR:TAX");
+        var supplier = at(invoice, "AccountingSupplierParty");
+        insert(supplier, CBC, "cbc:AdditionalAccountID", sellerOib, seller).setAttribute("schemeID", "VRBL:HR:OIB");
+        insert(supplier, CBC, "cbc:AdditionalAccountID", "TEST", seller).setAttribute("schemeID", "VRBL:HR:OperatorCODE");
+        populateBuyer(buyer, "Synthetic Business Buyer", "HR", "Testna ulica 2", "Zagreb", "10000");
+        set(buyer, "PartyTaxScheme/CompanyID", "HR" + buyerOib);
+
+        var totalNet = lines.stream().map(CroatiaCheckoutInvoice.Line::net).reduce(BigDecimal.ZERO, BigDecimal::add);
+        var totalVat = lines.stream().map(CroatiaCheckoutInvoice.Line::vat).reduce(BigDecimal.ZERO, BigDecimal::add);
+        var taxTotal = at(invoice, "TaxTotal");
+        set(taxTotal, "TaxAmount", totalVat.toPlainString());
+        var taxTemplate = at(taxTotal, "TaxSubtotal");
+        taxTotal.removeChild(taxTemplate);
+        var rates = lines.stream().collect(Collectors.groupingBy(CroatiaCheckoutInvoice.Line::vatRate, LinkedHashMap::new,
+                Collectors.toList()));
+        for (var rate : rates.entrySet()) {
+            var subtotal = (Element) taxTemplate.cloneNode(true);
+            var net = rate.getValue().stream().map(CroatiaCheckoutInvoice.Line::net).reduce(BigDecimal.ZERO, BigDecimal::add);
+            var vat = rate.getValue().stream().map(CroatiaCheckoutInvoice.Line::vat).reduce(BigDecimal.ZERO, BigDecimal::add);
+            set(subtotal, "TaxableAmount", net.toPlainString());
+            set(subtotal, "TaxAmount", vat.toPlainString());
+            setCroatianVat(at(subtotal, "TaxCategory"), rate.getKey());
+            taxTotal.appendChild(subtotal);
+        }
+        var total = at(invoice, "LegalMonetaryTotal");
+        var extensions = insert(total, CEC, "cec:UBLExtensions", "", at(total, "LineExtensionAmount"));
+        var entry = insert(extensions, CEC, "cec:UBLExtension", "", null);
+        var content = insert(entry, CEC, "cec:ExtensionContent", "", null);
+        var monetaryExtension = insert(content, VRBL, "vrbl:LegalMonetaryTotalExtension", "", null);
+        insert(monetaryExtension, VRBL, "vrbl:TaxApplicableTaxExclusiveAmount", totalNet.toPlainString(), null).setAttribute("currencyID", "EUR");
+        set(total, "LineExtensionAmount", totalNet.toPlainString());
+        set(total, "TaxExclusiveAmount", totalNet.toPlainString());
+        set(total, "TaxInclusiveAmount", totalNet.add(totalVat).toPlainString());
+        set(total, "PayableAmount", totalNet.add(totalVat).toPlainString());
+
+        var lineTemplate = at(invoice, "InvoiceLine");
+        invoice.removeChild(lineTemplate);
+        remove(lineTemplate, "TaxTotal");
+        remove(lineTemplate, "ItemPriceExtension");
+        remove(lineTemplate, "Price/UBLExtensions");
+        int number = 0;
+        for (var values : lines) {
+            var line = (Element) lineTemplate.cloneNode(true);
+            set(line, "ID", Integer.toString(++number));
+            var quantity = at(line, "InvoicedQuantity");
+            quantity.setAttribute("unitCode", values.unit());
+            quantity.setTextContent(values.quantity().toPlainString());
+            set(line, "LineExtensionAmount", values.net().toPlainString());
+            set(line, "Price/PriceAmount", values.unitPrice().toPlainString());
+            var item = at(line, "Item");
+            if (StringUtils.isBlank(values.description())) remove(item, "Description");
+            else set(item, "Description", values.description());
+            set(item, "Name", values.name());
+            var taxCategory = at(item, "ClassifiedTaxCategory");
+            setCroatianVat(taxCategory, values.vatRate());
+            if (values.sku() != null) {
+                var identificationForItem = insert(item, CAC, "cac:SellersItemIdentification", "", taxCategory);
+                add(identificationForItem, "ID", values.sku());
+            }
+            var classification = insert(item, CAC, "cac:CommodityClassification", "", taxCategory);
+            add(classification, "ItemClassificationCode", values.classification()).setAttribute("listID", "VRBL:HR:KPD");
+            invoice.appendChild(line);
+        }
+        return new Draft(serialize(invoice), invoiceId);
+    }
+
+    private static void setCroatianVat(Element category, int rate) throws IOException {
+        set(category, "ID", "VRBL:HR:HR:PDV" + rate);
+        set(category, "Percent", Integer.toString(rate));
+    }
+
+    static String croatianOib(String value, String party) {
+        String oib = StringUtils.deleteWhitespace(StringUtils.defaultString(value)).toUpperCase(Locale.ROOT).replaceFirst("^HR", "");
+        if (oib.matches("[0-9]{11}")) {
+            int check = 10;
+            for (int i = 0; i < 10; i++) {
+                check = (check + oib.charAt(i) - '0') % 10;
+                check = (check == 0 ? 10 : check) * 2 % 11;
+            }
+            if ((11 - check) % 10 == oib.charAt(10) - '0') return oib;
+        }
+        throw new IllegalArgumentException("Enter a valid Croatian " + party + " OIB (11 digits).");
+    }
+
     private static String polishNip(String value, String party) {
         String nip = StringUtils.defaultString(value).toUpperCase(Locale.ROOT)
                 .replaceAll("[\\s-]", "").replaceFirst("^PL", "");
@@ -268,9 +389,13 @@ final class SandboxStoreInvoice {
     }
 
     private static Element add(Element parent, String name, String value) {
-        var element = parent.getOwnerDocument().createElementNS(CBC, "cbc:" + name);
+        return insert(parent, CBC, "cbc:" + name, value, null);
+    }
+
+    private static Element insert(Element parent, String namespace, String name, String value, Element before) {
+        var element = parent.getOwnerDocument().createElementNS(namespace, name);
         element.setTextContent(value);
-        parent.appendChild(element);
+        parent.insertBefore(element, before);
         return element;
     }
 

@@ -134,6 +134,20 @@ class TaxamoInvoiceDateTest {
     }
 
     @Test
+    void sendsTheCommittedExtendedAmountOnceForMultipleUnits() {
+        var line = new LineItem();
+        line.product = new Product();
+        line.product.value = "HR-QA-SUPPORT";
+        line.quantity = new Quantity();
+        line.quantity.value = 3;
+        line.extendedPrice = new BigDecimal("30.75");
+        assertEquals(INVOICE_URL, orders.createInvoice(order, new Customer(), new ArrayList<>(List.of(line)), store));
+        var sent = request.get().path("transaction").path("transaction_lines").get(0);
+        assertEquals(3, sent.path("quantity").asInt());
+        assertEquals(0, new BigDecimal("30.75").compareTo(sent.path("amount").decimalValue()));
+    }
+
+    @Test
     void reportsAProviderFailureWithoutReplayingTheTransactionOrExposingTheResponse() {
         responseStatus.set(503);
         responseBody.set("{\"error\":\"private provider details\"}");

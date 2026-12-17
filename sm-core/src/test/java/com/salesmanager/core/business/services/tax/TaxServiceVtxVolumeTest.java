@@ -393,6 +393,7 @@ class TaxServiceVtxVolumeTest {
         OrderProduct soldProduct = new OrderProduct();
         soldProduct.setSku("CB100");
         soldProduct.setProductQuantity(3);
+        soldProduct.setOneTimeCharge(new BigDecimal("10.25"));
         OrderProduct soldByWeight = new OrderProduct();
         soldByWeight.setSku("WEIGHED");
         soldByWeight.setProductQuantity(3);
@@ -412,6 +413,8 @@ class TaxServiceVtxVolumeTest {
         assertEquals("INVOICE", request.get().path("saleMessageType").asText());
         JsonNode lines = request.get().path("lineItems");
         assertUnitVolume(lines.get(0));
+        assertEquals(10.25, lines.get(0).path("unitPrice").asDouble());
+        assertEquals(30.75, lines.get(0).path("extendedPrice").asDouble());
         assertPoundWeight(lines.get(1));
         assertFalse(lines.get(2).has("volume"));
         assertFalse(lines.get(2).has("weight"));
