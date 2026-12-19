@@ -11,6 +11,9 @@ public interface ZoneRepository extends JpaRepository<Zone, Long> {
 	
 	
 	Zone findByCode(String code);
+
+	@Query("select distinct z from Zone z join fetch z.country left join fetch z.descriptions where z.code in ?1")
+	List<Zone> findWithDescriptionsByCodeIn(List<String> codes);
 	
 	@Query("select z from Zone z left join fetch z.descriptions zd where zd.language.id=?1")
 	List<Zone> listByLanguage(Integer id);

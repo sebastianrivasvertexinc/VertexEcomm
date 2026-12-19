@@ -531,11 +531,12 @@ class SecurityAccessTest {
                 }
             }
             assertThat(entries).containsOnlyKeys("estonia-vrbl-field-guide.html", "estonia-example.vrbl.xml");
+            String itemDescription = "Synthetic test item";
             assertThat(entries.get("estonia-vrbl-field-guide.html")).contains("Vertex sender ID", "example-sender",
-                    "EndpointID/@schemeID", "Fields in the example XML", "ecosio Connect documentation", "Synthetic item")
+                    "EndpointID/@schemeID", "Fields in the example XML", "ecosio Connect documentation", itemDescription)
                     .doesNotContain("excluded-fixture-secret");
             assertThat(entries.get("estonia-example.vrbl.xml")).contains("example-sender", "00000123",
-                    "EE000000000000000000", "Example public authority", "EXAMPLE-ITEM", "120.00",
+                    "EE000000000000000000", "Example public authority", "EXAMPLE-ITEM", itemDescription, "120.00",
                     "GENERIC_PEPPOL_UBL_EE_1p0p0")
                     .doesNotContain("excluded-fixture-secret");
             var config = merchantConfigurations.getMerchantConfiguration("TAX_CONFIG", store);

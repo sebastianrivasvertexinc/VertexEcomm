@@ -1,6 +1,10 @@
 <c:if test="${not empty einvoicingTestFields}">
     <div class="d-flex flex-wrap gap-2 align-items-center mt-3">
-        <template id="einvoicing-test-fields" data-country="<c:out value='${einvoicingStore.country.isoCode}' />">
+        <c:url var="testFieldsUrl" value="/admin/tax/e-invoicing/test-fields.html">
+            <c:param name="storeId" value="${einvoicingStore.id}" />
+        </c:url>
+        <template id="einvoicing-test-fields" data-country="<c:out value='${einvoicingStore.country.isoCode}' />"
+                  data-url="<c:out value='${testFieldsUrl}' />">
             <c:forEach items="${einvoicingTestFields}" var="field">
                 <span data-field="<c:out value='${field.key}' />" data-value="<c:out value='${field.value}' />"></span>
             </c:forEach>

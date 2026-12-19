@@ -1,6 +1,9 @@
 <%@ page pageEncoding="UTF-8" %>
 <c:if test="${not empty storeSandboxRoutes}">
     <c:set var="selectedSandboxRoute" value="${empty sandboxFormInputs['einvoicing-sandbox-route'] ? storeSandboxRoute.name() : sandboxFormInputs['einvoicing-sandbox-route']}" />
+    <c:if test="${empty selectedSandboxRoute}">
+        <c:set var="selectedSandboxRoute" value="${einvoicingTestFields['einvoicing-sandbox-route']}" />
+    </c:if>
     <fieldset class="einvoicing-input-group" data-sandbox-inputs>
         <legend>Sandbox invoice inputs</legend>
         <div class="row g-3 mb-3">

@@ -8,6 +8,7 @@ import com.salesmanager.core.business.services.order.orderproduct.OrderProductDo
 import com.salesmanager.core.business.services.order.orderstatushistory.OrderStatusHistoryService;
 import com.salesmanager.core.business.services.payments.PaymentService;
 import com.salesmanager.core.business.services.payments.TransactionService;
+import com.salesmanager.core.business.services.order.EInvoiceRouting;
 import com.salesmanager.core.business.services.tax.CroatiaOrderPayments;
 import com.salesmanager.core.business.services.reference.country.CountryService;
 import com.salesmanager.core.business.services.reference.zone.ZoneService;
@@ -70,7 +71,8 @@ public class OrderControler {
     @Inject
     private CroatiaOrderPayments croatiaPayments;
 
-    private void showCroatiaPayment(Order order, Model model, HttpServletRequest request) {
+    private void showInvoiceDetails(Order order, Model model, HttpServletRequest request) {
+        model.addAttribute("sandboxInvoiceRoute", EInvoiceRouting.routeLabel(order));
         var invoiceId = CroatiaOrderPayments.invoiceId(order);
         if (invoiceId == null) return;
         var session = request.getSession();
@@ -244,7 +246,7 @@ private static final Logger LOGGER = LoggerFactory.getLogger(OrderControler.clas
 			}
 			
 			order.setOrder( dbOrder );
-			showCroatiaPayment(dbOrder, model, request);
+			showInvoiceDetails(dbOrder, model, request);
 			order.setBilling( dbOrder.getBilling() );
 			order.setDelivery(dbOrder.getDelivery() );
 			
@@ -453,7 +455,7 @@ private static final Logger LOGGER = LoggerFactory.getLogger(OrderControler.clas
 		}
 		
 		orderService.saveOrUpdate(newOrder);
-		showCroatiaPayment(newOrder, model, request);
+		showInvoiceDetails(newOrder, model, request);
 		entityOrder.setOrder(newOrder);
 		entityOrder.setBilling(newOrder.getBilling());
 		entityOrder.setDelivery(newOrder.getDelivery());

@@ -25,6 +25,9 @@ import com.salesmanager.core.business.services.order.GermanyInvoice;
 import com.salesmanager.core.business.services.order.BelgiumInvoice;
 import com.salesmanager.core.business.services.order.SlovakiaInvoice;
 import com.salesmanager.core.business.services.order.PeppolCheckoutInvoice;
+import com.salesmanager.core.business.services.order.CheckoutInvoiceOptions;
+import com.salesmanager.core.business.services.order.CountryProfileInvoice;
+import com.salesmanager.core.business.services.reference.zone.MalaysiaState;
 import com.salesmanager.core.business.services.tax.MexicoCheckoutInvoice;
 import com.salesmanager.core.model.common.InvoiceBuyerType;
 import com.salesmanager.core.business.services.tax.TaxServiceVtx;
@@ -717,7 +720,9 @@ public class OrderFacadeImpl implements OrderFacade {
 
 			// Language language = (Language)request.getAttribute("LANGUAGE");
 
-			validateGermanyBuyer(order.getCustomer().getBilling(), taxService.checkoutInvoiceSeller(store), bindingResult, messagesResult);
+			var seller = taxService.checkoutInvoiceSeller(store);
+			validateGermanyBuyer(order.getCustomer().getBilling(), seller, bindingResult, messagesResult);
+			validateMalaysiaStates(order, seller, bindingResult, messagesResult);
 			// validate order shipping and billing
 			if (StringUtils.isBlank(order.getCustomer().getBilling().getFirstName())) {
 				FieldError error = new FieldError("customer.billing.firstName", "customer.billing.firstName",
@@ -1509,6 +1514,31 @@ public class OrderFacadeImpl implements OrderFacade {
 
 	}
 
+	void validateMalaysiaStates(ShopOrder order, MerchantStore seller, BindingResult result, Map<String, String> messages) {
+		var billing = order.getCustomer().getBilling();
+		if (!"MY".equals(billing.getCountry()) || billing.getBuyerType() == null
+				|| seller.getCountry() == null || !"MY".equals(seller.getCountry().getIsoCode())) return;
+		if (MalaysiaState.resolve(seller.getZone(), seller.getStorestateprovince(), seller.getStorecity()) == null) {
+			String message = "The Malaysian invoice seller needs a valid state or federal territory in Store Details.";
+			result.reject("checkout.malaysia.sellerState", message);
+			messages.put("sellerState", message);
+		}
+		validateMalaysiaAddress(billing, "customer.billing.stateProvince", result, messages);
+		if (!order.isShipToBillingAdress()) {
+			validateMalaysiaAddress(order.getCustomer().getDelivery(), "customer.delivery.stateProvince", result, messages);
+		}
+	}
+
+	private static void validateMalaysiaAddress(Address address, String field, BindingResult result, Map<String, String> messages) {
+		if (address == null || !"MY".equals(address.getCountry())) return;
+		String zone = StringUtils.trimToNull(address.getZone());
+		var selected = MalaysiaState.find(zone == null ? address.getStateProvince() : zone);
+		if (selected != null && (zone == null || selected.zoneCode().equals(zone))) return;
+		String message = "Select a Malaysian state or federal territory.";
+		result.rejectValue(field, "checkout.malaysia.state", message);
+		messages.put(field, message);
+	}
+
 	void validateGermanyBuyer(Address billing, MerchantStore store, BindingResult result, Map<String, String> messages)
 			throws ServiceException {
 		if ("MX".equals(billing.getCountry()) && store.getCountry() != null && "MX".equals(store.getCountry().getIsoCode())) {
@@ -1530,18 +1560,18 @@ public class OrderFacadeImpl implements OrderFacade {
 		var peppolCountry = PeppolCheckoutInvoice.Country.forCode(billing.getCountry());
 		boolean spain = peppolCountry == PeppolCheckoutInvoice.Country.ES;
 		boolean uae = peppolCountry == PeppolCheckoutInvoice.Country.AE;
-		if ((!belgium && !germany && !slovakia && peppolCountry == null) || store.getCountry() == null
-				|| !billing.getCountry().equals(store.getCountry().getIsoCode())) {
-			billing.setBuyerType(null);
+		boolean domestic = store.getCountry() != null && billing.getCountry() != null
+				&& billing.getCountry().equals(store.getCountry().getIsoCode());
+		boolean authority = billing.getBuyerType() == InvoiceBuyerType.PUBLIC_AUTHORITY;
+		boolean profile = CountryProfileInvoice.supports(billing.getCountry());
+		var options = CheckoutInvoiceOptions.forSeller(billing.getCountry(),
+				domestic && (belgium || germany || slovakia || peppolCountry != null || profile) ? taxService.getTaxConfiguration(store) : null);
+		if (authority && !options.government()) {
+			rejectGermanyBuyerField(result, messages, "buyerType",
+					"Government invoicing is unavailable for this seller and billing country. Review your order summary.");
 			return;
 		}
-		var configuration = taxService.getTaxConfiguration(store);
-		if (configuration == null || !switch (billing.getCountry()) {
-			case "BE" -> configuration.isBelgiumInvoicePreview() || configuration.isPeppolCheckoutSandbox();
-			case "DE" -> configuration.isGermanyInvoicePreview() || configuration.isPeppolCheckoutSandbox();
-			case "SK" -> configuration.isSlovakiaInvoicePreview() || configuration.isPeppolCheckoutSandbox();
-			default -> PeppolCheckoutInvoice.enabled(billing.getCountry(), configuration);
-		}) {
+		if (!options.enabled()) {
 			billing.setBuyerType(null);
 			return;
 		}
@@ -1550,8 +1580,7 @@ public class OrderFacadeImpl implements OrderFacade {
 			return;
 		}
 
-		boolean authority = !spain && billing.getBuyerType() == InvoiceBuyerType.PUBLIC_AUTHORITY;
-		if (peppolCountry != null && peppolCountry.authorityOnly() && !authority) {
+		if (!options.business() && !authority) {
 			billing.setBuyerType(null);
 			billing.setBuyerReference(null);
 			billing.setLeitwegId(null);
@@ -1563,7 +1592,7 @@ public class OrderFacadeImpl implements OrderFacade {
 		String vat = StringUtils.trimToNull(billing.getVatNumber());
 		boolean hasVat = vat != null && !"n/a".equalsIgnoreCase(vat);
 		billing.setVatNumber(hasVat ? vat : null);
-		billing.setBuyerReference(belgium || peppolCountry != null ? StringUtils.trimToNull(billing.getBuyerReference()) : null);
+		billing.setBuyerReference(authority && !germany ? StringUtils.trimToNull(billing.getBuyerReference()) : null);
 		if (!authority || belgium || peppolCountry != null) {
 			billing.setLeitwegId(null);
 		}
@@ -1578,9 +1607,21 @@ public class OrderFacadeImpl implements OrderFacade {
 		if (!hasCompany) {
 			rejectGermanyBuyerField(result, messages, "company", "Enter the business or public authority name.");
 		}
-		if (!authority && !hasVat) {
+		if ((!authority || profile) && !hasVat) {
 			rejectGermanyBuyerField(result, messages, "vatNumber",
-					uae ? "Enter the business's 15-digit Tax Registration Number." : "Enter the VAT number for the business.");
+					profile ? "Enter the buyer’s tax ID." : uae ? "Enter the business's 15-digit Tax Registration Number." : "Enter the VAT number for the business.");
+		}
+		if (profile) {
+			if (!CountryProfileInvoice.hasEndpoints(billing.getCountry())) {
+				billing.setPeppolScheme(null);
+				billing.setPeppolEndpoint(null);
+			} else if (!CountryProfileInvoice.validEndpoint(billing.getCountry(), billing.getPeppolScheme(), billing.getPeppolEndpoint())) {
+				rejectGermanyBuyerField(result, messages, "peppolEndpoint", "Enter the four-digit scheme and the registered buyer endpoint.");
+			}
+			if (authority && billing.getBuyerReference() == null) {
+				rejectGermanyBuyerField(result, messages, "buyerReference", "Enter the buyer reference supplied by the public authority.");
+			}
+			return;
 		}
 		boolean validEndpoint = switch (billing.getCountry()) {
 			case "BE" -> BelgiumInvoice.validEndpoint(billing.getPeppolScheme(), billing.getPeppolEndpoint());
@@ -1624,8 +1665,15 @@ public class OrderFacadeImpl implements OrderFacade {
 	@Override
 	public void validateGermanCheckoutVat(ShopOrder order, Boolean verifiedVat, BindingResult result, Map<String, String> messages) {
 		Address billing = order.getCustomer().getBilling();
+		var delivery = order.getCustomer().getDelivery();
+		if (billing.getBuyerType() == InvoiceBuyerType.PUBLIC_AUTHORITY && order.isShipToDeliveryAddress()
+				&& delivery != null && StringUtils.isNotBlank(delivery.getCountry())
+				&& !delivery.getCountry().equals(billing.getCountry())) {
+			rejectGermanyBuyerField(result, messages, "buyerType",
+					"Government invoicing requires delivery in the seller's country.");
+		}
 		if (billing.getBuyerType() == InvoiceBuyerType.BUSINESS) {
-			if ("AE".equals(billing.getCountry())) {
+			if ("AE".equals(billing.getCountry()) || List.of("JP", "MY", "SA", "RS").contains(billing.getCountry())) {
 				billing.setIsVatValid(null);
 				return;
 			}

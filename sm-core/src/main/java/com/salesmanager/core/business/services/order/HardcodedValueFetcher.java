@@ -40,10 +40,28 @@ public class HardcodedValueFetcher {
      * @return The corresponding value as a String, or a default message if not found.
      */
     public static String getHardcodedValue(String code, String type) {
-        JSONObject accountData = data.optJSONObject(DEFAULT_ACCOUNT);
-        JSONObject countries = accountData == null ? data : accountData;
-        JSONObject countryData = countries.optJSONObject(code);
-        return countryData != null && countryData.has(type) ? countryData.getString(type) : "";
+        return invoiceValue(countrySettings(code), type, false);
+    }
+
+    public static String sandboxValue(String country, String field) {
+        return invoiceValue(countrySettings(country), field, true);
+    }
+
+    private static JSONObject countrySettings(String country) {
+        JSONObject account = data.optJSONObject(DEFAULT_ACCOUNT);
+        return (account == null ? data : account).optJSONObject(country);
+    }
+
+    // Vertex TEST reads country fields directly. The older document flow shares this file
+    // and must keep its original parties when checkout uses different TEST registrations.
+    static String invoiceValue(JSONObject settings, String field, boolean sandbox) {
+        if (settings == null) return "";
+        if (!sandbox) {
+            if (settings.optBoolean("SandboxOnly")) return "";
+            JSONObject legacy = settings.optJSONObject("LegacyInvoice");
+            if (legacy != null && legacy.has(field)) return legacy.optString(field, "");
+        }
+        return settings.optString(field, "");
     }
 
     public static String configuredSellerVat(String country) {

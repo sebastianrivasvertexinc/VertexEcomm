@@ -9,7 +9,7 @@
 <c:url var="selectEinvoicingStore" value="/admin/tax/e-invoicing/edit.html" />
 <c:url var="einvoicingStoreList" value="/admin/tax/e-invoicing/stores.html" />
 <c:url var="taxAuthentication" value="/admin/tax/taxconfiguration/edit.html#taxAuthURL" />
-<c:url var="einvoicingStyle" value="/resources/css/e-invoicing.css"><c:param name="v" value="16" /></c:url>
+<c:url var="einvoicingStyle" value="/resources/css/e-invoicing.css"><c:param name="v" value="17" /></c:url>
 <c:url var="einvoicingGlobe" value="/resources/img/e-invoicing-globe.jpg" />
 <link rel="stylesheet" href="${einvoicingStyle}">
 <link rel="stylesheet" href="<c:url value='/resources/css/einvoice-transmission.css?v=2' />">
@@ -186,6 +186,7 @@
             <%@ include file="/WEB-INF/jspf/admin/einvoicing-poland.jspf" %>
             <%@ include file="/WEB-INF/jspf/admin/einvoicing-mexico.jspf" %>
             <%@ include file="/WEB-INF/jspf/admin/einvoicing-peppol-checkout.jspf" %>
+            <%@ include file="/WEB-INF/jspf/admin/einvoicing-country-profile.jspf" %>
             <section class="tab-pane ${usActive ? 'active' : ''}" id="einvoicing-us" role="tabpanel" aria-labelledby="einvoicing-us-tab" tabindex="0">
                 <div class="einvoicing-country">
                     <c:set var="countryStoreCode" value="US" />
@@ -211,7 +212,7 @@
     </form:form>
 </section>
 <c:url var="storeSandboxScript" value="/resources/js/e-invoicing-sandbox.js?v=15" />
-<c:url var="einvoicingTabsScript" value="/resources/js/e-invoicing-tabs.js"><c:param name="v" value="7" /></c:url>
+<c:url var="einvoicingTabsScript" value="/resources/js/e-invoicing-tabs.js"><c:param name="v" value="8" /></c:url>
 <script defer src="<c:url value='/resources/js/einvoice-transmission.js?v=4' />"></script>
 <script defer src="<c:url value='/resources/js/e-invoicing-checkout-status.js?v=1' />"></script>
 <script defer src="${storeSandboxScript}"></script>

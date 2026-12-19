@@ -1,0 +1,67 @@
+<c:forEach var="profileTab" items="${einvoicingCountryTabs}">
+    <c:if test="${profileTab.countryProfile()}">
+        <c:set var="countryStoreCode" value="${profileTab.code()}" />
+        <section class="tab-pane ${activeEinvoicingCountry eq countryStoreCode ? 'active' : ''}"
+                 id="${profileTab.panelId()}" role="tabpanel" aria-labelledby="${profileTab.panelId()}-tab" tabindex="0">
+            <div class="einvoicing-country">
+                <%@ include file="/WEB-INF/jspf/admin/einvoicing-country-store.jspf" %>
+                <c:choose>
+                    <c:when test="${countryStoreCode eq einvoicingStore.country.isoCode}">
+                        <c:set var="taxIdStore" value="${einvoicingStore}" />
+                        <c:set var="storeTaxIdField" value="einvoicing-${profileTab.flagCode()}-store-tax-id" />
+                        <%@ include file="/WEB-INF/jspf/admin/einvoicing-store-tax-id.jspf" %>
+                        <fieldset class="tax-configuration-card einvoicing-card einvoicing-inputs">
+                            <legend><c:out value="${profileTab.label()}" /> e-invoicing settings</legend>
+                            <dl class="row mb-2">
+                                <dt class="col-sm-4">Merchant currency</dt>
+                                <dd class="col-sm-8"><c:out value="${einvoicingStore.currency.code}" default="Not set" /></dd>
+                                <dt class="col-sm-4">Merchant address</dt>
+                                <dd class="col-sm-8 text-break">
+                                    <c:out value="${einvoicingStore.storeaddress}" />
+                                    <c:out value="${einvoicingStore.storepostalcode}" />
+                                    <c:out value="${einvoicingStore.storecity}" />
+                                    <c:out value="${einvoicingStore.storestateprovince}" />
+                                </dd>
+                                <dt class="col-sm-4">Invoice sender</dt>
+                                <dd class="col-sm-8 text-break"><c:out value="${empty invoiceProfileSender ? 'Not configured' : invoiceProfileSender}" /></dd>
+                                <dt class="col-sm-4">Invoice receiver</dt>
+                                <dd class="col-sm-8 text-break"><c:out value="${empty invoiceProfileReceiver ? 'Not configured' : invoiceProfileReceiver}" /></dd>
+                            </dl>
+                            <c:set var="checkoutDraftPath" value="peppolCheckoutPreview" />
+                            <c:set var="checkoutDraftId" value="peppol-checkout-preview" />
+                            <%@ include file="/WEB-INF/jspf/admin/einvoicing-checkout-draft-option.jspf" %>
+                            <%@ include file="/WEB-INF/jspf/admin/einvoicing-checkout-test-option.jspf" %>
+                            <div class="row g-3">
+                                <div class="col-md-4">
+                                    <label for="peppolCheckoutSender" class="form-label">Vertex sender ID</label>
+                                    <form:input path="peppolCheckoutSender" id="peppolCheckoutSender" cssClass="form-control"
+                                                placeholder="Use profile sender" maxlength="100" spellcheck="false" />
+                                </div>
+                                <c:if test="${invoiceProfileEndpoints}">
+                                    <div class="col-md-4">
+                                        <label for="peppolCheckoutSellerScheme" class="form-label">Seller endpoint scheme</label>
+                                        <form:input path="peppolCheckoutSellerScheme" id="peppolCheckoutSellerScheme"
+                                                    cssClass="form-control" maxlength="4" inputmode="numeric" />
+                                    </div>
+                                    <div class="col-md-4">
+                                        <label for="peppolCheckoutSellerEndpoint" class="form-label">Seller endpoint ID</label>
+                                        <form:input path="peppolCheckoutSellerEndpoint" id="peppolCheckoutSellerEndpoint"
+                                                    cssClass="form-control" maxlength="100" spellcheck="false" />
+                                    </div>
+                                </c:if>
+                            </div>
+                            <p class="form-text">Blank fields use the country profile. Choose a route below for the sample invoice. Checkout uses the buyer type selected in Order summary.</p>
+                            <%@ include file="/WEB-INF/jspf/admin/einvoicing-sandbox-inputs.jspf" %>
+                            <%@ include file="/WEB-INF/jspf/admin/einvoicing-test-fields.jspf" %>
+                        </fieldset>
+                        <%@ include file="/WEB-INF/jspf/admin/einvoicing-checkout-transmission.jspf" %>
+                        <%@ include file="/WEB-INF/jspf/admin/einvoicing-sandbox.jspf" %>
+                    </c:when>
+                    <c:otherwise>
+                        <p class="form-text tax-configuration-card einvoicing-card">Open a merchant store in <c:out value="${profileTab.label()}" /> to view its e-invoicing settings.</p>
+                    </c:otherwise>
+                </c:choose>
+            </div>
+        </section>
+    </c:if>
+</c:forEach>

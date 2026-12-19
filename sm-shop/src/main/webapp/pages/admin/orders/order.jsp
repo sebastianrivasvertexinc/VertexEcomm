@@ -734,8 +734,8 @@ function captureOrder(orderId){
 									<c:if test="${orderHistory.comments != null}">
 										<dd>
 											<fmt:formatDate type="both" dateStyle="long" value="${orderHistory.dateAdded}" />
-											<c:if test="${not empty orderHistory.einvoiceEvent}">
-												<strong>France B2B Peppol</strong>
+											<c:if test="${not empty orderHistory.einvoiceEvent and (empty sandboxInvoiceRoute or not fn:contains(orderHistory.comments, sandboxInvoiceRoute))}">
+												<strong><c:out value="${empty sandboxInvoiceRoute ? 'Electronic invoice' : sandboxInvoiceRoute}" /></strong>
 											</c:if>
 											<c:out value="${orderHistory.comments}" />
 										</dd>

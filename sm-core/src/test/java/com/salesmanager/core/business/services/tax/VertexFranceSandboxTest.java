@@ -57,6 +57,62 @@ class VertexFranceSandboxTest {
     Path tempDirectory;
 
     @Test
+    void keepsRegisteredBuyerIdsAndStateCodesButNotPrivateCheckoutFields() throws Exception {
+        var xml = """
+                <Invoice xmlns="urn:oasis:names:specification:ubl:schema:xsd:Invoice-2"
+                         xmlns:cac="urn:oasis:names:specification:ubl:schema:xsd:CommonAggregateComponents-2"
+                         xmlns:cbc="urn:oasis:names:specification:ubl:schema:xsd:CommonBasicComponents-2">
+                  <cbc:BuyerReference>TEST-REFERENCE</cbc:BuyerReference>
+                  <cac:AccountingCustomerParty><cac:Party>
+                    <cac:PostalAddress><cbc:StreetName>Private Street</cbc:StreetName>
+                       <cbc:CountrySubentityCode>VRBL:MY:14</cbc:CountrySubentityCode></cac:PostalAddress>
+                    <cac:PartyTaxScheme><cbc:CompanyID>TEST-BUYER</cbc:CompanyID></cac:PartyTaxScheme>
+                  </cac:Party></cac:AccountingCustomerParty>
+                  <cac:InvoiceLine><cac:Item>
+                    <cac:SellersItemIdentification><cbc:ID>CB100</cbc:ID></cac:SellersItemIdentification>
+                    <cac:CommodityClassification><cbc:ItemClassificationCode>47.25.20</cbc:ItemClassificationCode></cac:CommodityClassification>
+                  </cac:Item></cac:InvoiceLine>
+                </Invoice>
+                """;
+        var invoice = InvoiceRestCall.parseDocument(xml.getBytes(StandardCharsets.UTF_8));
+        var account = new ObjectMapper().createObjectNode();
+        var unregistered = VertexFranceSandbox.testFields(Route.MALAYSIA_B2G, invoice, account, false);
+        assertFalse(unregistered.has("BuyerTaxId"));
+        assertFalse(unregistered.has("BuyerReference"));
+        account.putObject("MY").put("AccountingCustomerPartyVAT", "TEST-BUYER");
+        var registered = VertexFranceSandbox.testFields(Route.MALAYSIA_B2B, invoice, account, false);
+        assertEquals("TEST-BUYER", registered.path("BuyerTaxId").asText());
+        assertEquals("VRBL:MY:14", registered.path("BuyerState").asText());
+        assertFalse(registered.toString().contains("Private Street"));
+        assertEquals("TEST-REFERENCE", VertexFranceSandbox.testFields(Route.MALAYSIA_B2G, invoice, account, true)
+                .path("BuyerReference").asText());
+        assertEquals("47.25.20", VertexFranceSandbox.testFields(Route.CROATIA_B2B, invoice, account, true)
+                .path("Classifications").path("CB100").asText());
+    }
+
+    @ParameterizedTest
+    @EnumSource(Route.class)
+    void onlyConfirmedMessagesReplaceTheMatchingStoreRoute(Route route) throws Exception {
+        var file = profileFile();
+        var json = new ObjectMapper();
+        var initial = json.createObjectNode().put("Sender", "confirmed");
+        var reference = new SandboxInvoiceReference(route, UUID.randomUUID());
+        SuccessfulSandboxFields.stage(file, reference.messageId(), route, initial, 505);
+        SuccessfulSandboxFields.finish(file, reference, VertexFranceSandbox.MessageStatus.PROCESSING);
+        assertFalse(json.readTree(file.toFile()).path(VertexFranceSandbox.DEFAULT_PROFILE)
+                .has("SUCCESSFUL_TEST_FIELDS_BY_STORE"));
+        SuccessfulSandboxFields.finish(file, reference, VertexFranceSandbox.MessageStatus.TRANSMITTED);
+        var failed = new SandboxInvoiceReference(route, UUID.randomUUID());
+        SuccessfulSandboxFields.stage(file, failed.messageId(), route, json.createObjectNode().put("Sender", "failed"), 505);
+        SuccessfulSandboxFields.finish(file, failed, VertexFranceSandbox.MessageStatus.ERROR);
+        var account = json.readTree(file.toFile()).path(VertexFranceSandbox.DEFAULT_PROFILE);
+        assertFalse(account.has("PENDING_TEST_FIELDS"));
+        var stores = account.path("SUCCESSFUL_TEST_FIELDS_BY_STORE");
+        assertEquals(initial, stores.path("505").path(route.country()).path(route.name()));
+        assertFalse(stores.has("506"));
+    }
+
+    @Test
     void sendsOnlyTheBundledSyntheticInvoiceToTheFixedSandbox() throws Exception {
         var documents = mock(VertexEInvoiceDocuments.class);
         stubEnd2EndToken(documents);
@@ -85,6 +141,9 @@ class VertexFranceSandboxTest {
         Path profile = profileFile();
         var sandbox = new VertexFranceSandbox(documents, client, profile);
         var submission = sandbox.submitSampleWithReceipt("");
+        assertFalse(new ObjectMapper().readTree(profile.toFile()).path(VertexFranceSandbox.DEFAULT_PROFILE)
+                .has("SUCCESSFUL_TEST_FIELDS"));
+        confirmTransmission(client, sandbox, Route.FRANCE_PEPPOL);
         var saved = new ObjectMapper().readTree(profile.toFile())
                 .path(VertexFranceSandbox.DEFAULT_PROFILE).path("SUCCESSFUL_TEST_FIELDS").path("FR").path("FRANCE_PEPPOL");
         assertEquals("END2END_TEST_SENDER", saved.path("Sender").asText());
@@ -560,6 +619,7 @@ class VertexFranceSandboxTest {
             assertArrayEquals(xml, Base64.getDecoder().decode(body.path("message").asText()));
         });
         assertEquals(MESSAGE_ID, sandbox.submitPeppolCheckout(route, xml, checkout).messageId());
+        confirmTransmission(client, sandbox, route);
         var recorded = mapper.readTree(fixture.toFile()).path(VertexFranceSandbox.DEFAULT_PROFILE)
                 .path("SUCCESSFUL_TEST_FIELDS").path(route.country()).path(route.name());
         assertEquals(scheme, recorded.path("SenderEndpointIDSchemeID").asText());
@@ -617,6 +677,7 @@ class VertexFranceSandboxTest {
                 }
             });
             assertEquals(MESSAGE_ID, sandbox.submitStoreSample(route, store, checkout, null).receipt().messageId());
+            confirmTransmission(client, sandbox, route);
             var storeFields = mapper.readTree(fixture.toFile()).path(VertexFranceSandbox.DEFAULT_PROFILE)
                     .path("SUCCESSFUL_TEST_FIELDS_BY_STORE");
             var storeRoute = storeFields.path("10").path(route.country()).path(route.name());
@@ -1175,6 +1236,14 @@ class VertexFranceSandboxTest {
     private static void stubSalesToken(VertexEInvoiceDocuments documents) throws IOException {
         when(documents.sandboxToken(argThat(config -> config != null && "sales".equals(config.getTaxEinvClientId())
                 && "sales-fixture".equals(config.getTaxEinvClientSecret())))).thenReturn("sales-sandbox-token");
+    }
+
+    private static void confirmTransmission(HttpClient client, VertexFranceSandbox sandbox, Route route) throws Exception {
+        respond(client, """
+                {"messageInfo":{"messageId":"%s","status":"TRANSMITTED"}}
+                """.formatted(MESSAGE_ID), request -> assertEquals("GET", request.getMethod()));
+        assertEquals(VertexFranceSandbox.MessageStatus.TRANSMITTED,
+                sandbox.messageStatus(new SandboxInvoiceReference(route, MESSAGE_ID)));
     }
 
     private static void respond(HttpClient client, String body, RequestCheck check) throws Exception {

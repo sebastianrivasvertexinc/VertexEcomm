@@ -1,7 +1,9 @@
 package com.salesmanager.core.business.services.order;
 
+import com.salesmanager.core.business.services.tax.SandboxInvoiceReference;
 import com.salesmanager.core.business.services.tax.vertex.VtxTaxCalc;
 import com.salesmanager.core.model.common.Billing;
+import com.salesmanager.core.model.common.InvoiceBuyerType;
 import com.salesmanager.core.model.merchant.MerchantStore;
 import com.salesmanager.core.model.order.Order;
 import com.salesmanager.core.model.reference.country.Country;
@@ -10,8 +12,26 @@ import org.apache.commons.lang3.StringUtils;
 
 import java.util.Locale;
 
-final class EInvoiceRouting {
+public final class EInvoiceRouting {
     private EInvoiceRouting() {
+    }
+
+    /** Use the recorded transmission, or the order's own route when submission stopped before a message ID. */
+    public static String routeLabel(Order order) {
+        var reference = SandboxInvoiceReference.parse(order.getEInvoiceId());
+        if (reference != null) return reference.route().label();
+        var seller = order.invoiceSeller();
+        var buyer = order.getBilling();
+        if (seller == null || !businessNamed(buyer)) return null;
+        String country = domesticCountry(order, seller, null);
+        boolean government = buyer.getBuyerType() == InvoiceBuyerType.PUBLIC_AUTHORITY;
+        for (var route : SandboxInvoiceReference.Route.values()) {
+            if (route != SandboxInvoiceReference.Route.FRANCE_PEPPOL && route.country().equals(country)
+                    && route.authority() == government) {
+                return route.label();
+            }
+        }
+        return null;
     }
 
     static boolean businessNamed(Billing billing) {

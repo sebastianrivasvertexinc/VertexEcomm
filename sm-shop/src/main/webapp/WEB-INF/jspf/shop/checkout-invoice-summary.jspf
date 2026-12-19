@@ -1,0 +1,21 @@
+<c:if test="${not empty checkoutInvoiceCountry}">
+    <div id="checkout-invoice-summary" data-country="${checkoutInvoiceCountry}" data-business="${checkoutBusinessAllowed}">
+        <div>Invoice seller &middot; <c:out value="${checkoutInvoiceCountry}" /></div>
+        <c:if test="${checkoutGovernmentAllowed}">
+            <div class="checkout-b2g-option">
+                <label for="invoice-buyer-authority">
+                    <form:checkbox id="invoice-buyer-authority" path="customer.billing.buyerType"
+                                   value="PUBLIC_AUTHORITY" aria-describedby="checkout-invoice-hint" />
+                    Government purchase (B2G)
+                </label>
+            </div>
+        </c:if>
+        <div role="status" aria-live="polite">
+            <strong id="checkout-invoice-type"></strong>
+            <small id="checkout-invoice-hint"></small>
+        </div>
+        <a id="checkout-invoice-details-link" href="#peppol-invoice-buyer" hidden>Complete invoice details</a>
+    </div>
+</c:if>
+<form:errors path="customer.billing.buyerType" cssClass="error" />
+<span id="error-customer.billing.buyerType" class="error"></span>

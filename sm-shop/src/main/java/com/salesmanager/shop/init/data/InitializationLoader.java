@@ -10,6 +10,7 @@ import org.springframework.stereotype.Component;
 
 import com.salesmanager.core.business.services.merchant.MerchantStoreService;
 import com.salesmanager.core.business.services.reference.init.InitializationDatabase;
+import com.salesmanager.core.business.services.reference.zone.MalaysiaZoneInitializer;
 import com.salesmanager.core.business.services.system.MerchantConfigurationService;
 import com.salesmanager.core.business.services.system.SystemConfigurationService;
 import com.salesmanager.core.business.services.user.GroupService;
@@ -34,6 +35,9 @@ public class InitializationLoader {
 	
 	@Inject
 	private InitializationDatabase initializationDatabase;
+
+	@Inject
+	private MalaysiaZoneInitializer malaysiaZones;
 	
 	//@Inject
 	//private InitData initData;
@@ -87,6 +91,7 @@ public class InitializationLoader {
 
 
 			}
+			malaysiaZones.ensureZones();
 			
 		} catch (Exception e) {
 			LOGGER.error("Error in the init method",e);

@@ -67,6 +67,40 @@
     box-shadow: -3px 3px #fff, 2px 4px #fff, 0 7px #fff, -10px 7px 0 1px #fff;
 }
 .einvoicing-flag-de { background: linear-gradient(#000 33.33%, #d00 33.33% 66.67%, #ffce00 66.67%); }
+.einvoicing-flag-gr {
+    background:
+        linear-gradient(to right, transparent 40%, white 40% 60%, transparent 60%) left top / 7px 56% no-repeat,
+        linear-gradient(#0d5eaf 40%, white 40% 60%, #0d5eaf 60%) left top / 7px 56% no-repeat,
+        repeating-linear-gradient(#0d5eaf 0 11.11%, white 11.11% 22.22%);
+}
+.einvoicing-flag-it { background: linear-gradient(to right, #009246 33.33%, white 33.33% 66.67%, #ce2b37 66.67%); }
+.einvoicing-flag-jp { background: radial-gradient(circle, #bc002d 3.7px, white 4px); }
+.einvoicing-flag-my {
+    background:
+        radial-gradient(circle at 5px 4px, #010066 2px, transparent 2.2px),
+        radial-gradient(circle at 4px 4px, #ffcc00 2.4px, transparent 2.6px),
+        radial-gradient(circle at 8px 4px, #ffcc00 1px, transparent 1.2px),
+        linear-gradient(#010066, #010066) left top / 10px 57% no-repeat,
+        repeating-linear-gradient(#c00 0 7.14%, white 7.14% 14.28%);
+}
+.einvoicing-flag-nl { background: linear-gradient(#ae1c28 33.33%, white 33.33% 66.67%, #21468b 66.67%); }
+.einvoicing-flag-pt {
+    background: radial-gradient(circle at 40% 50%, white 1px, #c00 1.5px, #ffdf00 2px 3px, transparent 3.3px),
+        linear-gradient(to right, #060 40%, #e00 40%);
+}
+.einvoicing-flag-ro { background: linear-gradient(to right, #002b7f 33.33%, #fcd116 33.33% 66.67%, #ce1126 66.67%); }
+.einvoicing-flag-sa {
+    background: linear-gradient(white, white) center 75% / 10px 1px no-repeat,
+        repeating-linear-gradient(80deg, white 0 1px, transparent 1px 2px) center 40% / 13px 3px no-repeat, #006c35;
+}
+.einvoicing-flag-rs {
+    background: radial-gradient(ellipse 2px 3px at 30% 50%, white 60%, #c6363c 75%, transparent 90%),
+        linear-gradient(#c6363c 33.33%, #0c4076 33.33% 66.67%, white 66.67%);
+}
+.einvoicing-flag-se {
+    background: linear-gradient(to right, transparent 31.25%, #fecc02 31.25% 43.75%, transparent 43.75%),
+        linear-gradient(#006aa7 40%, #fecc02 40% 60%, #006aa7 60%);
+}
 .einvoicing-flag-fr { background: linear-gradient(to right, #002654 33.33%, #fff 33.33% 66.67%, #ed2939 66.67%); }
 .einvoicing-flag-ie { background: linear-gradient(to right, #169b62 33.33%, #fff 33.33% 66.67%, #ff883e 66.67%); }
 .einvoicing-flag-ae {
