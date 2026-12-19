@@ -2,14 +2,23 @@
 <%@ taglib uri="jakarta.tags.functions" prefix="fn" %>
 <%@ taglib uri="http://www.springframework.org/tags" prefix="s" %>
 <%@ taglib uri="http://www.springframework.org/tags/form" prefix="form" %>
+<%@ taglib uri="http://www.springframework.org/security/tags" prefix="sec" %>
 <%@ page session="false" pageEncoding="UTF-8" %>
 
 <jsp:include page="/common/adminTabs.jsp" />
 <c:url var="saveTaxConfiguration" value="/admin/tax/taxconfiguration/save.html" />
 <c:url var="einvoicingUrl" value="/admin/tax/e-invoicing/edit.html" />
 <c:url var="addressRoutingMap" value="/resources/img/address-routing-map.jpg" />
-<c:url var="taxAddressRoutingStyles" value="/resources/css/tax-address-routing.css"><c:param name="v" value="5" /></c:url>
+<c:url var="taxAddressRoutingStyles" value="/resources/css/tax-address-routing.css"><c:param name="v" value="6" /></c:url>
 <link rel="stylesheet" href="${taxAddressRoutingStyles}">
+
+<header class="tax-admin-banner tax-routing-banner">
+    <div>
+        <h3 id="address-routing-title">Address Routing</h3>
+        <p>All stores use the address map saved on Vertex HQ (DEFAULT).</p>
+    </div>
+    <img src="${addressRoutingMap}" alt="" width="960" height="480">
+</header>
 
 <form:form method="POST" modelAttribute="taxConfiguration" action="${saveTaxConfiguration}">
     <form:errors path="*" cssClass="alert alert-danger" element="div" />
@@ -19,22 +28,16 @@
         </div>
     </c:if>
 
+    <c:if test="${routingEditable}">
     <fieldset class="tax-configuration-card tax-routing" id="tax-address-routing" aria-labelledby="address-routing-title"
               data-saved-preset="<c:out value='${savedAddressRouting.shippingPreset}' />">
-        <header class="tax-admin-banner">
-            <div>
-                <h3 id="address-routing-title">Address Routing</h3>
-                <p>Map store and order addresses to the roles used in tax calculations.</p>
-            </div>
-            <img src="${addressRoutingMap}" alt="" width="960" height="480">
-        </header>
         <c:if test="${addressMapSaved}">
-            <div class="alert alert-success" id="tax-routing-saved" role="status">Settings saved</div>
+            <div class="alert alert-success" id="tax-routing-saved" role="status">Address routing saved for all stores.</div>
         </c:if>
         <div class="tax-routing-presets">
             <label class="tax-routing-preset" for="ship-from-hq">
                 <form:radiobutton cssClass="form-check-input" id="ship-from-hq" path="shippingPreset" value="HQ" aria-describedby="ship-from-hq-help" />
-                <span><strong>Ship from HQ</strong><small id="ship-from-hq-help">Use the HQ for the storefront's country for both seller origins.</small></span>
+                <span><strong>Ship from HQ</strong><small id="ship-from-hq-help">Use Vertex HQ (DEFAULT) for both seller origins.</small></span>
             </label>
             <label class="tax-routing-preset" for="ship-from-local">
                 <form:radiobutton cssClass="form-check-input" id="ship-from-local" path="shippingPreset" value="LOCAL" aria-describedby="ship-from-local-help" />
@@ -52,7 +55,8 @@
                 <div class="tax-routing-source-list">
                     <div class="tax-routing-source-group">
                         <h4>Order and preset addresses</h4>
-                        <span class="tax-routing-node" draggable="false" data-address-source="HQ" data-source-label="HQ">HQ</span>
+                        <span class="tax-routing-node" draggable="false" data-address-source="HQ" data-source-label="Default HQ">Default HQ</span>
+                        <span class="tax-routing-node" draggable="false" data-address-source="SELLER" data-source-label="Selling store">Selling store</span>
                         <span class="tax-routing-node" draggable="false" data-address-source="LOCAL" data-source-label="Local country store">Local country store</span>
                         <span class="tax-routing-node" draggable="false" data-address-source="SHIPPING" data-source-label="Ship-to address">Ship-to address</span>
                         <span class="tax-routing-node" draggable="false" data-address-source="BILLING" data-source-label="Billing address">Billing address</span>
@@ -60,10 +64,17 @@
                     <c:if test="${not empty routingStoreNodes}">
                         <div class="tax-routing-source-group">
                             <h4>Merchant stores</h4>
+                            <sec:authorize access="hasRole('SUPERADMIN')" var="canConfigureMerchantInvoices" />
                             <c:forEach var="routingStore" items="${routingStoreNodes}">
                                 <span class="tax-routing-node tax-routing-store" draggable="false" data-address-source="STORE:<c:out value='${routingStore.code}' />">
                                     <span><c:out value="${routingStore.storename}" /></span>
                                     <small><c:out value="${routingStore.code}" /><c:if test="${routingHeadquarters[routingStore.code]}"> · HQ</c:if></small>
+                                    <c:if test="${canConfigureMerchantInvoices}">
+                                        <c:url var="merchantInvoices" value="/admin/tax/e-invoicing/edit.html">
+                                            <c:param name="storeId" value="${routingStore.id}" />
+                                        </c:url>
+                                        <a href="${merchantInvoices}" draggable="false" aria-label="Configure e-invoicing for <c:out value='${routingStore.storename}' />">E-invoicing</a>
+                                    </c:if>
                                 </span>
                             </c:forEach>
                         </div>
@@ -89,7 +100,8 @@
                                      disabled="${routingLocked}" htmlEscape="true">
                             <form:option value="" label="Use preset" />
                             <optgroup label="Order and preset addresses">
-                                <form:option value="HQ" label="HQ" />
+                                <form:option value="HQ" label="Default HQ" />
+                                <form:option value="SELLER" label="Selling store" />
                                 <form:option value="LOCAL" label="Local country store" />
                                 <form:option value="SHIPPING" label="Ship-to address" />
                                 <form:option value="BILLING" label="Billing address" />
@@ -110,20 +122,31 @@
             </div>
         </div>
         <div class="tax-routing-footer">
-            <p class="form-text">A named store pins its address to the role. The local preset matches the ship-to country.</p>
+            <p class="form-text">Selling store uses the merchant taking the order. A named store always supplies its own address. Ship-to uses checkout shipping details, falling back to billing when delivery is absent.</p>
             <div class="tax-routing-actions">
                 <button type="button" class="btn btn-outline-secondary btn-sm" id="tax-routing-reset" hidden>Reset to preset</button>
-                <button type="submit" class="btn btn-primary btn-sm" name="saveAddressMap" value="true">Save tax settings</button>
+                <button type="submit" class="btn btn-primary btn-sm" name="saveAddressMap" value="true">Save address routing</button>
             </div>
         </div>
         <p class="tax-routing-status" id="tax-routing-status" role="status"></p>
     </fieldset>
+    </c:if>
+</form:form>
 
+<form:form method="POST" modelAttribute="taxConfiguration" action="${saveTaxConfiguration}" id="tax-connection-settings">
+    <p class="form-text">A merchant selected as Physical origin supplies the e-invoice seller, currency and country settings. The storefront keeps the order and payment. Use Selling store for the storefront&#39;s own settings. <a href="${einvoicingUrl}">Configure merchant e-invoicing</a> separately for each seller.</p>
+    <c:if test="${not sharedTaxConnectionsEditable}">
+        <section class="tax-configuration-card" aria-labelledby="shared-tax-connections-title">
+            <h2 id="shared-tax-connections-title" class="h5">Shared tax connections</h2>
+            <p class="mb-0">All storefronts use the Vertex authentication, O Series calculation, and Taxamo settings saved under Vertex HQ (DEFAULT).</p>
+        </section>
+    </c:if>
+    <c:if test="${sharedTaxConnectionsEditable}">
     <fieldset class="tax-configuration-card">
         <legend>Vertex authentication</legend>
         <label class="form-label" for="taxAuthURL"><s:message code="label.tax.authurl" text="Authentication URL" /></label>
         <form:input cssClass="form-control" id="taxAuthURL" path="taxAuthURL" inputmode="url" spellcheck="false" />
-        <p class="form-text mb-0">Shared by tax calculation and <a href="${einvoicingUrl}">e-invoicing</a>. If you change this URL, re-enter the client secrets for both connections.</p>
+        <p class="form-text mb-0">Used by tax calculation and <a href="${einvoicingUrl}">e-invoicing</a> across all storefronts. After changing this URL, re-enter the shared calculation and e-invoicing secrets.</p>
     </fieldset>
 
     <fieldset class="tax-configuration-card">
@@ -164,6 +187,7 @@
         </div>
     </fieldset>
 
+    </c:if>
     <fieldset id="smart-categorization-settings" class="tax-configuration-card">
         <legend>Smart Categorization</legend>
         <div class="row g-3">
@@ -247,5 +271,5 @@
     <c:param name="v" value="2" />
 </c:url>
 <script defer src="${oseriesTaxpayerScript}"></script>
-<c:url var="taxAddressRoutingScript" value="/resources/js/tax-address-routing.js"><c:param name="v" value="5" /></c:url>
+<c:url var="taxAddressRoutingScript" value="/resources/js/tax-address-routing.js"><c:param name="v" value="6" /></c:url>
 <script defer src="${taxAddressRoutingScript}"></script>

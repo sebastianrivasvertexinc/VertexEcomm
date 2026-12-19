@@ -3,7 +3,7 @@
         <fieldset class="checkout-invoice-details">
             <legend>Invoice details</legend>
             <div class="checkout-invoice-fields">
-                <div class="checkout-b2g-option" ${peppolInvoiceCountry eq 'SK' ? 'hidden' : ''}>
+                <div class="checkout-b2g-option" ${peppolInvoiceCountry eq 'SK' or peppolInvoiceCountry eq 'ES' ? 'hidden' : ''}>
                     <label for="invoice-buyer-authority">
                         <form:checkbox id="invoice-buyer-authority" path="customer.billing.buyerType" value="PUBLIC_AUTHORITY" role="switch" />
                         <span>B2G</span>
@@ -12,6 +12,13 @@
                     <form:errors path="customer.billing.buyerType" cssClass="error" />
                 </div>
                 <div id="peppol-billing-fields" class="row"></div>
+                <c:if test="${not empty checkoutTestBuyerEndpoint}">
+                    <button type="button" id="fill-peppol-test-buyer" class="btn btn-outline-secondary" hidden
+                            data-scheme="<c:out value='${checkoutTestBuyerScheme}' />"
+                            data-endpoint="<c:out value='${checkoutTestBuyerEndpoint}' />"
+                            data-vat="<c:out value='${checkoutTestBuyerVat}' />"
+                            data-reference="<c:out value='${checkoutTestBuyerReference}' />">Fill blank test buyer fields</button>
+                </c:if>
                 <p id="peppol-purchase-status" class="checkout-purchase-status" role="status">Personal purchase</p>
                 <div class="row" id="peppol-endpoint-fields" hidden>
                     <div class="col-md-6 checkout-form-list" ${peppolInvoiceCountry eq 'SK' ? 'hidden' : ''}>
@@ -29,7 +36,7 @@
                         <span id="error-customer.billing.peppolEndpoint" class="error"></span>
                     </div>
                 </div>
-                <div id="belgium-buyer-reference-field" class="checkout-form-list" hidden>
+                <div id="peppol-buyer-reference-field" class="checkout-form-list" hidden>
                     <label for="invoice-buyer-reference">Buyer reference</label>
                     <form:input id="invoice-buyer-reference" path="customer.billing.buyerReference" maxlength="100"
                                 aria-describedby="invoice-buyer-reference-help" />

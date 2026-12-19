@@ -2,6 +2,8 @@
     const states = {
         sending: {current: 0, tone: 'active', label: 'Submitting'},
         'submission-error': {current: 0, tone: 'failed', label: 'Submission failed'},
+        'draft-saved': {firstStep: 'Draft saved'},
+        'not-recorded': {firstStep: 'No submission recorded'},
         checking: {reached: 1, current: 1, tone: 'waiting', label: 'Checking status'},
         queued: {reached: 1, current: 1, tone: 'waiting', label: 'Queued'},
         pending: {reached: 1, current: 1, tone: 'waiting', label: 'Pending'},
@@ -10,17 +12,18 @@
         'transient-error': {reached: 1, current: 1, tone: 'warning', label: 'Temporary error'},
         'processing-issue': {reached: 1, current: 1, tone: 'failed', label: 'Processing issue'},
         error: {reached: 1, current: 1, tone: 'failed', label: 'Processing failed'},
+        'awaiting-recipient': {reached: 2, current: 2, tone: 'waiting', label: 'Awaiting confirmation'},
+        'recipient-rejected': {reached: 2, current: 2, tone: 'failed', label: 'Rejected'},
         'reported-not-transmitted': {reached: 2, current: 2, tone: 'failed', label: 'Delivery failed'},
         handled: {reached: 1, current: 1, tone: 'waiting', label: 'Handled'},
         retained: {reached: 1, current: 1, tone: 'waiting', label: 'Retained'},
         completed: {reached: 3},
         transmitted: {reached: 3}
     };
-    const waitingLabels = ['Ready to submit', 'Awaiting invoice', 'Awaiting delivery'];
     const completionLabels = ['Submitted', 'Processed'];
 
     function setState(card, state) {
-        const {reached = 0, current, tone, label} = Object.hasOwn(states, state) ? states[state] : {};
+        const {reached = 0, current, tone, label, firstStep} = Object.hasOwn(states, state) ? states[state] : {};
         card.dataset.transmissionState = state;
         card.dataset.transmissionStage = '';
         card.toggleAttribute('data-transmission-failed', tone === 'failed' || tone === 'warning');
@@ -30,8 +33,9 @@
             const caption = item.querySelector('[data-transmission-label]');
             item.dataset.stepState = done ? 'complete' : active ? tone : 'idle';
             item.toggleAttribute('data-reached', done);
-            caption.textContent = done ? completionLabels[index] ?? caption.dataset.completeLabel
-                : active ? label : waitingLabels[index];
+            const text = done ? completionLabels[index] ?? caption.dataset.completeLabel
+                : active ? label : index === 0 && firstStep ? firstStep : caption.dataset.waitingLabel;
+            if (caption.textContent !== text) caption.textContent = text;
             if (active) item.setAttribute('aria-current', 'step');
             else item.removeAttribute('aria-current');
             if (active || (reached === 3 && index === 2)) card.dataset.transmissionStage = item.dataset.transmissionStep;
@@ -46,6 +50,9 @@
     }
 
     document.querySelectorAll('[data-invoice-transmission]').forEach(card => {
+        card.querySelectorAll('[data-transmission-label]').forEach(caption => {
+            caption.dataset.waitingLabel = caption.textContent;
+        });
         setState(card, card.dataset.transmissionState);
         const copy = card.querySelector('[data-transmission-copy]');
         if (!copy) return;

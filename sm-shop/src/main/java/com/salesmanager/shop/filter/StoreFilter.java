@@ -149,14 +149,7 @@ public class StoreFilter implements HandlerInterceptor {
 			request.removeAttribute(Constants.LINK_CODE);
 
 			if (!StringUtils.isBlank(storeCode)) {
-				if (store != null) {
-					if (!store.getCode().equals(storeCode)) {
-						store = setMerchantStoreInSession(request, storeCode);
-					}
-				} else { // when url sm-shop/shop is being loaded for first time
-							// store is null
-					store = setMerchantStoreInSession(request, storeCode);
-				}
+				store = setMerchantStoreInSession(request, storeCode);
 			}
 
 			if (store == null) {

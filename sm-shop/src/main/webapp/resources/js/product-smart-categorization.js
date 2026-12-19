@@ -17,6 +17,8 @@
     var savedSku = skuInput.value.trim();
     var savedTitle = titleInput.value.trim();
     var recommendation;
+    var lastConfirmation;
+    var mappingReview;
     var hierarchyRequest;
     var hierarchyBatch;
     var hierarchyView;
@@ -89,8 +91,22 @@
         fields.identifierSpinner.hidden = !loadingIdentifierType;
         fields.recommendSpinner.hidden = pendingAction !== 'recommend';
         fields.searchSpinner.hidden = pendingAction !== 'categories';
-        fields.publishSpinner.hidden = pendingAction !== 'publish';
+        fields.publishSpinner.hidden = pendingAction !== 'publish' && pendingAction !== 'mapping-review';
         fields.publish.disabled = busy || !saved || !categorySelected;
+        if (mappingReview && mappingReview.selection !== JSON.stringify(mappingInput())) {
+            mappingReview = null;
+            fields.mappingReview.hidden = true;
+        }
+        if (lastConfirmation && (sku !== lastConfirmation.sku || title !== savedTitle
+                || fields.category.value !== lastConfirmation.categoryId
+                || usesName !== lastConfirmation.includeProductClass)) {
+            fields.confirmation.hidden = true;
+        }
+        fields.refreshMappings.hidden = !mappingReview;
+        fields.refreshMappings.disabled = fields.publish.disabled;
+        fields.publishLabel.textContent = mappingReview
+            ? mappingReview.result.mappings.length ? 'Confirm and continue' : 'Confirm and publish to O Series'
+            : fields.confirmation.hidden ? 'Check mappings in O Series' : 'Refresh O Series mappings';
     }
 
     function addCategoryOption(category) {
@@ -482,9 +498,9 @@
         }
     }
 
-    function showConfirmation(confirmation) {
-        fields.confirmationCategory.textContent = 'Published to ' + confirmation.category;
-        var details = responseFields([
+    function showConfirmation(confirmation, liveMapping) {
+        fields.confirmationCategory.textContent = 'Verified in O Series · ' + (liveMapping?.category || confirmation.category);
+        var details = liveMapping ? mappingDetails(liveMapping) : responseFields([
             ['SKU', confirmation.sku],
             ['Product Class', confirmation.productClassCode],
             ['Mapping ID', confirmation.mappingId],
@@ -492,10 +508,55 @@
         ]);
         fields.confirmationDetails.replaceChildren(...[details].filter(Boolean));
         fields.confirmation.hidden = false;
-        if (confirmation.sku === skuInput.value.trim()) {
-            fields.driverMode.value = confirmation.includeProductClass ? 'sku-and-name' : 'sku';
-            refreshControls();
-        }
+    }
+
+    function mappingDetails(mapping) {
+        var entries = [
+            ['Category', mapping.category], ['Mapping ID', mapping.id], ['Taxpayer ID', mapping.taxpayerId || 'Unscoped'],
+            ['Status', mapping.active ? 'Active' : 'Scheduled'],
+            ['Start date', mapping.startDate], ['End date', mapping.endDate]
+        ];
+        mapping.drivers.forEach(function (driver) {
+            var type = driver.type === 'PRODUCT' ? 'SKU' : driver.type === 'PRODUCT_CLASS' ? 'Product Class' : driver.type;
+            entries.push([type, driver.code], ['Driver name', driver.name]);
+        });
+        return responseFields(entries);
+    }
+
+    function showMappingReview(review, selection) {
+        mappingReview = {result: review, selection: selection};
+        var existing = review.mappings.length > 0;
+        var savedMapping = review.mappings.find(function (mapping) {
+            if (!lastConfirmation || !mapping.active || mapping.id !== lastConfirmation.mappingId
+                    || mapping.categoryId !== lastConfirmation.categoryId
+                    || (mapping.taxpayerId && mapping.taxpayerId !== review.taxpayerId)
+                    || mapping.drivers.length !== (lastConfirmation.includeProductClass ? 2 : 1)) return false;
+            return mapping.drivers.some(function (driver) {
+                return driver.type === 'PRODUCT' && driver.code === lastConfirmation.sku;
+            }) && (!lastConfirmation.includeProductClass || mapping.drivers.some(function (driver) {
+                return driver.type === 'PRODUCT_CLASS' && driver.code === lastConfirmation.productClassCode;
+            }));
+        });
+        if (savedMapping) showConfirmation(lastConfirmation, savedMapping);
+        fields.mappingReview.className = existing ? 'alert alert-warning' : 'alert alert-info';
+        fields.mappingReviewTitle.textContent = existing ? 'Potential duplicate or overlapping mapping' : 'No current or scheduled mapping found';
+        fields.mappingReviewMessage.textContent = existing
+            ? 'Review the O Series mappings below. Do you want to continue with this assignment? An exact match will be reused.'
+            : 'Use these details under Tax Mapping in O Series to add a mapping manually, or confirm to publish it from here.';
+        var details = responseFields([
+            ['Proposed category', review.category], ['Taxpayer', review.taxpayerName || review.taxpayerCode],
+            ['Taxpayer ID', review.taxpayerId], ['Start date', review.startDate],
+            ['Product driver name', review.driverName], ['SKU', review.sku], ['Product Class', review.productClassCode]
+        ]);
+        fields.mappingReviewDetails.replaceChildren(...[details, ...review.mappings.map(mappingDetails)].filter(Boolean));
+        fields.mappingReview.hidden = false;
+    }
+
+    function mappingInput() {
+        return {
+            productId: productId, sku: skuInput.value.trim(), title: titleInput.value.trim(),
+            categoryId: fields.category.value, includeProductClass: fields.driverMode.value === 'sku-and-name'
+        };
     }
 
     async function loadSavedCategorization() {
@@ -511,13 +572,13 @@
             await toggleWorkflow();
             if (saved.confirmation && fields.confirmation.hidden) {
                 var confirmation = saved.confirmation;
-                showConfirmation(confirmation);
-                if (confirmation.sku === savedSku) {
-                    if (!fields.category.options.length) {
-                        addCategoryOption({id: confirmation.categoryId, name: confirmation.category});
-                        fields.results.hidden = false;
-                        reviewCategory();
-                    }
+                if (confirmation.sku === savedSku && !fields.category.options.length) {
+                    lastConfirmation = confirmation;
+                    addCategoryOption({id: confirmation.categoryId, name: confirmation.category});
+                    fields.driverMode.value = confirmation.includeProductClass ? 'sku-and-name' : 'sku';
+                    fields.results.hidden = false;
+                    reviewCategory();
+                    if (!fields.publish.disabled) checkMapping(false);
                 }
             }
             if (saved.recommendation && !recommendation && !pendingJob) {
@@ -663,29 +724,39 @@
         loadHierarchy({id: fields.category.value, includeParent: !hierarchyView.includeParent});
     });
     fields.driverMode.addEventListener('change', refreshControls);
-    fields.publish.addEventListener('click', function () {
-        var product = productInput();
-        request('publish', {
-            productId: productId,
-            sku: product.sku,
-            title: product.title,
-            categoryId: fields.category.value,
-            includeProductClass: fields.driverMode.value === 'sku-and-name'
-        }, 'Publishing taxability drivers and mapping…', function (result) {
-            var outcome = result.action === 'updated' ? 'Updated the mapping to '
-                : result.alreadyMapped ? 'Already mapped to ' : 'Published to ';
+    function checkMapping(confirm) {
+        if (fields.publish.disabled) return;
+        var input = mappingInput();
+        var selection = JSON.stringify(input);
+        var reviewed = confirm && mappingReview?.selection === selection ? mappingReview.result.revision : '';
+        mappingReview = null;
+        fields.mappingReview.hidden = true;
+        fields.confirmation.hidden = true;
+        request(reviewed ? 'publish' : 'mapping-review', Object.assign(input, {reviewed: reviewed}), reviewed
+            ? 'Checking again and publishing the mapping…' : 'Checking live O Series mappings…', function (result) {
+            if (selection !== JSON.stringify(mappingInput())) {
+                status('The selection changed. Check the mappings for the current selection.');
+                return;
+            }
+            if (result.review) {
+                showMappingReview(result.review, selection);
+                status(reviewed ? 'O Series mappings changed. Review the current details before confirming again.' : '');
+                return;
+            }
             if (result.confirmation) {
-                showConfirmation(result.confirmation);
+                lastConfirmation = result.confirmation;
+                showConfirmation(lastConfirmation);
                 form.querySelectorAll('[data-vertex-tax-category]').forEach(function (input) {
                     input.value = result.confirmation.category;
                 });
                 status('');
                 return;
             }
-            status(outcome + result.category
-                + '. O Series mapping ID: ' + result.mappingId, 'success');
+            status('O Series mapping ID ' + result.mappingId, 'success');
         });
-    });
+    }
+    fields.publish.addEventListener('click', function () { checkMapping(true); });
+    fields.refreshMappings.addEventListener('click', function () { checkMapping(false); });
     skuInput.addEventListener('input', refreshControls);
     titleInput.addEventListener('input', refreshControls);
     descriptionInput?.addEventListener('input', refreshProductDetailsWarning);

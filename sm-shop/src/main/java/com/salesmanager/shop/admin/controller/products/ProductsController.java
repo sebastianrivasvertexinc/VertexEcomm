@@ -1,6 +1,8 @@
 package com.salesmanager.shop.admin.controller.products;
 
+import com.salesmanager.core.business.exception.ServiceException;
 import com.salesmanager.core.business.services.catalog.category.CategoryService;
+import com.salesmanager.core.business.services.merchant.MerchantStoreService;
 import com.salesmanager.core.business.services.catalog.product.ProductService;
 import com.salesmanager.core.business.utils.ajax.AjaxPageableResponse;
 import com.salesmanager.core.business.utils.ajax.AjaxResponse;
@@ -18,24 +20,44 @@ import com.salesmanager.shop.utils.LabelUtils;
 import org.apache.commons.lang3.StringUtils;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.access.prepost.PreAuthorize;
+import org.springframework.security.web.csrf.HttpSessionCsrfTokenRepository;
 import org.springframework.stereotype.Controller;
 import org.springframework.ui.Model;
+import org.springframework.web.bind.annotation.ExceptionHandler;
+import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestMethod;
 import org.springframework.web.bind.annotation.ResponseBody;
+import org.springframework.web.server.ResponseStatusException;
+import org.springframework.web.servlet.mvc.support.RedirectAttributes;
 
 import jakarta.inject.Inject;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
+import java.nio.charset.StandardCharsets;
+import java.security.MessageDigest;
 import java.util.*;
 
 @Controller
 public class ProductsController {
+	private static final int HQ_COPY_PAGE_SIZE = 25;
+	private static final String HQ_COPY_PATH = "/admin/products/copyFromHq.html";
+
+	private final HttpSessionCsrfTokenRepository hqCopyTokens = new HttpSessionCsrfTokenRepository();
+
+	@Inject
+	private MerchantStoreService merchantStores;
+
+	@Inject
+	private HeadquartersProductCopyService hqProductCopy;
 	
 	@Inject
 	CategoryService categoryService;
@@ -190,13 +212,91 @@ public class ProductsController {
 		} catch (Exception e) {
 			LOGGER.error("Error while paging products", e);
 			resp.setStatus(AjaxPageableResponse.RESPONSE_STATUS_FAIURE);
-			resp.setErrorMessage(e);
+			resp.setStatusMessage("Could not load products. Please try again.");
 		}
 		
 		String returnString = resp.toJSONString();
 		return new ResponseEntity<String>(returnString,HttpStatus.OK);
 
 
+	}
+
+	@PreAuthorize("hasRole('PRODUCTS')")
+	@GetMapping(HQ_COPY_PATH)
+	public String displayHqProducts(@RequestParam(defaultValue = "") String name,
+			@RequestParam(defaultValue = "") String sku, @RequestParam(defaultValue = "1") int page,
+			Model model, HttpServletRequest request, HttpServletResponse response) throws Exception {
+		MerchantStore destination = (MerchantStore) request.getAttribute(Constants.ADMIN_STORE);
+		MerchantStore headquarters = headquartersFor(destination);
+		setMenu(model, request);
+
+		int pageNumber = Math.clamp(page, 1, 100_000);
+		ProductCriteria criteria = new ProductCriteria();
+		criteria.setStartIndex((pageNumber - 1) * HQ_COPY_PAGE_SIZE);
+		criteria.setMaxCount(HQ_COPY_PAGE_SIZE);
+		criteria.setProductName(StringUtils.left(name.strip(), 120));
+		criteria.setCode(StringUtils.left(sku.strip(), 120));
+		Language language = headquarters.getDefaultLanguage();
+		ProductList list = productService.listByStore(headquarters, language, criteria);
+		List<Product> matches = list.getProducts() == null ? List.of() : list.getProducts();
+		model.addAttribute("hqProducts", matches.stream().map(product ->
+				Map.of("id", product.getId(), "name", displayName(product, language, language), "sku", product.getSku())).toList());
+		model.addAttribute("hqStoreName", headquarters.getStorename());
+		model.addAttribute("hqCopyToken", hqCopyTokens.loadDeferredToken(request, response).get());
+		model.addAttribute("hqName", criteria.getProductName());
+		model.addAttribute("hqSku", criteria.getCode());
+		model.addAttribute("hqPage", pageNumber);
+		model.addAttribute("hqHasNext", pageNumber < 100_000 && (long) pageNumber * HQ_COPY_PAGE_SIZE < list.getTotalCount());
+		return "admin-products-copy-hq";
+	}
+
+	@PreAuthorize("hasRole('PRODUCTS')")
+	@PostMapping(HQ_COPY_PATH)
+	public String copyHqProducts(@RequestParam int destinationId,
+			@RequestParam(required = false) List<Long> productIds, HttpServletRequest request,
+			RedirectAttributes redirect) throws ServiceException {
+		var token = hqCopyTokens.loadToken(request);
+		String submitted = token == null ? null : request.getParameter(token.getParameterName());
+		if (submitted == null || !MessageDigest.isEqual(token.getToken().getBytes(StandardCharsets.UTF_8),
+				submitted.getBytes(StandardCharsets.UTF_8))) {
+			throw new ResponseStatusException(HttpStatus.FORBIDDEN, "Open the HQ catalogue again before copying products.");
+		}
+		MerchantStore destination = (MerchantStore) request.getAttribute(Constants.ADMIN_STORE);
+		MerchantStore headquarters = headquartersFor(destination);
+		if (!destination.getId().equals(destinationId)) {
+			throw new ResponseStatusException(HttpStatus.CONFLICT, "The active store changed. Open the HQ catalogue again.");
+		}
+		if (productIds == null || productIds.isEmpty()) {
+			redirect.addFlashAttribute("hqCopyEmpty", true);
+			return "redirect:" + HQ_COPY_PATH;
+		}
+		if (productIds.size() > HQ_COPY_PAGE_SIZE) {
+			throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Select up to 25 products to copy.");
+		}
+		try {
+			redirect.addFlashAttribute("hqCopyResult", hqProductCopy.copy(headquarters, destinationId, new LinkedHashSet<>(productIds)));
+			return "redirect:/admin/products/products.html";
+		} catch (ServiceException | DataIntegrityViolationException exception) {
+			LOGGER.warn("Could not copy HQ products to store {}", destinationId, exception);
+			redirect.addFlashAttribute("hqCopyError", true);
+			return "redirect:" + HQ_COPY_PATH;
+		}
+	}
+
+	@ExceptionHandler(ResponseStatusException.class)
+	public ResponseEntity<String> productRequestError(ResponseStatusException exception) {
+		return ResponseEntity.status(exception.getStatusCode()).body(exception.getReason());
+	}
+
+	private MerchantStore headquartersFor(MerchantStore destination) throws ServiceException {
+		if (destination == null || MerchantStore.DEFAULT_STORE.equals(destination.getCode())) {
+			throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Select a local store to copy products to.");
+		}
+		MerchantStore headquarters = merchantStores.getByCode(MerchantStore.DEFAULT_STORE);
+		if (headquarters == null) {
+			throw new ResponseStatusException(HttpStatus.NOT_FOUND, "The HQ catalogue is unavailable.");
+		}
+		return headquarters;
 	}
 
 	private String displayName(Product product, Language language, Language defaultLanguage) {

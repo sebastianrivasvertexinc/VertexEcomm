@@ -8,6 +8,7 @@ import com.salesmanager.core.business.services.order.orderproduct.OrderProductDo
 import com.salesmanager.core.business.services.order.orderstatushistory.OrderStatusHistoryService;
 import com.salesmanager.core.business.services.payments.PaymentService;
 import com.salesmanager.core.business.services.payments.TransactionService;
+import com.salesmanager.core.business.services.tax.CroatiaOrderPayments;
 import com.salesmanager.core.business.services.reference.country.CountryService;
 import com.salesmanager.core.business.services.reference.zone.ZoneService;
 import com.salesmanager.core.business.services.system.EmailService;
@@ -46,6 +47,9 @@ import org.springframework.web.bind.annotation.ModelAttribute;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestMethod;
 import org.springframework.web.bind.annotation.RequestParam;
+import org.springframework.web.servlet.mvc.support.RedirectAttributes;
+import org.springframework.http.server.ServletServerHttpRequest;
+import org.springframework.web.util.WebUtils;
 
 import jakarta.inject.Inject;
 import jakarta.servlet.http.HttpServletRequest;
@@ -61,6 +65,75 @@ import java.util.regex.Pattern;
  */
 @Controller
 public class OrderControler {
+    private static final String PAYMENT_TOKEN = OrderControler.class.getName() + ".croatiaPayment";
+
+    @Inject
+    private CroatiaOrderPayments croatiaPayments;
+
+    private void showCroatiaPayment(Order order, Model model, HttpServletRequest request) {
+        var invoiceId = CroatiaOrderPayments.invoiceId(order);
+        if (invoiceId == null) return;
+        var session = request.getSession();
+        if (session.getAttribute(PAYMENT_TOKEN) == null) {
+            session.setAttribute(PAYMENT_TOKEN, UUID.randomUUID().toString());
+        }
+        model.addAttribute("hrPaymentToken", session.getAttribute(PAYMENT_TOKEN));
+        model.addAttribute("hrInvoiceId", invoiceId);
+        var report = croatiaPayments.find(order);
+        model.addAttribute("hrPayment", report);
+        try {
+            model.addAttribute("hrCanRetry", croatiaPayments.canRetry(order, report));
+        } catch (java.io.IOException | IllegalArgumentException ex) {
+            LOGGER.warn("Could not verify Croatian payment retry for order {}", order.getId(), ex);
+            model.addAttribute("hrPaymentWarning", "Could not verify retry eligibility with Vertex. Reload to check again.");
+        }
+        model.addAttribute("hrCanPay", CroatiaOrderPayments.canPay(order));
+    }
+
+    @PreAuthorize("hasRole('ORDER')")
+    @RequestMapping(value="/admin/orders/croatia-payment.html", method=RequestMethod.POST)
+    public String croatiaPayment(@RequestParam("id") long id, @RequestParam("invoiceId") UUID invoiceId,
+            @RequestParam("token") String token, @RequestParam("action") String action,
+            HttpServletRequest request, HttpServletResponse response, RedirectAttributes redirect) throws Exception {
+        var store = (MerchantStore) request.getAttribute(Constants.ADMIN_STORE);
+        var session = request.getSession(false);
+        if (store == null || session == null || !token.equals(session.getAttribute(PAYMENT_TOKEN))
+                || request.getHeader("Origin") == null || !WebUtils.isSameOrigin(new ServletServerHttpRequest(request))) {
+            response.sendError(403);
+            return null;
+        }
+        try {
+            if ("paid".equals(action)) {
+                // The receipt is available before Vertex publishes the payment documents.
+                croatiaPayments.markPaid(id, store.getId(), invoiceId);
+            } else if ("retry".equals(action)) {
+                String failedId = request.getParameter("failedPaymentId");
+                if (failedId == null) {
+                    response.sendError(400);
+                    return null;
+                }
+                croatiaPayments.retry(id, store.getId(), invoiceId, UUID.fromString(failedId));
+            } else if ("poll".equals(action) || "refresh".equals(action)) {
+                var report = croatiaPayments.refresh(id, store.getId(), invoiceId);
+                if ("poll".equals(action)) {
+                    response.setStatus(report == null ? 404 : report.isTerminal() ? 204 : 202);
+                    return null;
+                }
+            } else {
+                response.sendError(400);
+                return null;
+            }
+        } catch (IllegalArgumentException | java.io.IOException ex) {
+            LOGGER.warn("Croatian sandbox payment unavailable for order {}", id, ex);
+            if ("poll".equals(action)) {
+                response.setStatus(ex instanceof java.io.IOException ? 503 : 409);
+                return null;
+            }
+            redirect.addFlashAttribute("hrPaymentWarning",
+                    "Could not confirm reporting. Check invoice fiscalisation and the Vertex test outbox.");
+        }
+        return "redirect:/admin/orders/editOrder.html?id=" + id;
+    }
 	
 private static final Logger LOGGER = LoggerFactory.getLogger(OrderControler.class);
 	
@@ -171,6 +244,7 @@ private static final Logger LOGGER = LoggerFactory.getLogger(OrderControler.clas
 			}
 			
 			order.setOrder( dbOrder );
+			showCroatiaPayment(dbOrder, model, request);
 			order.setBilling( dbOrder.getBilling() );
 			order.setDelivery(dbOrder.getDelivery() );
 			
@@ -379,6 +453,7 @@ private static final Logger LOGGER = LoggerFactory.getLogger(OrderControler.clas
 		}
 		
 		orderService.saveOrUpdate(newOrder);
+		showCroatiaPayment(newOrder, model, request);
 		entityOrder.setOrder(newOrder);
 		entityOrder.setBilling(newOrder.getBilling());
 		entityOrder.setDelivery(newOrder.getDelivery());

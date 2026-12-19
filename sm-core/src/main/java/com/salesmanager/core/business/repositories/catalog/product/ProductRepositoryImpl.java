@@ -686,7 +686,7 @@ public class ProductRepositoryImpl implements ProductRepositoryCustom {
 			if (criteria.getAvailable()) {
 				countBuilderWhere.append(" and p.available=true and p.dateAvailable<=:dt");
 			} else {
-				countBuilderWhere.append(" and p.available=false or p.dateAvailable>:dt");
+				countBuilderWhere.append(" and (p.available=false or p.dateAvailable>:dt)");
 			}
 		}
 
@@ -815,7 +815,7 @@ public class ProductRepositoryImpl implements ProductRepositoryCustom {
 			if (criteria.getAvailable()) {
 				qs.append(" and p.available=true and p.dateAvailable<=:dt");
 			} else {
-				qs.append(" and p.available=false and p.dateAvailable>:dt");
+				qs.append(" and (p.available=false or p.dateAvailable>:dt)");
 			}
 		}
 

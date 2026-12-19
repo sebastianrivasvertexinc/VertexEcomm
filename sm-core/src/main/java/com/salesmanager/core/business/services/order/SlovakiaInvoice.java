@@ -22,15 +22,15 @@ public final class SlovakiaInvoice {
 
     static boolean handles(Order order, MerchantStore store, TaxConfiguration configuration) {
         var billing = order.getBilling();
-        return configuration != null && configuration.isSlovakiaInvoicePreview()
+        return configuration != null && (configuration.isSlovakiaInvoicePreview() || configuration.isPeppolCheckoutSandbox())
                 && store.getCountry() != null && "SK".equalsIgnoreCase(store.getCountry().getIsoCode())
                 && billing != null && billing.getCountry() != null && "SK".equalsIgnoreCase(billing.getCountry().getIsoCode());
     }
 
     static boolean eligible(Order order, MerchantStore store, VtxTaxCalc tax, TaxConfiguration configuration) {
-        if (configuration == null || !configuration.isSlovakiaInvoicePreview()
+        if (configuration == null || !(configuration.isSlovakiaInvoicePreview() || configuration.isPeppolCheckoutSandbox())
                 || !"SK".equals(EInvoiceRouting.domesticCountry(order, store, tax))
-                || order.getCurrency() == null || !"EUR".equals(order.getCurrency().getCode())
+                || order.getCurrency() == null || !"EUR".equals(InvoiceCurrency.code(order, store))
                 || !validSeller(configuration, store) || !GermanyInvoice.supportsTax(tax)) {
             return false;
         }

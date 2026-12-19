@@ -19,6 +19,7 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestMethod;
 
 import com.salesmanager.core.business.services.catalog.product.PricingService;
+import com.salesmanager.core.business.services.catalog.product.availability.ProductStockService;
 import com.salesmanager.core.business.services.catalog.product.relationship.ProductRelationshipService;
 import com.salesmanager.core.business.services.content.ContentService;
 import com.salesmanager.core.business.services.merchant.MerchantStoreService;
@@ -61,6 +62,9 @@ public class LandingController {
 	
 	@Inject
 	private PricingService pricingService;
+
+	@Inject
+	private ProductStockService productStock;
 	
 	@Inject
 	private MerchantStoreService merchantService;
@@ -119,6 +123,7 @@ public class LandingController {
 		ReadableProductPopulator populator = new ReadableProductPopulator();
 		populator.setPricingService(pricingService);
 		populator.setimageUtils(imageUtils);
+		populator.setProductStock(productStock);
 
 		
 		//featured items

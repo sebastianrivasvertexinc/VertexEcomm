@@ -43,3 +43,18 @@ function mountAdminGrid(grid, minimumWidth) {
         }
     });
 }
+
+// Keep the tab row in view when moving between tax pages after scrolling.
+document.addEventListener('click', function (event) {
+    const link = event.target.closest('.tax-section-tabs a[aria-current]');
+    if (!link || event.defaultPrevented || event.button !== 0 ||
+            event.ctrlKey || event.metaKey || event.shiftKey || event.altKey ||
+            link.closest('.tax-section-tabs').getBoundingClientRect().top > 1) {
+        return;
+    }
+
+    const destination = new URL(link.href);
+    destination.hash = 'admin-section-tabs';
+    event.preventDefault();
+    window.location.assign(destination);
+});

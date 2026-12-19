@@ -8,15 +8,15 @@
             <c:set var="storeTaxIdField" value="einvoicing-sk-store-tax-id-${taxIdStore.id}" />
             <%@ include file="/WEB-INF/jspf/admin/einvoicing-store-tax-id.jspf" %>
         </c:forEach>
-        <fieldset class="tax-configuration-card einvoicing-card">
-            <legend>Slovakia domestic B2B</legend>
+        <fieldset class="tax-configuration-card einvoicing-card einvoicing-inputs">
+            <legend>Slovakia domestic B2B inputs</legend>
             <c:choose>
                 <c:when test="${slovakStore}">
-                    <div class="form-check mb-3">
-                        <form:checkbox path="slovakiaInvoicePreview" id="slovakia-invoice-preview" cssClass="form-check-input" />
-                        <label for="slovakia-invoice-preview" class="form-check-label">Generate local Peppol VRBL drafts</label>
-                        <p class="form-text">Checkout uses the buyer’s DIČ as the Peppol endpoint. VAT-registered buyers can also enter their IČ DPH.</p>
-                    </div>
+                    <c:set var="checkoutDraftPath" value="slovakiaInvoicePreview" />
+                    <c:set var="checkoutDraftId" value="slovakia-invoice-preview" />
+                    <%@ include file="/WEB-INF/jspf/admin/einvoicing-checkout-draft-option.jspf" %>
+                    <p class="form-text">Checkout uses the buyer’s DIČ as the Peppol endpoint. VAT-registered buyers can also enter their IČ DPH.</p>
+                    <%@ include file="/WEB-INF/jspf/admin/einvoicing-checkout-test-option.jspf" %>
                     <div class="row g-3">
                         <div class="col-md-6">
                             <label class="form-label" for="slovakia-invoice-sender">Vertex sender ID</label>
@@ -37,6 +37,8 @@
                             <div id="slovakia-sandbox-help" class="form-text">Use a buyer DIČ registered in the Vertex sandbox. To link the sample, place a test order with that DIČ, an @example.test email address and an empty buyer VAT number.</div>
                         </div>
                     </div>
+                    <%@ include file="/WEB-INF/jspf/admin/einvoicing-sandbox-inputs.jspf" %>
+                    <%@ include file="/WEB-INF/jspf/admin/einvoicing-test-fields.jspf" %>
                 </c:when>
                 <c:when test="${empty countryStoreChoices}">
                     <p class="form-text mb-0">No Slovak merchant stores are available. A store in Slovakia is needed to enable invoice drafts and the sandbox tester.</p>
@@ -46,11 +48,12 @@
                     </sec:authorize>
                 </c:when>
                 <c:otherwise>
-                    <p class="form-text mb-0">Open a Slovak merchant store above to access invoice drafts and the sandbox VAT override.</p>
+                    <p class="form-text mb-0">Open a Slovak merchant store above to configure checkout and sandbox invoices.</p>
                 </c:otherwise>
             </c:choose>
         </fieldset>
         <c:if test="${slovakStore}">
+            <%@ include file="/WEB-INF/jspf/admin/einvoicing-checkout-transmission.jspf" %>
             <%@ include file="/WEB-INF/jspf/admin/einvoicing-sandbox.jspf" %>
         </c:if>
     </div>

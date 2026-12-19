@@ -1,6 +1,8 @@
 package com.salesmanager.shop.filter;
 
+import java.util.Arrays;
 import java.util.regex.Pattern;
+import java.util.stream.Collectors;
 
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletRequestWrapper;
@@ -13,12 +15,14 @@ public class XssHttpServletRequestWrapper extends HttpServletRequestWrapper {
     private static final Pattern CONTENT_DESCRIPTION = Pattern.compile("descriptions\\[\\d+\\]\\.description");
 
     private final boolean adminContentSave;
+    private final boolean einvoicingSave;
 
     public XssHttpServletRequestWrapper(HttpServletRequest request) {
         super(request);
         String path = request.getServletPath();
         adminContentSave = "POST".equals(request.getMethod())
                 && ("/admin/content/boxes/save.html".equals(path) || "/admin/content/pages/save.html".equals(path));
+        einvoicingSave = "POST".equals(request.getMethod()) && "/admin/tax/e-invoicing/save.html".equals(path);
     }
 
     @Override
@@ -51,6 +55,12 @@ public class XssHttpServletRequestWrapper extends HttpServletRequestWrapper {
         if (adminContentSave && CONTENT_DESCRIPTION.matcher(parameter).matches()) {
             // The content form binder sanitizes rich text and can report errors on the form field.
             return value;
+        }
+        if (einvoicingSave && ("croatiaCheckoutKpd".equals(parameter) || "mexicoCheckoutSat".equals(parameter))) {
+            // Each classification row is a separate mapping. Preserve the delimiters while sanitizing each row.
+            return Arrays.stream(value.split("\\r\\n|\\n|\\r", -1))
+                    .map(SanitizeUtils::getSafeString)
+                    .collect(Collectors.joining("\n"));
         }
         return SanitizeUtils.getSafeString(value);
     }

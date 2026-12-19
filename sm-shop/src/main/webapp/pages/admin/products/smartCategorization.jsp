@@ -3,7 +3,7 @@
 <%@ page session="false" %>
 <c:url var="categorizationUrl" value="/admin/products/smart-categorization" />
 <c:url var="categorizationScript" value="/resources/js/product-smart-categorization.js">
-    <c:param name="v" value="24" />
+    <c:param name="v" value="25" />
 </c:url>
 <section class="smart-categorization" id="smart-categorization" data-url="${categorizationUrl}"
          data-store-id="<c:out value='${requestScope.ADMIN_STORE.id}'/>"
@@ -107,10 +107,18 @@
                 </dl>
                 <p id="smart-driver-help" class="form-text" data-smart="classDescription"></p>
             </section>
+            <div class="alert alert-info" data-smart="mappingReview" role="status" hidden>
+                <strong data-smart="mappingReviewTitle"></strong>
+                <p class="mb-2" data-smart="mappingReviewMessage"></p>
+                <div class="smart-response-content" data-smart="mappingReviewDetails"></div>
+            </div>
             <div class="smart-categorization-actions">
                 <p data-smart="saveFirst" hidden>Save the product before publishing to O Series.</p>
+                <button type="button" class="btn btn-outline-secondary" data-smart="refreshMappings" hidden>
+                    Refresh O Series mappings
+                </button>
                 <button type="button" class="btn btn-primary" data-smart="publish">
-                    <span class="spinner-border spinner-border-sm align-middle me-2" data-smart="publishSpinner" aria-hidden="true" hidden></span>Confirm and publish to O Series
+                    <span class="spinner-border spinner-border-sm align-middle me-2" data-smart="publishSpinner" aria-hidden="true" hidden></span><span data-smart="publishLabel">Check mappings in O Series</span>
                 </button>
             </div>
         </div>

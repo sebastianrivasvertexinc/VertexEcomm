@@ -3,9 +3,11 @@ package com.salesmanager.shop.filter;
 import java.io.IOException;
 import java.io.InputStream;
 import java.util.ArrayList;
+import java.util.Comparator;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.UUID;
 import jakarta.inject.Inject;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
@@ -13,6 +15,8 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.boot.servlet.autoconfigure.MultipartProperties;
 import org.springframework.web.servlet.HandlerInterceptor;
+import org.springframework.web.servlet.ModelAndView;
+import org.springframework.web.util.WebUtils;
 import com.fasterxml.jackson.core.JsonParseException;
 import com.fasterxml.jackson.databind.JsonMappingException;
 import com.fasterxml.jackson.databind.ObjectMapper;
@@ -108,6 +112,26 @@ public class AdminFilter implements HandlerInterceptor {
 				store = merchantService.getByCode(storeCode);
 				request.getSession().setAttribute(Constants.ADMIN_STORE, store);
 		}
+		var session = request.getSession();
+		synchronized (WebUtils.getSessionMutex(session)) {
+			store = (MerchantStore) session.getAttribute(Constants.ADMIN_STORE);
+			if (request.isUserInRole("SUPERADMIN")) {
+				String context = (String) session.getAttribute(Constants.ADMIN_STORE_CONTEXT);
+				if (context == null) {
+					context = UUID.randomUUID().toString();
+					session.setAttribute(Constants.ADMIN_STORE_CONTEXT, context);
+				}
+				String submittedContext = request.getHeader(Constants.ADMIN_STORE_CONTEXT_HEADER);
+				if (submittedContext == null && "POST".equals(request.getMethod())) {
+					submittedContext = request.getParameter(Constants.ADMIN_STORE_CONTEXT);
+				}
+				if (submittedContext != null && !context.equals(submittedContext)) {
+					response.sendError(HttpServletResponse.SC_CONFLICT, "The active store changed. Reload this page before continuing.");
+					return false;
+				}
+				request.setAttribute(Constants.ADMIN_STORE_CONTEXT, context);
+			}
+		}
 		request.setAttribute(Constants.ADMIN_STORE, store);
 		
 		
@@ -185,6 +209,21 @@ public class AdminFilter implements HandlerInterceptor {
 	}
 	
 	
+	@Override
+	public void postHandle(HttpServletRequest request, HttpServletResponse response, Object handler,
+			ModelAndView modelAndView) throws Exception {
+		if (modelAndView == null || !request.isUserInRole("SUPERADMIN")) {
+			return;
+		}
+		if (modelAndView.getModel().get("currentMenu") instanceof Menu menu
+				&& ("catalogue".equals(menu.getCode()) || "shipping".equals(menu.getCode()))) {
+			modelAndView.addObject("adminStoreChoices", merchantService.findAllStoreCodeNameEmail().stream()
+					.sorted(Comparator.comparing(MerchantStore::getStorename, String.CASE_INSENSITIVE_ORDER)
+							.thenComparing(MerchantStore::getCode))
+					.toList());
+		}
+	}
+
 	private Menu getMenu(Object object) {
 		
 		Map o = (Map)object;

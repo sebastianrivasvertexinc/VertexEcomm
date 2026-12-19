@@ -13,6 +13,7 @@ import org.apache.commons.lang3.Validate;
 
 import com.salesmanager.core.business.exception.ConversionException;
 import com.salesmanager.core.business.services.catalog.product.PricingService;
+import com.salesmanager.core.business.services.catalog.product.availability.ProductStockService;
 import com.salesmanager.core.business.utils.AbstractDataPopulator;
 import com.salesmanager.core.model.catalog.category.Category;
 import com.salesmanager.core.model.catalog.product.Product;
@@ -55,6 +56,7 @@ public class ReadableProductPopulator extends
 		AbstractDataPopulator<Product, ReadableProduct> {
 
 	private PricingService pricingService;
+	private ProductStockService productStock;
 
 	private ImageFilePath imageUtils;
 
@@ -72,6 +74,10 @@ public class ReadableProductPopulator extends
 
 	public void setPricingService(PricingService pricingService) {
 		this.pricingService = pricingService;
+	}
+
+	public void setProductStock(ProductStockService productStock) {
+		this.productStock = productStock;
 	}
 
 	@Override
@@ -489,12 +495,17 @@ public class ReadableProductPopulator extends
 					target.setQuantity(availability.getProductQuantity() == null ? 1:availability.getProductQuantity());
 					target.setQuantityOrderMaximum(availability.getProductQuantityOrderMax() == null ? 1:availability.getProductQuantityOrderMax());
 					target.setQuantityOrderMinimum(availability.getProductQuantityOrderMin()==null ? 1:availability.getProductQuantityOrderMin());
-					if(availability.getProductQuantity().intValue() > 0 && target.isAvailable()) {
+					if(availability.getProductQuantity() != null && availability.getProductQuantity() > 0 && target.isAvailable()) {
 							target.setCanBePurchased(true);
 					}
 				//}
 			}
 
+			if (productStock != null) {
+				int quantity = productStock.availableQuantity(source);
+				target.setQuantity(quantity);
+				target.setCanBePurchased(target.isAvailable() && quantity > 0);
+			}
 
 			target.setSku(source.getSku());
 

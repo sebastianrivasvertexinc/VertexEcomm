@@ -53,16 +53,9 @@ $(document).ready(function() {
 		'',
 		</c:otherwise>
 		</c:choose>
-		'<c:out value="${order.customer.billing.city}"/>', // city
-		<c:choose>
-		<c:when test="${order.customer.billing.zone!=null}">
-		'<c:out value="${order.customer.billing.zone}"/>',// state or province 
-		</c:when>
-		<c:otherwise>
-		'<c:out value="${order.customer.billing.zone.stateProvince}"/>',// state or province 
-		</c:otherwise>
-		</c:choose>
-		'<c:out value="${order.customer.billing.country}"/>' // country
+		'<c:out value="${order.billing.city}"/>', // city
+		'<c:out value="${order.billing.zone}"/>',
+		'<c:out value="${order.billing.country}"/>' // country
 		 ]);
 
 
@@ -109,13 +102,13 @@ $(document).ready(function() {
             <c:if test="${not empty orderemail}">
                 <p class="order-confirmation-email"><s:message code="label.generic.email" /> &middot; <c:out value="${orderemail}" /></p>
             </c:if>
-            <%@ include file="/WEB-INF/jspf/shop/einvoice-status.jspf" %>
             <c:if test="${not empty orderInvoiceUrl}">
                 <a class="order-confirmation-invoice" href="<c:out value='${orderInvoiceUrl}' />">
                     <span class="order-confirmation-download" aria-hidden="true">↓</span>
                     <s:message code="label.checkout.confirmation.invoice" arguments="${order.id.toString()}" text="Download invoice for order #{0}" />
                 </a>
             </c:if>
+            <%@ include file="/WEB-INF/jspf/shop/einvoice-status.jspf" %>
         </div>
 
         <c:if test="${sandboxInvoiceDocuments}">

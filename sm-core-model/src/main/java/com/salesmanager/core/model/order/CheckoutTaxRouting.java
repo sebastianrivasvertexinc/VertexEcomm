@@ -8,7 +8,7 @@ public record CheckoutTaxRouting(Location administrativeOrigin, Location physica
         Location administrativeDestination, Location destination, boolean alternativeAddresses,
         List<String> situs) implements Serializable {
     public record Location(String source, String storeName, String storeCode, String region,
-            String country) implements Serializable {
+            String country, String street, String city, String postalCode) implements Serializable {
     }
 
     public CheckoutTaxRouting withSitus(List<String> values) {

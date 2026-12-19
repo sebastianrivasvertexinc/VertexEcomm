@@ -163,6 +163,20 @@ public class Order extends SalesManagerEntity<Long, Order> {
 	@ManyToOne(targetEntity = MerchantStore.class)
 	@JoinColumn(name="MERCHANTID")
 	private MerchantStore merchant;
+
+	// Keep the seller selected at commit independent of the storefront that owns the order.
+	@JsonIgnore
+	@ManyToOne
+	@JoinColumn(name="INVOICE_MERCHANT_ID")
+	private MerchantStore invoiceMerchant;
+
+	public MerchantStore invoiceSeller() {
+		return invoiceMerchant == null ? merchant : invoiceMerchant;
+	}
+
+	public void setInvoiceMerchant(MerchantStore invoiceMerchant) {
+		this.invoiceMerchant = invoiceMerchant;
+	}
 	
 	//@OneToMany(mappedBy = "order")
 	//private Set<OrderAccount> orderAccounts = new HashSet<OrderAccount>();

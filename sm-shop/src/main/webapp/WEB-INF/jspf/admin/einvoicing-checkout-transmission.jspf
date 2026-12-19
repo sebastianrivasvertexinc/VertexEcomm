@@ -1,0 +1,18 @@
+<c:url var="checkoutTransmissionUrl" value="/admin/tax/e-invoicing/checkout-transmission.html">
+    <c:param name="storeId" value="${einvoicingStore.id}" />
+</c:url>
+<div class="invoice-transmission mt-3" data-invoice-transmission data-transmission-state="not-recorded"
+     data-checkout-transmission-url="<c:out value='${checkoutTransmissionUrl}' />">
+    <div class="invoice-transmission-bar">
+        <div>
+            <h2>Latest checkout invoice</h2>
+            <p class="invoice-transmission-label" data-checkout-transmission-order hidden></p>
+        </div>
+        <p class="invoice-transmission-badge" data-checkout-transmission-badge role="status">Checking checkout orders</p>
+    </div>
+    <p class="invoice-transmission-notice" data-checkout-transmission-notice role="status" hidden>Live checkout invoice status is temporarily unavailable.</p>
+    <c:set var="transmissionSeller" value="${einvoicingStore.storename}" />
+    <c:set var="transmissionRecipient" value="Invoice buyer" />
+    <c:set var="transmissionFinalStep" value="Transmitted" />
+    <%@ include file="/WEB-INF/jspf/einvoice-transmission-route.jspf" %>
+</div>

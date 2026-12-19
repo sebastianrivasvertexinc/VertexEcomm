@@ -1,4 +1,127 @@
 const invoiceCountryTabs = document.getElementById('einvoicing-country-tabs');
+const invoiceCountry = document.getElementById('einvoicing-country-tab-value');
+const invoiceTestFields = document.getElementById('einvoicing-test-fields');
+const invoiceFillButton = document.getElementById('einvoicing-fill-test-fields');
+const invoiceFillStatus = document.getElementById('einvoicing-test-fields-status');
+const invoiceAllStores = document.getElementById('einvoicing-store');
+const invoiceCountryStores = document.querySelectorAll('select[data-store-country]');
+let refreshingInvoiceStores = false;
+
+function updateInvoiceStoreOptions(select, stores) {
+    const country = select.dataset.storeCountry;
+    const selectedId = select.value;
+    const openStoreId = invoiceAllStores.dataset.openStoreId;
+    const choices = country ? stores.filter(store => store.country?.toUpperCase() === country) : stores;
+    const options = choices.map(store => {
+        const details = !country && store.country ? `${store.code}, ${store.country}` : store.code;
+        return new Option(`${store.name} (${details})`, store.id, String(store.id) === openStoreId);
+    });
+
+    if (!options.length) {
+        options.push(new Option('No available merchant stores in this country', ''));
+    }
+    select.replaceChildren(...options);
+    if (options.some(option => option.value === selectedId)) {
+        select.value = selectedId;
+    }
+    select.disabled = choices.length === 0;
+    const controls = country ? select.closest('.einvoicing-country-store-controls') : select.form;
+    controls.querySelector('button[type="submit"]').disabled = select.disabled;
+}
+
+async function refreshInvoiceStores() {
+    if (!invoiceAllStores || refreshingInvoiceStores) return;
+    refreshingInvoiceStores = true;
+    try {
+        const response = await fetch(invoiceAllStores.dataset.storeListUrl, {cache: 'no-store'});
+        if (!response.ok || response.redirected) return;
+        const stores = await response.json();
+        updateInvoiceStoreOptions(invoiceAllStores, stores);
+        invoiceCountryStores.forEach(select => updateInvoiceStoreOptions(select, stores));
+    } catch {
+        // Keep the displayed choices available if the refresh fails.
+    } finally {
+        refreshingInvoiceStores = false;
+    }
+}
+
+function updateInvoiceFillButton() {
+    if (!invoiceFillButton) return;
+    invoiceFillButton.hidden = invoiceCountry.value !== invoiceTestFields.dataset.country;
+    invoiceFillStatus.textContent = '';
+}
+
 invoiceCountryTabs?.addEventListener('shown.bs.tab', event => {
-    document.getElementById('einvoicing-country-tab-value').value = event.target.dataset.country;
+    invoiceCountry.value = event.target.dataset.country;
+    updateInvoiceFillButton();
+    refreshInvoiceStores();
 });
+
+document.addEventListener('visibilitychange', () => {
+    if (document.visibilityState === 'visible') refreshInvoiceStores();
+});
+window.addEventListener('pageshow', event => {
+    if (event.persisted) refreshInvoiceStores();
+});
+
+invoiceFillButton?.addEventListener('click', () => {
+    let count = 0;
+    const savedPaymentInvoice = invoiceTestFields.content.querySelector('[data-field="croatia-payment-invoice-id"]')?.dataset.value;
+    for (const {dataset} of invoiceTestFields.content.querySelectorAll('[data-field]')) {
+        const field = document.getElementById(dataset.field);
+        if (!field || field.readOnly || field.disabled || field.value.trim()) continue;
+        if (field instanceof HTMLSelectElement && !Array.from(field.options).some(option => option.value === dataset.value)) continue;
+        if (field.id === 'croatia-payment-report-id' && savedPaymentInvoice
+                && document.getElementById('croatia-payment-invoice-id')?.value.trim().toLowerCase() !== savedPaymentInvoice.toLowerCase()) continue;
+        field.value = dataset.value;
+        field.dispatchEvent(new Event('input', {bubbles: true}));
+        field.dispatchEvent(new Event('change', {bubbles: true}));
+        count++;
+    }
+    invoiceFillStatus.textContent = count ? 'Blank fields filled. Review and save the settings.' : 'No blank fields have a saved or test value.';
+});
+updateInvoiceFillButton();
+
+const estoniaVrblDownload = document.querySelector('[data-estonia-vrbl-guide]');
+if (estoniaVrblDownload) {
+    const form = estoniaVrblDownload.form;
+    const status = document.getElementById('estonia-vrbl-guide-status');
+
+    async function downloadEstoniaVrblGuide() {
+        if (estoniaVrblDownload.disabled) return;
+        estoniaVrblDownload.disabled = true;
+        status.textContent = 'Preparing download…';
+        try {
+            const fields = new URLSearchParams({storeId: form.elements.namedItem('storeId').value});
+            for (const name of ['peppolCheckoutSender', 'peppolCheckoutSellerScheme',
+                'peppolCheckoutSellerEndpoint', 'peppolCheckoutPayeeIban']) {
+                fields.set(name, form.elements.namedItem(name).value);
+            }
+            for (const name of ['peppolCheckoutPreview', 'peppolCheckoutSandbox']) {
+                fields.set(name, Boolean(form.elements.namedItem(name)?.checked));
+            }
+            const response = await fetch(estoniaVrblDownload.dataset.estoniaVrblGuide, {
+                method: 'POST',
+                body: fields
+            });
+            if (!response.ok || !response.headers.get('Content-Type')?.startsWith('application/zip')) {
+                throw new Error('VRBL download unavailable');
+            }
+            const url = URL.createObjectURL(await response.blob());
+            const link = document.createElement('a');
+            link.href = url;
+            link.download = 'estonia-vrbl-guide.zip';
+            document.body.append(link);
+            link.click();
+            link.remove();
+            window.setTimeout(() => URL.revokeObjectURL(url), 1000);
+            status.textContent = 'Download ready.';
+        } catch {
+            status.textContent = 'Could not download the VRBL guide. Review the fields and try again.';
+        } finally {
+            estoniaVrblDownload.disabled = false;
+        }
+    }
+
+    estoniaVrblDownload.addEventListener('click', downloadEstoniaVrblGuide);
+}

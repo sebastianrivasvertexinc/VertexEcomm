@@ -27,6 +27,7 @@ import org.springframework.web.bind.annotation.ResponseStatus;
 import com.salesmanager.core.business.exception.ServiceException;
 import com.salesmanager.core.business.services.catalog.category.CategoryService;
 import com.salesmanager.core.business.services.catalog.product.PricingService;
+import com.salesmanager.core.business.services.catalog.product.availability.ProductStockService;
 import com.salesmanager.core.business.services.catalog.product.ProductService;
 import com.salesmanager.core.business.services.catalog.product.attribute.ProductOptionService;
 import com.salesmanager.core.business.services.catalog.product.attribute.ProductOptionValueService;
@@ -90,6 +91,9 @@ public class ShopProductRESTController extends BaseClass{
 	
 	@Inject
 	private PricingService pricingService;
+
+	@Inject
+	private ProductStockService productStock;
 
 	@Inject
 	private ProductOptionService productOptionService;
@@ -532,6 +536,7 @@ public class ShopProductRESTController extends BaseClass{
 			ReadableProductPopulator populator = new ReadableProductPopulator();
 			populator.setPricingService(pricingService);
 			populator.setimageUtils(imageUtils);
+			populator.setProductStock(productStock);
 			
 			
 			ReadableProductList productList = new ReadableProductList();

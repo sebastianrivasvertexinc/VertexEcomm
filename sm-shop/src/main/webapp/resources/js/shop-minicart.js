@@ -361,15 +361,10 @@ function updateCart(cartDiv) {
 
 /** returns the cart code **/
 function getCartCode() {
-	
-	var cart = $.cookie('cart'); //should be [storecode_cartid]
-	var code = new Array();
-	
-	if(cart!=null) {
-		code = cart.split('_');
-		if(code[0]==getMerchantStoreCode()) {
-			return code[1];
-		}
+	var cart = $.cookie('cart');
+	var prefix = getMerchantStoreCode() + '_';
+	if (cart && cart.startsWith(prefix) && cart.length > prefix.length) {
+		return cart.slice(prefix.length);
 	}
 }
 

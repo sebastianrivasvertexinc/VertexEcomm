@@ -217,6 +217,16 @@ public class ProductCategorizationController {
     @PostMapping(value = "/publish.html", consumes = MediaType.APPLICATION_JSON_VALUE,
             headers = "X-Requested-With=XMLHttpRequest")
     public JsonNode publish(@RequestBody JsonNode input, HttpServletRequest request) throws Exception {
+        return processMapping(input, request, input.path("reviewed").asText(""));
+    }
+
+    @PostMapping(value = "/mapping-review.html", consumes = MediaType.APPLICATION_JSON_VALUE,
+            headers = "X-Requested-With=XMLHttpRequest")
+    public JsonNode reviewMapping(@RequestBody JsonNode input, HttpServletRequest request) throws Exception {
+        return processMapping(input, request, "");
+    }
+
+    private JsonNode processMapping(JsonNode input, HttpServletRequest request, String reviewed) throws Exception {
         MerchantStore store = store(request);
         Product product = product(input.path("productId").asLong(), store);
         String sku = required(input, "sku", "SKU", 40);
@@ -233,7 +243,8 @@ public class ProductCategorizationController {
         }
         TaxConfiguration settings = taxService.getTaxConfiguration(store);
         ObjectNode publication = vertex.publish(store.getCode(), settings, categoryId,
-                product.getSku(), title, includeProductClass, "");
+                product.getSku(), title, includeProductClass, "", reviewed);
+        if (publication.has("review")) return publication;
         try {
             publication.set("confirmation", records.confirm(product.getId(), store.getId(), sku, categoryId,
                     publication, "", includeProductClass ? title : ""));

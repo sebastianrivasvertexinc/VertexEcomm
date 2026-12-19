@@ -9,6 +9,13 @@
                 <c:set var="taxIdStore" value="${einvoicingStore}" />
                 <c:set var="storeTaxIdField" value="einvoicing-pl-store-tax-id" />
                 <%@ include file="/WEB-INF/jspf/admin/einvoicing-store-tax-id.jspf" %>
+                <fieldset class="tax-configuration-card einvoicing-card einvoicing-inputs">
+                    <legend>Poland domestic B2B inputs</legend>
+                    <p class="form-text">This store supports synthetic FA(3) tests in the KSeF sandbox. Checkout invoicing is unavailable for this route.</p>
+                    <%@ include file="/WEB-INF/jspf/admin/einvoicing-vrbl-example.jspf" %>
+                    <%@ include file="/WEB-INF/jspf/admin/einvoicing-sandbox-inputs.jspf" %>
+                    <%@ include file="/WEB-INF/jspf/admin/einvoicing-test-fields.jspf" %>
+                </fieldset>
                 <%@ include file="/WEB-INF/jspf/admin/einvoicing-sandbox.jspf" %>
             </c:when>
             <c:otherwise>

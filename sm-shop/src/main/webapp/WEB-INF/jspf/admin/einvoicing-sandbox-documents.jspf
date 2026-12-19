@@ -1,0 +1,30 @@
+<c:set var="hasAuthorityStep" value="${croatianStore or frenchStore or polishStore or slovakStore or countryStoreCode eq 'AE' or countryStoreCode eq 'MX'}" />
+<div class="${hasAuthorityStep ? 'einvoicing-input-group mt-3' : 'mt-3'}" data-sandbox-documents>
+    <c:if test="${hasAuthorityStep}">
+        <h3 class="h6">
+            <c:choose>
+                <c:when test="${polishStore}">KSeF clearance evidence</c:when>
+                <c:when test="${countryStoreCode eq 'MX'}">CFDI certification evidence</c:when>
+                <c:when test="${slovakStore or countryStoreCode eq 'AE'}">Tax Data Document evidence</c:when>
+                <c:otherwise>Tax authority evidence</c:otherwise>
+            </c:choose>
+        </h3>
+        <p class="form-text">
+            <c:choose>
+                <c:when test="${polishStore}">Check for the KSeF invoice number and official receipt (UPO). Vertex message status tracks transmission.</c:when>
+                <c:when test="${countryStoreCode eq 'MX'}">Check the certified CFDI and its fiscal folio. Deferred payments require a separate payment complement after payment is received.</c:when>
+                <c:when test="${slovakStore}">Check the Tax Data Document and the Slovak Financial Administration’s acknowledgement independently of Peppol delivery.</c:when>
+                <c:when test="${countryStoreCode eq 'AE'}">Vertex generates the Tax Data Document in parallel with Peppol delivery. Check the tax reporting result independently.</c:when>
+                <c:when test="${frenchStore}">Check the French tax reporting result and buyer delivery. Separate payment reporting applies to qualifying service payments under the applicable French workflow.</c:when>
+                <c:otherwise>Review the fiscalisation documents and buyer delivery evidence. Use the Croatia payment e-report section for the payment acknowledgement.</c:otherwise>
+            </c:choose>
+        </p>
+    </c:if>
+    <div class="d-flex flex-wrap gap-2">
+        <c:if test="${hasAuthorityStep}">
+            <button type="button" class="btn btn-outline-secondary btn-sm" data-sandbox-documents-check disabled>Check reporting evidence</button>
+        </c:if>
+        <button type="button" class="btn btn-outline-secondary btn-sm" data-sandbox-documents-download disabled>Download message documents</button>
+    </div>
+    <p class="form-text mt-2 mb-0" data-sandbox-documents-result role="status" hidden></p>
+</div>

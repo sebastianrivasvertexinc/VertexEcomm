@@ -60,6 +60,9 @@ response.setDateHeader ("Expires", -1);
     <div class="admin-shell">
         <%@ include file="/WEB-INF/jspf/admin/navigation.jspf" %>
         <main class="admin-main">
+            <c:if test="${currentMenu.code eq 'catalogue' or currentMenu.code eq 'shipping'}">
+                <jsp:include page="/common/adminStoreContext.jsp" />
+            </c:if>
             <jsp:include page="${requestScope.jspLayoutBody}" />
         </main>
         <footer class="admin-footer">

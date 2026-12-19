@@ -1,5 +1,6 @@
 (() => {
     const editor = document.getElementById('tax-address-routing');
+    if (!editor) return;
     const form = editor.closest('form');
     const presets = editor.querySelectorAll('input[name="shippingPreset"]');
     const rows = [...editor.querySelectorAll('[data-address-role]')];

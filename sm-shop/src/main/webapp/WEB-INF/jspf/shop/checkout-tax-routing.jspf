@@ -6,6 +6,11 @@
         <span id="checkout-tax-alternate" hidden>Alternative addresses in use</span>
     </summary>
     <div class="checkout-tax-routing-body">
+        <c:if test="${not empty checkoutInvoiceMerchant}">
+            <p><strong>E-invoice seller</strong> &middot; <c:out value="${checkoutInvoiceMerchant.storename}" />
+                (<c:out value="${checkoutInvoiceMerchant.code}" />) &middot; <c:out value="${checkoutInvoiceMerchant.currency.code}" />
+            </p>
+        </c:if>
         <p id="checkout-tax-routing-help">Address details appear after O Series returns a quote.</p>
         <div id="checkout-tax-routing-result" hidden>
             <p id="checkout-tax-situs-values" hidden></p>
@@ -38,6 +43,9 @@
                           data-source="<c:out value='${entry.value.source()}' />"
                           data-store-name="<c:out value='${entry.value.storeName()}' />"
                           data-store-code="<c:out value='${entry.value.storeCode()}' />"
+                          data-street="<c:out value='${entry.value.street()}' />"
+                          data-city="<c:out value='${entry.value.city()}' />"
+                          data-postal-code="<c:out value='${entry.value.postalCode()}' />"
                           data-region="<c:out value='${entry.value.region()}' />"
                           data-country="<c:out value='${entry.value.country()}' />"></span>
                 </c:if>

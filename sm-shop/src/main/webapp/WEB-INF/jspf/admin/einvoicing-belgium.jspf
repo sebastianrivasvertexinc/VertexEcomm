@@ -7,14 +7,14 @@
             <c:set var="storeTaxIdField" value="einvoicing-be-store-tax-id-${taxIdStore.id}" />
             <%@ include file="/WEB-INF/jspf/admin/einvoicing-store-tax-id.jspf" %>
         </c:forEach>
-        <fieldset class="tax-configuration-card einvoicing-card">
-            <legend>Belgium domestic B2B and B2G</legend>
+        <fieldset class="tax-configuration-card einvoicing-card einvoicing-inputs">
+            <legend>Belgium domestic B2B and B2G inputs</legend>
             <c:choose>
                 <c:when test="${belgianStore}">
-                    <div class="form-check mb-3">
-                        <form:checkbox path="belgiumInvoicePreview" id="belgium-invoice-preview" cssClass="form-check-input" />
-                        <label for="belgium-invoice-preview" class="form-check-label">Generate local Peppol VRBL drafts</label>
-                    </div>
+                    <c:set var="checkoutDraftPath" value="belgiumInvoicePreview" />
+                    <c:set var="checkoutDraftId" value="belgium-invoice-preview" />
+                    <%@ include file="/WEB-INF/jspf/admin/einvoicing-checkout-draft-option.jspf" %>
+                    <%@ include file="/WEB-INF/jspf/admin/einvoicing-checkout-test-option.jspf" %>
                     <div class="row g-3">
                         <div class="col-md-6">
                             <label class="form-label" for="belgium-invoice-sender">Vertex sender ID</label>
@@ -33,6 +33,8 @@
                             <form:input path="belgiumSellerPeppolEndpoint" id="belgium-seller-endpoint" cssClass="form-control" maxlength="100" />
                         </div>
                     </div>
+                    <%@ include file="/WEB-INF/jspf/admin/einvoicing-sandbox-inputs.jspf" %>
+                    <%@ include file="/WEB-INF/jspf/admin/einvoicing-test-fields.jspf" %>
                 </c:when>
                 <c:otherwise>
                     <p class="form-text mb-0">Select a Belgian merchant store to enable invoice drafts.</p>
@@ -40,6 +42,7 @@
             </c:choose>
         </fieldset>
         <c:if test="${belgianStore}">
+            <%@ include file="/WEB-INF/jspf/admin/einvoicing-checkout-transmission.jspf" %>
             <%@ include file="/WEB-INF/jspf/admin/einvoicing-sandbox.jspf" %>
         </c:if>
     </div>

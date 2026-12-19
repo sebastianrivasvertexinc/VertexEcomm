@@ -8,10 +8,12 @@ import java.nio.charset.StandardCharsets;
 import java.time.LocalDate;
 import java.time.ZonedDateTime;
 import java.time.format.DateTimeFormatter;
+import java.util.Locale;
 import java.util.UUID;
 
 record CroatiaSandboxPayment(String invoiceNumber, LocalDate invoiceDate, String sellerOib, String buyerOib,
                              String sender, BigDecimal amount) {
+    private static final DateTimeFormatter ISSUE_TIME = DateTimeFormatter.ofPattern("HH:mm:ss.SSSS", Locale.ROOT);
     private static final String CBC = "urn:oasis:names:specification:ubl:schema:xsd:CommonBasicComponents-2";
     private static final String CAC = "urn:oasis:names:specification:ubl:schema:xsd:CommonAggregateComponents-2";
     private static final String CEC = "urn:oasis:names:specification:ubl:schema:xsd:CommonExtensionComponents-2";
@@ -63,6 +65,14 @@ record CroatiaSandboxPayment(String invoiceNumber, LocalDate invoiceDate, String
     }
 
     byte[] statement(ZonedDateTime now, UUID reportId) {
+        return statement(now, reportId, false);
+    }
+
+    byte[] statement(ZonedDateTime now, UUID reportId, boolean bankTransfer) {
+        return statement(now, reportId, bankTransfer, now.toLocalDate());
+    }
+
+    byte[] statement(ZonedDateTime now, UUID reportId, boolean bankTransfer, LocalDate paidDate) {
         String amountText = amount.toPlainString();
         return """
                 <Statement xmlns="%s" xmlns:cac="%s" xmlns:cbc="%s" xmlns:cec="%s" xmlns:vrbl="%s">
@@ -84,7 +94,7 @@ record CroatiaSandboxPayment(String invoiceNumber, LocalDate invoiceDate, String
                       </vrbl:Payment></vrbl:StatementLineExtension>
                     </cec:ExtensionContent></cec:UBLExtension></cec:UBLExtensions>
                     <cbc:ID>1</cbc:ID>
-                    <cac:PaymentMeans><cbc:PaymentMeansCode>VRBL:HR:Z</cbc:PaymentMeansCode></cac:PaymentMeans>
+                    <cac:PaymentMeans><cbc:PaymentMeansCode>VRBL:HR:%s</cbc:PaymentMeansCode></cac:PaymentMeans>
                     <cac:AccountingCustomerParty>%s</cac:AccountingCustomerParty>
                     <cac:AccountingSupplierParty>%s</cac:AccountingSupplierParty>
                     <cac:BillingReference><cac:InvoiceDocumentReference>
@@ -93,8 +103,8 @@ record CroatiaSandboxPayment(String invoiceNumber, LocalDate invoiceDate, String
                   </cac:StatementLine>
                 </Statement>
                 """.formatted(STATEMENT, CAC, CBC, CEC, VRBL, sender, PAYMENT_FORMAT, reportId,
-                now.toLocalDate(), now.format(DateTimeFormatter.ofPattern("HH:mm:ss.SSSS")), party(sellerOib),
-                amountText, now.toLocalDate(), party(buyerOib), party(sellerOib), invoiceNumber, invoiceDate)
+                now.toLocalDate(), now.format(ISSUE_TIME), party(sellerOib),
+                amountText, paidDate, bankTransfer ? "T" : "Z", party(buyerOib), party(sellerOib), invoiceNumber, invoiceDate)
                 .getBytes(StandardCharsets.UTF_8);
     }
 

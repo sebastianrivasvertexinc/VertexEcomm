@@ -20,6 +20,7 @@ import org.slf4j.LoggerFactory;
 import com.salesmanager.core.business.constants.Constants;
 import com.salesmanager.core.business.exception.ConversionException;
 import com.salesmanager.core.business.services.catalog.product.PricingService;
+import com.salesmanager.core.business.services.catalog.product.availability.ProductStockService;
 import com.salesmanager.core.business.services.catalog.product.attribute.ProductAttributeService;
 import com.salesmanager.core.business.services.shoppingcart.ShoppingCartCalculationService;
 import com.salesmanager.core.business.utils.AbstractDataPopulator;
@@ -48,6 +49,7 @@ public class ReadableShoppingCartPopulator extends AbstractDataPopulator<Shoppin
 	private static final Logger LOGGER = LoggerFactory.getLogger(ReadableShoppingCartPopulator.class);
 	
 	private PricingService pricingService;
+	private ProductStockService productStock;
     private ShoppingCartCalculationService shoppingCartCalculationService;
     private ProductAttributeService productAttributeService;
     
@@ -100,6 +102,7 @@ public class ReadableShoppingCartPopulator extends AbstractDataPopulator<Shoppin
                 	ReadableProductPopulator readableProductPopulator = new ReadableProductPopulator();
                 	readableProductPopulator.setPricingService(pricingService);
                 	readableProductPopulator.setimageUtils(imageUtils);
+                    readableProductPopulator.setProductStock(productStock);
                 	readableProductPopulator.populate(item.getProduct(), shoppingCartItem,  store, language);
 
 
@@ -260,6 +263,10 @@ public class ReadableShoppingCartPopulator extends AbstractDataPopulator<Shoppin
 
 	public void setPricingService(PricingService pricingService) {
 		this.pricingService = pricingService;
+	}
+
+	public void setProductStock(ProductStockService productStock) {
+		this.productStock = productStock;
 	}
 
 	public ShoppingCartCalculationService getShoppingCartCalculationService() {

@@ -27,7 +27,9 @@ import java.util.HashSet;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Locale;
+import java.util.Map;
 import java.util.Set;
+import java.util.TreeMap;
 import java.util.TreeSet;
 import java.util.UUID;
 import java.util.function.Supplier;
@@ -298,10 +300,15 @@ public class VertexProductCategorization {
 
     synchronized ObjectNode publish(String storeCode, TaxConfiguration storeSettings, String categoryId, String sku,
                                     String name, boolean includeProductClass, String qualifyingConditions) {
+        return publish(storeCode, storeSettings, categoryId, sku, name, includeProductClass, qualifyingConditions, null);
+    }
+
+    synchronized ObjectNode publish(String storeCode, TaxConfiguration storeSettings, String categoryId, String sku,
+                                    String name, boolean includeProductClass, String qualifyingConditions, String reviewed) {
         OseriesConnection connection = configConnection(storeCode, storeSettings, true);
         String taxpayer = connection.taxpayer;
         String today = LocalDate.now().toString();
-        validateTaxpayer(connection, today);
+        JsonNode taxpayerDetails = validateTaxpayer(connection, today);
         JsonNode category = config(CATEGORIES + "/" + categoryId, null, null, connection);
         if (!categoryId.equalsIgnoreCase(identifier(category)) || !active(category, today)) {
             throw new ResponseStatusException(HttpStatus.CONFLICT, "The selected taxability category is no longer active.");
@@ -313,14 +320,27 @@ public class VertexProductCategorization {
 
         ObjectNode productDriver = driver(sku, name, "PRODUCT", taxpayer, today);
         ObjectNode classDriver = includeProductClass ? driver(name, name, "PRODUCT_CLASS", taxpayer, today) : null;
+        MappingReview review = null;
+        if (reviewed != null) {
+            review = reviewMappings(storeCode, category, productDriver, classDriver, today, connection, taxpayerDetails);
+            if (!reviewed.equals(review.details().path("revision").asText())) {
+                return json.createObjectNode().set("review", review.details());
+            }
+        }
         String productId = existingDriver(productDriver, today, connection);
         String classId = classDriver == null ? null : existingDriver(classDriver, today, connection);
+        if (review != null && ((productId != null && !review.byDriver().containsKey(productId))
+                || (classId != null && !review.byDriver().containsKey(classId)))) {
+            throw new ResponseStatusException(HttpStatus.CONFLICT, "O Series drivers changed. Check the mappings again.");
+        }
         String note = qualifyingConditions.isEmpty() ? "" : "Reviewed qualifying conditions: " + qualifyingConditions;
+        JsonNode reviewedMappings = review == null ? null
+                : review.byDriver().getOrDefault(productId == null ? "" : productId, json.createArrayNode());
         if (productId == null) {
             productId = createDriver(productDriver, today, connection);
         }
         ObjectNode result = reconcileMapping(category, taxpayer, productId, classId,
-                classDriver, today, note, connection);
+                classDriver, today, note, connection, reviewedMappings);
         if (result != null) {
             return result;
         }
@@ -340,12 +360,90 @@ public class VertexProductCategorization {
         return confirmation(category, saved.id(), saved.existing() ? "unchanged" : "created");
     }
 
+    private record MappingReview(ObjectNode details, Map<String, JsonNode> byDriver) { }
+
+    private MappingReview reviewMappings(String storeCode, JsonNode category, ObjectNode product, ObjectNode productClass,
+                                         String today, OseriesConnection connection, JsonNode taxpayer) {
+        var drivers = new TreeMap<String, JsonNode>();
+        var byDriver = new TreeMap<String, JsonNode>();
+        var mappings = new TreeMap<String, JsonNode>();
+        var desiredDrivers = json.createArrayNode().add(product);
+        if (productClass != null) desiredDrivers.add(productClass);
+        for (JsonNode desired : desiredDrivers) {
+            for (JsonNode driver : list(DRIVERS, driverFilter(desired), "drivers", connection)) {
+                if (!desired.path("driverType").equals(driver.path("driverType")) || expired(driver, today)) continue;
+                if (!desired.path("code").asText().equalsIgnoreCase(driver.path("code").asText())
+                        || !connection.taxpayer.equalsIgnoreCase(driver.path("owningTaxpayerId").asText())) {
+                    throw upstream("O Series returned a driver with a different code or owner.");
+                }
+                String driverId = identifier(driver);
+                drivers.put(driverId, driver);
+                var matches = json.createArrayNode();
+                for (JsonNode mapping : list(MAPPINGS, eq("driverId", driverId), "mappings", connection)) {
+                    boolean containsDriver = false;
+                    for (JsonNode id : mapping.path("mappedEntities").path("driverIds")) {
+                        containsDriver |= driverId.equalsIgnoreCase(id.asText());
+                    }
+                    if (!containsDriver) {
+                        throw upstream("O Series returned a mapping for a different driver.");
+                    }
+                    matches.add(mapping);
+                    if (!expired(mapping, today)) mappings.put(identifier(mapping), mapping);
+                }
+                byDriver.put(driverId, matches);
+            }
+        }
+        var details = json.createObjectNode().put("categoryId", identifier(category))
+                .put("category", category.path("name").asText()).put("taxpayerId", connection.taxpayer)
+                .put("taxpayerName", taxpayer.path("name").asText()).put("taxpayerCode", taxpayer.path("code").asText())
+                .put("startDate", today).put("sku", product.path("code").asText())
+                .put("driverName", product.path("name").asText());
+        if (productClass != null) details.put("productClassCode", productClass.path("code").asText());
+        var categories = new TreeMap<String, JsonNode>();
+        categories.put(identifier(category), category);
+        var rows = details.putArray("mappings");
+        var bodies = json.createArrayNode();
+        mappings.forEach((mappingId, mapping) -> {
+            var body = mappingBody(mapping).put("id", mappingId);
+            bodies.add(body);
+            String categoryId = mapping.path("categoryId").asText();
+            var mappedCategory = categories.computeIfAbsent(categoryId,
+                    id -> configurationItem(CATEGORIES, id, connection));
+            var row = rows.addObject().put("id", mappingId).put("categoryId", categoryId)
+                    .put("category", mappedCategory.path("name").asText())
+                    .put("active", active(mapping, today))
+                    .put("startDate", mapping.path("startDate").asText(""))
+                    .put("endDate", mapping.path("endDate").asText(""))
+                    .put("taxpayerId", mapping.path("mappedEntities").path("taxpayerId").asText(""));
+            var actualDrivers = row.putArray("drivers");
+            body.path("mappedEntities").path("driverIds").forEach(value -> {
+                String id = value.asText();
+                var driver = drivers.computeIfAbsent(id, key -> configurationItem(DRIVERS, key, connection));
+                actualDrivers.addObject().put("id", id).put("name", driver.path("name").asText())
+                        .put("code", driver.path("code").asText()).put("type", driver.path("driverType").asText());
+            });
+        });
+        String revision = UUID.nameUUIDFromBytes(json.createArrayNode().add(storeCode).add(connection.base)
+                .add(details).add(bodies).toString().getBytes(StandardCharsets.UTF_8)).toString();
+        details.put("revision", revision);
+        return new MappingReview(details, byDriver);
+    }
+
+    private JsonNode configurationItem(String path, String id, OseriesConnection connection) {
+        if (!isUuid(id)) throw upstream("O Series returned an invalid configuration identifier.");
+        JsonNode item = config(path + "/" + id, null, null, connection);
+        if (!id.equalsIgnoreCase(identifier(item))) throw upstream("O Series returned a different configuration item.");
+        return item;
+    }
+
     private ObjectNode reconcileMapping(JsonNode category, String taxpayer, String productId, String classId,
-                                        ObjectNode classDriver, String today, String note, OseriesConnection connection) {
+                                        ObjectNode classDriver, String today, String note, OseriesConnection connection,
+                                        JsonNode reviewedMappings) {
         String categoryId = identifier(category);
         Set<String> skuOnly = Set.of(productId);
         Set<String> expected = classId == null ? skuOnly : Set.of(productId, classId);
-        JsonNode mappings = list(MAPPINGS, eq("driverId", productId), "mappings", connection);
+        JsonNode mappings = reviewedMappings == null
+                ? list(MAPPINGS, eq("driverId", productId), "mappings", connection) : reviewedMappings;
         JsonNode matching = null;
         JsonNode superseded = null;
         JsonNode skuFallback = null;
@@ -552,11 +650,14 @@ public class VertexProductCategorization {
                 "This SKU has scheduled, overlapping, or differently scoped mappings. Review them in O Series before publishing.");
     }
 
-    private String existingDriver(ObjectNode driver, String today, OseriesConnection connection) {
-        String filter = eq("code", driver.path("code").asText()) + " and "
+    private static String driverFilter(JsonNode driver) {
+        return eq("code", driver.path("code").asText()) + " and "
                 + eq("owningTaxpayerId", driver.path("owningTaxpayerId").asText());
+    }
+
+    private String existingDriver(ObjectNode driver, String today, OseriesConnection connection) {
         String existing = null;
-        for (JsonNode candidate : list(DRIVERS, filter, "drivers", connection)) {
+        for (JsonNode candidate : list(DRIVERS, driverFilter(driver), "drivers", connection)) {
             if (!driver.path("driverType").equals(candidate.path("driverType")) || expired(candidate, today)) {
                 continue;
             }
@@ -704,7 +805,7 @@ public class VertexProductCategorization {
         return taxpayer.strip();
     }
 
-    private void validateTaxpayer(OseriesConnection connection, String today) {
+    private JsonNode validateTaxpayer(OseriesConnection connection, String today) {
         JsonNode taxpayer;
         try {
             taxpayer = config(TAXPAYERS + "/" + connection.taxpayer, null, null, connection);
@@ -720,6 +821,7 @@ public class VertexProductCategorization {
             throw new ResponseStatusException(HttpStatus.CONFLICT,
                     "The saved taxpayer is inactive. Open O Series connection settings and select an active taxpayer.");
         }
+        return taxpayer;
     }
 
     private static class OseriesConnection {

@@ -177,7 +177,9 @@
             table.tBodies[0].replaceChildren(body);
             if (settings.add) updateMembership();
             table.parentElement.hidden = visible.length === 0;
-            status.textContent = visible.length === 0 ? (query ? 'No matching results.' : settings.emptyMessage || 'No results found.')
+            const hasFilters = query || Object.values(criteria).some(value => value.trim() !== '');
+            const emptyMessage = hasFilters ? 'No matching results.' : settings.emptyMessage || 'No results found.';
+            status.textContent = visible.length === 0 ? emptyMessage
                 : paged ? `${start + 1}–${start + visible.length} of ${total}`
                     : `${visible.length} ${visible.length === 1 ? 'result' : 'results'}`;
             pagination.hidden = !paged || total <= pageSize;

@@ -16,6 +16,7 @@ import org.springframework.stereotype.Component;
 import com.salesmanager.core.business.exception.ConversionException;
 import com.salesmanager.core.business.exception.ServiceException;
 import com.salesmanager.core.business.services.catalog.product.PricingService;
+import com.salesmanager.core.business.services.catalog.product.availability.ProductStockService;
 import com.salesmanager.core.business.services.catalog.product.ProductService;
 import com.salesmanager.core.model.catalog.product.Product;
 import com.salesmanager.core.model.catalog.product.image.ProductImage;
@@ -36,6 +37,9 @@ public class ReadableOrderProductMapper implements Mapper<OrderProduct, Readable
 
 	@Autowired
 	PricingService pricingService;
+
+	@Inject
+	private ProductStockService productStock;
 
 	@Autowired
 	ProductService productService;
@@ -107,6 +111,7 @@ public class ReadableOrderProductMapper implements Mapper<OrderProduct, Readable
 				ReadableProductPopulator populator = new ReadableProductPopulator();
 				populator.setPricingService(pricingService);
 				populator.setimageUtils(imageUtils);
+				populator.setProductStock(productStock);
 
 				ReadableProduct productProxy;
 				try {

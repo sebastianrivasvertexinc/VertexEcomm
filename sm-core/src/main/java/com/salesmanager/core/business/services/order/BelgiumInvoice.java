@@ -21,7 +21,7 @@ public final class BelgiumInvoice {
     }
 
     static boolean eligible(Order order, MerchantStore store, VtxTaxCalc tax, TaxConfiguration config) {
-        if (config == null || !config.isBelgiumInvoicePreview()
+        if (config == null || !(config.isBelgiumInvoicePreview() || config.isPeppolCheckoutSandbox())
                 || !"BE".equals(EInvoiceRouting.domesticCountry(order, store, tax))
                 || !validSeller(config, store) || !GermanyInvoice.supportsTax(tax)) {
             return false;

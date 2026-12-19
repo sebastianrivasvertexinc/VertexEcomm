@@ -523,14 +523,20 @@ function setupPeppolPurchaseType() {
 	const peppolInputs = peppol.querySelectorAll('input');
 	const leitweg = buyer.querySelector('#germany-leitweg-field');
 	const leitwegInput = leitweg.querySelector('input');
-	const buyerReference = buyer.querySelector('#belgium-buyer-reference-field');
+	const buyerReference = buyer.querySelector('#peppol-buyer-reference-field');
 	const buyerReferenceInput = buyerReference.querySelector('input');
 	const company = document.getElementById('customer.billing.company');
 	const companyLabel = company.labels[0];
 	const originalCompanyLabel = companyLabel.textContent;
 	const vat = document.getElementById('customerBillingVatNumber');
 	const slovakia = buyer.dataset.country === 'SK';
+	const spain = buyer.dataset.country === 'ES';
+	const authorityOnly = ['AU', 'DK', 'EE', 'FI', 'GB', 'IE', 'LT', 'NO', 'SI'].includes(buyer.dataset.country);
+	const australia = buyer.dataset.country === 'AU';
+	const uae = buyer.dataset.country === 'AE';
 	const endpoint = peppol.querySelector('#invoice-peppol-endpoint');
+	const fillTestBuyer = buyer.querySelector('#fill-peppol-test-buyer');
+	const scheme = peppol.querySelector('#invoice-peppol-scheme');
 	const vatLabel = vat.labels?.[0];
 	const originalVatLabel = vatLabel?.textContent;
 	const billing = ['checkout-billing-company-field', 'checkout-billing-vat-field'].map(id => {
@@ -541,26 +547,29 @@ function setupPeppolPurchaseType() {
 	});
 	function update() {
 		const applies = country.value === buyer.dataset.country;
-		const publicAuthority = applies && !slovakia && government.checked;
+		const publicAuthority = applies && !slovakia && !spain && government.checked;
 		const germanAuthority = publicAuthority && country.value === 'DE';
-		const belgianAuthority = publicAuthority && country.value === 'BE';
+		const needsBuyerReference = publicAuthority && !germanAuthority;
 		const hasCompany = Boolean(company.value.trim());
 		const hasVat = Boolean(vat.value.trim()) && vat.value.trim().toLowerCase() !== 'n/a';
 		const showEndpoint = applies && (slovakia ? hasCompany || hasVat || Boolean(endpoint.value.trim())
-			: publicAuthority || (hasCompany && hasVat));
+			: publicAuthority || (!authorityOnly && hasCompany && hasVat));
 
 		buyer.hidden = !applies;
-		government.disabled = !applies || slovakia;
+		if (fillTestBuyer) fillTestBuyer.hidden = !applies || (!publicAuthority && !spain && !uae);
+		government.disabled = !applies || slovakia || spain;
 		peppol.hidden = !showEndpoint;
 		peppolInputs.forEach(input => { input.disabled = !showEndpoint || (slovakia && input !== endpoint); });
 		endpoint.required = showEndpoint && slovakia;
 		if (slovakia && vatLabel) vatLabel.textContent = applies ? 'VAT number (IČ DPH, if registered)' : originalVatLabel;
+		if (australia && vatLabel) vatLabel.textContent = applies ? 'Australian Business Number (ABN, optional)' : originalVatLabel;
+		if (uae && vatLabel) vatLabel.textContent = applies ? 'Tax Registration Number (TRN)' : originalVatLabel;
 		leitweg.hidden = !germanAuthority;
 		leitwegInput.disabled = !germanAuthority;
 		leitwegInput.required = germanAuthority;
-		buyerReference.hidden = !belgianAuthority;
-		buyerReferenceInput.disabled = !belgianAuthority;
-		buyerReferenceInput.required = belgianAuthority;
+		buyerReference.hidden = !needsBuyerReference;
+		buyerReferenceInput.disabled = !needsBuyerReference;
+		buyerReferenceInput.required = needsBuyerReference;
 		companyLabel.textContent = applies ? (publicAuthority ? 'Public authority name' : 'Business name') : originalCompanyLabel;
 		billing.forEach(({ field, position }) => {
 			if (applies && field.parentNode !== billingFields) billingFields.append(field);
@@ -570,11 +579,16 @@ function setupPeppolPurchaseType() {
 		let message = 'Personal purchase';
 		if (publicAuthority) {
 			message = germanAuthority ? 'B2G: XRechnung requires a Leitweg-ID. VAT number is optional.'
-				: 'B2G: Peppol requires the public authority?s buyer reference. VAT number is optional.';
+				: australia ? 'B2G: enter the public authority?s Peppol endpoint and buyer reference.'
+					: 'B2G: Peppol requires the public authority?s buyer reference. VAT number is optional.';
 		} else if (slovakia && showEndpoint) {
 			message = hasVat && vat.closest('.vat-check').dataset.state !== 'valid'
 				? 'Business purchase: verify the VAT number you entered.'
 				: 'B2B: enter the business name and DIČ for Peppol invoicing.';
+		} else if (authorityOnly && (hasCompany || hasVat)) {
+			message = 'Business purchase';
+		} else if (uae && showEndpoint) {
+			message = 'B2B: enter the buyer’s Peppol endpoint for a local invoice draft.';
 		} else if (hasCompany && hasVat) {
 			message = vat.closest('.vat-check').dataset.state === 'valid'
 				? 'B2B: Peppol invoice'
@@ -585,6 +599,17 @@ function setupPeppolPurchaseType() {
 		if (status.textContent !== message) status.textContent = message;
 	}
 
+	fillTestBuyer?.addEventListener('click', () => {
+		if (fillTestBuyer.hidden) return;
+		const defaults = fillTestBuyer.dataset;
+		for (const [field, value] of [[scheme, defaults.scheme], [endpoint, defaults.endpoint],
+			[buyerReferenceInput, defaults.reference], [vat, defaults.vat]]) {
+			if (field.readOnly || field.value.trim() || !value) continue;
+			field.value = value;
+			field.dispatchEvent(new Event('input', {bubbles: true}));
+		}
+		update();
+	});
 	$(government).add(country).on('change', update);
 	$(company).add(vat).on('input change', update);
 	$(endpoint).on('input change', update);
@@ -715,6 +740,7 @@ function updateCheckoutTaxRouting(routing, pending) {
 	const result = panel.querySelector('#checkout-tax-routing-result');
 	const help = panel.querySelector('#checkout-tax-routing-help');
 	const situsValues = panel.querySelector('#checkout-tax-situs-values');
+	const destinationLabel = panel.querySelector('[data-tax-role="destination"]')?.previousElementSibling;
 
 	origin.hidden = !routing;
 	alternate.hidden = !routing?.alternativeAddresses;
@@ -736,18 +762,25 @@ function updateCheckoutTaxRouting(routing, pending) {
 
 	const countryNames = typeof Intl.DisplayNames === 'function'
 		? new Intl.DisplayNames(undefined, { type: 'region' }) : null;
-	function locationText(location) {
+	function locationText(location, showSource = false) {
 		if (!location) return 'No address sent';
 		const code = location.country || '';
 		const country = countryNames && /^[a-z]{2}$/i.test(code) ? countryNames.of(code.toUpperCase()) : code;
 		const store = location.storeName || location.source;
 		const identity = location.storeCode ? store + ' (' + location.storeCode + ')' : store;
-		return [identity, [location.region, country].filter(Boolean).join(', ')].filter(Boolean).join(' \u00b7 ');
+		const source = showSource && location.storeName && location.source !== 'Merchant store' ? location.source : '';
+		const address = showSource ? [location.street, location.city, location.region, location.postalCode, country]
+			: [location.region, country];
+		return [source, identity, address.filter(Boolean).join(', ')].filter(Boolean).join(' \u00b7 ');
 	}
 
 	origin.textContent = 'Ship from \u00b7 ' + locationText(routing.physicalOrigin);
+	if (destinationLabel) {
+		destinationLabel.textContent = routing.destination?.source === 'Store pickup'
+			? 'Store pickup \u00b7 Destination' : 'Ship to \u00b7 Destination';
+	}
 	panel.querySelectorAll('[data-tax-role]').forEach(row => {
-		row.textContent = locationText(routing[row.dataset.taxRole]);
+		row.textContent = locationText(routing[row.dataset.taxRole], true);
 	});
 }
 

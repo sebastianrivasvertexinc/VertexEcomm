@@ -14,9 +14,7 @@ import jakarta.inject.Inject;
 import org.apache.commons.lang3.StringUtils;
 import org.springframework.stereotype.Service;
 
-import com.fasterxml.jackson.databind.ObjectMapper;
 import com.salesmanager.core.business.exception.ServiceException;
-import com.salesmanager.core.business.services.system.MerchantConfigurationService;
 import com.salesmanager.core.model.common.Billing;
 import com.salesmanager.core.model.common.Delivery;
 import com.salesmanager.core.model.customer.Customer;
@@ -27,7 +25,6 @@ import com.salesmanager.core.model.reference.language.Language;
 import com.salesmanager.core.model.reference.zone.Zone;
 import com.salesmanager.core.model.shipping.ShippingSummary;
 import com.salesmanager.core.model.shoppingcart.ShoppingCartItem;
-import com.salesmanager.core.model.system.MerchantConfiguration;
 import com.salesmanager.core.model.tax.TaxBasisCalculation;
 import com.salesmanager.core.model.tax.TaxConfiguration;
 import com.salesmanager.core.model.tax.TaxItem;
@@ -38,11 +35,10 @@ import com.salesmanager.core.model.tax.taxrate.TaxRate;
 public class TaxServiceImpl 
 		implements TaxService {
 	
-	private final static String TAX_CONFIGURATION = "TAX_CONFIG";
 	private final static String DEFAULT_TAX_CLASS = "DEFAULT";
 	
 	@Inject
-	private MerchantConfigurationService merchantConfigurationService;
+	private TaxConfigurationService configurations;
 	
 	@Inject
 	private TaxRateService taxRateService;
@@ -52,43 +48,14 @@ public class TaxServiceImpl
 	
 	@Override
 	public TaxConfiguration getTaxConfiguration(MerchantStore store) throws ServiceException {
-		
-		
-		
-		MerchantConfiguration configuration = merchantConfigurationService.getMerchantConfiguration(TAX_CONFIGURATION, store);
-		TaxConfiguration taxConfiguration = null;
-		if(configuration!=null) {
-			String value = configuration.getValue();
-			
-			ObjectMapper mapper = new ObjectMapper();
-			try {
-				taxConfiguration = mapper.readValue(value, TaxConfiguration.class);
-			} catch(Exception e) {
-				throw new ServiceException("Cannot parse tax configuration");
-			}
-		}
-		return taxConfiguration;
+		return configurations.get(store);
 	}
-	
-	
+
 	@Override
-	public void saveTaxConfiguration(TaxConfiguration shippingConfiguration, MerchantStore store) throws ServiceException {
-		
-		MerchantConfiguration configuration = merchantConfigurationService.getMerchantConfiguration(TAX_CONFIGURATION, store);
-
-		if(configuration==null) {
-			configuration = new MerchantConfiguration();
-			configuration.setMerchantStore(store);
-			configuration.setKey(TAX_CONFIGURATION);
-
-		}
-		
-		String value = shippingConfiguration.toJSONString();
-		configuration.setValue(value);
-		merchantConfigurationService.saveOrUpdate(configuration);
-		
+	public void saveTaxConfiguration(TaxConfiguration settings, MerchantStore store) throws ServiceException {
+		configurations.save(settings, store);
 	}
-	
+
 	@Override
 	public List<TaxItem> calculateTax(OrderSummary orderSummary, Customer customer, MerchantStore store, Language language) throws ServiceException {
 		

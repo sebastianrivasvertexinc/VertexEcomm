@@ -5,10 +5,43 @@
 <%@ page session="false" %>
 
 <jsp:include page="/common/adminRichText.jsp" />
-<jsp:include page="/common/adminTabs.jsp" />
+<c:url var="storeSettings" value="/admin/store/store.html" />
 <c:url var="saveLanding" value="/admin/store/saveLanding.html" />
 <c:url var="editorCss" value="/resources/css/storefront-editor.css"><c:param name="v" value="3" /></c:url>
 <link rel="stylesheet" href="${editorCss}">
+
+<header class="d-flex flex-wrap justify-content-between align-items-start gap-3 mb-3">
+    <div class="text-break">
+        <h3 class="mb-1"><s:message code="menu.storeLanding" text="Store home page" /></h3>
+        <p class="mb-0">
+            <s:message code="label.storefront.homepage.editing" text="Editing the home page for {0} ({1})" htmlEscape="true">
+                <s:argument value="${store.storename}" />
+                <s:argument value="${store.code}" />
+            </s:message>
+        </p>
+    </div>
+    <div class="d-flex flex-wrap gap-2">
+        <c:if test="${store.code ne 'DEFAULT'}">
+            <sec:authorize access="hasRole('STORE') and hasRole('PRODUCTS') and hasRole('CONTENT')">
+                <a class="btn" href="<c:url value='/admin/store/importHqLayout.html' />">Import HQ layout</a>
+            </sec:authorize>
+        </c:if>
+        <a class="btn" href="${storeSettings}"><s:message code="label.storefront.homepage.back" text="Back to store settings" /></a>
+    </div>
+</header>
+
+<c:if test="${not empty hqLayoutImported}">
+    <div class="alert alert-success mb-3" role="status">
+        HQ layout imported. <c:out value="${hqLayoutImported.content()}" /> content items and
+        <c:out value="${hqLayoutImported.categories()}" /> categories copied.
+        <c:if test="${hqLayoutImported.drafts() gt 0}">
+            <c:out value="${hqLayoutImported.drafts()}" /> products were added as unavailable drafts.
+        </c:if>
+        <c:if test="${hqLayoutImported.unavailableAssets() gt 0}">
+            <c:out value="${hqLayoutImported.unavailableAssets()}" /> HQ media files were unavailable. Review the imported artwork.
+        </c:if>
+    </div>
+</c:if>
 
 <sec:authorize access="hasRole('PRODUCTS')" var="canEditStorefront" />
 <c:if test="${canEditStorefront}">

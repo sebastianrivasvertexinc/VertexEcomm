@@ -72,10 +72,18 @@ class ProductCategorizationRecordTest {
         assertEquals("Condition", saved.at("/recommendation/qualifyingConditions/0").asText());
         product.getDescriptions().forEach(description -> assertEquals("Previous category", description.getMetatagDescription()));
 
-        when(vertex.publish("DEMO", null, CATEGORY_ID, "DS001", "Dextrose Tabs", true, ""))
+        var selection = input(12).put("categoryId", CATEGORY_ID).put("includeProductClass", true);
+        var review = json.createObjectNode();
+        review.putObject("review").put("revision", "fixture-review").putArray("mappings");
+        when(vertex.publish("DEMO", null, CATEGORY_ID, "DS001", "Dextrose Tabs", true, "", ""))
+                .thenReturn(review);
+        assertEquals("fixture-review", controller.reviewMapping(selection, request).at("/review/revision").asText());
+        assertFalse(controller.saved(12, request).getBody().has("confirmation"));
+        product.getDescriptions().forEach(description -> assertEquals("Previous category", description.getMetatagDescription()));
+
+        when(vertex.publish("DEMO", null, CATEGORY_ID, "DS001", "Dextrose Tabs", true, "", "fixture-review"))
                 .thenReturn(json.createObjectNode().put("category", "Confirmed category").put("mappingId", "fixture-mapping"));
-        JsonNode result = controller.publish(input(12).put("categoryId", CATEGORY_ID)
-                .put("includeProductClass", true), request);
+        JsonNode result = controller.publish(selection.put("reviewed", "fixture-review"), request);
         assertEquals("Confirmed category", result.at("/confirmation/category").asText());
         assertEquals("Dextrose Tabs", result.at("/confirmation/productClassCode").asText());
         product.getDescriptions().forEach(description -> assertEquals("Confirmed category", description.getMetatagDescription()));

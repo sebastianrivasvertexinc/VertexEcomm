@@ -1,0 +1,7 @@
+<div class="form-check mb-3">
+    <form:checkbox path="${checkoutDraftPath}" id="${checkoutDraftId}" cssClass="form-check-input" />
+    <label for="${checkoutDraftId}" class="form-check-label">Generate local VRBL drafts</label>
+    <form:errors path="${checkoutDraftPath}" cssClass="error" />
+    <div class="form-text">Make the VRBL XML downloadable from eligible orders. TEST submission is a separate setting.</div>
+</div>
+<%@ include file="/WEB-INF/jspf/admin/einvoicing-vrbl-example.jspf" %>

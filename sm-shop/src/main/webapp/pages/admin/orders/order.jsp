@@ -397,6 +397,108 @@ function captureOrder(orderId){
               </div><!-- /btn-group -->
 			  <br/>
  	       	 	
+        <c:if test="${not empty hrInvoiceId}">
+            <c:url var="hrPaymentUrl" value="/admin/orders/croatia-payment.html"/>
+            <form method="post" action="${hrPaymentUrl}" class="well" id="hr-order-payment">
+                <h4>Croatia payment reporting &middot; Sandbox</h4>
+                <input type="hidden" name="id" value="${order.order.id}">
+                <input type="hidden" name="invoiceId" value="${hrInvoiceId}">
+                <input type="hidden" name="token" value="${hrPaymentToken}">
+                <c:if test="${not empty hrPaymentWarning}">
+                    <p class="alert alert-warning"><c:out value="${hrPaymentWarning}"/></p>
+                </c:if>
+                <c:choose>
+                    <c:when test="${not empty hrPayment}">
+                        <p><strong>Paid in full</strong> &middot; EUR <c:out value="${hrPayment.amount}"/> &middot; <c:out value="${hrPayment.paidDate}"/></p>
+                        <c:forEach items="${hrPayment.timestampFailures}" var="failedId">
+                            <p>Previous report rejected for timestamp error 335 &middot; <c:out value="${failedId}"/></p>
+                        </c:forEach>
+                        <c:choose>
+                            <c:when test="${empty hrPayment.paymentMessageId}">
+                                <p>Submission unconfirmed. Check the Vertex test outbox before taking further action.</p>
+                            </c:when>
+                            <c:otherwise>
+                                <p role="status" aria-live="polite">
+                                    <c:choose>
+                                        <c:when test="${not hrPayment.terminal}">
+                                            <strong>Processing</strong> &middot; Waiting for the payment acknowledgement
+                                        </c:when>
+                                        <c:otherwise>
+                                            <c:out value="${hrPayment.transportStatus}"/> &middot; <c:out value="${hrPayment.acknowledgement}"/>
+                                        </c:otherwise>
+                                    </c:choose>
+                                </p>
+                                <dl>
+                                    <dt>Payment message ID</dt><dd><c:out value="${hrPayment.paymentMessageId}"/></dd>
+                                    <c:if test="${not empty hrPayment.reportingId}">
+                                        <dt>Reporting ID</dt><dd><c:out value="${hrPayment.reportingId}"/></dd>
+                                    </c:if>
+                                    <c:if test="${not empty hrPayment.requestId}">
+                                        <dt>Request ID</dt><dd><c:out value="${hrPayment.requestId}"/></dd>
+                                    </c:if>
+                                </dl>
+                                <c:if test="${hrCanRetry}">
+                                    <p>Vertex rejected the submission timestamp (335). Retry the report using the original payment date and amount.</p>
+                                    <input type="hidden" name="failedPaymentId" value="${hrPayment.paymentMessageId}">
+                                    <button class="btn btn-primary" type="submit" name="action" value="retry">Retry payment report</button>
+                                </c:if>
+                                <c:if test="${not hrPayment.terminal}">
+                                    <button class="btn" type="submit" name="action" value="refresh">Check acknowledgement</button>
+                                    <script>
+                                    (function () {
+                                        const form = document.getElementById('hr-order-payment');
+                                        let remaining = 6;
+                                        async function checkPayment() {
+                                            const data = new URLSearchParams(new FormData(form));
+                                            data.set('action', 'poll');
+                                            try {
+                                                const result = await fetch(form.getAttribute('action'), {method: 'POST', body: data, redirect: 'error'});
+                                                if (result.status === 204) {
+                                                    // Leave unsaved edits in the main order form intact.
+                                                    if (document.querySelector('form[data-edited]')) return;
+                                                    window.location.replace('<c:url value="/admin/orders/editOrder.html"/>?id=${order.order.id}');
+                                                } else if (result.status === 409) {
+                                                    form.querySelector('[role="status"]').textContent =
+                                                        'Payment report could not be matched to this invoice. Check the Vertex test outbox.';
+                                                } else if ((result.status === 202 || result.status === 503) && --remaining > 0) {
+                                                    setTimeout(checkPayment, 5000);
+                                                }
+                                            } catch (error) {
+                                                if (--remaining > 0) setTimeout(checkPayment, 5000);
+                                            }
+                                        }
+                                        document.addEventListener('input', event => {
+                                            if (event.target.form) event.target.form.dataset.edited = 'true';
+                                        });
+                                        setTimeout(checkPayment, 5000);
+                                    })();
+                                    </script>
+                                </c:if>
+                            </c:otherwise>
+                        </c:choose>
+                    </c:when>
+                    <c:when test="${hrCanPay}">
+                        <p><strong>Awaiting payment</strong></p>
+                        <p>Record a simulated full payment today for this fiscalised invoice. No funds will move.</p>
+                        <button class="btn btn-primary" type="submit" name="action" value="paid">Mark paid and report to sandbox</button>
+                    </c:when>
+                    <c:otherwise>Payment reporting unavailable for this order.</c:otherwise>
+                </c:choose>
+                <c:if test="${hrCanRetry or (empty hrPayment and hrCanPay)}">
+                        <script>
+                            document.getElementById('hr-order-payment').addEventListener('submit', function (event) {
+                                const button = this.querySelector('button[name="action"]');
+                                if (button.hasAttribute('aria-busy')) {
+                                    event.preventDefault();
+                                    return;
+                                }
+                                button.setAttribute('aria-busy', 'true');
+                                button.textContent = 'Processing';
+                            });
+                        </script>
+                </c:if>
+            </form>
+        </c:if>
 	     <c:url var="orderSave" value="/admin/orders/save.html"/>
          <form:form method="POST" enctype="multipart/form-data" modelAttribute="order" action="${orderSave}">
 	   

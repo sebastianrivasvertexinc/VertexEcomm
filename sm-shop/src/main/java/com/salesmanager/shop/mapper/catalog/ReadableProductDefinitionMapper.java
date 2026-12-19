@@ -14,6 +14,7 @@ import org.springframework.stereotype.Component;
 
 import com.salesmanager.core.business.exception.ServiceException;
 import com.salesmanager.core.business.services.catalog.product.PricingService;
+import com.salesmanager.core.business.services.catalog.product.availability.ProductStockService;
 import com.salesmanager.core.model.catalog.category.Category;
 import com.salesmanager.core.model.catalog.product.Product;
 import com.salesmanager.core.model.catalog.product.availability.ProductAvailability;
@@ -50,6 +51,8 @@ public class ReadableProductDefinitionMapper implements Mapper<Product, Readable
 	
 	@Autowired
 	private PricingService pricingService;
+	@Autowired
+	private ProductStockService productStock;
 	
 	@Autowired
 	@Qualifier("img")
@@ -158,9 +161,11 @@ public class ReadableProductDefinitionMapper implements Mapper<Product, Readable
 		ProductAvailability availability = null;
 		for(ProductAvailability a : source.getAvailabilities()) {
 				availability = a;
-				returnDestination.setCanBePurchased(availability.getProductStatus());
-				returnDestination.setQuantity(availability.getProductQuantity() == null ? 1:availability.getProductQuantity());
 		}
+		int quantity = productStock.availableQuantity(source);
+		returnDestination.setQuantity(quantity);
+		returnDestination.setCanBePurchased(availability != null && availability.getProductStatus()
+				&& source.isAvailable() && quantity > 0);
 		
 		FinalPrice price = null;
 		try {

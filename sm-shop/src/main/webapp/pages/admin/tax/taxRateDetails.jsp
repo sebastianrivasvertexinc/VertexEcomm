@@ -121,9 +121,8 @@ function getZones(countryCode){
 
 
 
+<jsp:include page="/common/adminTabs.jsp" />
 <div class="tabbable">
-
-					<jsp:include page="/common/adminTabs.jsp" />
   					
   					 	<div class="tab-content">
 

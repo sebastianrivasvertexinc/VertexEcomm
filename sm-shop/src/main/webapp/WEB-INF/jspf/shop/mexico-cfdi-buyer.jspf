@@ -1,0 +1,9 @@
+<c:if test="${mexicoCfdiCheckout}">
+    <div class="col-md-6 checkout-form-list">
+        <label for="mexico-cfdi-rfc">Mexican buyer RFC</label>
+        <form:input id="mexico-cfdi-rfc" path="customer.billing.mexicoCfdiRfc" maxlength="13" spellcheck="false" aria-describedby="mexico-cfdi-help" />
+        <small id="mexico-cfdi-help">For a Vertex TEST invoice, enter the registered business name, RFC and fiscal postal code.</small>
+        <form:errors path="customer.billing.mexicoCfdiRfc" cssClass="error" />
+        <span id="error-customer.billing.mexicoCfdiRfc" class="error"></span>
+    </div>
+</c:if>

@@ -11,10 +11,14 @@ import com.salesmanager.core.business.services.tax.VertexEInvoiceDocuments;
 import com.salesmanager.core.business.services.tax.VertexFranceSandbox;
 import com.salesmanager.core.model.merchant.MerchantStore;
 import com.salesmanager.core.model.customer.Customer;
+import com.salesmanager.core.model.order.CheckoutInvoiceOutcome;
 import com.salesmanager.core.model.order.Order;
+import com.salesmanager.core.model.order.orderstatus.OrderStatusHistory;
+import com.salesmanager.core.model.reference.country.Country;
 import com.salesmanager.core.model.reference.language.Language;
 import com.salesmanager.core.model.tax.TaxConfiguration;
 import com.salesmanager.shop.constants.Constants;
+import com.salesmanager.shop.admin.controller.tax.TaxConfigurationController;
 import com.salesmanager.shop.model.customer.ReadableCustomer;
 import com.salesmanager.shop.model.customer.address.Address;
 import com.salesmanager.shop.model.order.v0.ReadableOrder;
@@ -82,12 +86,8 @@ class OrderConfirmationTest {
         OrderFacade orderFacade = mock(OrderFacade.class);
         when(orderFacade.getReadableOrder(ORDER_ID, store, language)).thenReturn(readable);
         LabelUtils messages = mock(LabelUtils.class);
-        when(messages.getMessage(eq("label.checkout.eInvoiceId"), any(String[].class), any(Locale.class)))
-                .thenAnswer(call -> "Document ID " + call.<String[]>getArgument(1)[0]);
         when(messages.getMessage(eq("label.checkout.einvoice.status.completed"), any(Locale.class)))
                 .thenReturn("Completed");
-        when(messages.getMessage(eq("label.checkout.einvoice.sandboxMessageId"), any(String[].class), any(Locale.class)))
-                .thenAnswer(call -> "Vertex sandbox message ID " + call.<String[]>getArgument(1)[0]);
         TaxServiceVtx taxService = mock(TaxServiceVtx.class);
         when(taxService.getTaxConfiguration(store)).thenReturn(taxConfiguration);
 
@@ -112,8 +112,53 @@ class OrderConfirmationTest {
         order.setEInvoiceId(documentId);
         mvc.perform(confirmation())
                 .andExpect(status().isOk())
-                .andExpect(model().attributeDoesNotExist("orderEInvoiceIdMessage"))
+                .andExpect(model().attributeDoesNotExist("invoiceTransmissionState", "invoiceTransmissionId"))
                 .andExpect(model().attribute("orderInvoiceUrl", INVOICE_URL));
+    }
+
+    @ParameterizedTest
+    @EnumSource(SandboxInvoiceReference.Route.class)
+    void showsANeutralTransmissionStateForOlderOrdersInEachSupportedCountry(SandboxInvoiceReference.Route route) throws Exception {
+        var country = new Country();
+        country.setIsoCode(route.country());
+        var billing = new com.salesmanager.core.model.common.Billing();
+        billing.setCountry(country);
+        billing.setCompany("Test buyer");
+        order.setBilling(billing);
+
+        mvc.perform(confirmation()).andExpect(status().isOk())
+                .andExpect(model().attribute("invoiceTransmissionState", "not-recorded"))
+                .andExpect(model().attribute("invoiceTransmissionBuyer", "Test buyer"))
+                .andExpect(model().attributeDoesNotExist("invoiceTransmissionId"));
+        verifyNoInteractions(electronicInvoices, franceSandbox);
+    }
+
+    @Test
+    void showsRecordedDraftAndSubmissionFailureWithoutPollingVertex() throws Exception {
+        var country = new Country();
+        country.setIsoCode("FI");
+        store.setCountry(country);
+        var draft = new OrderStatusHistory();
+        draft.setEinvoiceEvent(CheckoutInvoiceOutcome.DRAFT_SAVED.name());
+        var failed = new OrderStatusHistory();
+        failed.setEinvoiceEvent(CheckoutInvoiceOutcome.SUBMISSION_FAILED.name());
+        when(orders.getSandboxStatusHistory(ORDER_ID, store)).thenReturn(java.util.List.of(draft), java.util.List.of(failed));
+
+        mvc.perform(confirmation()).andExpect(status().isOk())
+                .andExpect(model().attribute("invoiceTransmissionState", "draft-saved"))
+                .andExpect(model().attributeDoesNotExist("invoiceTransmissionId"));
+        mvc.perform(confirmation()).andExpect(status().isOk())
+                .andExpect(model().attribute("invoiceTransmissionState", "submission-error"))
+                .andExpect(model().attributeDoesNotExist("invoiceTransmissionId"));
+        verifyNoInteractions(electronicInvoices, franceSandbox);
+    }
+
+    @Test
+    void showsSubmissionFailureFromAnOlderRecordedInvoiceCallWithoutAnId() throws Exception {
+        order.setEInvoiceRestCall("Vertex VRBL submission - POST - HTTP 400");
+        mvc.perform(confirmation()).andExpect(status().isOk())
+                .andExpect(model().attribute("invoiceTransmissionState", "submission-error"))
+                .andExpect(model().attributeDoesNotExist("invoiceTransmissionId"));
     }
 
     @Test
@@ -133,7 +178,8 @@ class OrderConfirmationTest {
         order.setShippingModuleCode("storePickUp");
         mvc.perform(confirmation())
                 .andExpect(status().isOk())
-                .andExpect(model().attribute("orderEInvoiceIdMessage", "Document ID " + DOCUMENT_ID))
+                .andExpect(model().attribute("invoiceTransmissionId", DOCUMENT_ID))
+                .andExpect(model().attribute("invoiceTransmissionState", "checking"))
                 .andExpect(model().attributeDoesNotExist("orderInvoiceUrl"));
     }
 
@@ -150,12 +196,51 @@ class OrderConfirmationTest {
     }
 
     @Test
+    void latestCheckoutAdminCardAndOrderCompleteShowTheSameOrderAndVertexStatus() throws Exception {
+        var reference = new SandboxInvoiceReference(SandboxInvoiceReference.Route.FINLAND_B2G, DOCUMENT_ID);
+        order.setEInvoiceId(reference.storedValue());
+        when(orders.findLatestCheckoutInvoice(store)).thenReturn(order);
+        when(franceSandbox.messageStatus(reference)).thenReturn(VertexFranceSandbox.MessageStatus.TRANSMITTED);
+
+        var adminController = new TaxConfigurationController();
+        ReflectionTestUtils.setField(adminController, "orderService", orders);
+        ReflectionTestUtils.setField(adminController, "franceSandbox", franceSandbox);
+        var adminMvc = MockMvcBuilders.standaloneSetup(adminController).build();
+        adminMvc.perform(get("/admin/tax/e-invoicing/checkout-transmission.html")
+                        .param("storeId", store.getId().toString()).requestAttr(Constants.ADMIN_STORE, store))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.orderId").value(ORDER_ID))
+                .andExpect(jsonPath("$.state").value("transmitted"));
+
+        mvc.perform(confirmation()).andExpect(status().isOk())
+                .andExpect(model().attribute("order", org.hamcrest.Matchers.hasProperty("id", org.hamcrest.Matchers.is(ORDER_ID))))
+                .andExpect(model().attribute("invoiceTransmissionId", DOCUMENT_ID));
+        mvc.perform(eInvoiceStatus(ORDER_ID)).andExpect(status().isOk())
+                .andExpect(jsonPath("$.state").value("transmitted"));
+    }
+
+    @Test
+    void letsOnlyTheAuthenticatedOwnerPollALegacyDocumentFromOrderDetails() throws Exception {
+        order.setEInvoiceId(DOCUMENT_ID.toString());
+        var owner = new Customer();
+        owner.setId(order.getCustomerId());
+        when(customers.getByNick("demo", store.getId())).thenReturn(owner);
+        when(electronicInvoices.status(taxConfiguration, DOCUMENT_ID)).thenReturn(VertexEInvoiceDocuments.Status.COMPLETED);
+        var request = get("/shop/order/{id}/einvoice-status.html", ORDER_ID).requestAttr(Constants.MERCHANT_STORE, store);
+
+        mvc.perform(request.with(r -> authenticated(r, "someone-else"))).andExpect(status().isNotFound());
+        mvc.perform(request.with(r -> authenticated(r, "demo"))).andExpect(status().isOk())
+                .andExpect(jsonPath("$.state").value("completed"));
+    }
+
+    @Test
     void displaysAndPollsTheLinkedFrancePeppolSandboxMessage() throws Exception {
         order.setEInvoiceId(VertexFranceSandbox.orderReference(DOCUMENT_ID));
         when(franceSandbox.messageStatus(DOCUMENT_ID)).thenReturn(VertexFranceSandbox.MessageStatus.TRANSIENT_ERROR,
                 VertexFranceSandbox.MessageStatus.TRANSMITTED);
         mvc.perform(confirmation()).andExpect(status().isOk())
-                .andExpect(model().attribute("orderEInvoiceIdMessage", "Vertex sandbox message ID " + DOCUMENT_ID));
+                .andExpect(model().attribute("invoiceTransmissionId", DOCUMENT_ID))
+                .andExpect(model().attribute("sandboxInvoiceRoute", SandboxInvoiceReference.Route.FRANCE_PEPPOL.label()));
         mvc.perform(eInvoiceStatus(ORDER_ID)).andExpect(status().isOk())
                 .andExpect(jsonPath("$.state").value("transient-error"))
                 .andExpect(jsonPath("$.terminal").value(false));
@@ -188,7 +273,7 @@ class OrderConfirmationTest {
     }
 
     @ParameterizedTest
-    @EnumSource(value = SandboxInvoiceReference.Route.class, names = {"GERMANY_B2B", "GERMANY_B2G", "BELGIUM_B2B", "BELGIUM_B2G"})
+    @EnumSource(value = SandboxInvoiceReference.Route.class, names = {"GERMANY_B2B", "GERMANY_B2G", "BELGIUM_B2B", "BELGIUM_B2G", "SPAIN_B2B", "SLOVENIA_B2G", "AUSTRALIA_B2G"})
     void showsPeppolLiveStatusAndTransformedXml(SandboxInvoiceReference.Route route) throws Exception {
         var reference = new SandboxInvoiceReference(route, DOCUMENT_ID);
         order.setEInvoiceId(reference.storedValue());
@@ -216,7 +301,7 @@ class OrderConfirmationTest {
     }
 
     @ParameterizedTest
-    @EnumSource(value = SandboxInvoiceReference.Route.class, names = {"GERMANY_B2B", "BELGIUM_B2B", "BELGIUM_B2G"})
+    @EnumSource(value = SandboxInvoiceReference.Route.class, names = {"GERMANY_B2B", "BELGIUM_B2B", "BELGIUM_B2G", "SPAIN_B2B", "SLOVENIA_B2G", "AUSTRALIA_B2G"})
     void onlyTheAuthenticatedOwnerCanReopenLinkedPeppolOrderComplete(SandboxInvoiceReference.Route route) throws Exception {
         var reference = new SandboxInvoiceReference(route, DOCUMENT_ID);
         order.setEInvoiceId(reference.storedValue());
@@ -243,6 +328,24 @@ class OrderConfirmationTest {
         request.setRemoteUser(user);
         request.addUserRole("AUTH_CUSTOMER");
         return request;
+    }
+
+    @Test
+    void downloadsOriginalVrblOnlyForTheMatchingCheckout() throws Exception {
+        var reference = new SandboxInvoiceReference(SandboxInvoiceReference.Route.CROATIA_B2B, DOCUMENT_ID);
+        order.setEInvoiceId(reference.storedValue());
+        when(franceSandbox.originalVrbl(reference)).thenReturn("<Invoice/>".getBytes(java.nio.charset.StandardCharsets.UTF_8));
+
+        mvc.perform(confirmation()).andExpect(model().attribute("invoiceVrblDownload", true));
+        mvc.perform(get("/shop/order/{id}/vrbl.xml", ORDER_ID).requestAttr(Constants.MERCHANT_STORE, store))
+                .andExpect(status().isNotFound());
+        mvc.perform(get("/shop/order/{id}/vrbl.xml", ORDER_ID).requestAttr(Constants.MERCHANT_STORE, store)
+                        .sessionAttr(Constants.ORDER_ID, ORDER_ID))
+                .andExpect(status().isOk())
+                .andExpect(header().string("Content-Disposition", "attachment; filename=\"order-7002-vrbl.xml\""))
+                .andExpect(header().string("Cache-Control", "no-store"))
+                .andExpect(org.springframework.test.web.servlet.result.MockMvcResultMatchers.content().string("<Invoice/>"));
+        verify(franceSandbox).originalVrbl(reference);
     }
 
     @Test
