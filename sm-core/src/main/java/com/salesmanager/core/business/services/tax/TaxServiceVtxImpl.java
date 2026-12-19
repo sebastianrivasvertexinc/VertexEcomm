@@ -348,7 +348,8 @@ public class  TaxServiceVtxImpl
 						continue;
 					}
 					LineItem shippingLine = new LineItem();
-					shippingLine.extendedPrice = total.getValue();
+					shippingLine.extendedPrice = summary.getGrossShipping() == null
+							? total.getValue() : summary.getGrossShipping();
 					shippingLine.quantity = new Quantity();
 					shippingLine.quantity.value = 1;
 					shippingLine.product = new Product();

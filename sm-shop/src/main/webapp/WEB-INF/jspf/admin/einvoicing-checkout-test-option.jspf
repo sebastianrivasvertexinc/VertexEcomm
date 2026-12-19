@@ -4,6 +4,9 @@
     <form:checkbox path="${checkoutTestPath}" id="${checkoutTestId}" cssClass="form-check-input" />
     <label for="${checkoutTestId}" class="form-check-label">Submit eligible checkout invoices to Vertex TEST</label>
     <form:errors path="${checkoutTestPath}" cssClass="error" />
+    <c:if test="${not empty checkoutSandboxVerification and countryStoreCode eq einvoicingStore.country.isoCode}">
+        <p class="alert alert-warning mt-2 mb-1"><strong>Verify sandbox details</strong> &middot; <c:out value="${checkoutSandboxVerification}"/></p>
+    </c:if>
     <div class="form-text">Applies to this store. Use the seller and buyer registered in the Vertex Inc - End2End test profile. Order Complete shows the message status.</div>
     <c:choose>
         <c:when test="${countryStoreCode eq 'HR'}">

@@ -35,6 +35,24 @@ public record SandboxInvoiceReference(Route route, UUID messageId, boolean sales
         IRELAND_B2G("IE", true, "IRELAND_PEPPOL_SANDBOX:", "VRBL_PEPPOL", "Ireland B2G Peppol", "Peppol UBL"),
         UAE_B2B("AE", false, "UAE_PEPPOL_B2B_SANDBOX:", "GENERIC_PEPPOL_AE_1p0", "UAE B2B Peppol", "Peppol PINT AE"),
         UAE_B2G("AE", true, "UAE_PEPPOL_B2G_SANDBOX:", "GENERIC_PEPPOL_AE_1p0", "UAE B2G Peppol", "Peppol PINT AE"),
+        GREECE_B2B("GR", false, "Greece", "GENERIC_PEPPOL_UBL_GR_1p0p0", "Peppol UBL"),
+        GREECE_B2G("GR", true, "Greece", "GENERIC_PEPPOL_UBL_GR_1p0p0", "Peppol UBL"),
+        ITALY_B2G("IT", true, "Italy", "GENERIC_IT_FatturaPA_1p2p2", "FatturaPA"),
+        JAPAN_B2B("JP", false, "Japan", "GENERIC_PEPPOL_UBL_JP_1p0p0", "Peppol UBL"),
+        JAPAN_B2G("JP", true, "Japan", "GENERIC_PEPPOL_UBL_JP_1p0p0", "Peppol UBL"),
+        MALAYSIA_B2B("MY", false, "Malaysia", "GENERIC_MY_MYINVOIS_1p0p0", "MyInvois"),
+        MALAYSIA_B2G("MY", true, "Malaysia", "GENERIC_MY_MYINVOIS_1p0p0", "MyInvois"),
+        NETHERLANDS_B2B("NL", false, "Netherlands", "GENERIC_PEPPOL_UBL_NL_1p0p0", "Peppol UBL"),
+        NETHERLANDS_B2G("NL", true, "Netherlands", "GENERIC_PEPPOL_UBL_NL_1p0p0", "Peppol UBL"),
+        PORTUGAL_B2G("PT", true, "Portugal", "GENERIC_FE-AP_UBL_CIUS-PT_2p1p1", "FE-AP CIUS-PT"),
+        ROMANIA_B2B("RO", false, "Romania", "GENERIC_RO_EFACTURA_1p0p9", "RO e-Factura"),
+        ROMANIA_B2G("RO", true, "Romania", "GENERIC_RO_EFACTURA_1p0p9", "RO e-Factura"),
+        SAUDI_ARABIA_B2B("SA", false, "Saudi Arabia", "GENERIC_SA_EINVOIC_1p2p0", "E-invoicing"),
+        SAUDI_ARABIA_B2G("SA", true, "Saudi Arabia", "GENERIC_SA_EINVOIC_1p2p0", "E-invoicing"),
+        SERBIA_B2B("RS", false, "Serbia", "GENERIC_RS_EINVOICE_1p0p0", "E-invoice"),
+        SERBIA_B2G("RS", true, "Serbia", "GENERIC_RS_EINVOICE_1p0p0", "E-invoice"),
+        SWEDEN_B2B("SE", false, "Sweden", "GENERIC_PEPPOL_UBL_SE_1p0p0", "Peppol UBL"),
+        SWEDEN_B2G("SE", true, "Sweden", "GENERIC_PEPPOL_UBL_SE_1p0p0", "Peppol UBL"),
         MEXICO_B2B("MX", false, "MEXICO_CFDI_SANDBOX:", MexicoCheckoutInvoice.RECEIVER, "Mexico B2B CFDI", "CFDI 4.0");
 
         private final String prefix;
@@ -53,6 +71,13 @@ public record SandboxInvoiceReference(Route route, UUID messageId, boolean sales
             this.format = format;
         }
 
+        Route(String country, boolean authority, String name, String receiver, String format) {
+            this(country, authority, country + (authority ? "_B2G" : "_B2B") + "_PROFILE_SANDBOX:",
+                    receiver, name + (authority ? " B2G " : " B2B ") + format, format);
+        }
+
+        public boolean countryProfile() { return prefix.endsWith("_PROFILE_SANDBOX:"); }
+
         public String receiver() { return receiver; }
         public String label() { return label; }
         public String format() { return format; }
@@ -67,7 +92,7 @@ public record SandboxInvoiceReference(Route route, UUID messageId, boolean sales
                 default -> false;
             };
         }
-        public boolean usesRegisteredSeller() { return peppolCheckout() || profileReceiverRequired() || this == MEXICO_B2B; }
+        public boolean usesRegisteredSeller() { return countryProfile() || peppolCheckout() || profileReceiverRequired() || this == MEXICO_B2B; }
         public boolean profileReceiverRequired() { return this == IRELAND_B2G || this == UAE_B2B || this == UAE_B2G; }
         public boolean supportsPeppolCheckout() {
             return peppolCheckout() || profileReceiverRequired() || switch (this) {

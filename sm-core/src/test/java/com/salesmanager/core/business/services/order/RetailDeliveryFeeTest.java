@@ -3,6 +3,7 @@ package com.salesmanager.core.business.services.order;
 import com.google.gson.Gson;
 import com.salesmanager.core.business.repositories.order.OrderRepository;
 import com.salesmanager.core.business.services.order.ordertotal.OrderTotalService;
+import com.salesmanager.core.business.services.shipping.ShippingService;
 import com.salesmanager.core.business.services.tax.TaxServiceVtx;
 import com.salesmanager.core.business.services.tax.vertex.VtxTaxCalc;
 import com.salesmanager.core.model.common.Billing;
@@ -15,6 +16,7 @@ import com.salesmanager.core.model.order.OrderTotalVariation;
 import com.salesmanager.core.model.reference.country.Country;
 import com.salesmanager.core.model.reference.language.Language;
 import com.salesmanager.core.model.shoppingcart.ShoppingCartItem;
+import com.salesmanager.core.model.shipping.ShippingSummary;
 import org.junit.jupiter.api.Test;
 import org.springframework.test.util.ReflectionTestUtils;
 
@@ -77,10 +79,40 @@ class RetailDeliveryFeeTest {
     }
 
     private static OrderTotalSummary quote(String totalTax, String taxes) throws Exception {
-        var taxResponse = new Gson().fromJson("""
+        return quote("100.00", null, """
                 {"data":{"lineItems":[{"product":{"value":"SHIPPING","productClass":"SHIPPING"},
                     "totalTax":%s,"taxes":[%s]}]}}
-                """.formatted(totalTax, taxes), VtxTaxCalc.class);
+                """.formatted(totalTax, taxes));
+    }
+
+    @Test
+    void malaysiaPriceAlreadyIncludesTax() throws Exception {
+        var result = quote("1.25", null, """
+                {"data":{"lineItems":[{"product":{"value":"CB100"},"unitPrice":1.25,
+                    "taxIncludedIndicator":true,"extendedPrice":1.14,"totalTax":0.11}]}}
+                """);
+        assertMoney("1.14", result.getSubTotal());
+        assertMoney("1.14", result.getTotals().getFirst().getValue());
+        assertMoney("0.11", result.getTaxTotal());
+        assertMoney("1.25", result.getTotal());
+    }
+
+    @Test
+    void exclusiveProductAndInclusiveShippingKeepGrossShippingForCommit() throws Exception {
+        var result = quote("10.00", "2.20", """
+                {"data":{"lineItems":[{"product":{"value":"SKU"},"totalTax":1},
+                    {"product":{"value":"SHIPPING","productClass":"SHIPPING"},"taxIncludedIndicator":true,
+                     "extendedPrice":2.00,"totalTax":0.20}]}}
+                """);
+        assertMoney("10.00", result.getSubTotal());
+        assertMoney("2.00", result.getTotals().get(1).getValue());
+        assertMoney("2.20", result.getGrossShipping());
+        assertMoney("1.20", result.getTaxTotal());
+        assertMoney("13.20", result.getTotal());
+    }
+
+    private static OrderTotalSummary quote(String price, String shipping, String response) throws Exception {
+        var taxResponse = new Gson().fromJson(response, VtxTaxCalc.class);
         var country = new Country();
         country.setIsoCode("US");
         var billing = new Billing();
@@ -91,9 +123,14 @@ class RetailDeliveryFeeTest {
         var language = new Language();
         var item = new ShoppingCartItem();
         item.setQuantity(1);
-        item.setItemPrice(new BigDecimal("100.00"));
+        item.setItemPrice(new BigDecimal(price));
         var order = new OrderSummary();
         order.setProducts(List.of(item));
+        if (shipping != null) {
+            var delivery = new ShippingSummary();
+            delivery.setShipping(new BigDecimal(shipping));
+            order.setShippingSummary(delivery);
+        }
 
         var taxService = mock(TaxServiceVtx.class);
         when(taxService.calculateTax(order, customer, store, language)).thenReturn(taxResponse);
@@ -101,6 +138,7 @@ class RetailDeliveryFeeTest {
         when(variations.findOrderTotalVariation(order, customer, store, language)).thenReturn(mock(OrderTotalVariation.class));
         var service = new OrderServiceImpl(mock(OrderRepository.class), null);
         ReflectionTestUtils.setField(service, "taxService", taxService);
+        ReflectionTestUtils.setField(service, "shippingService", mock(ShippingService.class));
         ReflectionTestUtils.setField(service, "orderTotalService", variations);
         return service.caculateOrderTotal(order, customer, store, language);
     }

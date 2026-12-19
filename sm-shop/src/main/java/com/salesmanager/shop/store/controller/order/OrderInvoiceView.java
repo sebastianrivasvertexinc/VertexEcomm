@@ -1,5 +1,6 @@
 package com.salesmanager.shop.store.controller.order;
 
+import com.salesmanager.core.business.services.order.EInvoiceRouting;
 import com.salesmanager.core.business.services.order.OrderService;
 import com.salesmanager.core.business.services.order.CheckoutVrblDraft;
 import com.salesmanager.core.business.services.order.HardcodedValueFetcher;
@@ -52,6 +53,9 @@ public final class OrderInvoiceView {
                     && !supportsEInvoicing(billing == null ? null : billing.getCountry())) return;
 
             state = recordedSubmissionState(orders, order);
+            if ("draft-saved".equals(state) || "submission-error".equals(state)) {
+                model.addAttribute("sandboxInvoiceRoute", EInvoiceRouting.routeLabel(order));
+            }
         }
         model.addAttribute("invoiceTransmissionState", state);
         model.addAttribute("invoiceTransmissionSeller", order.invoiceSeller().getStorename());

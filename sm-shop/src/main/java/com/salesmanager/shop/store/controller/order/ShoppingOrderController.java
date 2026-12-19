@@ -40,8 +40,8 @@ import com.salesmanager.core.business.services.catalog.product.PricingService;
 import com.salesmanager.core.business.services.catalog.product.ProductService;
 import com.salesmanager.core.business.services.customer.CustomerService;
 import com.salesmanager.core.business.services.order.OrderService;
-import com.salesmanager.core.business.services.order.PeppolCheckoutInvoice;
-import com.salesmanager.core.business.services.order.HardcodedValueFetcher;
+import com.salesmanager.core.business.services.order.CheckoutInvoiceOptions;
+import com.salesmanager.core.business.services.order.CountryProfileInvoice;
 import com.salesmanager.core.business.services.order.orderproduct.OrderProductDownloadService;
 import com.salesmanager.core.business.services.payments.PaymentService;
 import com.salesmanager.core.business.services.reference.country.CountryService;
@@ -1291,38 +1291,19 @@ public class ShoppingOrderController extends AbstractController {
 		}
 		if (store.getCountry() == null) return;
 		String country = store.getCountry().getIsoCode();
-		if ("MX".equals(country)) {
-			var config = taxService.getTaxConfiguration(store);
-			model.addAttribute("mexicoCfdiCheckout", config != null
-					&& (config.isMexicoCheckoutSandbox() || config.isMexicoCheckoutPreview()));
-			return;
-		}
-		if (country != null && (List.of("DE", "BE", "SK").contains(country) || PeppolCheckoutInvoice.supports(country))) {
-			var config = taxService.getTaxConfiguration(store);
-			if (config != null && switch (country) {
-				case "DE" -> config.isGermanyInvoicePreview() || config.isPeppolCheckoutSandbox();
-				case "BE" -> config.isBelgiumInvoicePreview() || config.isPeppolCheckoutSandbox();
-				case "SK" -> config.isSlovakiaInvoicePreview() || config.isPeppolCheckoutSandbox();
-				default -> PeppolCheckoutInvoice.enabled(country, config);
-			}) {
-				model.addAttribute("peppolInvoiceCountry", country);
-				var profile = PeppolCheckoutInvoice.Country.forCode(country);
-				if (profile != null && profile.canSubmit() && config.isPeppolCheckoutSandbox()) {
-					String scheme = HardcodedValueFetcher.getHardcodedValue(country, "ReceiverEndpointIDSchemeID");
-					String endpoint = HardcodedValueFetcher.getHardcodedValue(country, "ReceiverEndpointID");
-					if (PeppolCheckoutInvoice.validEndpoint(profile, scheme, endpoint)) {
-						model.addAttribute("checkoutTestBuyerScheme", scheme);
-						model.addAttribute("checkoutTestBuyerEndpoint", endpoint);
-						String vat = HardcodedValueFetcher.getHardcodedValue(country, "AccountingCustomerPartyVAT");
-						if (PeppolCheckoutInvoice.validVat(country, vat)) model.addAttribute("checkoutTestBuyerVat", vat);
-						if (profile.authorityOnly()) {
-							String reference = HardcodedValueFetcher.getHardcodedValue(country, "BuyerReference");
-							model.addAttribute("checkoutTestBuyerReference", StringUtils.defaultIfBlank(reference,
-									HardcodedValueFetcher.checkoutTestValue(country, "BuyerReference")));
-						}
-					}
-				}
-			}
+		var config = taxService.getTaxConfiguration(store);
+		var options = CheckoutInvoiceOptions.forSeller(country, config);
+		if (!options.enabled()) return;
+		model.addAttribute("checkoutInvoiceCountry", country);
+		model.addAttribute("checkoutGovernmentAllowed", options.government());
+		model.addAttribute("checkoutBusinessAllowed", options.business());
+		model.addAttribute("mexicoCfdiCheckout", "MX".equals(country));
+		model.addAttribute("checkoutTestBuyers", CheckoutTestBuyerFields.forSeller(country, store.getId(), config, options));
+		if (List.of("MX", "HR", "FR").contains(country)) return;
+		model.addAttribute("peppolInvoiceCountry", country);
+		if (CountryProfileInvoice.supports(country)) {
+			model.addAttribute("checkoutCountryProfile", true);
+			model.addAttribute("checkoutProfileEndpoints", CountryProfileInvoice.hasEndpoints(country));
 		}
 	}
 

@@ -2,6 +2,21 @@
     margin-bottom: 20px;
 }
 
+#checkout-invoice-summary {
+    margin: 12px 0;
+    padding: 12px 14px;
+    border-radius: 8px;
+    background: #f6eef7;
+    color: #54204a;
+    text-align: left;
+    line-height: 1.5;
+}
+
+#checkout-invoice-hint {
+    display: block;
+}
+
+#checkout-invoice-summary [hidden],
 #peppol-invoice-buyer [hidden] {
     display: none !important;
 }
@@ -32,7 +47,7 @@
     align-items: center;
     flex-wrap: wrap;
     gap: 6px 10px;
-    margin-bottom: 12px;
+    margin: 8px 0;
 }
 
 .checkout-b2g-option label {

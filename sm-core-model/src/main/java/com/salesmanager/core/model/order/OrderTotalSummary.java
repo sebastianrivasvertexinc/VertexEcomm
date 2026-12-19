@@ -19,6 +19,15 @@ public class OrderTotalSummary implements Serializable {
 	private BigDecimal subTotal;//one time price for items
 	private BigDecimal total;//final price
 	private BigDecimal taxTotal;//total of taxes
+	private BigDecimal grossShipping;
+
+	public BigDecimal getGrossShipping() {
+		return grossShipping;
+	}
+
+	public void setGrossShipping(BigDecimal grossShipping) {
+		this.grossShipping = grossShipping;
+	}
 
 	private BigDecimal totalLocal;//final price in local currency
 

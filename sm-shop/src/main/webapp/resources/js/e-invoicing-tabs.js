@@ -64,16 +64,42 @@ window.addEventListener('pageshow', event => {
     if (event.persisted) refreshInvoiceStores();
 });
 
-invoiceFillButton?.addEventListener('click', () => {
+invoiceFillButton?.addEventListener('click', async () => {
+    if (invoiceFillButton.hidden || invoiceCountry.value !== invoiceTestFields.dataset.country) return;
     let count = 0;
+    const route = document.getElementById('einvoicing-sandbox-route');
+    const selectedRoute = route?.value;
+    let confirmed = {};
+    if (selectedRoute) {
+        invoiceFillButton.disabled = true;
+        try {
+            const url = new URL(invoiceTestFields.dataset.url, location.href);
+            url.searchParams.set('route', selectedRoute);
+            const response = await fetch(url, {cache: 'no-store'});
+            if (!response.ok || response.redirected) throw new Error();
+            confirmed = await response.json();
+        } catch {
+            invoiceFillStatus.textContent = 'Could not load test values. Reopen the merchant settings and try again.';
+            return;
+        } finally {
+            invoiceFillButton.disabled = false;
+        }
+        if (route.value !== selectedRoute || invoiceFillButton.hidden || invoiceCountry.value !== invoiceTestFields.dataset.country) return;
+    }
     const savedPaymentInvoice = invoiceTestFields.content.querySelector('[data-field="croatia-payment-invoice-id"]')?.dataset.value;
-    for (const {dataset} of invoiceTestFields.content.querySelectorAll('[data-field]')) {
-        const field = document.getElementById(dataset.field);
+    const fields = new Map(Array.from(invoiceTestFields.content.querySelectorAll('[data-field]'),
+        ({dataset}) => [dataset.field, dataset.value]));
+    for (const [id, value] of Object.entries(confirmed)) {
+        if (value) fields.set(id, value);
+    }
+    for (const [id, value] of fields) {
+        if (!value) continue;
+        const field = document.getElementById(id);
         if (!field || field.readOnly || field.disabled || field.value.trim()) continue;
-        if (field instanceof HTMLSelectElement && !Array.from(field.options).some(option => option.value === dataset.value)) continue;
+        if (field instanceof HTMLSelectElement && !Array.from(field.options).some(option => option.value === value)) continue;
         if (field.id === 'croatia-payment-report-id' && savedPaymentInvoice
                 && document.getElementById('croatia-payment-invoice-id')?.value.trim().toLowerCase() !== savedPaymentInvoice.toLowerCase()) continue;
-        field.value = dataset.value;
+        field.value = value;
         field.dispatchEvent(new Event('input', {bubbles: true}));
         field.dispatchEvent(new Event('change', {bubbles: true}));
         count++;

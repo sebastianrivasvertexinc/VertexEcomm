@@ -71,6 +71,7 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertNull;
+import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
@@ -85,6 +86,19 @@ import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 
 class InvoiceXmlTest {
+    @Test
+    void sandboxPartiesDoNotEnableOrReplaceRegularInvoiceRoutes() {
+        var settings = new org.json.JSONObject().put("Sender", "Shared").put("AccountingSupplierPartyVAT", "TEST");
+        settings.put("LegacyInvoice", new org.json.JSONObject().put("AccountingSupplierPartyVAT", "Original"));
+        assertEquals("Original", HardcodedValueFetcher.invoiceValue(settings, "AccountingSupplierPartyVAT", false));
+        assertEquals("TEST", HardcodedValueFetcher.invoiceValue(settings, "AccountingSupplierPartyVAT", true));
+        assertEquals("Shared", HardcodedValueFetcher.invoiceValue(settings, "Sender", false));
+        settings.put("SandboxOnly", true);
+        assertEquals("", HardcodedValueFetcher.invoiceValue(settings, "Sender", false));
+        assertEquals("", HardcodedValueFetcher.invoiceValue(settings, "AccountingSupplierPartyVAT", false));
+        assertEquals("Shared", HardcodedValueFetcher.invoiceValue(settings, "Sender", true));
+    }
+
     @TempDir
     Path invoiceDirectory;
 
@@ -474,6 +488,7 @@ class InvoiceXmlTest {
 
     @ParameterizedTest
     @CsvSource({
+            "AU, AUD, PUBLIC_AUTHORITY, 91888222000, , 0.10, 45.12, GENERIC_PEPPOL_UBL_AU_1p0p0, PO-42",
             "ES, EUR, BUSINESS, ESB12345678, ES9121000418450200051332, 0.21, 49.63, GENERIC_PEPPOL_UBL_ES_1p0p0, 765",
             "SI, EUR, PUBLIC_AUTHORITY, SI12345678, SI73263000012039086, 0.22, 50.04, GENERIC_PEPPOL_UBL_SI_1p0p0, PO-42",
             "DK, DKK, PUBLIC_AUTHORITY, DK30698894, DK5000400440116243, 0.25, 51.28, GENERIC_PEPPOL_UBL_DK_1p0p0, PO-42",
@@ -509,12 +524,14 @@ class InvoiceXmlTest {
         buyer.setBuyerType(buyerType);
         if ("AE".equals(code)) buyer.setState("Abu Dhabi");
         String scheme = switch (code) {
+            case "AU" -> "0151";
             case "NO" -> "0192";
             case "AE" -> "0235";
             default -> "0088";
         };
         buyer.setPeppolScheme(scheme);
         buyer.setPeppolEndpoint(switch (code) {
+            case "AU" -> "47555222000";
             case "NO" -> "974760673";
             case "AE" -> "1234567890";
             default -> "1234567890128";
@@ -602,6 +619,7 @@ class InvoiceXmlTest {
         config.setPeppolCheckoutSender("test-sender");
         config.setPeppolCheckoutSellerScheme(scheme);
         config.setPeppolCheckoutSellerEndpoint(switch (code) {
+            case "AU" -> sellerVat;
             case "NO" -> "974760673";
             case "AE" -> "1000000000";
             default -> "1234567890135";
@@ -716,7 +734,7 @@ class InvoiceXmlTest {
         if (route.profileReceiverRequired()) {
             when(sandbox.checkoutReceiver(route, config)).thenReturn("REGISTERED_TEST_RECEIVER");
         }
-        when(sandbox.submitPeppolCheckout(eq(route), any(byte[].class), eq(config))).thenAnswer(call -> {
+        when(sandbox.submitPeppolCheckout(eq(route), any(byte[].class), eq(config), eq(store.getId()))).thenAnswer(call -> {
             byte[] submitted = call.getArgument(1);
             if (route.profileReceiverRequired()) {
                 var invoice = DocumentBuilderFactory.newDefaultNSInstance().newDocumentBuilder()
@@ -749,7 +767,7 @@ class InvoiceXmlTest {
         assertEquals("Vertex TEST trace", order.getEInvoiceRestCall());
         assertTrue(order.getOrderHistory().stream().anyMatch(entry -> entry.getComments() != null
                 && entry.getComments().contains(messageId.toString())));
-        verify(sandbox).submitPeppolCheckout(eq(route), any(byte[].class), eq(config));
+        verify(sandbox).submitPeppolCheckout(eq(route), any(byte[].class), eq(config), eq(store.getId()));
         if (route.profileReceiverRequired()) verify(sandbox).checkoutReceiver(route, config);
 
         checkout.processOrder(order, customer, cartItems, summary, new Payment(), store);
@@ -763,7 +781,7 @@ class InvoiceXmlTest {
             store.setId(Integer.MAX_VALUE);
             config.setPeppolCheckoutPreview(true);
             org.mockito.Mockito.doThrow(new java.io.IOException("Test submission unavailable"))
-                    .when(sandbox).submitPeppolCheckout(eq(route), any(byte[].class), eq(config));
+                    .when(sandbox).submitPeppolCheckout(eq(route), any(byte[].class), eq(config), eq(store.getId()));
             try {
                 checkout.processOrder(order, customer, cartItems, summary, new Payment(), store);
                 assertNull(order.getEInvoiceId());
@@ -774,6 +792,8 @@ class InvoiceXmlTest {
                 Files.deleteIfExists(Path.of("checkout-vrbl", Integer.toString(Integer.MAX_VALUE), order.getId() + ".xml"));
             }
         }
+        config.setPeppolCheckoutPreview(false);
+        assertDefaultCartSubmission(route, checkout, taxService, config, order, customer, store, tax, cartItems, merchandise);
     }
 
     @ParameterizedTest
@@ -986,7 +1006,7 @@ class InvoiceXmlTest {
         var sandbox = mock(VertexFranceSandbox.class);
         var messageId = UUID.randomUUID();
         var receipt = new VertexFranceSandbox.Submission(messageId, "Vertex TEST trace");
-        when(sandbox.submitPeppolCheckout(eq(route), any(byte[].class), eq(config))).thenReturn(receipt);
+        when(sandbox.submitPeppolCheckout(eq(route), any(byte[].class), eq(config), eq(store.getId()))).thenReturn(receipt);
         var summary = new OrderTotalSummary();
         customer.setId(123L);
         when(taxService.commitTax(order, customer, store, summary)).thenReturn(tax);
@@ -1008,6 +1028,72 @@ class InvoiceXmlTest {
         assertEquals("Vertex TEST trace", order.getEInvoiceRestCall());
         assertTrue(order.getOrderHistory().stream().anyMatch(entry -> entry.getComments() != null
                 && entry.getComments().contains(messageId.toString())));
+        assertDefaultCartSubmission(route, checkout, taxService, config, order, customer, store, tax, List.of(item), product);
+    }
+
+    private void assertDefaultCartSubmission(Route route, OrderServiceImpl checkout, TaxServiceVtx taxes,
+            TaxConfiguration config, Order order, Customer customer, MerchantStore seller, VtxTaxCalc tax,
+            List<ShoppingCartItem> cart, com.salesmanager.core.model.catalog.product.Product product) throws Exception {
+        var storefront = new MerchantStore(1, MerchantStore.DEFAULT_STORE, "Headquarters");
+        var us = new Country();
+        us.setIsoCode("US");
+        storefront.setCountry(us);
+        var usd = new Currency();
+        usd.setCurrency(java.util.Currency.getInstance("USD"));
+        storefront.setCurrency(usd);
+        seller.setCurrency(order.getCurrency());
+        order.setCurrency(usd);
+        if (order.getTotal() == null || order.getTotal().signum() == 0) {
+            order.setTotal(tax.data.getlineItems().stream().map(line -> line.extendedPrice.add(
+                    BigDecimal.valueOf(line.getTaxes().stream().mapToDouble(VtxTaxItem::getTaxAmount).sum())))
+                    .reduce(BigDecimal.ZERO, BigDecimal::add));
+        }
+        var conversion = new Invoice();
+        conversion.currency_code = seller.getCurrency().getCode();
+        conversion.amount = order.getTotal().multiply(BigDecimal.valueOf(2));
+        when(taxes.currencyConversion(eq(storefront), eq(route.country()), any(), eq(order.getTotal()))).thenReturn(conversion);
+        product.setMerchantStore(storefront);
+        order.setMerchant(storefront);
+        order.setEInvoiceId(null);
+        order.setEInvoiceRestCall(null);
+        order.getOrderHistory().clear();
+        var summary = new OrderTotalSummary();
+        when(taxes.commitTax(order, customer, storefront, summary)).thenAnswer(call -> {
+            order.setInvoiceMerchant(seller);
+            return tax;
+        });
+        doReturn("https://example.test/invoice.pdf").when(checkout)
+                .createInvoice(order, customer, tax.data.getlineItems(), storefront, null);
+        var sandbox = mock(VertexFranceSandbox.class);
+        ReflectionTestUtils.setField(checkout, "franceSandbox", sandbox);
+        var id = UUID.randomUUID();
+        var receipt = new VertexFranceSandbox.Submission(id, "Routed checkout");
+        if (route == Route.MEXICO_B2B) {
+            when(sandbox.submitMexicoCheckout(eq(seller), eq(order.getBilling()), eq(order.getId()),
+                    any(), any(), eq(conversion.amount))).thenReturn(receipt);
+        } else {
+            if (route.profileReceiverRequired()) when(sandbox.checkoutReceiver(route, config)).thenReturn("REGISTERED_TEST_RECEIVER");
+            when(sandbox.submitPeppolCheckout(eq(route), any(byte[].class), eq(config), eq(seller.getId()))).thenReturn(receipt);
+        }
+        checkout.processOrder(order, customer, cart, summary, new Payment(), storefront);
+        assertEquals(new SandboxInvoiceReference(route, id), SandboxInvoiceReference.parse(order.getEInvoiceId()));
+        assertSame(storefront, order.getMerchant());
+        assertSame(seller, order.invoiceSeller());
+        assertSame(usd, order.getCurrency());
+        verify(taxes).currencyConversion(eq(storefront), eq(route.country()), any(), eq(order.getTotal()));
+        checkout.processOrder(order, customer, cart, summary, new Payment(), storefront);
+        if (route == Route.MEXICO_B2B) {
+            verify(sandbox).submitMexicoCheckout(eq(seller), eq(order.getBilling()), eq(order.getId()),
+                    any(), any(), eq(conversion.amount));
+        } else {
+            var xml = org.mockito.ArgumentCaptor.forClass(byte[].class);
+            verify(sandbox).submitPeppolCheckout(eq(route), xml.capture(), eq(config), eq(seller.getId()));
+            var invoice = DocumentBuilderFactory.newDefaultNSInstance().newDocumentBuilder()
+                    .parse(new java.io.ByteArrayInputStream(xml.getValue()));
+            assertEquals(conversion.currency_code, invoice.getElementsByTagNameNS("*", "DocumentCurrencyCode").item(0).getTextContent());
+            if (route.profileReceiverRequired()) verify(sandbox).checkoutReceiver(route, config);
+        }
+        verifyNoMoreInteractions(sandbox);
     }
 
     private void configureCheckoutPayment(OrderServiceImpl checkout) {
@@ -1142,6 +1228,10 @@ class InvoiceXmlTest {
         checkout.processOrder(order, customer, List.of(cartItem), summary, new Payment(), storefront);
         verifyNoInteractions(sandbox);
         config.setCroatiaCheckoutSandbox(true);
+        buyer.setBuyerType(InvoiceBuyerType.PUBLIC_AUTHORITY);
+        checkout.processOrder(order, customer, List.of(cartItem), summary, new Payment(), storefront);
+        verifyNoInteractions(sandbox);
+        buyer.setBuyerType(null);
         conversion.currency_code = "USD";
         checkout.processOrder(order, customer, List.of(cartItem), summary, new Payment(), storefront);
         verifyNoInteractions(sandbox);
@@ -1155,6 +1245,29 @@ class InvoiceXmlTest {
         assertEquals(new BigDecimal("11.25"), order.getTotal());
         assertEquals(new BigDecimal("9.00"), goods.extendedPrice);
         assertEquals(2.25, vat.calculatedTax);
+        verify(sandbox).submitCroatiaCheckout(eq(seller), eq(buyer.getVatNumber()), eq(order.getId()), any(), eq(order.getPaymentType()));
+
+        // When both options are enabled, send the exact draft once, even if checkout is revisited.
+        order.setEInvoiceId(null);
+        order.setId(8001L);
+        storefront.setId(Integer.MAX_VALUE);
+        config.setCroatiaCheckoutPreview(true);
+        byte[] xml = "<Invoice/>".getBytes(java.nio.charset.StandardCharsets.UTF_8);
+        var receipt = UUID.randomUUID();
+        when(sandbox.renderCroatiaCheckout(eq(seller), eq(buyer.getVatNumber()), eq(order.getId()), any(), eq(order.getPaymentType())))
+                .thenReturn(xml);
+        when(sandbox.submitCheckoutVrbl(Route.CROATIA_B2B, xml, seller.getId())).thenReturn(new VertexFranceSandbox.Submission(receipt, "HR test trace"));
+        try {
+            checkout.processOrder(order, customer, List.of(cartItem), summary, new Payment(), storefront);
+            assertEquals(new SandboxInvoiceReference(Route.CROATIA_B2B, receipt), SandboxInvoiceReference.parse(order.getEInvoiceId()));
+            assertArrayEquals(xml, Files.readAllBytes(CheckoutVrblDraft.find(order)));
+            checkout.processOrder(order, customer, List.of(cartItem), summary, new Payment(), storefront);
+            verify(sandbox).renderCroatiaCheckout(eq(seller), eq(buyer.getVatNumber()), eq(order.getId()), any(), eq(order.getPaymentType()));
+            verify(sandbox).submitCheckoutVrbl(Route.CROATIA_B2B, xml, seller.getId());
+            verifyNoMoreInteractions(sandbox);
+        } finally {
+            Files.deleteIfExists(Path.of("checkout-vrbl", Integer.toString(Integer.MAX_VALUE), "8001.xml"));
+        }
     }
 
     @Test
@@ -1272,6 +1385,10 @@ class InvoiceXmlTest {
         } finally {
             Files.deleteIfExists(Path.of("checkout-vrbl", Integer.toString(Integer.MAX_VALUE), "7757.xml"));
         }
+        config.setMexicoCheckoutPreview(false);
+        config.setMexicoCheckoutSandbox(true);
+        assertDefaultCartSubmission(Route.MEXICO_B2B, checkout, taxService, config, order, customer, store,
+                tax, List.of(cartItem), product);
     }
 
     private static void assertCheckoutProductLine(Element line, OrderProduct product, LineItem committed) {

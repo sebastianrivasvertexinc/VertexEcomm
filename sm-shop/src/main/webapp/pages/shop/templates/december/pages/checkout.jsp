@@ -22,12 +22,12 @@ response.setDateHeader ("Expires", -1);
 <c:set var="creditCardInformationsPage" value="creditCardInformations-v2" scope="request"/>
 <!-- generic checkout script -->
 <c:url value="/resources/js/shop-checkout.js" var="checkoutScriptUrl">
-	<c:param name="v" value="shared-routing-9"/>
+	<c:param name="v" value="invoice-profiles-13"/>
 </c:url>
 <script src="${checkoutScriptUrl}"></script>
 <link rel="stylesheet" href="<c:url value='/resources/css/checkout-tax-routing.css' />">
-<c:if test="${not empty peppolInvoiceCountry}">
-	<link rel="stylesheet" href="<c:url value='/resources/css/checkout-purchase-type.css?v=3' />">
+<c:if test="${not empty checkoutInvoiceCountry}">
+	<link rel="stylesheet" href="<c:url value='/resources/css/checkout-purchase-type.css?v=4' />">
 </c:if>
 
 <!-- 
@@ -128,13 +128,13 @@ $(document).ready(function() {
 	</c:if>
 
 	<!-- customer state is text -->
-	<c:if test="${order.customer.billing.stateProvince!=null && order.customer.billing.stateProvince!=null !=''}">
+	<c:if test="${order.customer.billing.country ne 'MY' and not empty order.customer.billing.stateProvince}">
 		$('#billingStateList').hide();          
 		$('#billingStateProvince').show(); 
 		$('#billingStateProvince').val('<c:out value="${order.customer.billing.stateProvince}"/>');
 	</c:if>
 	<!-- customer state is a know state -->
-	<c:if test="${order.customer.billing.stateProvince==null || order.customer.billing.stateProvince==''}">
+	<c:if test="${order.customer.billing.country eq 'MY' or empty order.customer.billing.stateProvince}">
 		$('#billingStateList').show();           
 		$('#billingStateProvince').hide();
 		/**
@@ -149,13 +149,13 @@ $(document).ready(function() {
 		getZones('#billingStateList','#billingStateProvince','<c:out value="${order.customer.billing.country}" />','<c:out value="${order.customer.billing.zone}" />', '<c:out value="${order.customer.billing.stateProvince}" />', '${requestScope.LANGUAGE.code}', validateForm);
 	</c:if>
 	
-	<c:if test="${order.customer.delivery.stateProvince!=null && order.customer.delivery.stateProvince!=''}">  
+	<c:if test="${order.customer.delivery.country ne 'MY' and not empty order.customer.delivery.stateProvince}">
 		$('#deliveryStateList').hide();          
 		$('#deliveryStateProvince').show(); 
 		$('#deliveryStateProvince').val('<c:out value="${order.customer.delivery.stateProvince}"/>');
 	</c:if>
 	
-	<c:if test="${order.customer.delivery.stateProvince==null || order.customer.delivery.stateProvince==''}">  
+	<c:if test="${order.customer.delivery.country eq 'MY' or empty order.customer.delivery.stateProvince}">
 		$('#deliveryStateList').show();          
 		$('#deliveryStateProvince').hide();
 		//populate zones
@@ -863,6 +863,7 @@ function initPayment(paymentSelection) {
 						<div class="checkout-summary">
 							<section class="your-order" aria-labelledby="orderSummaryTitle">
 								<h3 id="orderSummaryTitle"><s:message code="label.order.summary" text="Order summary" /></h3>
+								<%@ include file="/WEB-INF/jspf/shop/checkout-invoice-summary.jspf" %>
 								<div class="your-order-table">
 									<table id="summary-table"><!-- requires summary-table -->
 										<thead>

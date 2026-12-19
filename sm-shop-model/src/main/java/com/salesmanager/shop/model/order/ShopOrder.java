@@ -44,6 +44,12 @@ public class ShopOrder extends PersistableOrder implements Serializable {
 	
 	private String errorMessage = null;
 
+	@Override
+	public boolean isShipToBillingAdress() {
+		// Storefront templates bind either the separate-delivery or the legacy billing checkbox.
+		return !isShipToDeliveryAddress() && super.isShipToBillingAdress();
+	}
+
 	
 	public void setShoppingCartItems(List<ShoppingCartItem> shoppingCartItems) {
 		this.shoppingCartItems = shoppingCartItems;

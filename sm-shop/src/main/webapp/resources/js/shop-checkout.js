@@ -129,6 +129,12 @@ function getZones(listDiv, textDiv, countryCode, defaultValue, defaultLongValue,
 				if(data && data.length>0) {
 					list.addClass('required').show();
 					$(textDiv).removeClass('required').hide().val('');
+					if (countryCode === 'MY' && !defaultValue && defaultLongValue) {
+						const saved = defaultLongValue.trim().replace(/^VRBL:MY:/i, 'MY-')
+							.replace(/^(Wilayah Persekutuan |Federal Territory of |W\.?P\.? )/i, '').toUpperCase();
+						defaultValue = data.find(zone => zone.code === saved || zone.name.toUpperCase() === saved
+							|| zone.code === 'MY-' + saved)?.code;
+					}
 					populateZoneSelect(list, data, defaultValue, lang);
 				} else {
 					list.empty().removeClass('required').hide();
@@ -511,12 +517,99 @@ function scheduleAddressQuote() {
 	}, 350);
 }
 
+function setupInvoiceSummary() {
+	const summary = document.getElementById('checkout-invoice-summary');
+	if (!summary) return;
+	const seller = summary.dataset.country;
+	const business = summary.dataset.business === 'true';
+	const details = document.getElementById('peppol-invoice-buyer');
+	const profile = details?.dataset.profile === 'true';
+	const needsEndpoint = details?.dataset.endpoints === 'true';
+	const government = document.getElementById('invoice-buyer-authority');
+	const billing = document.querySelector('.billing-country-list');
+	const shipping = document.querySelector('.shipping-country-list');
+	const separate = document.getElementById('shipToDeliveryAddress');
+	const company = document.getElementById('customer.billing.company');
+	const taxId = document.getElementById(seller === 'MX' ? 'mexico-cfdi-rfc' : 'customerBillingVatNumber');
+	const endpoint = document.getElementById('invoice-peppol-endpoint');
+	const type = document.getElementById('checkout-invoice-type');
+	const hint = document.getElementById('checkout-invoice-hint');
+	const link = document.getElementById('checkout-invoice-details-link');
+	const fill = document.getElementById('fill-peppol-test-buyer');
+	const defaults = document.getElementById('checkout-test-buyers')?.content;
+	const filled = new Map();
+	let activeBuyer;
+	function buyerFields() {
+		return defaults.querySelectorAll('[data-buyer="' + activeBuyer + '"]');
+	}
+	fill?.addEventListener('click', () => {
+		if (fill.hidden || !activeBuyer) return;
+		for (const {dataset} of buyerFields()) {
+			const field = document.getElementById(dataset.field);
+			if (!field || field.readOnly || field.value.trim() || !dataset.value) continue;
+			if (field instanceof HTMLSelectElement && !Array.from(field.options).some(option => option.value === dataset.value)) continue;
+			field.value = dataset.value;
+			filled.set(field, field.value);
+			field.dispatchEvent(new Event(field instanceof HTMLSelectElement ? 'change' : 'input', {bubbles: true}));
+		}
+	});
+
+	function update() {
+		const domestic = billing?.value === seller && (!separate?.checked || shipping?.value === seller);
+		const authority = government?.checked;
+		const selectedBuyer = domestic ? (authority ? 'B2G' : 'B2B') : null;
+		if (fill && activeBuyer !== selectedBuyer) {
+			activeBuyer = selectedBuyer;
+			fill.hidden = !activeBuyer || !buyerFields().length;
+			// Clear only values inserted by this button when the route changes.
+			for (const [field, previous] of filled) {
+				if (field.value !== previous) continue;
+				field.value = '';
+				field.dispatchEvent(new Event(field instanceof HTMLSelectElement ? 'change' : 'input', {bubbles: true}));
+			}
+			filled.clear();
+		}
+		const id = taxId?.value.trim();
+		const organization = company?.value.trim() || (id && id.toLowerCase() !== 'n/a')
+			|| (seller === 'SK' && endpoint?.value.trim());
+		// Preserve an explicit selection across address changes until the buyer clears it.
+		if (government) government.disabled = !domestic && !authority;
+		link.hidden = !domestic || !endpoint || !(authority || (business && organization));
+		let title = 'Personal purchase';
+		let help = government ? 'Select government purchase only for a public authority.'
+			: 'Only business purchases qualify for B2B invoicing.';
+		if (!domestic) {
+			title = authority ? 'B2G · Check addresses' : 'Domestic e-invoice unavailable';
+			help = 'Billing and delivery must both be in ' + seller + ' for this invoice route.';
+		} else if (authority) {
+			title = 'B2G · Government purchase';
+			help = profile ? 'Enter the authority’s tax ID, buyer reference' + (needsEndpoint ? ' and endpoint.' : ' and name.')
+				: seller === 'DE' ? 'Enter a Peppol endpoint and Leitweg-ID for XRechnung.'
+				: 'Enter the authority’s Peppol endpoint and buyer reference.';
+		} else if (organization) {
+			title = business ? 'B2B · Business purchase' : 'Business purchase';
+			help = !business ? 'This seller supports government e-invoices only.'
+				: profile ? 'Enter the business name and tax ID' + (needsEndpoint ? ' and the registered endpoint.' : '.')
+				: seller === 'MX' ? 'Enter the business name and RFC for CFDI.'
+				: seller === 'SK' ? 'Enter the business name and DIČ. VAT is optional.'
+				: seller === 'AE' ? 'Enter the business name, TRN and Peppol endpoint.'
+				: endpoint ? 'Enter the business name, verified VAT number and Peppol endpoint.'
+				: 'Enter the business name and verified VAT number.';
+		}
+		if (type.textContent !== title) type.textContent = title;
+		if (hint.textContent !== help) hint.textContent = help;
+	}
+	$([billing, shipping, separate, company, taxId, endpoint, government].filter(Boolean)).on('input change', update);
+	$(window).on('pageshow', update);
+	update();
+}
+
 function setupPeppolPurchaseType() {
 	const buyer = document.getElementById('peppol-invoice-buyer');
 	if (!buyer) return;
 
 	const country = document.querySelector('.billing-country-list');
-	const government = buyer.querySelector('#invoice-buyer-authority');
+	const government = document.getElementById('invoice-buyer-authority');
 	const status = buyer.querySelector('#peppol-purchase-status');
 	const billingFields = buyer.querySelector('#peppol-billing-fields');
 	const peppol = buyer.querySelector('#peppol-endpoint-fields');
@@ -530,13 +623,11 @@ function setupPeppolPurchaseType() {
 	const originalCompanyLabel = companyLabel.textContent;
 	const vat = document.getElementById('customerBillingVatNumber');
 	const slovakia = buyer.dataset.country === 'SK';
-	const spain = buyer.dataset.country === 'ES';
-	const authorityOnly = ['AU', 'DK', 'EE', 'FI', 'GB', 'IE', 'LT', 'NO', 'SI'].includes(buyer.dataset.country);
+	const authorityOnly = document.getElementById('checkout-invoice-summary').dataset.business === 'false';
 	const australia = buyer.dataset.country === 'AU';
 	const uae = buyer.dataset.country === 'AE';
+	const profile = buyer.dataset.profile === 'true';
 	const endpoint = peppol.querySelector('#invoice-peppol-endpoint');
-	const fillTestBuyer = buyer.querySelector('#fill-peppol-test-buyer');
-	const scheme = peppol.querySelector('#invoice-peppol-scheme');
 	const vatLabel = vat.labels?.[0];
 	const originalVatLabel = vatLabel?.textContent;
 	const billing = ['checkout-billing-company-field', 'checkout-billing-vat-field'].map(id => {
@@ -547,17 +638,16 @@ function setupPeppolPurchaseType() {
 	});
 	function update() {
 		const applies = country.value === buyer.dataset.country;
-		const publicAuthority = applies && !slovakia && !spain && government.checked;
+		const publicAuthority = applies && government?.checked;
 		const germanAuthority = publicAuthority && country.value === 'DE';
 		const needsBuyerReference = publicAuthority && !germanAuthority;
 		const hasCompany = Boolean(company.value.trim());
 		const hasVat = Boolean(vat.value.trim()) && vat.value.trim().toLowerCase() !== 'n/a';
-		const showEndpoint = applies && (slovakia ? hasCompany || hasVat || Boolean(endpoint.value.trim())
+		const showEndpoint = applies && buyer.dataset.endpoints !== 'false' && (slovakia ? hasCompany || hasVat || Boolean(endpoint.value.trim())
 			: publicAuthority || (!authorityOnly && hasCompany && hasVat));
 
 		buyer.hidden = !applies;
-		if (fillTestBuyer) fillTestBuyer.hidden = !applies || (!publicAuthority && !spain && !uae);
-		government.disabled = !applies || slovakia || spain;
+		if (profile && vatLabel) vatLabel.textContent = applies ? 'Buyer tax ID' : originalVatLabel;
 		peppol.hidden = !showEndpoint;
 		peppolInputs.forEach(input => { input.disabled = !showEndpoint || (slovakia && input !== endpoint); });
 		endpoint.required = showEndpoint && slovakia;
@@ -577,10 +667,13 @@ function setupPeppolPurchaseType() {
 		});
 
 		let message = 'Personal purchase';
-		if (publicAuthority) {
+		if (profile && publicAuthority) {
+			message = 'B2G: enter the registered authority’s tax ID and buyer reference.';
+		} else if (profile && !authorityOnly && (hasCompany || hasVat)) {
+			message = 'B2B: use the registered business name and tax ID.';
+		} else if (publicAuthority) {
 			message = germanAuthority ? 'B2G: XRechnung requires a Leitweg-ID. VAT number is optional.'
-				: australia ? 'B2G: enter the public authority?s Peppol endpoint and buyer reference.'
-					: 'B2G: Peppol requires the public authority?s buyer reference. VAT number is optional.';
+				: 'B2G: enter the public authority’s Peppol endpoint and buyer reference. VAT number is optional.';
 		} else if (slovakia && showEndpoint) {
 			message = hasVat && vat.closest('.vat-check').dataset.state !== 'valid'
 				? 'Business purchase: verify the VAT number you entered.'
@@ -588,7 +681,7 @@ function setupPeppolPurchaseType() {
 		} else if (authorityOnly && (hasCompany || hasVat)) {
 			message = 'Business purchase';
 		} else if (uae && showEndpoint) {
-			message = 'B2B: enter the buyer’s Peppol endpoint for a local invoice draft.';
+			message = 'B2B: enter the buyer’s Peppol endpoint.';
 		} else if (hasCompany && hasVat) {
 			message = vat.closest('.vat-check').dataset.state === 'valid'
 				? 'B2B: Peppol invoice'
@@ -599,17 +692,6 @@ function setupPeppolPurchaseType() {
 		if (status.textContent !== message) status.textContent = message;
 	}
 
-	fillTestBuyer?.addEventListener('click', () => {
-		if (fillTestBuyer.hidden) return;
-		const defaults = fillTestBuyer.dataset;
-		for (const [field, value] of [[scheme, defaults.scheme], [endpoint, defaults.endpoint],
-			[buyerReferenceInput, defaults.reference], [vat, defaults.vat]]) {
-			if (field.readOnly || field.value.trim() || !value) continue;
-			field.value = value;
-			field.dispatchEvent(new Event('input', {bubbles: true}));
-		}
-		update();
-	});
 	$(government).add(country).on('change', update);
 	$(company).add(vat).on('input change', update);
 	$(endpoint).on('input change', update);
@@ -626,6 +708,7 @@ $(function() {
 		$('#' + address + 'StateList').empty().prev('.checkout-zone-search').prop('hidden', true);
 		$('#' + address + 'StateProvince').val('');
 	});
+	setupInvoiceSummary();
 	setupPeppolPurchaseType();
 	var input = $('#customerBillingVatNumber');
 	if (!input.length) {

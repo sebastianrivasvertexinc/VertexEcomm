@@ -61,6 +61,28 @@ class TaxConfigurationControllerTest {
     private final TaxConfigurationController controller = new TaxConfigurationController();
     private final TaxConfiguration submitted = configuration();
 
+    @Test
+    void fillButtonHasSeparateConfirmedValuesForEachMerchantRoute() throws Exception {
+        store.setId(505);
+        var country = new Country();
+        country.setIsoCode("MY");
+        store.setCountry(country);
+        var saved = new com.fasterxml.jackson.databind.ObjectMapper().readTree("""
+                {"MALAYSIA_B2B":{"Sender":"business-sender","BuyerTaxId":"buyer"},
+                 "MALAYSIA_B2G":{"Sender":"government-sender"}}
+                """);
+        try (var successful = mockStatic(SuccessfulSandboxFields.class, CALLS_REAL_METHODS)) {
+            successful.when(() -> SuccessfulSandboxFields.read("MY", 505)).thenReturn(saved);
+            var request = saveRequest();
+            var business = controller.confirmedTestFields(SandboxInvoiceReference.Route.MALAYSIA_B2B, request).getBody();
+            assertEquals("business-sender", business.get("peppolCheckoutSender"));
+            assertFalse(business.containsKey("BuyerTaxId"));
+            var government = controller.confirmedTestFields(SandboxInvoiceReference.Route.MALAYSIA_B2G, request).getBody();
+            assertEquals("government-sender", government.get("peppolCheckoutSender"));
+            assertEquals(400, controller.confirmedTestFields(SandboxInvoiceReference.Route.CROATIA_B2B, request).getStatusCode().value());
+        }
+    }
+
     @BeforeEach
     void setUp() throws Exception {
         store.setCode(MerchantStore.DEFAULT_STORE);
@@ -562,7 +584,8 @@ class TaxConfigurationControllerTest {
 
         var tabs = (List<?>) model.getAttribute("einvoicingCountryTabs");
         assertEquals(List.of("United States", "Australia", "Belgium", "Croatia", "Denmark", "Estonia", "Finland", "France", "Germany",
-                        "Ireland", "Lithuania", "Mexico", "Norway", "Poland", "Slovakia", "Slovenia", "Spain",
+                        "Greece", "Ireland", "Italy", "Japan", "Lithuania", "Malaysia", "Mexico", "Netherlands", "Norway",
+                        "Poland", "Portugal", "Romania", "Saudi Arabia", "Serbia", "Slovakia", "Slovenia", "Spain", "Sweden",
                         "United Arab Emirates", "United Kingdom"),
                 tabs.stream().map(TaxConfigurationController.EinvoicingCountryTab.class::cast)
                         .map(TaxConfigurationController.EinvoicingCountryTab::label).toList());
@@ -583,7 +606,7 @@ class TaxConfigurationControllerTest {
     }
 
     @ParameterizedTest
-    @CsvSource({"FR", "HR", "US"})
+    @ValueSource(strings = {"FR", "HR", "US", "GR", "IT", "JP", "MY", "NL", "PT", "RO", "SA", "RS", "SE"})
     void keepsTheSelectedTabAfterSaving(String country) throws Exception {
         var request = saveRequest();
         request.setParameter("countryTab", country);
@@ -730,11 +753,11 @@ class TaxConfigurationControllerTest {
         try (var profile = mockStatic(HardcodedValueFetcher.class, invocation -> "");
              var successful = mockStatic(SuccessfulSandboxFields.class, CALLS_REAL_METHODS)) {
             successful.when(() -> SuccessfulSandboxFields.read("SK", 401)).thenReturn(MissingNode.getInstance());
-            profile.when(() -> HardcodedValueFetcher.getHardcodedValue("SK", "AccountingCustomerPartyVAT"))
+            profile.when(() -> HardcodedValueFetcher.sandboxValue("SK", "AccountingCustomerPartyVAT"))
                     .thenReturn("SK2020213393");
-            profile.when(() -> HardcodedValueFetcher.getHardcodedValue("SK", "ReceiverEndpointIDSchemeID"))
+            profile.when(() -> HardcodedValueFetcher.sandboxValue("SK", "ReceiverEndpointIDSchemeID"))
                     .thenReturn("9950", "0245");
-            profile.when(() -> HardcodedValueFetcher.getHardcodedValue("SK", "ReceiverEndpointID"))
+            profile.when(() -> HardcodedValueFetcher.sandboxValue("SK", "ReceiverEndpointID"))
                     .thenReturn("2020001005");
 
             var legacy = new ExtendedModelMap();
@@ -749,7 +772,8 @@ class TaxConfigurationControllerTest {
 
     @ParameterizedTest
     @ValueSource(strings = {"AU", "DE", "FR", "BE", "HR", "SK", "PL", "SI", "ES", "IE",
-            "DK", "EE", "FI", "LT", "MX", "NO", "AE", "GB", "US"})
+            "DK", "EE", "FI", "LT", "MX", "NO", "AE", "GB", "US",
+            "GR", "IT", "JP", "MY", "NL", "PT", "RO", "SA", "RS", "SE"})
     void opensTheMatchingStoreAndItsSandboxRoutesFromEachCountryTab(String code) throws Exception {
         store.setId(1);
         store.setStorename("Default Store");
@@ -778,14 +802,72 @@ class TaxConfigurationControllerTest {
             if (!route.usesRegisteredSeller()) continue;
             var reference = new SandboxInvoiceReference(route, UUID.randomUUID());
             var receipt = new VertexFranceSandbox.Submission(reference.messageId(), "fixture");
-            when(sandbox.submitStoreSample(route, selectedStore, null, null, null))
-                    .thenReturn(new VertexFranceSandbox.StoreSubmission(receipt, "TEST-1", "test-sender"));
+            var sample = new VertexFranceSandbox.StoreSubmission(receipt, "TEST-1", "test-sender");
+            if (route.countryProfile()) {
+                byte[] xml = new byte[]{1, 2, 3};
+                when(orders.renderCountryProfileExample(selectedStore, null, route)).thenReturn(xml);
+                when(sandbox.submitProfileExample(route, xml, selectedStore.getId())).thenReturn(sample);
+                assertEquals(xml, controller.downloadSandboxVrbl(route, null, null, null, null, token, request).getBody());
+            } else {
+                when(sandbox.submitStoreSample(route, selectedStore, null, null, null)).thenReturn(sample);
+            }
             when(sandbox.messageStatus(reference)).thenReturn(VertexFranceSandbox.MessageStatus.TRANSMITTED);
             assertEquals(reference.messageId().toString(),
                     controller.submitStoreSandbox(route, null, null, null, null, token, request).getBody().get("messageId"));
             assertEquals("transmitted",
                     controller.storeSandboxStatus(route, reference.messageId(), token, request).getBody().get("state"));
         }
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"GR", "IT", "JP", "MY", "NL", "PT", "RO", "SA", "RS", "SE"})
+    void merchantDropdownOpensItsOwnCountryProfileWithoutAnExplicitTab(String code) throws Exception {
+        var country = new Country();
+        country.setIsoCode(code);
+        var selected = new MerchantStore(2, code + "_EINV_TEST", "Country test merchant");
+        selected.setCountry(country);
+        store.setId(1);
+        store.setStorename("Headquarters");
+        when(merchantStores.list()).thenReturn(List.of(store, selected));
+        when(merchantStores.getById(2)).thenReturn(selected);
+        var request = saveRequest();
+        request.addUserRole("SUPERADMIN");
+        request.setParameter("storeId", "2");
+        var model = new ExtendedModelMap();
+        controller.displayEinvoicingConfiguration(model, request);
+
+        assertEquals(code, model.getAttribute("activeEinvoicingCountry"));
+        assertEquals(selected, model.getAttribute("einvoicingStore"));
+        assertEquals(true, model.getAttribute("einvoicingProfileStore"));
+        assertEquals(List.of(selected), ((Map<?, ?>) model.getAttribute("einvoicingCountryStores")).get(code));
+        var routes = (List<?>) model.getAttribute("storeSandboxRoutes");
+        assertEquals(code.equals("IT") || code.equals("PT") ? 1 : 2, routes.size());
+        assertTrue(routes.stream().map(SandboxInvoiceReference.Route.class::cast)
+                .allMatch(route -> route.countryProfile() && code.equals(route.country())));
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"GR", "IT", "JP", "MY", "NL", "PT", "RO", "SA", "RS", "SE"})
+    void savesDraftAndSandboxSettingsForTheSelectedProfile(String code) throws Exception {
+        var country = new Country();
+        country.setIsoCode(code);
+        store.setCountry(country);
+        store.setCode(code + "_TEST");
+        store.setStorename("Local merchant");
+        store.setStoreaddress("Test street");
+        store.setStorecity("Test city");
+        store.setVatNumber("TEST-42");
+        var currency = new com.salesmanager.core.model.reference.currency.Currency();
+        currency.setCurrency(java.util.Currency.getInstance("EUR"));
+        store.setCurrency(currency);
+        submitted.setPeppolCheckoutSender("LOCAL-SENDER");
+        submitted.setPeppolCheckoutPreview(true);
+        submitted.setPeppolCheckoutSandbox(true);
+        var saved = saveEinvoicing();
+        assertEquals(code, saved.getEinvoicingSandboxInputs().get("country"));
+        assertEquals("LOCAL-SENDER", saved.getPeppolCheckoutSender());
+        assertTrue(saved.isPeppolCheckoutPreview());
+        assertTrue(saved.isPeppolCheckoutSandbox());
     }
 
     @Test

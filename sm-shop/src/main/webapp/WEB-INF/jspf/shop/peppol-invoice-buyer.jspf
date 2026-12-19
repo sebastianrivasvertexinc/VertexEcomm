@@ -1,24 +1,26 @@
+<c:if test="${not empty checkoutTestBuyers}">
+    <div class="col-md-12">
+        <template id="checkout-test-buyers">
+            <c:forEach items="${checkoutTestBuyers}" var="buyer">
+                <c:forEach items="${buyer.value}" var="field">
+                    <span data-buyer="${buyer.key}" data-field="<c:out value='${field.key}' />"
+                          data-value="<c:out value='${field.value}' />"></span>
+                </c:forEach>
+            </c:forEach>
+        </template>
+        <button type="button" id="fill-peppol-test-buyer" class="btn btn-outline-secondary" hidden>Fill blank test buyer fields</button>
+    </div>
+</c:if>
 <c:if test="${not empty peppolInvoiceCountry}">
-    <div class="col-md-12" id="peppol-invoice-buyer" data-country="${peppolInvoiceCountry}" hidden>
+    <div class="col-md-12" id="peppol-invoice-buyer" data-country="${peppolInvoiceCountry}"
+         data-profile="${checkoutCountryProfile eq true}" data-endpoints="${not checkoutCountryProfile or checkoutProfileEndpoints}" hidden>
         <fieldset class="checkout-invoice-details">
             <legend>Invoice details</legend>
             <div class="checkout-invoice-fields">
-                <div class="checkout-b2g-option" ${peppolInvoiceCountry eq 'SK' or peppolInvoiceCountry eq 'ES' ? 'hidden' : ''}>
-                    <label for="invoice-buyer-authority">
-                        <form:checkbox id="invoice-buyer-authority" path="customer.billing.buyerType" value="PUBLIC_AUTHORITY" role="switch" />
-                        <span>B2G</span>
-                    </label>
-                    <small>Purchasing for a public authority</small>
-                    <form:errors path="customer.billing.buyerType" cssClass="error" />
-                </div>
-                <div id="peppol-billing-fields" class="row"></div>
-                <c:if test="${not empty checkoutTestBuyerEndpoint}">
-                    <button type="button" id="fill-peppol-test-buyer" class="btn btn-outline-secondary" hidden
-                            data-scheme="<c:out value='${checkoutTestBuyerScheme}' />"
-                            data-endpoint="<c:out value='${checkoutTestBuyerEndpoint}' />"
-                            data-vat="<c:out value='${checkoutTestBuyerVat}' />"
-                            data-reference="<c:out value='${checkoutTestBuyerReference}' />">Fill blank test buyer fields</button>
+                <c:if test="${checkoutGovernmentAllowed}">
+                    <a href="#invoice-buyer-authority">Select a government purchase in Order summary</a>
                 </c:if>
+                <div id="peppol-billing-fields" class="row"></div>
                 <p id="peppol-purchase-status" class="checkout-purchase-status" role="status">Personal purchase</p>
                 <div class="row" id="peppol-endpoint-fields" hidden>
                     <div class="col-md-6 checkout-form-list" ${peppolInvoiceCountry eq 'SK' ? 'hidden' : ''}>

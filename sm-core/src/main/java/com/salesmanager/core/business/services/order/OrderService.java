@@ -82,6 +82,9 @@ public interface OrderService extends SalesManagerEntityService<Long, Order> {
      */
     OrderTotalSummary calculateShoppingCartTotal(final ShoppingCart shoppingCart,final MerchantStore store, final Language language) throws ServiceException;
 
+    byte[] renderCountryProfileExample(MerchantStore store, com.salesmanager.core.model.tax.TaxConfiguration settings,
+            com.salesmanager.core.business.services.tax.SandboxInvoiceReference.Route route);
+
     byte[] renderEstoniaVrblExample(MerchantStore store, com.salesmanager.core.model.tax.TaxConfiguration settings);
 
     ByteArrayOutputStream generateInvoice(MerchantStore store, Order order,
