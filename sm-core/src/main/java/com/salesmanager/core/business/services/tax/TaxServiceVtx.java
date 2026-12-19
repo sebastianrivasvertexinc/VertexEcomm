@@ -26,6 +26,8 @@ public interface TaxServiceVtx {
 	TaxConfiguration getTaxConfiguration(MerchantStore store)
 			throws ServiceException;
 
+	MerchantStore checkoutInvoiceSeller(MerchantStore store) throws ServiceException;
+
 	/**
 	 * Saves ShippingConfiguration to MerchantConfiguration table
 	 * @param shippingConfiguration

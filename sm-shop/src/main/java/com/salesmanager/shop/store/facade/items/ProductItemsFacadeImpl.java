@@ -14,6 +14,7 @@ import org.springframework.stereotype.Component;
 
 import com.salesmanager.core.business.exception.ServiceException;
 import com.salesmanager.core.business.services.catalog.product.PricingService;
+import com.salesmanager.core.business.services.catalog.product.availability.ProductStockService;
 import com.salesmanager.core.business.services.catalog.product.ProductService;
 import com.salesmanager.core.business.services.catalog.product.relationship.ProductRelationshipService;
 import com.salesmanager.core.model.catalog.product.Product;
@@ -40,6 +41,9 @@ public class ProductItemsFacadeImpl implements ProductItemsFacade {
 	
 	@Inject
 	PricingService pricingService;
+
+	@Inject
+	private ProductStockService productStock;
 	
 	@Inject
 	@Qualifier("img")
@@ -65,6 +69,7 @@ public class ProductItemsFacadeImpl implements ProductItemsFacade {
 		ReadableProductPopulator populator = new ReadableProductPopulator();
 		populator.setPricingService(pricingService);
 		populator.setimageUtils(imageUtils);
+		populator.setProductStock(productStock);
 		
 		
 		ReadableProductList productList = new ReadableProductList();
@@ -103,6 +108,7 @@ public class ProductItemsFacadeImpl implements ProductItemsFacade {
 		ReadableProductPopulator populator = new ReadableProductPopulator();
 		populator.setPricingService(pricingService);
 		populator.setimageUtils(imageUtils);
+		populator.setProductStock(productStock);
 		
 		
 		ReadableProductList productList = new ReadableProductList();

@@ -40,6 +40,8 @@ import com.salesmanager.core.business.services.catalog.product.PricingService;
 import com.salesmanager.core.business.services.catalog.product.ProductService;
 import com.salesmanager.core.business.services.customer.CustomerService;
 import com.salesmanager.core.business.services.order.OrderService;
+import com.salesmanager.core.business.services.order.PeppolCheckoutInvoice;
+import com.salesmanager.core.business.services.order.HardcodedValueFetcher;
 import com.salesmanager.core.business.services.order.orderproduct.OrderProductDownloadService;
 import com.salesmanager.core.business.services.payments.PaymentService;
 import com.salesmanager.core.business.services.reference.country.CountryService;
@@ -916,7 +918,8 @@ public class ShoppingOrderController extends AbstractController {
             	String defaultMessage = messages.getMessage("message.error", locale);
             	model.addAttribute("errorMessages", defaultMessage);
             	
-            	if(se.getExceptionType()==ServiceException.EXCEPTION_VALIDATION) {
+				if (se.getExceptionType() == ServiceException.EXCEPTION_VALIDATION
+						|| se.getExceptionType() == ServiceException.EXCEPTION_INVENTORY_MISMATCH) {
             		if(!StringUtils.isBlank(se.getMessageCode())) {
             			String messageLabel = messages.getMessage(se.getMessageCode(), locale, defaultMessage);
             			model.addAttribute("errorMessages", messageLabel);
@@ -1281,17 +1284,44 @@ public class ShoppingOrderController extends AbstractController {
 		}
 	}
 
-	private void addPeppolInvoiceSettings(Model model, MerchantStore store) throws ServiceException {
+	private void addPeppolInvoiceSettings(Model model, MerchantStore storefront) throws ServiceException {
+		MerchantStore store = taxService.checkoutInvoiceSeller(storefront);
+		if (!java.util.Objects.equals(store.getCode(), storefront.getCode())) {
+			model.addAttribute("checkoutInvoiceMerchant", store);
+		}
 		if (store.getCountry() == null) return;
 		String country = store.getCountry().getIsoCode();
-		if ("DE".equals(country) || "BE".equals(country) || "SK".equals(country)) {
+		if ("MX".equals(country)) {
+			var config = taxService.getTaxConfiguration(store);
+			model.addAttribute("mexicoCfdiCheckout", config != null
+					&& (config.isMexicoCheckoutSandbox() || config.isMexicoCheckoutPreview()));
+			return;
+		}
+		if (country != null && (List.of("DE", "BE", "SK").contains(country) || PeppolCheckoutInvoice.supports(country))) {
 			var config = taxService.getTaxConfiguration(store);
 			if (config != null && switch (country) {
-				case "DE" -> config.isGermanyInvoicePreview();
-				case "BE" -> config.isBelgiumInvoicePreview();
-				default -> config.isSlovakiaInvoicePreview();
+				case "DE" -> config.isGermanyInvoicePreview() || config.isPeppolCheckoutSandbox();
+				case "BE" -> config.isBelgiumInvoicePreview() || config.isPeppolCheckoutSandbox();
+				case "SK" -> config.isSlovakiaInvoicePreview() || config.isPeppolCheckoutSandbox();
+				default -> PeppolCheckoutInvoice.enabled(country, config);
 			}) {
 				model.addAttribute("peppolInvoiceCountry", country);
+				var profile = PeppolCheckoutInvoice.Country.forCode(country);
+				if (profile != null && profile.canSubmit() && config.isPeppolCheckoutSandbox()) {
+					String scheme = HardcodedValueFetcher.getHardcodedValue(country, "ReceiverEndpointIDSchemeID");
+					String endpoint = HardcodedValueFetcher.getHardcodedValue(country, "ReceiverEndpointID");
+					if (PeppolCheckoutInvoice.validEndpoint(profile, scheme, endpoint)) {
+						model.addAttribute("checkoutTestBuyerScheme", scheme);
+						model.addAttribute("checkoutTestBuyerEndpoint", endpoint);
+						String vat = HardcodedValueFetcher.getHardcodedValue(country, "AccountingCustomerPartyVAT");
+						if (PeppolCheckoutInvoice.validVat(country, vat)) model.addAttribute("checkoutTestBuyerVat", vat);
+						if (profile.authorityOnly()) {
+							String reference = HardcodedValueFetcher.getHardcodedValue(country, "BuyerReference");
+							model.addAttribute("checkoutTestBuyerReference", StringUtils.defaultIfBlank(reference,
+									HardcodedValueFetcher.checkoutTestValue(country, "BuyerReference")));
+						}
+					}
+				}
 			}
 		}
 	}
@@ -1340,9 +1370,8 @@ public class ShoppingOrderController extends AbstractController {
 		if (StringUtils.isBlank(cookie)) {
 			return null;
 		}
-		String[] parts = cookie.split("_", 2);
-		return parts.length == 2 && store.getCode().equals(parts[0]) && StringUtils.isNotBlank(parts[1])
-				? parts[1] : null;
+		String prefix = store.getCode() + "_";
+		return cookie.startsWith(prefix) ? StringUtils.trimToNull(cookie.substring(prefix.length())) : null;
 	}
 
 	private void populateCheckoutTotals(OrderTotalSummary summary, ReadableShopOrder order,

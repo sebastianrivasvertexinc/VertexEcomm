@@ -1,21 +1,27 @@
 package com.salesmanager.core.model.tax;
 
+import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.Size;
 import org.json.simple.JSONAware;
 import org.json.simple.JSONObject;
+
+import java.util.LinkedHashMap;
+import java.util.Map;
 
 /**
  * Set of various tax configuration settings saved in MerchantConfiguration
  * @author carl samson
  *
  */
+@JsonIgnoreProperties("taxEinvCredentialAuthUrl")
 public class TaxConfiguration implements JSONAware {
 	
 	private TaxBasisCalculation taxBasisCalculation = TaxBasisCalculation.SHIPPINGADDRESS;
 	public enum ShippingPreset { HQ, LOCAL }
 	public static final class AddressSource {
 		public static final String HQ = "HQ";
+		public static final String SELLER = "SELLER";
 		public static final String LOCAL = "LOCAL";
 		public static final String SHIPPING = "SHIPPING";
 		public static final String BILLING = "BILLING";
@@ -107,13 +113,24 @@ public class TaxConfiguration implements JSONAware {
 	private String belgiumSellerPeppolScheme = "";
 	private String belgiumSellerPeppolEndpoint = "";
 	private String belgiumPayeeIban = "";
+	private boolean peppolCheckoutPreview;
+	private boolean peppolCheckoutSandbox;
+	private String peppolCheckoutSender = "";
+	private String peppolCheckoutSellerScheme = "";
+	private String peppolCheckoutSellerEndpoint = "";
+	private String peppolCheckoutPayeeIban = "";
 	private boolean slovakiaInvoicePreview;
 	private String slovakiaInvoiceSender = "";
 	private String slovakiaSellerDic = "";
 	private String slovakiaPayeeIban = "";
 	private String slovakiaSandboxBuyerDic = "";
 	private boolean croatiaCheckoutSandbox;
+	private boolean croatiaCheckoutPreview;
 	private String croatiaCheckoutKpd = "";
+	private boolean mexicoCheckoutSandbox;
+	private boolean mexicoCheckoutPreview;
+	private String mexicoCheckoutSat = "";
+	private Map<String, String> einvoicingSandboxInputs = Map.of();
 	private boolean franceB2bPreview;
 	private String franceB2bSender = "";
 	private String franceB2bSellerVat = "";
@@ -122,25 +139,31 @@ public class TaxConfiguration implements JSONAware {
 	private String franceB2bDiscountNote = "";
 
 	// Made some changes to the taxconfiguration toJSONString call to capture additonal persistence data fields = Dave Read
-	@SuppressWarnings("unchecked")
 	@Override
 	public String toJSONString() {
+		return toJSONString(true);
+	}
+
+	@SuppressWarnings("unchecked")
+	public String toJSONString(boolean includeSharedSettings) {
 		JSONObject data = new JSONObject();
 		data.put("taxBasisCalculation", this.getTaxBasisCalculation().name());
-		data.put("shippingPreset", shippingPreset == null ? null : shippingPreset.name());
-		data.put("administrativeOriginSource", administrativeOriginSource);
-		data.put("physicalOriginSource", physicalOriginSource);
-		data.put("administrativeDestinationSource", administrativeDestinationSource);
-		data.put("destinationSource", destinationSource);
-		data.put("taxCalcURL",this.taxCalcURL);
-		data.put("taxCalcClientId", this.taxCalcClientId);
-		data.put("taxCalcClientSecret", this.taxCalcClientSecret);
-		data.put("taxEinvURL",this.taxEinvURL);
-		data.put("taxEinvClientId",this.taxEinvClientId);
-		data.put("taxEinvClientSecret", this.taxEinvClientSecret);
-		data.put("taxamoValidationURL", this.taxamoValidationURL);
-		data.put("taxamoAuthToken", this.taxamoAuthToken);
-		data.put("taxAuthURL", this.authenticationURL);
+		if (includeSharedSettings) {
+			data.put("shippingPreset", shippingPreset == null ? null : shippingPreset.name());
+			data.put("administrativeOriginSource", administrativeOriginSource);
+			data.put("physicalOriginSource", physicalOriginSource);
+			data.put("administrativeDestinationSource", administrativeDestinationSource);
+			data.put("destinationSource", destinationSource);
+			data.put("taxAuthURL", authenticationURL);
+			data.put("taxCalcURL", taxCalcURL);
+			data.put("taxCalcClientId", taxCalcClientId);
+			data.put("taxCalcClientSecret", taxCalcClientSecret);
+			data.put("taxamoValidationURL", taxamoValidationURL);
+			data.put("taxamoAuthToken", taxamoAuthToken);
+			data.put("taxEinvURL", taxEinvURL);
+			data.put("taxEinvClientId", taxEinvClientId);
+			data.put("taxEinvClientSecret", taxEinvClientSecret);
+		}
 		data.put("smartCategorizationClientId", smartCategorizationClientId);
 		data.put("smartCategorizationClientSecret", smartCategorizationClientSecret);
 		data.put("smartCategorizationIdentifierType", smartCategorizationIdentifierType);
@@ -162,13 +185,24 @@ public class TaxConfiguration implements JSONAware {
 		data.put("belgiumSellerPeppolScheme", belgiumSellerPeppolScheme);
 		data.put("belgiumSellerPeppolEndpoint", belgiumSellerPeppolEndpoint);
 		data.put("belgiumPayeeIban", belgiumPayeeIban);
+		data.put("peppolCheckoutPreview", peppolCheckoutPreview);
+		data.put("peppolCheckoutSandbox", peppolCheckoutSandbox);
+		data.put("peppolCheckoutSender", peppolCheckoutSender);
+		data.put("peppolCheckoutSellerScheme", peppolCheckoutSellerScheme);
+		data.put("peppolCheckoutSellerEndpoint", peppolCheckoutSellerEndpoint);
+		data.put("peppolCheckoutPayeeIban", peppolCheckoutPayeeIban);
 		data.put("slovakiaInvoicePreview", slovakiaInvoicePreview);
 		data.put("slovakiaInvoiceSender", slovakiaInvoiceSender);
 		data.put("slovakiaSellerDic", slovakiaSellerDic);
 		data.put("slovakiaPayeeIban", slovakiaPayeeIban);
 		data.put("slovakiaSandboxBuyerDic", slovakiaSandboxBuyerDic);
 		data.put("croatiaCheckoutSandbox", croatiaCheckoutSandbox);
+		data.put("croatiaCheckoutPreview", croatiaCheckoutPreview);
 		data.put("croatiaCheckoutKpd", croatiaCheckoutKpd);
+		data.put("mexicoCheckoutSandbox", mexicoCheckoutSandbox);
+		data.put("mexicoCheckoutPreview", mexicoCheckoutPreview);
+		data.put("mexicoCheckoutSat", mexicoCheckoutSat);
+		data.put("einvoicingSandboxInputs", einvoicingSandboxInputs);
 		data.put("franceB2bPreview", franceB2bPreview);
 		data.put("franceB2bSender", franceB2bSender);
 		data.put("franceB2bSellerVat", franceB2bSellerVat);
@@ -206,6 +240,54 @@ public class TaxConfiguration implements JSONAware {
 
 	public boolean isBelgiumInvoicePreview() {
 		return belgiumInvoicePreview;
+	}
+
+	public boolean isPeppolCheckoutPreview() {
+		return peppolCheckoutPreview;
+	}
+
+	public void setPeppolCheckoutPreview(boolean peppolCheckoutPreview) {
+		this.peppolCheckoutPreview = peppolCheckoutPreview;
+	}
+
+	public boolean isPeppolCheckoutSandbox() {
+		return peppolCheckoutSandbox;
+	}
+
+	public void setPeppolCheckoutSandbox(boolean peppolCheckoutSandbox) {
+		this.peppolCheckoutSandbox = peppolCheckoutSandbox;
+	}
+
+	public String getPeppolCheckoutSender() {
+		return peppolCheckoutSender;
+	}
+
+	public void setPeppolCheckoutSender(String peppolCheckoutSender) {
+		this.peppolCheckoutSender = peppolCheckoutSender;
+	}
+
+	public String getPeppolCheckoutSellerScheme() {
+		return peppolCheckoutSellerScheme;
+	}
+
+	public void setPeppolCheckoutSellerScheme(String peppolCheckoutSellerScheme) {
+		this.peppolCheckoutSellerScheme = peppolCheckoutSellerScheme;
+	}
+
+	public String getPeppolCheckoutSellerEndpoint() {
+		return peppolCheckoutSellerEndpoint;
+	}
+
+	public void setPeppolCheckoutSellerEndpoint(String peppolCheckoutSellerEndpoint) {
+		this.peppolCheckoutSellerEndpoint = peppolCheckoutSellerEndpoint;
+	}
+
+	public String getPeppolCheckoutPayeeIban() {
+		return peppolCheckoutPayeeIban;
+	}
+
+	public void setPeppolCheckoutPayeeIban(String peppolCheckoutPayeeIban) {
+		this.peppolCheckoutPayeeIban = peppolCheckoutPayeeIban;
 	}
 
 	public boolean isSlovakiaInvoicePreview() {
@@ -250,8 +332,21 @@ public class TaxConfiguration implements JSONAware {
 
 	public boolean isCroatiaCheckoutSandbox() { return croatiaCheckoutSandbox; }
 	public void setCroatiaCheckoutSandbox(boolean enabled) { this.croatiaCheckoutSandbox = enabled; }
+	public boolean isCroatiaCheckoutPreview() { return croatiaCheckoutPreview; }
+	public void setCroatiaCheckoutPreview(boolean enabled) { this.croatiaCheckoutPreview = enabled; }
 	public String getCroatiaCheckoutKpd() { return croatiaCheckoutKpd; }
 	public void setCroatiaCheckoutKpd(String classifications) { this.croatiaCheckoutKpd = classifications; }
+
+	public boolean isMexicoCheckoutSandbox() { return mexicoCheckoutSandbox; }
+	public void setMexicoCheckoutSandbox(boolean enabled) { this.mexicoCheckoutSandbox = enabled; }
+	public boolean isMexicoCheckoutPreview() { return mexicoCheckoutPreview; }
+	public void setMexicoCheckoutPreview(boolean enabled) { this.mexicoCheckoutPreview = enabled; }
+	public String getMexicoCheckoutSat() { return mexicoCheckoutSat; }
+	public void setMexicoCheckoutSat(String classifications) { this.mexicoCheckoutSat = classifications; }
+	public Map<String, String> getEinvoicingSandboxInputs() { return einvoicingSandboxInputs; }
+	public void setEinvoicingSandboxInputs(Map<String, String> inputs) {
+		this.einvoicingSandboxInputs = inputs == null ? Map.of() : new LinkedHashMap<>(inputs);
+	}
 
 	public void setBelgiumInvoicePreview(boolean belgiumInvoicePreview) {
 		this.belgiumInvoicePreview = belgiumInvoicePreview;
@@ -387,6 +482,14 @@ public class TaxConfiguration implements JSONAware {
 
 	public String getSmartCategorizationClientId() {
 		return smartCategorizationClientId;
+	}
+
+	public void copyAddressRoutingFrom(TaxConfiguration shared) {
+		shippingPreset = shared == null ? null : shared.shippingPreset;
+		administrativeOriginSource = shared == null ? null : shared.administrativeOriginSource;
+		physicalOriginSource = shared == null ? null : shared.physicalOriginSource;
+		administrativeDestinationSource = shared == null ? null : shared.administrativeDestinationSource;
+		destinationSource = shared == null ? null : shared.destinationSource;
 	}
 
 	public ShippingPreset getShippingPreset() {

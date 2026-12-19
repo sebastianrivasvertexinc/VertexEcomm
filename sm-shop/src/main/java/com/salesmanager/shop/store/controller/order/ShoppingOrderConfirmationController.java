@@ -6,6 +6,7 @@ import com.salesmanager.core.business.services.catalog.product.ProductService;
 import com.salesmanager.core.business.services.common.ExternalApiTrace;
 import com.salesmanager.core.business.services.customer.CustomerService;
 import com.salesmanager.core.business.services.order.OrderService;
+import com.salesmanager.core.business.services.order.CheckoutVrblDraft;
 import com.salesmanager.core.business.services.order.orderproduct.OrderProductDownloadService;
 import com.salesmanager.core.business.services.payments.PaymentService;
 import com.salesmanager.core.business.services.reference.country.CountryService;
@@ -33,6 +34,11 @@ import com.salesmanager.shop.store.controller.order.facade.OrderFacade;
 import com.salesmanager.shop.store.controller.shoppingCart.facade.ShoppingCartFacade;
 import com.salesmanager.shop.utils.LabelUtils;
 import org.apache.commons.collections4.CollectionUtils;
+import org.springframework.core.io.ByteArrayResource;
+import org.springframework.core.io.FileSystemResource;
+import org.springframework.core.io.Resource;
+import org.springframework.http.CacheControl;
+import org.springframework.http.ContentDisposition;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
@@ -133,7 +139,7 @@ public class ShoppingOrderConfirmationController extends AbstractController {
 
 		boolean revisit = requestedOrder != null;
 		Long orderId = revisit ? requestedOrder : super.getSessionAttribute(Constants.ORDER_ID, request);
-		Order order = orderId == null ? null : confirmationOrder(orderId, request);
+		Order order = orderId == null ? null : confirmationOrder(orderId, request, true);
 		if (order == null) {
 			return "redirect:" + Constants.SHOP_URI;
 		}
@@ -150,49 +156,28 @@ public class ShoppingOrderConfirmationController extends AbstractController {
         String orderMessage = messages.getMessage("label.checkout.text", orderMessageParams, locale);
 		model.addAttribute("ordermessage", orderMessage);
 		
-		var sandboxMessage = SandboxInvoiceReference.parse(order.getEInvoiceId());
-		UUID documentId = VertexEInvoiceDocuments.documentId(order.getEInvoiceId());
 		response.setHeader("Cache-Control", "no-store");
 		var calls = new ArrayList<>(CheckoutApiTraceInterceptor.orderCalls(request, store.getId(), orderId));
 		if (order.getEInvoiceRestCall() != null) calls.add(order.getEInvoiceRestCall());
 		model.addAttribute("orderCompleteRestCalls", calls);
-		model.addAttribute("sandboxInvoiceDocuments", sandboxMessage != null);
-		if (sandboxMessage != null) {
-			model.addAttribute("invoiceTransmissionId", sandboxMessage.messageId());
-			if (sandboxMessage.route().customerRevisit()) {
-				SandboxInvoiceView.addHistory(model, orderService, orderId, store, sandboxMessage);
-			}
-			model.addAttribute("orderEInvoiceIdMessage", messages.getMessage(
-					"label.checkout.einvoice.sandboxMessageId", new String[]{sandboxMessage.messageId().toString()}, locale));
-		} else if (documentId != null) {
-			model.addAttribute("invoiceTransmissionId", documentId);
-			model.addAttribute("orderEInvoiceIdMessage", messages.getMessage(
-					"label.checkout.eInvoiceId", new String[]{documentId.toString()}, locale));
-		}
+		OrderInvoiceView.add(model, orderService, order);
 		model.addAttribute("orderemail", order.getCustomerEmailAddress());
 
 		model.addAttribute("orderInvoiceUrl", order.getInvoiceUrl());
 
 		ReadableOrder readableOrder = orderFacade.getReadableOrder(orderId, store, language);
-		
 
-		
-		//resolve country and Zone for GA
-		String countryCode = readableOrder.getCustomer().getBilling().getCountry();
-		Map<String,Country> countriesMap = countryService.getCountriesMap(language);
-		Country billingCountry = countriesMap.get(countryCode);
-		if(billingCountry!=null) {
-			readableOrder.getCustomer().getBilling().setCountry(billingCountry.getName());
+		// The order keeps the checkout address even for guests without a customer profile.
+		var billing = readableOrder.getBilling();
+		if (billing != null && billing.getCountry() != null) {
+			Country country = countryService.getCountriesMap(language).get(billing.getCountry());
+			if (country != null) billing.setCountry(country.getName());
 		}
-		
-		String zoneCode = readableOrder.getCustomer().getBilling().getZone();
-		Map<String,Zone> zonesMap = zoneService.getZones(language);
-		Zone billingZone = zonesMap.get(zoneCode);
-		if(billingZone!=null) {
-			readableOrder.getCustomer().getBilling().setZone(billingZone.getName());
+		if (billing != null && billing.getZone() != null) {
+			Zone zone = zoneService.getZones(language).get(billing.getZone());
+			if (zone != null) billing.setZone(zone.getName());
 		}
-		
-		
+
 		model.addAttribute("order",readableOrder);
 		
 		//check if any downloads exist for this order
@@ -220,7 +205,7 @@ public class ShoppingOrderConfirmationController extends AbstractController {
 	public ResponseEntity<Map<String, Object>> eInvoiceStatus(@PathVariable Long orderId, HttpServletRequest request,
 			HttpServletResponse response, Locale locale) {
 		response.setHeader("Cache-Control", "no-store");
-		Order order = confirmationOrder(orderId, request);
+		Order order = confirmationOrder(orderId, request, false);
 		if (order == null) {
 			return ResponseEntity.notFound().build();
 		}
@@ -242,7 +227,7 @@ public class ShoppingOrderConfirmationController extends AbstractController {
 				return ResponseEntity.ok(Map.of("state", stage.state(), "label", stage.label(), "terminal", stage.terminal(),
 						"restCalls", ExternalApiTrace.snapshot()));
 			}
-			String state = electronicInvoices.status(taxService.getTaxConfiguration(store), documentId)
+			String state = electronicInvoices.status(taxService.getTaxConfiguration(order.invoiceSeller()), documentId)
 					.name().toLowerCase(Locale.ROOT).replace('_', '-');
 			String label = messages.getMessage("label.checkout.einvoice.status." + state, locale);
 			return ResponseEntity.ok(Map.of("state", state, "label", label, "restCalls", ExternalApiTrace.snapshot()));
@@ -257,7 +242,7 @@ public class ShoppingOrderConfirmationController extends AbstractController {
 	public ResponseEntity<List<String>> eInvoiceRestCalls(@PathVariable Long orderId, HttpServletRequest request,
 			HttpServletResponse response) {
 		response.setHeader("Cache-Control", "no-store");
-		Order order = confirmationOrder(orderId, request);
+		Order order = confirmationOrder(orderId, request, true);
 		var sandboxMessage = order == null ? null : SandboxInvoiceReference.parse(order.getEInvoiceId());
 		if (sandboxMessage == null) {
 			return ResponseEntity.notFound().build();
@@ -274,8 +259,31 @@ public class ShoppingOrderConfirmationController extends AbstractController {
 			return ResponseEntity.status(HttpStatus.SERVICE_UNAVAILABLE).body(ExternalApiTrace.snapshot());
 		}
 	}
+
+	@GetMapping("/{orderId}/vrbl.xml")
+	public ResponseEntity<Resource> downloadVrbl(@PathVariable Long orderId, HttpServletRequest request) {
+		Order order = confirmationOrder(orderId, request, false);
+		if (order == null) return ResponseEntity.notFound().build();
+		var file = CheckoutVrblDraft.find(order);
+		if (file != null) return vrblAttachment(orderId, new FileSystemResource(file));
+		var reference = SandboxInvoiceReference.parse(order.getEInvoiceId());
+		if (reference == null || !reference.route().customerRevisit()) return ResponseEntity.notFound().build();
+		try {
+			byte[] xml = franceSandbox.originalVrbl(reference);
+			return xml == null ? ResponseEntity.notFound().build() : vrblAttachment(orderId, new ByteArrayResource(xml));
+		} catch (IOException e) {
+			return ResponseEntity.status(HttpStatus.SERVICE_UNAVAILABLE).cacheControl(CacheControl.noStore()).build();
+		}
+	}
+
+	private static ResponseEntity<Resource> vrblAttachment(Long orderId, Resource xml) {
+		return ResponseEntity.ok().cacheControl(CacheControl.noStore()).contentType(MediaType.APPLICATION_XML)
+				.headers(headers -> headers.setContentDisposition(ContentDisposition.attachment()
+						.filename("order-" + orderId + "-vrbl.xml").build()))
+				.body(xml);
+	}
 	
-	private Order confirmationOrder(Long orderId, HttpServletRequest request) {
+	private Order confirmationOrder(Long orderId, HttpServletRequest request, boolean requireRevisitableSandbox) {
 		Long sessionOrder = super.getSessionAttribute(Constants.ORDER_ID, request);
 		MerchantStore store = (MerchantStore) request.getAttribute(Constants.MERCHANT_STORE);
 		boolean currentCheckout = orderId.equals(sessionOrder);
@@ -290,7 +298,7 @@ public class ShoppingOrderConfirmationController extends AbstractController {
 		if (currentCheckout) return order;
 
 		var sandbox = SandboxInvoiceReference.parse(order.getEInvoiceId());
-		if (sandbox == null || !sandbox.route().customerRevisit() || order.getCustomerId() == null) return null;
+		if (order.getCustomerId() == null || (requireRevisitableSandbox && (sandbox == null || !sandbox.route().customerRevisit()))) return null;
 		var customer = customerService.getByNick(request.getRemoteUser(), store.getId());
 		return customer != null && order.getCustomerId().equals(customer.getId()) ? order : null;
 	}

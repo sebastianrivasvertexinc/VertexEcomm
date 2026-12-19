@@ -1,12 +1,25 @@
 (() => {
     const panel = document.querySelector('[data-croatia-payment]');
     if (!panel) return;
-    const invoice = panel.querySelector('[data-payment-invoice]');
-    const report = panel.querySelector('[data-payment-report]');
+    const country = panel.closest('.einvoicing-country');
+    const invoice = country.querySelector('[data-payment-invoice]');
+    const report = country.querySelector('[data-payment-report]');
+    const invoiceReadOnly = invoice.readOnly;
+    const reportReadOnly = report.readOnly;
     const submit = panel.querySelector('[data-payment-submit]');
     const check = panel.querySelector('[data-payment-check]');
     const notice = panel.querySelector('[data-payment-notice]');
     const result = panel.querySelector('[data-payment-result]');
+    const card = panel.querySelector('[data-invoice-transmission]');
+    const transportStates = new Map([
+        ['Submitted', 'queued'],
+        ['Processing', 'processing'],
+        ['Transmitted', 'awaiting-recipient'],
+        ['Processing failed', 'error'],
+        ['Temporary processing error', 'transient-error'],
+        ['Handled', 'handled'],
+        ['Retained', 'retained']
+    ]);
     const uuid = /^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/i;
     let currentInvoice = panel.dataset.currentInvoice;
     let busy = false;
@@ -18,7 +31,11 @@
         check.disabled = busy || !uuid.test(invoice.value.trim()) || !uuid.test(report.value.trim());
     }
 
-    function display(data) {
+    function display(invoiceId, data) {
+        let state = transportStates.get(data.transportStatus) || 'pending';
+        if (data.acknowledgement.startsWith('Payment e-report accepted')) state = 'completed';
+        else if (data.acknowledgement.startsWith('Payment e-report rejected')) state = 'recipient-rejected';
+        window.einvoiceTransmission.setState(card, state);
         for (const [selector, label, value] of [
             ['[data-payment-transport]', null, data.transportStatus],
             ['[data-payment-ack]', null, data.acknowledgement],
@@ -34,6 +51,17 @@
             }
         }
         result.hidden = false;
+        document.dispatchEvent(new CustomEvent('croatia-sandbox-payment-status', {detail: {
+            invoiceId, acknowledgement: data.acknowledgement
+        }}));
+    }
+
+    function reset() {
+        clearTimeout(timer);
+        deadline = 0;
+        result.hidden = notice.hidden = true;
+        window.einvoiceTransmission.setState(card, 'ready');
+        update();
     }
 
     async function request(send) {
@@ -50,10 +78,11 @@
             url.searchParams.set('paymentMessageId', report.value.trim());
         }
         busy = true;
-        invoice.disabled = report.disabled = true;
+        invoice.readOnly = report.readOnly = true;
         update();
         notice.hidden = false;
         notice.textContent = send ? 'Submitting payment report…' : 'Checking payment acknowledgement…';
+        if (send) window.einvoiceTransmission.setState(card, 'sending');
         try {
             const response = await fetch(url, options);
             const data = await response.json();
@@ -62,45 +91,39 @@
             if (send) {
                 report.value = data.paymentMessageId;
                 deadline = Date.now() + 300000;
-                display({transportStatus: 'Submitted', acknowledgement: 'Awaiting payment e-report acknowledgement'});
+                display(invoiceId, {transportStatus: 'Submitted', acknowledgement: 'Awaiting payment e-report acknowledgement'});
             } else {
-                display(data);
+                display(invoiceId, data);
                 if (data.terminal === 'true') deadline = 0;
             }
             notice.hidden = true;
         } catch (error) {
             deadline = 0;
             if (invoiceId === invoice.value.trim()) {
+                if (send) window.einvoiceTransmission.setState(card, 'submission-error');
                 notice.textContent = error.message || 'The payment e-report result is unavailable.';
             }
         } finally {
             busy = false;
-            invoice.disabled = report.disabled = false;
+            invoice.readOnly = invoiceReadOnly;
+            report.readOnly = reportReadOnly;
             update();
             if (!document.hidden && Date.now() < deadline && !check.disabled) timer = setTimeout(() => request(false), 12000);
         }
     }
 
     for (const input of [invoice, report]) {
-        input.addEventListener('input', () => {
-            clearTimeout(timer);
-            deadline = 0;
-            result.hidden = notice.hidden = true;
-            update();
-        });
+        input.addEventListener('input', reset);
         input.addEventListener('keydown', event => { if (event.key === 'Enter') event.preventDefault(); });
     }
     document.addEventListener('croatia-sandbox-invoice', event => {
         currentInvoice = event.detail;
         invoice.value = currentInvoice;
         report.value = '';
-        clearTimeout(timer);
-        deadline = 0;
-        result.hidden = notice.hidden = true;
-        update();
+        reset();
     });
     submit?.addEventListener('click', () => request(true));
     check.addEventListener('click', () => request(false));
     update();
-    if (!check.disabled) request(false);
+    if (!check.disabled && currentInvoice === invoice.value.trim()) request(false);
 })();

@@ -32,9 +32,11 @@ response.setDateHeader("Expires", -1);
             <span class="customer-hub-order-status"><s:message code="label.order.${order.orderStatus.value}" text="${order.orderStatus.value}" /></span>
         </header>
 
-        <c:if test="${not empty sandboxInvoiceMessageId}">
+        <c:if test="${not empty invoiceTransmissionState}">
             <link rel="stylesheet" href="<c:url value='/resources/css/order-confirmation.css?v=8' />">
             <%@ include file="/WEB-INF/jspf/shop/einvoice-status.jspf" %>
+        </c:if>
+        <c:if test="${invoiceDocumentsRevisit}">
             <c:url var="orderCompleteUrl" value="/shop/order/confirmation.html"><c:param name="orderId" value="${order.id}" /></c:url>
             <p><a href="${orderCompleteUrl}">Open Order Complete and invoice XML</a></p>
         </c:if>

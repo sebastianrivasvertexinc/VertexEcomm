@@ -3,7 +3,12 @@ package com.salesmanager.core.business.services.order;
 import com.salesmanager.core.business.repositories.order.OrderRepository;
 import com.salesmanager.core.business.repositories.order.orderproduct.OrderProductDownloadRepository;
 import com.salesmanager.core.business.services.catalog.product.ProductService;
+import com.salesmanager.core.business.services.catalog.product.availability.ProductStockService;
+import com.salesmanager.core.business.services.payments.PaymentService;
+import com.salesmanager.core.business.services.tax.SandboxInvoiceReference;
+import com.salesmanager.core.business.services.tax.SandboxInvoiceReference.Route;
 import com.salesmanager.core.business.services.tax.TaxServiceVtx;
+import com.salesmanager.core.business.services.tax.VertexFranceSandbox;
 import com.salesmanager.core.business.services.tax.VertexEInvoiceDocuments;
 import com.salesmanager.core.business.services.tax.ecosio.vrbl.oasis.names.specification.ubl.schema.xsd.commonbasiccomponents_2.IDType;
 import com.salesmanager.core.business.services.tax.ecosio.vrbl.oasis.names.specification.ubl.schema.xsd.commonextensioncomponents_2.ExtensionContentType;
@@ -23,10 +28,14 @@ import com.salesmanager.core.model.common.Billing;
 import com.salesmanager.core.model.catalog.product.description.ProductDescription;
 import com.salesmanager.core.model.common.Delivery;
 import com.salesmanager.core.model.common.InvoiceBuyerType;
+import com.salesmanager.core.model.order.CheckoutInvoiceOutcome;
 import com.salesmanager.core.model.customer.Customer;
 import com.salesmanager.core.model.merchant.MerchantStore;
 import com.salesmanager.core.model.order.Order;
+import com.salesmanager.core.model.order.OrderTotalSummary;
 import com.salesmanager.core.model.order.orderproduct.OrderProduct;
+import com.salesmanager.core.model.payments.Payment;
+import com.salesmanager.core.model.shoppingcart.ShoppingCartItem;
 import com.salesmanager.core.model.reference.country.Country;
 import com.salesmanager.core.model.reference.currency.Currency;
 import com.salesmanager.core.model.reference.language.Language;
@@ -57,13 +66,21 @@ import java.util.UUID;
 import java.util.concurrent.atomic.AtomicInteger;
 import java.util.concurrent.atomic.AtomicReference;
 
+import static org.junit.jupiter.api.Assertions.assertArrayEquals;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertNull;
+import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.Mockito.doReturn;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.mockStatic;
+import static org.mockito.Mockito.spy;
+import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.verifyNoMoreInteractions;
 import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 
@@ -315,6 +332,9 @@ class InvoiceXmlTest {
             order.getBilling().setIsVatValid("false");
             assertNull(service.createElectronicInvoice(order, customer, tax, store, null, invoiceDirectory));
             verifyNoInteractions(electronicInvoices);
+            order.getBilling().setIsVatValid("true");
+            configuration.setFranceB2bPreview(false);
+            assertSpecializedCheckoutSubmission(Route.FRANCE_CHECKOUT, service, taxService, configuration, order, customer, store, tax);
         }
     }
 
@@ -447,6 +467,313 @@ class InvoiceXmlTest {
             Files.copy(path, samples.resolve(authority ? "belgium-b2g-vrbl.xml" : "belgium-b2b-vrbl.xml"),
                     StandardCopyOption.REPLACE_EXISTING);
         }
+        config.setBelgiumInvoicePreview(false);
+        assertSpecializedCheckoutSubmission(authority ? Route.BELGIUM_B2G : Route.BELGIUM_B2B,
+                service, taxService, config, order, customer, store, tax);
+    }
+
+    @ParameterizedTest
+    @CsvSource({
+            "ES, EUR, BUSINESS, ESB12345678, ES9121000418450200051332, 0.21, 49.63, GENERIC_PEPPOL_UBL_ES_1p0p0, 765",
+            "SI, EUR, PUBLIC_AUTHORITY, SI12345678, SI73263000012039086, 0.22, 50.04, GENERIC_PEPPOL_UBL_SI_1p0p0, PO-42",
+            "DK, DKK, PUBLIC_AUTHORITY, DK30698894, DK5000400440116243, 0.25, 51.28, GENERIC_PEPPOL_UBL_DK_1p0p0, PO-42",
+            "EE, EUR, PUBLIC_AUTHORITY, EE102349693, EE382200221020145685, 0.24, 50.86, GENERIC_PEPPOL_UBL_EE_1p0p0, PO-42",
+            "FI, EUR, PUBLIC_AUTHORITY, FI23292720, FI2112345600000785, 0.255, 51.48, GENERIC_PEPPOL_UBL_FI_1p0p0, PO-42",
+            "LT, EUR, PUBLIC_AUTHORITY, LT123456789, LT437044060012345678, 0.21, 49.63, GENERIC_PEPPOL_UBL_LT_1p0p0, PO-42",
+            "NO, NOK, PUBLIC_AUTHORITY, NO974760673MVA, NO9386011117947, 0.25, 51.28, GENERIC_PEPPOL_UBL_NO_1p0p0, PO-42",
+            "GB, GBP, PUBLIC_AUTHORITY, GB123456789, GB29NWBK60161331926819, 0.20, 49.22, GENERIC_PEPPOL_UBL_GB_1p0p0, PO-42",
+            "IE, EUR, PUBLIC_AUTHORITY, IE1234567T, IE29AIBK93115212345678, 0.23, 50.45, VRBL_PEPPOL, PO-42",
+            "AE, AED, BUSINESS, 123456789012003, AE070331234567890123456, 0.05, 231.00, GENERIC_PEPPOL_AE_1p0, 765",
+            "AE, AED, PUBLIC_AUTHORITY, 123456789012003, AE070331234567890123456, 0.05, 212.10, GENERIC_PEPPOL_AE_1p0, PO-42"})
+    void generatesPeppolDraftsFromCheckoutLines(String code, String currencyCode, InvoiceBuyerType buyerType,
+            String sellerVat, String iban, double rate, String total, String receiver, String reference) throws Exception {
+        var country = new Country();
+        country.setIsoCode(code);
+        var store = new MerchantStore();
+        store.setCountry(country);
+        store.setCode("TEST");
+        store.setStorename("Test Seller");
+        store.setStoreaddress("1 Test Street");
+        store.setStorecity("Test City");
+        store.setStorepostalcode("1000");
+        store.setStorephone("+123456789");
+        store.setStoreEmailAddress("seller@example.test");
+        store.setVatNumber(sellerVat);
+        if ("AE".equals(code)) store.setStorestateprovince("Dubai");
+        var buyer = new Billing();
+        buyer.setCountry(country);
+        buyer.setCompany("Test Buyer");
+        buyer.setAddress("2 Test Street");
+        buyer.setCity("Test City");
+        buyer.setPostalCode("1001");
+        buyer.setBuyerType(buyerType);
+        if ("AE".equals(code)) buyer.setState("Abu Dhabi");
+        String scheme = switch (code) {
+            case "NO" -> "0192";
+            case "AE" -> "0235";
+            default -> "0088";
+        };
+        buyer.setPeppolScheme(scheme);
+        buyer.setPeppolEndpoint(switch (code) {
+            case "NO" -> "974760673";
+            case "AE" -> "1234567890";
+            default -> "1234567890128";
+        });
+        if (buyerType == InvoiceBuyerType.BUSINESS) {
+            buyer.setVatNumber("AE".equals(code) ? "100000000000003" : "ESA12345678");
+            buyer.setIsVatValid("AE".equals(code) ? null : "true");
+        } else {
+            buyer.setBuyerReference(reference);
+        }
+        var currency = new Currency();
+        currency.setCurrency(java.util.Currency.getInstance(currencyCode));
+        var order = new Order();
+        order.setId(765L);
+        order.setMerchant(store);
+        order.setCurrency(currency);
+        order.setBilling(buyer);
+        order.setDatePurchased(new Date());
+        order.setTotal(new BigDecimal(total));
+        var orderedProduct = new OrderProduct();
+        boolean uae = "AE".equals(code);
+        orderedProduct.setSku(uae ? "UAE_NK035" : "BAG");
+        orderedProduct.setProductName(uae ? "Chic vintage DeVille" : "Travel bag");
+        orderedProduct.setOneTimeCharge(new BigDecimal(uae ? "60.00" : "12.34"));
+        orderedProduct.setProductQuantity(uae ? (buyerType == InvoiceBuyerType.BUSINESS ? 1 : 2) : 3);
+        order.getOrderProducts().add(orderedProduct);
+
+        var language = new Language();
+        language.setCode("en");
+        var customer = new Customer();
+        customer.setBilling(buyer);
+        customer.setDefaultLanguage(language);
+        var merchandise = new com.salesmanager.core.model.catalog.product.Product();
+        var description = new ProductDescription();
+        description.setLanguage(language);
+        description.setDescription("<p>Canvas &amp; leather</p>");
+        merchandise.getDescriptions().add(description);
+        var products = mock(ProductService.class);
+        when(products.getByCode(orderedProduct.getSku(), store)).thenReturn(merchandise);
+
+        var goods = line("Bags", orderedProduct.getOneTimeCharge()
+                .multiply(BigDecimal.valueOf(orderedProduct.getProductQuantity())), orderedProduct.getProductQuantity());
+        goods.product.value = orderedProduct.getSku();
+        var shipping = line("SHIPPING", new BigDecimal("4.00"), 1);
+        var committedLines = new ArrayList<>(List.of(goods));
+        var cartItems = new ArrayList<ShoppingCartItem>();
+        var cartItem = new ShoppingCartItem();
+        cartItem.setProductId(uae ? 1001L : 1L);
+        cartItem.setQuantity(orderedProduct.getProductQuantity());
+        cartItems.add(cartItem);
+        if (uae) {
+            var laptopBag = new OrderProduct();
+            laptopBag.setSku("UAE_NK124");
+            laptopBag.setProductName("Vintage laptop bag");
+            laptopBag.setOneTimeCharge(new BigDecimal("78.00"));
+            laptopBag.setProductQuantity(buyerType == InvoiceBuyerType.BUSINESS ? 2 : 1);
+            order.getOrderProducts().add(laptopBag);
+
+            var laptopBagTax = line("Bags", laptopBag.getOneTimeCharge()
+                    .multiply(BigDecimal.valueOf(laptopBag.getProductQuantity())), laptopBag.getProductQuantity());
+            laptopBagTax.product.value = laptopBag.getSku();
+            committedLines.add(laptopBagTax);
+
+            var laptopBagCartItem = new ShoppingCartItem();
+            laptopBagCartItem.setProductId(1002L);
+            laptopBagCartItem.setQuantity(laptopBag.getProductQuantity());
+            cartItems.add(laptopBagCartItem);
+        }
+        committedLines.add(shipping);
+        var tax = new VtxTaxCalc();
+        tax.physicalOriginCountry = code;
+        tax.destinationCountry = code;
+        tax.data = new VtxTaxCalcResp();
+        for (var line : committedLines) {
+            var vat = new VtxTaxItem();
+            vat.nominalRate = rate;
+            vat.taxable = line.extendedPrice.doubleValue();
+            vat.calculatedTax = line.extendedPrice.multiply(BigDecimal.valueOf(rate))
+                    .setScale(2, java.math.RoundingMode.HALF_UP).doubleValue();
+            line.setTaxes(new ArrayList<>(List.of(vat)));
+            tax.data.getlineItems().add(line);
+        }
+        var config = new TaxConfiguration();
+        config.setPeppolCheckoutPreview(true);
+        config.setPeppolCheckoutSender("test-sender");
+        config.setPeppolCheckoutSellerScheme(scheme);
+        config.setPeppolCheckoutSellerEndpoint(switch (code) {
+            case "NO" -> "974760673";
+            case "AE" -> "1000000000";
+            default -> "1234567890135";
+        });
+        config.setPeppolCheckoutPayeeIban(iban);
+        var taxService = mock(TaxServiceVtx.class);
+        when(taxService.getTaxConfiguration(store)).thenReturn(config);
+        var service = new OrderServiceImpl(mock(OrderRepository.class), mock(OrderProductDownloadRepository.class));
+        var electronicInvoices = mock(VertexEInvoiceDocuments.class);
+        ReflectionTestUtils.setField(service, "taxService", taxService);
+        ReflectionTestUtils.setField(service, "productService", products);
+        ReflectionTestUtils.setField(service, "electronicInvoices", electronicInvoices);
+
+        var path = invoiceDirectory.resolve("eInvXMLfile_" + code + "-TEST-765_" + code + ".xml");
+        buyer.setBuyerType(buyerType == InvoiceBuyerType.BUSINESS ? InvoiceBuyerType.PUBLIC_AUTHORITY : InvoiceBuyerType.BUSINESS);
+        service.createElectronicInvoice(order, customer, tax, store, null, invoiceDirectory);
+        assertFalse(Files.exists(path));
+        buyer.setBuyerType(buyerType);
+        goods.product.value = "UNORDERED";
+        assertThrows(IllegalStateException.class,
+                () -> service.createElectronicInvoice(order, customer, tax, store, null, invoiceDirectory));
+        goods.product.value = orderedProduct.getSku();
+        goods.quantity.value = orderedProduct.getProductQuantity() + 1;
+        assertThrows(IllegalStateException.class,
+                () -> service.createElectronicInvoice(order, customer, tax, store, null, invoiceDirectory));
+        goods.quantity.value = orderedProduct.getProductQuantity();
+        goods.extendedPrice = goods.extendedPrice.add(BigDecimal.ONE);
+        shipping.extendedPrice = shipping.extendedPrice.subtract(BigDecimal.ONE);
+        assertThrows(IllegalStateException.class,
+                () -> service.createElectronicInvoice(order, customer, tax, store, null, invoiceDirectory));
+        goods.extendedPrice = goods.extendedPrice.subtract(BigDecimal.ONE);
+        shipping.extendedPrice = shipping.extendedPrice.add(BigDecimal.ONE);
+        assertFalse(Files.exists(path));
+
+        service.createElectronicInvoice(order, customer, tax, store, null, invoiceDirectory);
+        verifyNoInteractions(electronicInvoices);
+        assertTrue(order.getOrderHistory().stream().anyMatch(entry -> CheckoutInvoiceOutcome.DRAFT_SAVED.name().equals(entry.getEinvoiceEvent())));
+
+        var doc = DocumentBuilderFactory.newDefaultNSInstance().newDocumentBuilder().parse(path.toFile());
+        assertEquals(receiver, doc.getElementsByTagNameNS("*", "Receiver").item(0).getTextContent());
+        assertEquals(reference, doc.getElementsByTagNameNS("*", "BuyerReference").item(0).getTextContent());
+        assertEquals(currencyCode, doc.getElementsByTagNameNS("*", "DocumentCurrencyCode").item(0).getTextContent());
+        assertEquals(total, doc.getElementsByTagNameNS("*", "PayableAmount").item(0).getTextContent());
+        if ("DK".equals(code)) {
+            var supplier = (Element) doc.getElementsByTagNameNS("*", "AccountingSupplierParty").item(0);
+            var legalEntity = (Element) supplier.getElementsByTagNameNS("*", "PartyLegalEntity").item(0);
+            var registration = (Element) legalEntity.getElementsByTagNameNS("*", "CompanyID").item(0);
+            assertEquals("0184", registration.getAttribute("schemeID"));
+            assertEquals(sellerVat, registration.getTextContent());
+            assertEquals("42", doc.getElementsByTagNameNS("*", "PaymentMeansCode").item(0).getTextContent());
+            var account = (Element) doc.getElementsByTagNameNS("*", "PayeeFinancialAccount").item(0);
+            assertEquals("0440116243", account.getElementsByTagNameNS("*", "ID").item(0).getTextContent());
+            var branch = (Element) account.getElementsByTagNameNS("*", "FinancialInstitutionBranch").item(0);
+            assertEquals("0040", branch.getElementsByTagNameNS("*", "ID").item(0).getTextContent());
+        }
+        if ("AE".equals(code)) {
+            assertEquals("0235:1234567890", doc.getElementsByTagNameNS("*", "ReceiverDetails").item(0).getTextContent());
+            assertEquals("DXB", doc.getElementsByTagNameNS("*", "CountrySubentity").item(0).getTextContent());
+            assertEquals("AUH", doc.getElementsByTagNameNS("*", "CountrySubentity").item(1).getTextContent());
+            var legalEntities = doc.getElementsByTagNameNS("*", "PartyLegalEntity");
+            for (int i = 0; i < legalEntities.getLength(); i++) {
+                assertEquals(0, ((Element) legalEntities.item(i)).getElementsByTagNameNS("*", "CompanyID").getLength());
+            }
+            var prices = doc.getElementsByTagNameNS("*", "Price");
+            assertEquals(3, prices.getLength());
+            for (int i = 0; i < prices.getLength(); i++) {
+                var price = (Element) prices.item(i);
+                var base = (Element) price.getElementsByTagNameNS("*", "BaseQuantity").item(0);
+                var gross = (Element) price.getElementsByTagNameNS("*", "BaseAmount").item(0);
+                assertEquals("1", base.getTextContent());
+                assertEquals("C62", base.getAttribute("unitCode"));
+                assertEquals("AED", gross.getAttribute("currencyID"));
+                assertEquals(price.getElementsByTagNameNS("*", "PriceAmount").item(0).getTextContent(), gross.getTextContent());
+                assertEquals("0", price.getElementsByTagNameNS("*", "Amount").item(0).getTextContent());
+            }
+        }
+        var lines = doc.getElementsByTagNameNS("*", "InvoiceLine");
+        assertEquals(committedLines.size(), lines.getLength());
+        var product = (Element) lines.item(0);
+        assertCheckoutProductLine(product, orderedProduct, goods);
+        assertEquals("Canvas & leather", product.getElementsByTagNameNS("*", "Description").item(0).getTextContent());
+        if (uae) {
+            var laptopBag = order.getOrderProducts().stream().filter(item -> "UAE_NK124".equals(item.getSku())).findFirst().orElseThrow();
+            assertCheckoutProductLine((Element) lines.item(1), laptopBag, committedLines.get(1));
+        }
+        var shippingLine = (Element) lines.item(lines.getLength() - 1);
+        assertEquals("4.00", shippingLine.getElementsByTagNameNS("*", "LineExtensionAmount").item(0).getTextContent());
+        assertEquals(BigDecimal.valueOf(shipping.getTaxes().getFirst().getTaxAmount()).setScale(2).toPlainString(),
+                shippingLine.getElementsByTagNameNS("*", "TaxAmount").item(0).getTextContent());
+
+        var countryProfile = PeppolCheckoutInvoice.Country.forCode(code);
+        if (!countryProfile.canSubmit()) {
+            assertNull(order.getEInvoiceId());
+            return;
+        }
+        config.setPeppolCheckoutPreview(false);
+        config.setPeppolCheckoutSandbox(true);
+        var checkout = spy(service);
+        customer.setId(123L);
+        for (var item : cartItems) {
+            when(products.getById(item.getProductId())).thenReturn(merchandise);
+        }
+        var summary = new OrderTotalSummary();
+        when(taxService.commitTax(order, customer, store, summary)).thenReturn(tax);
+        doReturn("https://example.test/invoice.pdf").when(checkout)
+                .createInvoice(order, customer, tax.data.getlineItems(), store, null);
+        var sandbox = mock(VertexFranceSandbox.class);
+        var messageId = UUID.randomUUID();
+        var route = "AE".equals(code) && buyerType == InvoiceBuyerType.PUBLIC_AUTHORITY
+                ? SandboxInvoiceReference.Route.UAE_B2G : countryProfile.sandboxRoute;
+        var sandboxReference = new SandboxInvoiceReference(route, messageId);
+        if (route.profileReceiverRequired()) {
+            when(sandbox.checkoutReceiver(route, config)).thenReturn("REGISTERED_TEST_RECEIVER");
+        }
+        when(sandbox.submitPeppolCheckout(eq(route), any(byte[].class), eq(config))).thenAnswer(call -> {
+            byte[] submitted = call.getArgument(1);
+            if (route.profileReceiverRequired()) {
+                var invoice = DocumentBuilderFactory.newDefaultNSInstance().newDocumentBuilder()
+                        .parse(new java.io.ByteArrayInputStream(submitted));
+                assertEquals("REGISTERED_TEST_RECEIVER", invoice.getElementsByTagNameNS("*", "Receiver").item(0).getTextContent());
+                assertEquals(total, invoice.getElementsByTagNameNS("*", "PayableAmount").item(0).getTextContent());
+                var submittedLines = invoice.getElementsByTagNameNS("*", "InvoiceLine");
+                assertCheckoutProductLine((Element) submittedLines.item(0), orderedProduct, goods);
+                if (uae) {
+                    var laptopBag = order.getOrderProducts().stream().filter(item -> "UAE_NK124".equals(item.getSku())).findFirst().orElseThrow();
+                    assertCheckoutProductLine((Element) submittedLines.item(1), laptopBag, committedLines.get(1));
+                }
+            } else {
+                assertArrayEquals(Files.readAllBytes(path), submitted);
+            }
+            return new VertexFranceSandbox.Submission(messageId, "Vertex TEST trace");
+        });
+        merchandise.setMerchantStore(store);
+        configureCheckoutPayment(checkout);
+        ReflectionTestUtils.setField(checkout, "franceSandbox", sandbox);
+
+        tax.destinationCountry = "FR";
+        checkout.processOrder(order, customer, cartItems, summary, new Payment(), store);
+        assertNull(order.getEInvoiceId());
+        verifyNoInteractions(sandbox);
+
+        tax.destinationCountry = code;
+        checkout.processOrder(order, customer, cartItems, summary, new Payment(), store);
+        assertEquals(sandboxReference, SandboxInvoiceReference.parse(order.getEInvoiceId()));
+        assertEquals("Vertex TEST trace", order.getEInvoiceRestCall());
+        assertTrue(order.getOrderHistory().stream().anyMatch(entry -> entry.getComments() != null
+                && entry.getComments().contains(messageId.toString())));
+        verify(sandbox).submitPeppolCheckout(eq(route), any(byte[].class), eq(config));
+        if (route.profileReceiverRequired()) verify(sandbox).checkoutReceiver(route, config);
+
+        checkout.processOrder(order, customer, cartItems, summary, new Payment(), store);
+        verifyNoMoreInteractions(sandbox);
+        verifyNoInteractions(electronicInvoices);
+
+        if ("FI".equals(code)) {
+            order.setEInvoiceId(null);
+            order.setEInvoiceRestCall(null);
+            order.getOrderHistory().clear();
+            store.setId(Integer.MAX_VALUE);
+            config.setPeppolCheckoutPreview(true);
+            org.mockito.Mockito.doThrow(new java.io.IOException("Test submission unavailable"))
+                    .when(sandbox).submitPeppolCheckout(eq(route), any(byte[].class), eq(config));
+            try {
+                checkout.processOrder(order, customer, cartItems, summary, new Payment(), store);
+                assertNull(order.getEInvoiceId());
+                assertArrayEquals(Files.readAllBytes(path), Files.readAllBytes(CheckoutVrblDraft.find(order)));
+                assertTrue(order.getOrderHistory().stream().anyMatch(entry -> CheckoutInvoiceOutcome.DRAFT_SAVED.name().equals(entry.getEinvoiceEvent())));
+                assertTrue(order.getOrderHistory().stream().anyMatch(entry -> CheckoutInvoiceOutcome.SUBMISSION_FAILED.name().equals(entry.getEinvoiceEvent())));
+            } finally {
+                Files.deleteIfExists(Path.of("checkout-vrbl", Integer.toString(Integer.MAX_VALUE), order.getId() + ".xml"));
+            }
+        }
     }
 
     @ParameterizedTest
@@ -576,6 +903,9 @@ class InvoiceXmlTest {
             Files.copy(path, samples.resolve("germany-" + (authority ? "b2g" : "b2b") + ".xml"),
                     StandardCopyOption.REPLACE_EXISTING);
         }
+        config.setGermanyInvoicePreview(false);
+        assertSpecializedCheckoutSubmission(authority ? Route.GERMANY_B2G : Route.GERMANY_B2B,
+                service, taxService, config, order, customer, store, tax);
     }
 
     @Test
@@ -646,6 +976,45 @@ class InvoiceXmlTest {
         assertEquals(0, buyer.getElementsByTagNameNS("*", "PartyTaxScheme").getLength());
         assertEquals("0", javax.xml.xpath.XPathFactory.newInstance().newXPath()
                 .evaluate("count(//*[not(*) and not(normalize-space())])", doc));
+        configuration.setSlovakiaInvoicePreview(false);
+        assertSpecializedCheckoutSubmission(Route.SLOVAKIA_B2B, service, taxService, configuration, order, customer, store, tax);
+    }
+
+    private void assertSpecializedCheckoutSubmission(Route route, OrderServiceImpl service, TaxServiceVtx taxService,
+            TaxConfiguration config, Order order, Customer customer, MerchantStore store, VtxTaxCalc tax) throws Exception {
+        var checkout = spy(service);
+        var sandbox = mock(VertexFranceSandbox.class);
+        var messageId = UUID.randomUUID();
+        var receipt = new VertexFranceSandbox.Submission(messageId, "Vertex TEST trace");
+        when(sandbox.submitPeppolCheckout(eq(route), any(byte[].class), eq(config))).thenReturn(receipt);
+        var summary = new OrderTotalSummary();
+        customer.setId(123L);
+        when(taxService.commitTax(order, customer, store, summary)).thenReturn(tax);
+        doReturn("https://example.test/invoice.pdf").when(checkout)
+                .createInvoice(order, customer, tax.data.getlineItems(), store, null);
+        configureCheckoutPayment(checkout);
+        ReflectionTestUtils.setField(checkout, "franceSandbox", sandbox);
+        var products = mock(ProductService.class);
+        var product = new com.salesmanager.core.model.catalog.product.Product();
+        product.setMerchantStore(store);
+        when(products.getById(1L)).thenReturn(product);
+        ReflectionTestUtils.setField(checkout, "productService", products);
+        var item = new ShoppingCartItem();
+        item.setProductId(1L);
+        item.setQuantity(1);
+        config.setPeppolCheckoutSandbox(true);
+        checkout.processOrder(order, customer, List.of(item), summary, new Payment(), store);
+        assertEquals(new SandboxInvoiceReference(route, messageId), SandboxInvoiceReference.parse(order.getEInvoiceId()));
+        assertEquals("Vertex TEST trace", order.getEInvoiceRestCall());
+        assertTrue(order.getOrderHistory().stream().anyMatch(entry -> entry.getComments() != null
+                && entry.getComments().contains(messageId.toString())));
+    }
+
+    private void configureCheckoutPayment(OrderServiceImpl checkout) {
+        ReflectionTestUtils.setField(checkout, "paymentService", mock(PaymentService.class));
+        ReflectionTestUtils.setField(checkout, "productStock", mock(ProductStockService.class));
+        ReflectionTestUtils.setField(checkout, "orderTransactions",
+                org.springframework.transaction.support.TransactionOperations.withoutTransaction());
     }
 
     private static Order frenchOrder(MerchantStore store, String buyerVat) {
@@ -667,6 +1036,256 @@ class InvoiceXmlTest {
         order.setDatePurchased(new Date());
         order.setMerchant(store);
         return order;
+    }
+
+    @Test
+    void danishPeppolEndpointFormatsDistinguishCvrFromSeNumber() {
+        var country = PeppolCheckoutInvoice.Country.DK;
+        assertTrue(PeppolCheckoutInvoice.validEndpoint(country, "0184", "30698894"));
+        assertTrue(PeppolCheckoutInvoice.validEndpoint(country, "0184", "DK30698894"));
+        assertFalse(PeppolCheckoutInvoice.validEndpoint(country, "0198", "30698894"));
+        assertTrue(PeppolCheckoutInvoice.validEndpoint(country, "0198", "DK30698894"));
+    }
+
+    @Test
+    void defaultCheckoutUsesCroatianPhysicalOriginAndConvertsOnlyTheInvoice() throws Exception {
+        var usd = new Currency();
+        usd.setCurrency(java.util.Currency.getInstance("USD"));
+        var eur = new Currency();
+        eur.setCurrency(java.util.Currency.getInstance("EUR"));
+        var storefront = new MerchantStore(1, MerchantStore.DEFAULT_STORE, "US HQ");
+        storefront.setCurrency(usd);
+        var us = new Country();
+        us.setIsoCode("US");
+        storefront.setCountry(us);
+        var seller = new MerchantStore(503, "HR_EINV_TEST", "Croatian seller");
+        var hr = new Country();
+        hr.setIsoCode("HR");
+        seller.setCurrency(eur);
+        seller.setCountry(hr);
+
+        var buyer = new Billing();
+        buyer.setCompany("Croatian buyer");
+        buyer.setCountry(hr);
+        buyer.setVatNumber("HR12345678901");
+        buyer.setIsVatValid("true");
+        var customer = new Customer();
+        customer.setId(123L);
+        customer.setBilling(buyer);
+        var order = new Order();
+        order.setId(7851L);
+        order.setMerchant(storefront);
+        order.setCurrency(usd);
+        order.setTotal(new BigDecimal("11.25"));
+        order.setBilling(buyer);
+        var purchased = new OrderProduct();
+        purchased.setSku("CB100");
+        purchased.setProductName("Storefront product");
+        purchased.setProductQuantity(9);
+        purchased.setOneTimeCharge(BigDecimal.ONE);
+        order.getOrderProducts().add(purchased);
+        var cartItem = new ShoppingCartItem();
+        cartItem.setProductId(1L);
+        cartItem.setQuantity(9);
+        var products = mock(ProductService.class);
+        var product = new com.salesmanager.core.model.catalog.product.Product();
+        product.setMerchantStore(storefront);
+        when(products.getById(1L)).thenReturn(product);
+        when(products.getByCode("CB100", storefront)).thenReturn(product);
+
+        var summary = new OrderTotalSummary();
+        var tax = new VtxTaxCalc();
+        tax.physicalOriginCountry = "HR";
+        tax.destinationCountry = "HR";
+        tax.data = new VtxTaxCalcResp();
+        var goods = line("Goods", new BigDecimal("9.00"), 9);
+        goods.product.value = "CB100";
+        var vat = new VtxTaxItem();
+        vat.taxable = 9;
+        vat.nominalRate = 0.25;
+        vat.calculatedTax = 2.25;
+        goods.setTaxes(new ArrayList<>(List.of(vat)));
+        tax.data.getlineItems().add(goods);
+        var taxes = mock(TaxServiceVtx.class);
+        when(taxes.commitTax(order, customer, storefront, summary)).thenAnswer(call -> {
+            order.setInvoiceMerchant(seller);
+            return tax;
+        });
+        var config = new TaxConfiguration();
+        config.setCroatiaCheckoutKpd("CB100=12.34.56");
+        when(taxes.getTaxConfiguration(seller)).thenReturn(config);
+        var conversion = new Invoice();
+        conversion.currency_code = "EUR";
+        conversion.amount = new BigDecimal("9.00");
+        when(taxes.currencyConversion(storefront, "HR", null, order.getTotal())).thenReturn(conversion);
+        var checkout = spy(new OrderServiceImpl(mock(OrderRepository.class), mock(OrderProductDownloadRepository.class)));
+        configureCheckoutPayment(checkout);
+        doReturn("https://example.test/invoice.pdf").when(checkout)
+                .createInvoice(order, customer, tax.data.getlineItems(), storefront, null);
+        var sandbox = mock(VertexFranceSandbox.class);
+        var id = UUID.randomUUID();
+        when(sandbox.submitCroatiaCheckout(eq(seller), eq(buyer.getVatNumber()), eq(order.getId()), any(), eq(order.getPaymentType())))
+                .thenAnswer(call -> {
+                    List<com.salesmanager.core.business.services.tax.CroatiaCheckoutInvoice.Line> lines = call.getArgument(3);
+                    var item = lines.getFirst();
+                    assertEquals("12.34.56", item.classification());
+                    assertEquals("Storefront product", item.name());
+                    assertEquals(new BigDecimal("7.20"), item.net());
+                    assertEquals(new BigDecimal("1.80"), item.vat());
+                    assertEquals(new BigDecimal("0.8"), item.unitPrice());
+                    return new VertexFranceSandbox.Submission(id, "HR test trace");
+                });
+        ReflectionTestUtils.setField(checkout, "taxService", taxes);
+        ReflectionTestUtils.setField(checkout, "productService", products);
+        ReflectionTestUtils.setField(checkout, "franceSandbox", sandbox);
+
+        checkout.processOrder(order, customer, List.of(cartItem), summary, new Payment(), storefront);
+        verifyNoInteractions(sandbox);
+        config.setCroatiaCheckoutSandbox(true);
+        conversion.currency_code = "USD";
+        checkout.processOrder(order, customer, List.of(cartItem), summary, new Payment(), storefront);
+        verifyNoInteractions(sandbox);
+        conversion.currency_code = "EUR";
+        checkout.processOrder(order, customer, List.of(cartItem), summary, new Payment(), storefront);
+        assertEquals(new SandboxInvoiceReference(SandboxInvoiceReference.Route.CROATIA_B2B, id),
+                SandboxInvoiceReference.parse(order.getEInvoiceId()));
+        assertEquals(storefront, order.getMerchant());
+        assertEquals(seller, order.invoiceSeller());
+        assertEquals(usd, order.getCurrency());
+        assertEquals(new BigDecimal("11.25"), order.getTotal());
+        assertEquals(new BigDecimal("9.00"), goods.extendedPrice);
+        assertEquals(2.25, vat.calculatedTax);
+    }
+
+    @Test
+    void checkoutSubmitsMexicoCfdiUsingClassifiedProductsAndDeliveryOnlyOnce() throws Exception {
+        var mexico = new Country();
+        mexico.setIsoCode("MX");
+        var store = new MerchantStore();
+        store.setCountry(mexico);
+        store.setCode("MX_EINV_TEST");
+        var buyer = new Billing();
+        buyer.setCountry(mexico);
+        buyer.setCompany("Buyer & Company");
+        buyer.setVatNumber("BUY010101B12");
+        buyer.setPostalCode("06601");
+        var currency = new Currency();
+        currency.setCurrency(java.util.Currency.getInstance("MXN"));
+        var order = new Order();
+        order.setId(7757L);
+        order.setMerchant(store);
+        order.setCurrency(currency);
+        order.setBilling(buyer);
+        order.setDatePurchased(new Date());
+        order.setTotal(new BigDecimal("127.60"));
+        order.setPaymentType(com.salesmanager.core.model.payments.PaymentType.MONEYORDER);
+        var orderedProduct = new OrderProduct();
+        orderedProduct.setSku("BAG");
+        orderedProduct.setProductName("Travel bag");
+        orderedProduct.setProductQuantity(2);
+        order.getOrderProducts().add(orderedProduct);
+
+        var customer = new Customer();
+        customer.setId(123L);
+        customer.setBilling(buyer);
+        var language = new Language();
+        language.setCode("en");
+        customer.setDefaultLanguage(language);
+        var product = new com.salesmanager.core.model.catalog.product.Product();
+        var products = mock(ProductService.class);
+        when(products.getByCode("BAG", store)).thenReturn(product);
+        when(products.getById(1L)).thenReturn(product);
+        var cartItem = new ShoppingCartItem();
+        cartItem.setProductId(1L);
+        cartItem.setQuantity(2);
+
+        var goods = line("BAG", new BigDecimal("100.00"), 2);
+        goods.product.value = "BAG";
+        var shipping = line("SHIPPING", new BigDecimal("10.00"), 1);
+        var tax = new VtxTaxCalc();
+        tax.physicalOriginCountry = "MX";
+        tax.destinationCountry = "MX";
+        tax.data = new VtxTaxCalcResp();
+        for (var item : List.of(goods, shipping)) {
+            var iva = new VtxTaxItem();
+            iva.nominalRate = 0.16;
+            iva.taxable = item.extendedPrice.doubleValue();
+            iva.calculatedTax = item.extendedPrice.multiply(new BigDecimal("0.16")).doubleValue();
+            iva.taxType = "VAT";
+            item.setTaxes(new ArrayList<>(List.of(iva)));
+            tax.data.getlineItems().add(item);
+        }
+        var config = new TaxConfiguration();
+        config.setMexicoCheckoutSandbox(true);
+        config.setMexicoCheckoutSat("BAG=53121600,H87");
+        var summary = new OrderTotalSummary();
+        var taxService = mock(TaxServiceVtx.class);
+        when(taxService.getTaxConfiguration(store)).thenReturn(config);
+        when(taxService.commitTax(order, customer, store, summary)).thenReturn(tax);
+        var checkout = spy(new OrderServiceImpl(mock(OrderRepository.class), mock(OrderProductDownloadRepository.class)));
+        doReturn("https://example.test/invoice.pdf").when(checkout)
+                .createInvoice(order, customer, tax.data.getlineItems(), store, null);
+        var sandbox = mock(VertexFranceSandbox.class);
+        var id = UUID.randomUUID();
+        when(sandbox.submitMexicoCheckout(eq(store), eq(buyer), eq(7757L), any(), any(), eq(order.getTotal())))
+                .thenAnswer(call -> {
+                    List<com.salesmanager.core.business.services.tax.MexicoCheckoutInvoice.Line> lines = call.getArgument(4);
+                    assertEquals(2, lines.size());
+                    assertEquals("Travel bag", lines.getFirst().name());
+                    assertEquals("53121600", lines.getFirst().classification().productCode());
+                    assertEquals("78102200", lines.getLast().classification().productCode());
+                    assertEquals(new BigDecimal("1.60"), lines.getLast().vat());
+                    return new VertexFranceSandbox.Submission(id, "Mexico TEST trace");
+                });
+        product.setMerchantStore(store);
+        configureCheckoutPayment(checkout);
+        ReflectionTestUtils.setField(checkout, "taxService", taxService);
+        ReflectionTestUtils.setField(checkout, "productService", products);
+        ReflectionTestUtils.setField(checkout, "franceSandbox", sandbox);
+
+        checkout.processOrder(order, customer, List.of(cartItem), summary, new Payment(), store);
+        assertNull(order.getEInvoiceId());
+        verifyNoInteractions(sandbox);
+
+        config.setMexicoCheckoutSat("BAG=53121600,H87\nSHIPPING=78102200,E48");
+        checkout.processOrder(order, customer, List.of(cartItem), summary, new Payment(), store);
+        assertEquals(new SandboxInvoiceReference(SandboxInvoiceReference.Route.MEXICO_B2B, id),
+                SandboxInvoiceReference.parse(order.getEInvoiceId()));
+        assertEquals("Mexico TEST trace", order.getEInvoiceRestCall());
+        checkout.processOrder(order, customer, List.of(cartItem), summary, new Payment(), store);
+        verify(sandbox).submitMexicoCheckout(eq(store), eq(buyer), eq(7757L), any(), any(), eq(order.getTotal()));
+        verifyNoMoreInteractions(sandbox);
+
+        store.setId(Integer.MAX_VALUE);
+        order.setEInvoiceId(null);
+        config.setMexicoCheckoutSandbox(false);
+        config.setMexicoCheckoutPreview(true);
+        byte[] xml = "<Invoice/>".getBytes(java.nio.charset.StandardCharsets.UTF_8);
+        when(sandbox.renderMexicoCheckout(eq(store), eq(buyer), eq(7757L), any(), any(), eq(order.getTotal())))
+                .thenReturn(xml);
+        try {
+            checkout.processOrder(order, customer, List.of(cartItem), summary, new Payment(), store);
+            assertNull(order.getEInvoiceId());
+            assertArrayEquals(xml, Files.readAllBytes(CheckoutVrblDraft.find(order)));
+            verify(sandbox).renderMexicoCheckout(eq(store), eq(buyer), eq(7757L), any(), any(), eq(order.getTotal()));
+            verifyNoMoreInteractions(sandbox);
+        } finally {
+            Files.deleteIfExists(Path.of("checkout-vrbl", Integer.toString(Integer.MAX_VALUE), "7757.xml"));
+        }
+    }
+
+    private static void assertCheckoutProductLine(Element line, OrderProduct product, LineItem committed) {
+        assertEquals(product.getProductName(), line.getElementsByTagNameNS("*", "Name").item(0).getTextContent());
+        var itemId = (Element) line.getElementsByTagNameNS("*", "SellersItemIdentification").item(0);
+        assertEquals(product.getSku(), itemId.getElementsByTagNameNS("*", "ID").item(0).getTextContent());
+        assertEquals(BigDecimal.valueOf(product.getProductQuantity()).setScale(2).toPlainString(),
+                line.getElementsByTagNameNS("*", "InvoicedQuantity").item(0).getTextContent());
+        assertEquals(product.getOneTimeCharge().setScale(6).toPlainString(),
+                line.getElementsByTagNameNS("*", "PriceAmount").item(0).getTextContent());
+        assertEquals(committed.extendedPrice.toPlainString(),
+                line.getElementsByTagNameNS("*", "LineExtensionAmount").item(0).getTextContent());
+        assertEquals(BigDecimal.valueOf(committed.getTaxes().getFirst().getTaxAmount()).setScale(2).toPlainString(),
+                line.getElementsByTagNameNS("*", "TaxAmount").item(0).getTextContent());
     }
 
     private static LineItem line(String code, BigDecimal price, int quantity) {

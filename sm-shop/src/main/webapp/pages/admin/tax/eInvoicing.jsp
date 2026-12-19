@@ -7,16 +7,18 @@
 <jsp:include page="/common/adminTabs.jsp" />
 <c:url var="saveEinvoicing" value="/admin/tax/e-invoicing/save.html" />
 <c:url var="selectEinvoicingStore" value="/admin/tax/e-invoicing/edit.html" />
+<c:url var="einvoicingStoreList" value="/admin/tax/e-invoicing/stores.html" />
 <c:url var="taxAuthentication" value="/admin/tax/taxconfiguration/edit.html#taxAuthURL" />
-<c:url var="einvoicingStyle" value="/resources/css/e-invoicing.css"><c:param name="v" value="13" /></c:url>
+<c:url var="einvoicingStyle" value="/resources/css/e-invoicing.css"><c:param name="v" value="16" /></c:url>
 <c:url var="einvoicingGlobe" value="/resources/img/e-invoicing-globe.jpg" />
 <link rel="stylesheet" href="${einvoicingStyle}">
+<link rel="stylesheet" href="<c:url value='/resources/css/einvoice-transmission.css?v=2' />">
 
 <section class="einvoicing-page" aria-labelledby="einvoicing-title">
     <header class="tax-admin-banner">
         <div>
             <h3 id="einvoicing-title">E-invoicing</h3>
-            <p>Manage the Vertex connection, country workflows, and sandbox settings for <strong><c:out value="${einvoicingStore.storename}" /></strong>.</p>
+            <p>Manage country workflows and sandbox settings for <strong><c:out value="${einvoicingStore.storename}" /></strong>.</p>
         </div>
         <img src="${einvoicingGlobe}" alt="" width="640" height="320">
     </header>
@@ -36,9 +38,11 @@
     <c:set var="usStore" value="${einvoicingStore.country.isoCode eq 'US'}" />
     <c:if test="${not empty einvoicingStores}">
         <form method="get" action="${selectEinvoicingStore}" class="einvoicing-card tax-configuration-card mb-3">
-            <label class="form-label" for="einvoicing-store">All merchant stores</label>
+            <label class="form-label" for="einvoicing-store">Merchant store for e-invoicing</label>
+            <p class="form-text">The physical origin in the HQ address map determines which merchant issues the e-invoice, including orders placed through DEFAULT. Open that merchant to configure its country settings.</p>
             <div class="d-flex flex-wrap align-items-center gap-2">
-                <select class="form-select w-auto" id="einvoicing-store" name="storeId">
+                <select class="form-select w-auto${activeEinvoicingCountry eq einvoicingStore.country.isoCode and einvoicingStores.size() gt 1 ? ' selection-prompt' : ''}" id="einvoicing-store" name="storeId"
+                        data-store-list-url="${einvoicingStoreList}" data-open-store-id="${einvoicingStore.id}">
                     <c:forEach var="candidate" items="${einvoicingStores}">
                         <option value="${candidate.id}" ${candidate.id eq einvoicingStore.id ? 'selected' : ''}><c:out value="${candidate.storename}" /> (<c:out value="${candidate.code}" /><c:if test="${not empty candidate.country.isoCode}">, <c:out value="${candidate.country.isoCode}" /></c:if>)</option>
                     </c:forEach>
@@ -47,12 +51,10 @@
             </div>
         </form>
     </c:if>
-    <c:forEach var="countryStores" items="${einvoicingCountryStores}">
-        <c:if test="${not empty countryStores.value}">
-            <form method="get" action="${selectEinvoicingStore}" id="einvoicing-store-form-${countryStores.key}" hidden>
-                <input type="hidden" name="countryTab" value="${countryStores.key}">
-            </form>
-        </c:if>
+    <c:forEach var="tab" items="${einvoicingCountryTabs}">
+        <form method="get" action="${selectEinvoicingStore}" id="einvoicing-store-form-${tab.code()}" hidden>
+            <input type="hidden" name="countryTab" value="${tab.code()}">
+        </form>
     </c:forEach>
     <form:form method="POST" modelAttribute="einvoicingConfiguration" action="${saveEinvoicing}" cssClass="einvoicing-form">
         <input type="hidden" name="storeId" value="${einvoicingStore.id}">
@@ -62,7 +64,8 @@
             <div class="alert alert-success" role="status"><s:message code="message.success" text="Settings saved" /></div>
         </c:if>
         <fieldset class="tax-configuration-card einvoicing-card" id="einvoicing-connection">
-            <legend>Vertex connection</legend>
+            <legend>Shared Vertex connection</legend>
+            <c:if test="${sharedEinvoicingConnectionEditable}">
             <div class="row g-3">
                 <div class="col-xl-6">
                     <label class="form-label" for="taxEinvURL"><s:message code="label.tax.vertexeinvurl" text="eInvoicing URL" /></label>
@@ -76,17 +79,21 @@
                     <label class="form-label" for="taxEinvClientSecret"><s:message code="label.tax.vertexeinvclientSecret" text="Client secret" /></label>
                     <form:password cssClass="form-control" id="taxEinvClientSecret" path="taxEinvClientSecret" showPassword="false"
                                    autocomplete="new-password" aria-describedby="taxEinvSecretHelp" />
-                    <div id="taxEinvSecretHelp" class="form-text">Leave blank to keep the saved secret for the same client ID.</div>
+                    <div id="taxEinvSecretHelp" class="form-text">Leave blank to keep the saved secret for the same client ID and e-invoicing URL.</div>
                 </div>
             </div>
             <p class="form-text mb-0 mt-3">
                 <c:choose>
-                    <c:when test="${einvoicingStore.id eq requestScope.ADMIN_STORE.id}"><a href="${taxAuthentication}">Vertex authentication URL</a></c:when>
+                    <c:when test="${requestScope.ADMIN_STORE.code eq 'DEFAULT'}"><a href="${taxAuthentication}">Vertex authentication URL</a></c:when>
                     <c:otherwise>Vertex authentication URL</c:otherwise>
                 </c:choose>
-                is shared with the tax calculation settings for this store.
+                comes from the shared tax settings on Vertex HQ (DEFAULT). All storefronts use this e-invoicing connection.
                 <c:if test="${not vertexAuthConfigured}">Set it before using the Vertex connection.</c:if>
             </p>
+            </c:if>
+            <c:if test="${not sharedEinvoicingConnectionEditable}">
+                <p class="mb-0">All storefronts use the e-invoicing connection saved on Vertex HQ (DEFAULT). Open that store's e-invoicing settings to edit it.</p>
+            </c:if>
         </fieldset>
 
         <div class="nav nav-tabs einvoicing-country-tabs" id="einvoicing-country-tabs" role="tablist" aria-label="Country settings">
@@ -109,13 +116,13 @@
                         <%@ include file="/WEB-INF/jspf/admin/einvoicing-store-tax-id.jspf" %>
                     </c:forEach>
                     <c:if test="${germanStore}">
-                        <fieldset class="tax-configuration-card einvoicing-card">
-                            <legend>Germany domestic B2B and B2G</legend>
-                            <div class="form-check mb-3">
-                                <form:checkbox path="germanyInvoicePreview" id="germany-invoice-preview" cssClass="form-check-input" />
-                                <label for="germany-invoice-preview" class="form-check-label">Generate local VRBL drafts</label>
-                                <div class="form-text">Business buyers use Peppol UBL. Public authorities use XRechnung. Drafts use SEPA payment instructions.</div>
-                            </div>
+                        <fieldset class="tax-configuration-card einvoicing-card einvoicing-inputs">
+                            <legend>Germany domestic B2B and B2G inputs</legend>
+                            <c:set var="checkoutDraftPath" value="germanyInvoicePreview" />
+                            <c:set var="checkoutDraftId" value="germany-invoice-preview" />
+                            <%@ include file="/WEB-INF/jspf/admin/einvoicing-checkout-draft-option.jspf" %>
+                            <p class="form-text">Business buyers use Peppol UBL. Public authorities use XRechnung. Drafts use SEPA payment instructions.</p>
+                            <%@ include file="/WEB-INF/jspf/admin/einvoicing-checkout-test-option.jspf" %>
                             <div class="row g-3">
                                 <div class="col-md-4">
                                     <label class="form-label" for="germanyInvoiceSender">Vertex sender ID</label>
@@ -134,10 +141,10 @@
                                     <form:input path="germanyPayeeIban" id="germanyPayeeIban" cssClass="form-control" maxlength="34" spellcheck="false" />
                                 </div>
                             </div>
+                            <%@ include file="/WEB-INF/jspf/admin/einvoicing-sandbox-inputs.jspf" %>
+                            <%@ include file="/WEB-INF/jspf/admin/einvoicing-test-fields.jspf" %>
                         </fieldset>
-                    </c:if>
-
-                    <c:if test="${germanStore}">
+                        <%@ include file="/WEB-INF/jspf/admin/einvoicing-checkout-transmission.jspf" %>
                         <%@ include file="/WEB-INF/jspf/admin/einvoicing-sandbox.jspf" %>
                     </c:if>
 
@@ -152,28 +159,23 @@
                     <c:set var="storeTaxIdField" value="einvoicing-fr-store-tax-id-${taxIdStore.id}" />
                     <%@ include file="/WEB-INF/jspf/admin/einvoicing-store-tax-id.jspf" %>
                 </c:forEach>
-                <fieldset class="tax-configuration-card einvoicing-card">
-                    <legend>France domestic B2B</legend>
+                <fieldset class="tax-configuration-card einvoicing-card einvoicing-inputs">
+                    <legend>France domestic B2B inputs</legend>
                     <c:if test="${not frenchStore}">
                         <p class="form-text">Select a French merchant store to enable B2B previews.</p>
                     </c:if>
                     <c:if test="${frenchStore}">
-                    <fieldset class="mb-3">
-                        <legend class="fs-6">Invoice workflow</legend>
-                        <div class="form-check">
-                            <form:radiobutton path="franceB2bPreview" value="false" id="france-b2b-existing" cssClass="form-check-input" />
-                            <label for="france-b2b-existing" class="form-check-label">Use standard invoice only</label>
-                        </div>
-                        <div class="form-check">
-                            <form:radiobutton path="franceB2bPreview" value="true" id="france-b2b-preview" cssClass="form-check-input"
-                                              aria-describedby="france-b2b-preview-help" />
-                            <label for="france-b2b-preview" class="form-check-label">Generate local VRBL previews</label>
-                            <p class="form-text" id="france-b2b-preview-help">Save a local VRBL preview using the configured France Peppol profile for domestic goods orders with a business name and validated VAT number.</p>
-                        </div>
-                    </fieldset>
+                    <c:set var="checkoutDraftPath" value="franceB2bPreview" />
+                    <c:set var="checkoutDraftId" value="france-b2b-preview" />
+                    <%@ include file="/WEB-INF/jspf/admin/einvoicing-checkout-draft-option.jspf" %>
+                    <p class="form-text">The France checkout route covers domestic goods orders with a business name and a validated VAT number.</p>
+                    <%@ include file="/WEB-INF/jspf/admin/einvoicing-checkout-test-option.jspf" %>
+                    <%@ include file="/WEB-INF/jspf/admin/einvoicing-sandbox-inputs.jspf" %>
+                    <%@ include file="/WEB-INF/jspf/admin/einvoicing-test-fields.jspf" %>
                     </c:if>
                 </fieldset>
                 <c:if test="${frenchStore}">
+                    <%@ include file="/WEB-INF/jspf/admin/einvoicing-checkout-transmission.jspf" %>
                     <%@ include file="/WEB-INF/jspf/admin/einvoicing-sandbox.jspf" %>
                 </c:if>
                 </div>
@@ -182,6 +184,8 @@
             <%@ include file="/WEB-INF/jspf/admin/einvoicing-croatia.jspf" %>
             <%@ include file="/WEB-INF/jspf/admin/einvoicing-slovakia.jspf" %>
             <%@ include file="/WEB-INF/jspf/admin/einvoicing-poland.jspf" %>
+            <%@ include file="/WEB-INF/jspf/admin/einvoicing-mexico.jspf" %>
+            <%@ include file="/WEB-INF/jspf/admin/einvoicing-peppol-checkout.jspf" %>
             <section class="tab-pane ${usActive ? 'active' : ''}" id="einvoicing-us" role="tabpanel" aria-labelledby="einvoicing-us-tab" tabindex="0">
                 <div class="einvoicing-country">
                     <c:set var="countryStoreCode" value="US" />
@@ -191,6 +195,8 @@
                             <c:set var="taxIdStore" value="${einvoicingStore}" />
                             <c:set var="storeTaxIdField" value="einvoicing-us-store-tax-id" />
                             <%@ include file="/WEB-INF/jspf/admin/einvoicing-store-tax-id.jspf" %>
+                            <p class="tax-configuration-card einvoicing-card">Vertex TEST sending is unavailable for this country.</p>
+                            <%@ include file="/WEB-INF/jspf/admin/einvoicing-test-fields.jspf" %>
                         </c:when>
                         <c:otherwise>
                             <p class="form-text einvoicing-card tax-configuration-card">Select a U.S. merchant store to view its EIN.</p>
@@ -199,14 +205,15 @@
                 </div>
             </section>
         </div>
-        <div class="form-actions d-flex justify-content-end">
+        <div class="form-actions d-flex flex-wrap align-items-center justify-content-end gap-2">
             <button type="submit" class="btn btn-primary">Save e-invoicing settings</button>
         </div>
     </form:form>
 </section>
-<c:url var="storeSandboxScript" value="/resources/js/e-invoicing-sandbox.js?v=8" />
-<c:url var="einvoicingTabsScript" value="/resources/js/e-invoicing-tabs.js" />
-<script defer src="<c:url value='/resources/js/einvoice-transmission.js?v=2' />"></script>
+<c:url var="storeSandboxScript" value="/resources/js/e-invoicing-sandbox.js?v=15" />
+<c:url var="einvoicingTabsScript" value="/resources/js/e-invoicing-tabs.js"><c:param name="v" value="7" /></c:url>
+<script defer src="<c:url value='/resources/js/einvoice-transmission.js?v=4' />"></script>
+<script defer src="<c:url value='/resources/js/e-invoicing-checkout-status.js?v=1' />"></script>
 <script defer src="${storeSandboxScript}"></script>
-<script defer src="<c:url value='/resources/js/e-invoicing-croatia-payment.js?v=2' />"></script>
+<script defer src="<c:url value='/resources/js/e-invoicing-croatia-payment.js?v=7' />"></script>
 <script defer src="${einvoicingTabsScript}"></script>

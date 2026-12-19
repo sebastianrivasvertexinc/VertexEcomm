@@ -1,0 +1,6 @@
+<c:if test="${not empty storeSandboxRoutes}">
+    <div class="d-flex flex-wrap align-items-center gap-2 mb-3">
+        <button type="button" class="btn btn-outline-secondary btn-sm" data-sandbox-vrbl>Download VRBL example</button>
+        <span class="form-text" data-sandbox-vrbl-result role="status" hidden></span>
+    </div>
+</c:if>

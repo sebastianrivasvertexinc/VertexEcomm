@@ -11,7 +11,16 @@
     color: var(--routing-ink);
 }
 
-.tax-routing > .tax-admin-banner { margin-block-end: 16px; }
+.tax-routing-banner,
+.tax-routing { margin-block-start: 16px; }
+
+#tax-address-routing,
+#taxAuthURL { scroll-margin-block-start: 72px; }
+
+@media (max-width: 620px) {
+    #tax-address-routing,
+    #taxAuthURL { scroll-margin-block-start: 128px; }
+}
 
 .tax-routing-presets {
     clear: left;

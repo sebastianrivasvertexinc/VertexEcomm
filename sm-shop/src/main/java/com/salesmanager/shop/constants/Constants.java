@@ -32,6 +32,8 @@ public class Constants {
 	public final static String DEFAULT_DOMAIN_NAME = "localhost:8080";
 
 	public final static String ADMIN_STORE = "ADMIN_STORE";
+	public final static String ADMIN_STORE_CONTEXT = "adminStoreContext";
+	public final static String ADMIN_STORE_CONTEXT_HEADER = "X-Admin-Store-Context";
 	public final static String ADMIN_USER = "ADMIN_USER";
 	public final static String MERCHANT_STORE = "MERCHANT_STORE";
 	public final static String SHOPPING_CART = "SHOPPING_CART";

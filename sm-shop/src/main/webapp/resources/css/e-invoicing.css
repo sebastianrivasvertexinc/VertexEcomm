@@ -43,8 +43,76 @@
     border-radius: 2px;
     box-shadow: 0 0 0 1px #8887;
 }
+.einvoicing-flag-au {
+    position: relative;
+    background: #012169;
+}
+.einvoicing-flag-au::before {
+    position: absolute;
+    inset: 0 50% 50% 0;
+    content: "";
+    background: linear-gradient(0deg, transparent 38%, #c8102e 38% 62%, transparent 62%),
+        linear-gradient(90deg, transparent 40%, #c8102e 40% 60%, transparent 60%),
+        linear-gradient(30deg, transparent 43%, #fff 43% 57%, transparent 57%),
+        linear-gradient(-30deg, #012169 43%, #fff 43% 57%, #012169 57%);
+}
+.einvoicing-flag-au::after {
+    position: absolute;
+    top: 25%;
+    right: 24%;
+    width: 1px;
+    height: 1px;
+    content: "";
+    background: #fff;
+    box-shadow: -3px 3px #fff, 2px 4px #fff, 0 7px #fff, -10px 7px 0 1px #fff;
+}
 .einvoicing-flag-de { background: linear-gradient(#000 33.33%, #d00 33.33% 66.67%, #ffce00 66.67%); }
 .einvoicing-flag-fr { background: linear-gradient(to right, #002654 33.33%, #fff 33.33% 66.67%, #ed2939 66.67%); }
+.einvoicing-flag-ie { background: linear-gradient(to right, #169b62 33.33%, #fff 33.33% 66.67%, #ff883e 66.67%); }
+.einvoicing-flag-ae {
+    background: linear-gradient(to right, #f00 25%, transparent 25%),
+        linear-gradient(#00732f 33.33%, #fff 33.33% 66.67%, #000 66.67%);
+}
+.einvoicing-flag-dk {
+    background: linear-gradient(to right, transparent 32.43%, #fff 32.43% 43.24%, transparent 43.24%),
+        linear-gradient(transparent 42.86%, #fff 42.86% 57.14%, transparent 57.14%), #c8102e;
+}
+.einvoicing-flag-ee { background: linear-gradient(#0072ce 33.33%, #000 33.33% 66.67%, #fff 66.67%); }
+.einvoicing-flag-fi {
+    background: linear-gradient(to right, transparent 27.78%, #002f6c 27.78% 44.44%, transparent 44.44%),
+        linear-gradient(transparent 36.36%, #002f6c 36.36% 63.64%, transparent 63.64%), #fff;
+}
+.einvoicing-flag-lt { background: linear-gradient(#fdb913 33.33%, #006a44 33.33% 66.67%, #c1272d 66.67%); }
+.einvoicing-flag-mx {
+    position: relative;
+    background: linear-gradient(to right, #006847 33.33%, #fff 33.33% 66.67%, #ce1126 66.67%);
+}
+.einvoicing-flag-mx::before {
+    content: "";
+    position: absolute;
+    inset: 50% auto auto 50%;
+    inline-size: 5px;
+    block-size: 5px;
+    transform: translate(-50%, -50%);
+    background:
+        radial-gradient(ellipse 1.5px 1px at 49% 38%, #8b522b 72%, transparent),
+        radial-gradient(ellipse 1.5px .5px at 53% 58%, #8b522b 72%, transparent),
+        radial-gradient(ellipse 2px 1px at 50% 76%, #006847 70%, transparent);
+}
+.einvoicing-flag-no {
+    background: linear-gradient(to right, transparent 29%, #00205b 29% 42%, transparent 42%),
+        linear-gradient(transparent 42%, #00205b 42% 58%, transparent 58%),
+        linear-gradient(to right, transparent 24%, #fff 24% 47%, transparent 47%),
+        linear-gradient(transparent 33%, #fff 33% 67%, transparent 67%), #ba0c2f;
+}
+.einvoicing-flag-gb {
+    background: linear-gradient(to right, transparent 42%, #c8102e 42% 58%, transparent 58%),
+        linear-gradient(transparent 38%, #c8102e 38% 62%, transparent 62%),
+        linear-gradient(to right, transparent 37%, #fff 37% 63%, transparent 63%),
+        linear-gradient(transparent 28%, #fff 28% 72%, transparent 72%),
+        linear-gradient(33deg, transparent 44%, #fff 44% 48%, #c8102e 48% 52%, #fff 52% 56%, transparent 56%),
+        linear-gradient(-33deg, transparent 44%, #fff 44% 48%, #c8102e 48% 52%, #fff 52% 56%, transparent 56%), #012169;
+}
 .einvoicing-flag-be { background: linear-gradient(to right, #151515 33.33%, #fdda24 33.33% 66.67%, #ef3340 66.67%); }
 .einvoicing-flag-hr {
     position: relative;
@@ -69,6 +137,46 @@
     block-size: 6px;
     border-radius: 0 0 50% 50%;
     background: conic-gradient(#fff 25%, #e00000 0 50%, #fff 0 75%, #e00000 0) 0 0 / 2px 2px;
+}
+.einvoicing-flag-es {
+    position: relative;
+    background: linear-gradient(#aa151b 25%, #f1bf00 25% 75%, #aa151b 75%);
+}
+.einvoicing-flag-es::before {
+    content: "";
+    position: absolute;
+    top: 39%;
+    left: 26%;
+    width: 15%;
+    height: 27%;
+    background: linear-gradient(90deg, #aa151b 50%, #f8d46b 50%);
+    border: 1px solid #aa151b;
+    border-radius: 0 0 45% 45%;
+}
+.einvoicing-flag-si {
+    position: relative;
+    background: linear-gradient(#fff 33.33%, #005da4 33.33% 66.67%, #ed1c24 66.67%);
+}
+.einvoicing-flag-si::before {
+    content: "";
+    position: absolute;
+    top: 23%;
+    left: 22%;
+    width: 25%;
+    height: 45%;
+    background: #005da4;
+    border: 1px solid #ed1c24;
+    border-radius: 0 0 50% 50%;
+}
+.einvoicing-flag-si::after {
+    content: "";
+    position: absolute;
+    top: 40%;
+    left: 27%;
+    width: 15%;
+    height: 17%;
+    background: #fff;
+    clip-path: polygon(0 100%, 25% 36%, 40% 60%, 59% 0, 100% 100%);
 }
 .einvoicing-flag-pl { background: linear-gradient(#fff 50%, #dc143c 50%); }
 .einvoicing-flag-sk {
@@ -134,6 +242,20 @@
 .einvoicing-page .form-text { color: #485a70; }
 .einvoicing-page .form-label { font-weight: 600; }
 .einvoicing-card, .einvoicing-country { scroll-margin-top: 16px; }
+
+.einvoicing-input-group {
+    margin-top: 1rem;
+    padding-top: 1rem;
+    border-top: 1px solid var(--admin-line);
+}
+
+.einvoicing-input-group > legend,
+#einvoicing-sandbox > h2 {
+    float: none;
+    width: auto;
+    font-size: 1.125rem;
+    font-weight: 700;
+}
 .einvoicing-form .alert, .einvoicing-form .form-actions { margin: 0; }
 .einvoicing-form [hidden] { display: none !important; }
 

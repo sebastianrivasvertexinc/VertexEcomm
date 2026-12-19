@@ -2,6 +2,7 @@ package com.salesmanager.shop.admin.controller.products;
 
 import com.salesmanager.core.business.services.catalog.category.CategoryService;
 import com.salesmanager.core.business.services.catalog.product.ProductService;
+import com.salesmanager.core.business.services.catalog.product.availability.ProductStockService;
 import com.salesmanager.core.business.services.catalog.product.image.ProductImageService;
 import com.salesmanager.core.business.services.catalog.product.manufacturer.ManufacturerService;
 import com.salesmanager.core.business.services.catalog.product.type.ProductTypeService;
@@ -67,6 +68,9 @@ public class ProductController {
 	
 	@Inject
 	private ProductService productService;
+
+	@Inject
+	private ProductStockService productStock;
 
 	@Inject
 	private ProductCategorizationRecord categorizationRecord;
@@ -257,6 +261,7 @@ public class ProductController {
 
 		}
 		model.addAttribute("product",product);
+		addStockDetails(model, product.getProduct(), store);
 		addProductLinks(model, request, store, product.getProduct(), product.getDescriptions());
 		model.addAttribute("manufacturers", manufacturers);
 		model.addAttribute("productTypes", productTypes);
@@ -374,6 +379,7 @@ public class ProductController {
 		
 		
 		if (result.hasErrors()) {
+			addStockDetails(model, product.getProduct(), store);
 			return "admin-products-edit";
 		}
 		
@@ -404,6 +410,7 @@ public class ProductController {
 
 			newProduct.setRefSku(product.getProduct().getRefSku());
 			newProduct.setAvailable(product.getProduct().isAvailable());
+			newProduct.setPreOrder(product.getProduct().isPreOrder());
 			newProduct.setDateAvailable(date);
 			newProduct.setManufacturer(product.getProduct().getManufacturer());
 			newProduct.setType(product.getProduct().getType());
@@ -479,7 +486,9 @@ public class ProductController {
 		}
 		
 
-		newProductAvailability.setProductQuantity(product.getAvailability().getProductQuantity());
+		if (!productStock.usesHeadquartersStock(newProduct, store)) {
+			newProductAvailability.setProductQuantity(product.getAvailability().getProductQuantity());
+		}
 		newProductAvailability.setProductQuantityOrderMin(product.getAvailability().getProductQuantityOrderMin());
 		newProductAvailability.setProductQuantityOrderMax(product.getAvailability().getProductQuantityOrderMax());
 		newProductAvailability.setProduct(newProduct);
@@ -557,9 +566,16 @@ public class ProductController {
 			ProductCategorizationController.linkDraftRecommendation(request, store, newProduct, categorizationRecord);
 		}
 		addProductLinks(model, request, store, newProduct, product.getDescriptions());
+		addStockDetails(model, newProduct, store);
 		model.addAttribute("success","success");
 		
 		return "admin-products-edit";
+	}
+
+	private void addStockDetails(Model model, Product product, MerchantStore store) {
+		if (productStock.usesHeadquartersStock(product, store)) {
+			model.addAttribute("headquartersQuantity", productStock.availableQuantity(product));
+		}
 	}
 
 	private void addProductLinks(Model model, HttpServletRequest request, MerchantStore store,

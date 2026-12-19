@@ -61,6 +61,9 @@ public class Address extends AddressLocation implements Serializable {
 
 	@jakarta.validation.constraints.Size(max = 100)
 	private String buyerReference;
+
+	@jakarta.validation.constraints.Size(max = 13)
+	private String mexicoCfdiRfc;
 	private String isVatValid;
 	
 	@Schema(description = "Customer billing or shipping state / province (2 letter code CA, ON...)")
@@ -102,6 +105,14 @@ public class Address extends AddressLocation implements Serializable {
 
 	public void setBuyerReference(String buyerReference) {
 		this.buyerReference = buyerReference;
+	}
+
+	public String getMexicoCfdiRfc() {
+		return mexicoCfdiRfc;
+	}
+
+	public void setMexicoCfdiRfc(String mexicoCfdiRfc) {
+		this.mexicoCfdiRfc = mexicoCfdiRfc;
 	}
 
 	public String getLeitwegId() {

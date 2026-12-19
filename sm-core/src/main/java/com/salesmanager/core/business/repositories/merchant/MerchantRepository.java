@@ -1,6 +1,10 @@
 package com.salesmanager.core.business.repositories.merchant;
 
 import java.util.List;
+import java.util.Optional;
+
+import jakarta.persistence.LockModeType;
+import org.springframework.data.jpa.repository.Lock;
 
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Query;
@@ -8,6 +12,14 @@ import org.springframework.data.jpa.repository.Query;
 import com.salesmanager.core.model.merchant.MerchantStore;
 
 public interface MerchantRepository extends JpaRepository<MerchantStore, Integer>, MerchantRepositoryCustom {
+
+	@Lock(LockModeType.PESSIMISTIC_WRITE)
+	@Query("select m from MerchantStore m where m.code = ?1")
+	Optional<MerchantStore> findByCodeForUpdate(String code);
+
+	@Lock(LockModeType.PESSIMISTIC_WRITE)
+	@Query("select m from MerchantStore m where m.id = ?1")
+	Optional<MerchantStore> findByIdForUpdate(int id);
 
 
 	@Query("select m from MerchantStore m "

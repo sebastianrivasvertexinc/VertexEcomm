@@ -120,10 +120,18 @@
                 </dl>
                 <p id="smart-driver-help" class="form-text" data-smart="classDescription"></p>
             </section>
+            <div class="alert alert-info" data-smart="mappingReview" role="status" hidden>
+                <strong data-smart="mappingReviewTitle"></strong>
+                <p class="mb-2" data-smart="mappingReviewMessage"></p>
+                <div class="smart-response-content" data-smart="mappingReviewDetails"></div>
+            </div>
             <div class="smart-categorization-actions">
                 <p data-smart="saveFirst" hidden>Save the product before publishing to O Series.</p>
+                <button type="button" class="btn btn-outline-secondary" data-smart="refreshMappings" hidden>
+                    Refresh O Series mappings
+                </button>
                 <button type="button" class="btn btn-primary" data-smart="publish">
-                    <span class="spinner-border spinner-border-sm align-middle me-2" data-smart="publishSpinner" aria-hidden="true" hidden></span>Publish preview mapping
+                    <span class="spinner-border spinner-border-sm align-middle me-2" data-smart="publishSpinner" aria-hidden="true" hidden></span><span data-smart="publishLabel">Check mappings in O Series</span>
                 </button>
             </div>
         </div>
@@ -170,6 +178,16 @@
                 return reply({category: category.name, confidence: '0.98'});
             case 'category-hierarchy.html':
                 return reply({categories: [category]});
+            case 'mapping-review.html':
+                return reply({review: {
+                    category: category.name, taxpayerId: 'Preview taxpayer', sku: mapping.sku,
+                    driverName: 'Bottled Wine', productClassCode: body.includeProductClass ? 'Bottled Wine' : '',
+                    startDate: '2026-01-01', revision: 'preview',
+                    mappings: [{
+                        id: mapping.mappingId, category: category.name, categoryId, active: true,
+                        startDate: '2026-01-01', drivers: [{type: 'PRODUCT', code: mapping.sku, name: 'Bottled Wine'}]
+                    }]
+                }});
             case 'publish.html':
                 mapping.includeProductClass = body.includeProductClass;
                 mapping.productClassCode = body.includeProductClass ? 'Bottled Wine' : '';

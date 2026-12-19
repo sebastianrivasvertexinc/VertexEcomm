@@ -42,30 +42,36 @@
         if (save) save.disabled = loadingZones || checkingCode;
     }
 
-    country.addEventListener('change', async () => {
+    const zonePlaceholder = zone.options[0];
+
+    function showRegions(options) {
+        const hasZones = options.length > 0;
+        zone.replaceChildren(zonePlaceholder, ...options.map(option => new Option(option.name, option.code)));
+        zone.value = '';
+        zone.disabled = zone.hidden = !hasZones;
+        province.disabled = province.hidden = hasZones;
+    }
+
+    async function loadRegions() {
         const request = ++zoneRequest;
         const countryCode = country.value;
+        resolvedCountry = countryCode;
         updateTaxIdentifierLabel();
         zoneStatus.hidden = true;
-        loadingZones = true;
+        province.value = '';
+        showRegions([]);
+        if (vatDefaulted) vat.value = vatDefaults.get(countryCode) || '';
+        loadingZones = Boolean(countryCode);
         updateSaveButton();
+        if (!countryCode) return;
         try {
             const result = await post(workspace.dataset.zonesUrl, { countryCode });
             if (request !== zoneRequest) return;
             if (result.status !== 0) throw new Error(workspace.dataset.requestFailed);
-            const options = result.data || [];
-            const hasZones = options.length > 0;
-            zone.replaceChildren(...options.map(option => new Option(option.name, option.code)));
-            province.value = '';
-            zone.disabled = zone.hidden = !hasZones;
-            province.disabled = province.hidden = hasZones;
-            if (vatDefaulted) vat.value = vatDefaults.get(countryCode) || '';
-            resolvedCountry = countryCode;
-        } catch (error) {
+            showRegions(result.data || []);
+        } catch {
             if (request !== zoneRequest) return;
-            country.value = resolvedCountry;
-            updateTaxIdentifierLabel();
-            zoneStatus.textContent = workspace.dataset.requestFailed;
+            zoneStatus.textContent = workspace.dataset.zonesFailed;
             zoneStatus.hidden = false;
         } finally {
             if (request === zoneRequest) {
@@ -73,7 +79,9 @@
                 updateSaveButton();
             }
         }
-    });
+    }
+
+    country.addEventListener('change', loadRegions);
 
     const form = workspace.querySelector('#store-settings-form');
     const code = form.querySelector('input[name="code"]');
@@ -81,7 +89,12 @@
     let confirmedCode = form.elements.id.value ? code.value : '';
     code.addEventListener('input', () => { codeStatus.hidden = true; });
     form.addEventListener('submit', async event => {
-        if (loadingZones || checkingCode || country.value !== resolvedCountry) {
+        if (country.value !== resolvedCountry) {
+            event.preventDefault();
+            await loadRegions();
+            return;
+        }
+        if (loadingZones || checkingCode) {
             event.preventDefault();
             return;
         }
@@ -111,6 +124,31 @@
             updateSaveButton();
         }
     });
+
+    const directorySearch = workspace.querySelector('[data-store-directory-search]');
+    if (directorySearch) {
+        const input = directorySearch.querySelector('input');
+        const list = workspace.querySelector('#store-directory-list');
+        const emptyMessage = workspace.querySelector('[data-store-directory-empty]');
+        const entries = Array.from(list.children, row => ({
+            row,
+            text: row.querySelector('.store-directory-entry').textContent.toLocaleLowerCase().replace(/\s+/g, ' ')
+        }));
+
+        function showMatchingStores() {
+            const searchTerms = input.value.toLocaleLowerCase().trim().split(/\s+/).filter(Boolean);
+            for (const { row, text } of entries) {
+                row.hidden = !searchTerms.every(term => text.includes(term));
+            }
+            emptyMessage.hidden = entries.some(({ row }) => !row.hidden);
+            const selected = searchTerms.length === 0 && list.querySelector('.is-selected');
+            list.scrollTop = selected ? Math.max(0, selected.offsetTop - list.clientHeight + selected.offsetHeight) : 0;
+        }
+
+        directorySearch.hidden = false;
+        input.addEventListener('input', showMatchingStores);
+        showMatchingStores();
+    }
 
     const directoryStatus = workspace.querySelector('[data-directory-status]');
     workspace.querySelectorAll('[data-remove-store]').forEach(button => {

@@ -3,9 +3,11 @@ package com.salesmanager.core.business.services.tax;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.salesmanager.core.business.services.order.BelgiumInvoice;
 import com.salesmanager.core.business.services.order.GermanyInvoice;
+import com.salesmanager.core.business.services.order.PeppolCheckoutInvoice;
 import com.salesmanager.core.business.services.order.SlovakiaInvoice;
 import com.salesmanager.core.business.services.tax.SandboxInvoiceReference.Route;
 import com.salesmanager.core.model.merchant.MerchantStore;
+import com.salesmanager.core.model.payments.PaymentType;
 import org.apache.commons.lang3.StringUtils;
 import org.w3c.dom.Element;
 
@@ -31,6 +33,8 @@ final class SandboxStoreInvoice {
     private static final String VRBL = "urn:vertexinc:vrbl:ExtensionComponent:1";
 
     record Draft(byte[] xml, String buyerReference) { }
+
+    private record PeppolSample(String currency, String taxRate, String city, String postalCode) { }
 
     private SandboxStoreInvoice() {
     }
@@ -61,7 +65,7 @@ final class SandboxStoreInvoice {
         return vat;
     }
 
-    static Draft build(byte[] template, Route route, MerchantStore store, JsonNode profile, String sender, String vat)
+    static Draft build(byte[] template, Route route, MerchantStore store, JsonNode profile, String sender, String vat, String payeeIban)
             throws IOException {
         requireSeller(route, store);
         String country = route.country();
@@ -118,14 +122,124 @@ final class SandboxStoreInvoice {
             var payment = at(invoice, "PaymentMeans");
             set(payment, "PaymentMeansCode", "58");
             add(payment, "PaymentID", sequence);
-            var account = invoice.getOwnerDocument().createElementNS(CAC, "cac:PayeeFinancialAccount");
-            add(account, "ID", slovak ? profile.path("PayeeIban").asText()
-                    : german ? "DE89370400440532013000" : "BE03999000000126");
-            add(account, "Name", store.getStorename());
-            payment.appendChild(account);
+            String iban = slovak ? payeeIban
+                    : StringUtils.defaultIfBlank(payeeIban, german ? "DE89370400440532013000" : "BE03999000000126");
+            addPayeeAccount(payment, iban, store.getStorename());
             updateTax(invoice, slovak ? "23" : german ? "19" : "21");
         }
         return new Draft(serialize(invoice), buyerReference);
+    }
+
+    static Draft buildPeppol(byte[] template, Route route, MerchantStore store, JsonNode profile, String sender, String payeeIban)
+            throws IOException {
+        requireSeller(route, store);
+        String country = route.country();
+        String vat = StringUtils.deleteWhitespace(StringUtils.defaultString(store.getVatNumber())).toUpperCase(Locale.ROOT);
+        if (!PeppolCheckoutInvoice.validVat(country, vat) || !vat.equals(profile.path("AccountingSupplierPartyVAT").asText())) {
+            throw new IllegalArgumentException("Save the seller tax ID registered in the Vertex End2End TEST profile in Store Details.");
+        }
+        var sample = switch (route) {
+            case AUSTRALIA_B2G -> new PeppolSample("AUD", "10", "Canberra", "2600");
+            case SPAIN_B2B -> new PeppolSample("EUR", "21", "Madrid", "28001");
+            case SLOVENIA_B2G -> new PeppolSample("EUR", "22", "Ljubljana", "1000");
+            case DENMARK_B2G -> new PeppolSample("DKK", "25", "Copenhagen", "1050");
+            case ESTONIA_B2G -> new PeppolSample("EUR", "24", "Tallinn", "10111");
+            case FINLAND_B2G -> new PeppolSample("EUR", "25.50", "Helsinki", "00100");
+            case LITHUANIA_B2G -> new PeppolSample("EUR", "21", "Vilnius", "01100");
+            case NORWAY_B2G -> new PeppolSample("NOK", "25", "Oslo", "0150");
+            case UK_B2G -> new PeppolSample("GBP", "20", "London", "SW1A 1AA");
+            case IRELAND_B2G -> new PeppolSample("EUR", "23", "Dublin", "D02 X285");
+            case UAE_B2B, UAE_B2G -> new PeppolSample("AED", "5", "Dubai", "");
+            default -> throw new IllegalArgumentException("Choose a supported Peppol sandbox route.");
+        };
+        var invoice = InvoiceRestCall.parse(template);
+        String reference = "TEST-" + UUID.randomUUID().toString().substring(0, 18);
+        set(invoice, "ID", country + "-" + reference);
+        var extension = routeInvoice(invoice, route, store, sender);
+        var seller = populateSeller(invoice, store, country, vat);
+        var buyer = at(invoice, "AccountingCustomerParty/Party");
+        clearTemplateFields(invoice, extension, seller, buyer);
+        remove(invoice, "IssueTime");
+        remove(invoice, "InvoiceLine/TaxTotal");
+        remove(invoice, "InvoiceLine/ItemPriceExtension");
+        remove(invoice, "InvoiceLine/Price/UBLExtensions");
+        insert(invoice, CBC, "cbc:BuyerReference", reference, at(invoice, "AccountingSupplierParty"));
+        endpoint(seller, profile.path("SenderEndpointIDSchemeID").asText(), profile.path("SenderEndpointID").asText());
+        endpoint(buyer, profile.path("ReceiverEndpointIDSchemeID").asText(), profile.path("ReceiverEndpointID").asText());
+        populateBuyer(buyer, route.authority() ? "Synthetic Public Authority" : "Synthetic Business Buyer",
+                country, "2 Test Street", sample.city(), sample.postalCode());
+        String buyerVat = profile.path("AccountingCustomerPartyVAT").asText();
+        if (route.authority() && (route != Route.IRELAND_B2G || buyerVat.isBlank())) {
+            remove(buyer, "PartyTaxScheme");
+        } else {
+            if (!PeppolCheckoutInvoice.validVat(country, buyerVat)) {
+                throw new IllegalArgumentException("Configure the registered buyer tax ID in the Vertex End2End TEST profile.");
+            }
+            set(buyer, "PartyTaxScheme/CompanyID", buyerVat);
+        }
+        if (route == Route.AUSTRALIA_B2G) {
+            if (!PeppolCheckoutInvoice.validVat(country, buyerVat)) {
+                throw new IllegalArgumentException("Configure the registered buyer ABN in the Vertex End2End TEST profile.");
+            }
+            add(at(seller, "PartyLegalEntity"), "CompanyID", vat).setAttribute("schemeID", "0151");
+            add(at(buyer, "PartyLegalEntity"), "CompanyID", buyerVat).setAttribute("schemeID", "0151");
+            set(seller, "PartyTaxScheme/TaxScheme/ID", "GST");
+            set(invoice, "TaxTotal/TaxSubtotal/TaxCategory/TaxScheme/ID", "GST");
+            set(invoice, "InvoiceLine/Item/ClassifiedTaxCategory/TaxScheme/ID", "GST");
+            remove(invoice, "PaymentMeans");
+        } else if (route == Route.DENMARK_B2G) {
+            add(at(seller, "PartyLegalEntity"), "CompanyID", vat).setAttribute("schemeID", "0184");
+        } else if (route == Route.NORWAY_B2G) {
+            add(at(seller, "PartyLegalEntity"), "CompanyID", vat.substring(2, 11)).setAttribute("schemeID", "0192");
+        }
+        if (!payeeIban.isEmpty()) {
+            var payment = at(invoice, "PaymentMeans");
+            String paymentCode = switch (country) {
+                case "NO", "GB", "AE" -> "30";
+                default -> "58";
+            };
+            set(payment, "PaymentMeansCode", paymentCode);
+            addPayeeAccount(payment, payeeIban, store.getStorename());
+        }
+        if (route.profileReceiverRequired()) {
+            set(extension, "RoutingDetails/Receiver", profile.path("Receiver").asText());
+        }
+        if (route == Route.IRELAND_B2G) {
+            set(invoice, "CustomizationID", profile.path("CustomizationID").asText(
+                    "urn:vertexinc:vrbl:billing:1#Invoice#VRBL-Invoice-IE-1p0"));
+            String receiverDetails = profile.path("ReceiverDetails").asText();
+            if (!receiverDetails.isBlank()) {
+                insert(at(extension, "RoutingDetails"), extension.getNamespaceURI(), "vrbl:ReceiverDetails",
+                        receiverDetails, null);
+            }
+        }
+        if ("AE".equals(country)) {
+            String emirate = PeppolCheckoutInvoice.emirate(store.getZone(), store.getStorestateprovince());
+            if (emirate == null) throw new IllegalArgumentException("Set the UAE seller's emirate in Store Details.");
+            set(invoice, "CustomizationID", "urn:vertexinc:vrbl:billing:1#Invoice#VRBL-Invoice-AE-1p0");
+            insert(at(extension, "RoutingDetails"), extension.getNamespaceURI(), "vrbl:ReceiverDetails",
+                    profile.path("ReceiverEndpointIDSchemeID").asText() + ":" + profile.path("ReceiverEndpointID").asText(), null);
+            insert(at(seller, "PostalAddress"), CBC, "cbc:CountrySubentity", emirate, at(seller, "PostalAddress/Country"));
+            if (StringUtils.isBlank(store.getStorepostalcode())) remove(seller, "PostalAddress/PostalZone");
+            remove(buyer, "PostalAddress/PostalZone");
+            insert(at(buyer, "PostalAddress"), CBC, "cbc:CountrySubentity", "DU", at(buyer, "PostalAddress/Country"));
+        }
+        set(invoice, "DocumentCurrencyCode", sample.currency());
+        var elements = invoice.getElementsByTagNameNS(CBC, "*");
+        for (int index = 0; index < elements.getLength(); index++) {
+            var amount = (Element) elements.item(index);
+            if (amount.hasAttribute("currencyID")) amount.setAttribute("currencyID", sample.currency());
+        }
+        updateTax(invoice, sample.taxRate());
+        if ("AE".equals(country)) addUaePriceDetails(invoice);
+        return new Draft(serialize(invoice), reference);
+    }
+
+    private static void addPayeeAccount(Element payment, String iban, String sellerName) {
+        var account = payment.getOwnerDocument().createElementNS(CAC, "cac:PayeeFinancialAccount");
+        add(account, "ID", iban);
+        add(account, "Name", sellerName);
+        payment.appendChild(account);
     }
 
     static Draft buildPoland(byte[] template, MerchantStore store, String sender, String sellerNip, String buyerTaxId)
@@ -175,11 +289,11 @@ final class SandboxStoreInvoice {
         String invoiceId = Long.toUnsignedString(UUID.randomUUID().getLeastSignificantBits()) + "/TEST/1";
         return buildCroatia(template, store, sender, sellerVat, buyerTaxId, invoiceId, List.of(
                 new CroatiaCheckoutInvoice.Line(null, "Synthetic IT support service", null, "62.90.90", BigDecimal.ONE,
-                        "C62", new BigDecimal("10.00"), new BigDecimal("10.00"), 25, new BigDecimal("2.50"))));
+                        "C62", new BigDecimal("10.00"), new BigDecimal("10.00"), 25, new BigDecimal("2.50"))), PaymentType.COD);
     }
 
     static Draft buildCroatia(byte[] template, MerchantStore store, String sender, String sellerVat, String buyerTaxId,
-                             String invoiceId, List<CroatiaCheckoutInvoice.Line> lines) throws IOException {
+                             String invoiceId, List<CroatiaCheckoutInvoice.Line> lines, PaymentType paymentType) throws IOException {
         var route = Route.CROATIA_B2B;
         requireSeller(route, store);
         String sellerOib = croatianOib(sellerVat, "seller");
@@ -195,6 +309,17 @@ final class SandboxStoreInvoice {
         var seller = populateSeller(invoice, store, "HR", sellerVat);
         var buyer = at(invoice, "AccountingCustomerParty/Party");
         clearTemplateFields(invoice, extension, seller, buyer);
+        // UNCL 4461 describes the agreed invoice instrument. The later HR statement uses separate T/O/Z codes.
+        var means = at(invoice, "PaymentMeans/PaymentMeansCode");
+        switch (paymentType) {
+            case CREDITCARD -> means.setTextContent("54");
+            case COD -> means.setTextContent("10");
+            case MONEYORDER -> {
+                means.setTextContent("ZZZ");
+                means.setAttribute("name", "Money order");
+            }
+            case null, default -> remove(invoice, "PaymentMeans");
+        }
         insert(extension, VRBL, "vrbl:InvoiceSubtypeCode", "VRBL:HR:P1", at(extension, "ProcessDetails"));
         endpoint(seller, "9934", sellerOib);
         endpoint(buyer, "9934", buyerOib);
@@ -304,7 +429,7 @@ final class SandboxStoreInvoice {
         if (StringUtils.isBlank(store.getStorename())) missing.add("store name");
         if (StringUtils.isBlank(store.getStoreaddress())) missing.add("street address");
         if (StringUtils.isBlank(store.getStorecity())) missing.add("city");
-        if (StringUtils.isBlank(store.getStorepostalcode())) missing.add("postal code");
+        if (!"AE".equals(country) && StringUtils.isBlank(store.getStorepostalcode())) missing.add("postal code");
         if (route != Route.FRANCE_PEPPOL) {
             if (StringUtils.isBlank(store.getStorephone())) missing.add("phone");
             if (StringUtils.isBlank(store.getStoreEmailAddress())) missing.add("email");
@@ -380,6 +505,24 @@ final class SandboxStoreInvoice {
             }
         }
         at(invoice, "InvoiceLine/InvoicedQuantity").setAttribute("unitCode", "C62");
+    }
+
+    private static void addUaePriceDetails(Element invoice) throws IOException {
+        var lines = invoice.getElementsByTagNameNS(CAC, "InvoiceLine");
+        for (int index = 0; index < lines.getLength(); index++) {
+            var line = (Element) lines.item(index);
+            var price = at(line, "Price");
+            var netPrice = at(price, "PriceAmount");
+            var baseQuantity = add(price, "BaseQuantity", "1");
+            baseQuantity.setAttribute("unitCode", at(line, "InvoicedQuantity").getAttribute("unitCode"));
+
+            // The synthetic line has no unit-price discount.
+            var details = insert(price, CAC, "cac:AllowanceCharge", null, null);
+            add(details, "ChargeIndicator", "false");
+            String currency = netPrice.getAttribute("currencyID");
+            add(details, "Amount", "0").setAttribute("currencyID", currency);
+            add(details, "BaseAmount", netPrice.getTextContent()).setAttribute("currencyID", currency);
+        }
     }
 
     private static void endpoint(Element party, String scheme, String id) throws IOException {

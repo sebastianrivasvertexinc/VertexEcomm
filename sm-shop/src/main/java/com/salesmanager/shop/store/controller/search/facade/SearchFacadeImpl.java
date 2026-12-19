@@ -20,6 +20,7 @@ import com.salesmanager.core.business.exception.ConversionException;
 import com.salesmanager.core.business.exception.ServiceException;
 import com.salesmanager.core.business.services.catalog.category.CategoryService;
 import com.salesmanager.core.business.services.catalog.product.PricingService;
+import com.salesmanager.core.business.services.catalog.product.availability.ProductStockService;
 import com.salesmanager.core.business.services.catalog.product.ProductService;
 import com.salesmanager.core.business.services.search.SearchService;
 import com.salesmanager.core.model.catalog.category.Category;
@@ -61,6 +62,9 @@ public class SearchFacadeImpl implements SearchFacade {
 
 	@Inject
 	private PricingService pricingService;
+
+	@Inject
+	private ProductStockService productStock;
 
 	@Inject
 	@Qualifier("img")
@@ -191,6 +195,7 @@ public class SearchFacadeImpl implements SearchFacade {
 		ReadableProductPopulator populator = new ReadableProductPopulator();
 		populator.setPricingService(pricingService);
 		populator.setimageUtils(imageUtils);
+		populator.setProductStock(productStock);
 
 		try {
 			return populator.populate(product, new ReadableProduct(), merchantStore, language);

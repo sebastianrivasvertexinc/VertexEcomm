@@ -196,8 +196,16 @@ var priceFormatMessage = '<s:message code="message.price.cents" text="Wrong form
                                         </div>
                                         <div>
                                             <label for="quantity"><s:message code="label.productedit.qtyavailable" text="Quantity available"/></label>
-                                            <form:input id="quantity" cssClass="highlight" path="availability.productQuantity"/>
-                                            <form:errors path="availability.productQuantity" cssClass="error"/>
+                                            <c:choose>
+                                                <c:when test="${not empty headquartersQuantity}">
+                                                    <input id="quantity" class="highlight" value="<c:out value='${headquartersQuantity}' />" readonly aria-describedby="headquarters-stock-help">
+                                                    <small id="headquarters-stock-help" class="form-text">Stock is shared by SKU. Manage the quantity on Vertex HQ (DEFAULT).</small>
+                                                </c:when>
+                                                <c:otherwise>
+                                                    <form:input id="quantity" cssClass="highlight" path="availability.productQuantity"/>
+                                                    <form:errors path="availability.productQuantity" cssClass="error"/>
+                                                </c:otherwise>
+                                            </c:choose>
                                         </div>
                                         <div>
                                             <label for="ordermin"><s:message code="label.product.ordermin" text="Quantity order minimum"/></label>

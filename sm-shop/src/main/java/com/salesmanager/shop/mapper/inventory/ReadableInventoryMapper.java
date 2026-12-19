@@ -10,6 +10,7 @@ import org.springframework.stereotype.Component;
 
 import com.salesmanager.core.business.exception.ConversionException;
 import com.salesmanager.core.business.services.catalog.product.PricingService;
+import com.salesmanager.core.business.services.catalog.product.availability.ProductStockService;
 import com.salesmanager.core.model.catalog.product.availability.ProductAvailability;
 import com.salesmanager.core.model.catalog.product.price.ProductPrice;
 import com.salesmanager.core.model.merchant.MerchantStore;
@@ -28,6 +29,9 @@ public class ReadableInventoryMapper implements Mapper<ProductAvailability, Read
 
   @Autowired
   private PricingService pricingService;
+
+  @Autowired
+  private ProductStockService productStock;
   
   @Autowired
   private ReadableMerchantStorePopulator readableMerchantStorePopulator;
@@ -46,8 +50,9 @@ public class ReadableInventoryMapper implements Mapper<ProductAvailability, Read
     Validate.notNull(source, "Source Product availability cannot be null");
 
     try {
-      destination.setQuantity(
-          source.getProductQuantity() != null ? source.getProductQuantity().intValue() : 0);
+      destination.setQuantity(productStock.usesHeadquartersStock(source.getProduct(), store)
+          ? productStock.availableQuantity(source.getProduct())
+          : source.getProductQuantity() == null ? 0 : source.getProductQuantity());
       destination.setProductQuantityOrderMax(source.getProductQuantityOrderMax() != null
           ? source.getProductQuantityOrderMax().intValue() : 0);
       destination.setProductQuantityOrderMin(source.getProductQuantityOrderMin() != null

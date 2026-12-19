@@ -26,6 +26,7 @@ import org.springframework.web.bind.annotation.ResponseBody;
 
 import com.salesmanager.core.business.services.catalog.category.CategoryService;
 import com.salesmanager.core.business.services.catalog.product.PricingService;
+import com.salesmanager.core.business.services.catalog.product.availability.ProductStockService;
 import com.salesmanager.core.business.services.catalog.product.ProductService;
 import com.salesmanager.core.business.services.catalog.product.manufacturer.ManufacturerService;
 import com.salesmanager.core.business.services.merchant.MerchantStoreService;
@@ -90,6 +91,9 @@ public class ShoppingCategoryController {
 	
 	@Inject
 	private PricingService pricingService;
+
+	@Inject
+	private ProductStockService productStock;
 	
 	@Inject
 	@Qualifier("img")
@@ -502,6 +506,7 @@ public class ShoppingCategoryController {
 			ReadableProductPopulator populator = new ReadableProductPopulator();
 			populator.setPricingService(pricingService);
 			populator.setimageUtils(imageUtils);
+			populator.setProductStock(productStock);
 
 			for(Product product : products) {
 				//create new proxy product
@@ -664,6 +669,7 @@ public class ShoppingCategoryController {
 			ReadableProductPopulator populator = new ReadableProductPopulator();
 			populator.setPricingService(pricingService);
 			populator.setimageUtils(imageUtils);
+			populator.setProductStock(productStock);
 			
 			ProductList productList = new ProductList();
 			for(Product product : products.getProducts()) {

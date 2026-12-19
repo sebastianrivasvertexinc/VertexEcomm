@@ -35,13 +35,13 @@ import com.salesmanager.core.business.exception.ConversionException;
 import com.salesmanager.core.business.exception.ServiceException;
 import com.salesmanager.core.business.services.catalog.product.PricingService;
 import com.salesmanager.core.business.services.catalog.product.ProductService;
+import com.salesmanager.core.business.services.catalog.product.availability.ProductStockService;
 import com.salesmanager.core.business.services.catalog.product.attribute.ProductAttributeService;
 import com.salesmanager.core.business.services.shoppingcart.ShoppingCartCalculationService;
 import com.salesmanager.core.business.services.shoppingcart.ShoppingCartService;
 import com.salesmanager.core.business.utils.ProductPriceUtils;
 import com.salesmanager.core.model.catalog.product.Product;
 import com.salesmanager.core.model.catalog.product.attribute.ProductAttribute;
-import com.salesmanager.core.model.catalog.product.availability.ProductAvailability;
 import com.salesmanager.core.model.catalog.product.price.FinalPrice;
 import com.salesmanager.core.model.customer.Customer;
 import com.salesmanager.core.model.merchant.MerchantStore;
@@ -87,6 +87,9 @@ public class ShoppingCartFacadeImpl
 
     @Inject
     private ProductService productService;
+
+    @Inject
+    private ProductStockService productStock;
 
     @Inject
     private PricingService pricingService;
@@ -179,6 +182,7 @@ public class ShoppingCartFacadeImpl
         }
 
         /** Update cart in database with line items **/
+        productStock.checkCartStock(cartModel.getLineItems());
         shoppingCartService.saveOrUpdate( cartModel );
 
         //refresh cart
@@ -219,19 +223,6 @@ public class ShoppingCartFacadeImpl
 		 * Check if product is available
 		 * Check if date available <= now
 		 */
-
-        Set<ProductAvailability> availabilities = product.getAvailabilities();
-        if(availabilities == null) {
-
-        	throw new Exception( "Item with id " + product.getId() + " is not properly configured" );
-
-        }
-
-        for(ProductAvailability availability : availabilities) {
-        	if(availability.getProductQuantity() == null || availability.getProductQuantity().intValue() ==0) {
-                throw new Exception( "Item with id " + product.getId() + " is not available");
-        	}
-        }
 
         if(!product.isAvailable()) {
         	throw new Exception( "Item with id " + product.getId() + " is not available");
@@ -292,19 +283,6 @@ public class ShoppingCartFacadeImpl
 		 * Check if date available <= now
 		 */
 
-        Set<ProductAvailability> availabilities = product.getAvailabilities();
-        if(availabilities == null) {
-
-        	throw new Exception( "Item with id " + product.getId() + " is not properly configured" );
-
-        }
-
-        for(ProductAvailability availability : availabilities) {
-        	if(availability.getProductQuantity() == null || availability.getProductQuantity().intValue() ==0) {
-                throw new Exception( "Item with id " + product.getId() + " is not available");
-        	}
-        }
-
         if(!product.isAvailable()) {
         	throw new Exception( "Item with id " + product.getId() + " is not available");
         }
@@ -356,7 +334,7 @@ public class ShoppingCartFacadeImpl
             throw new ResourceNotFoundException("Item with id " + productIds + " does not exist");
         }
 
-        List<Product> wrongStoreProducts = products.stream().filter(p -> p.getMerchantStore().getId() != store.getId()).collect(Collectors.toList());
+        List<Product> wrongStoreProducts = products.stream().filter(p -> !p.getMerchantStore().getId().equals(store.getId())).collect(Collectors.toList());
         if (wrongStoreProducts.size() > 0) {
             throw new ResourceNotFoundException("One or more of the items with id's " + wrongStoreProducts.stream().map(s -> Long.valueOf(s.getId())).collect(Collectors.toList()) + " does not belong to merchant "
                     + store.getId());
@@ -366,7 +344,7 @@ public class ShoppingCartFacadeImpl
 
         for (Product p: products) {
             com.salesmanager.core.model.shoppingcart.ShoppingCartItem item = shoppingCartService.populateShoppingCartItem(p);
-            Optional<PersistableShoppingCartItem> oShoppingCartItem = shoppingCartItems.stream().filter(i -> i.getProduct() == p.getId()).findFirst();
+            Optional<PersistableShoppingCartItem> oShoppingCartItem = shoppingCartItems.stream().filter(i -> p.getId().equals(i.getProduct())).findFirst();
             if(!oShoppingCartItem.isPresent()) {
                 // Should never happen if not something is updated in realtime or user has item in local storage and add it long time after to cart!
                 LOG.warn("Missing shoppingCartItem for product " + p.getSku() + " ( " + p.getId() + " )");
@@ -383,17 +361,6 @@ public class ShoppingCartFacadeImpl
              */
             if(!p.isAvailable()) {
                 throw new Exception( "Item with id " + p.getId() + " is not available");
-            }
-
-            Set<ProductAvailability> availabilities = p.getAvailabilities();
-            if(availabilities == null) {
-                throw new Exception( "Item with id " + p.getId() + " is not properly configured" );
-            }
-
-            for(ProductAvailability availability : availabilities) {
-                if(availability.getProductQuantity() == null || availability.getProductQuantity().intValue() ==0) {
-                    throw new Exception( "Item with id " + p.getId() + " is not available");
-                }
             }
 
             if(!DateUtil.dateBeforeEqualsDate(p.getDateAvailable(), new Date())) {
@@ -641,6 +608,7 @@ public class ShoppingCartFacadeImpl
                 LOG.info( "Updating cart entry quantity to" + newQuantity );
                 entryToUpdate.setQuantity( (int) newQuantity );
                 entryToUpdate.setSubTotal(entryToUpdate.getItemPrice().multiply(BigDecimal.valueOf(newQuantity)));
+                productStock.checkCartStock(cartModel.getLineItems());
                 shoppingCartService.saveOrUpdate( cartModel );
 
                 LOG.info( "Cart entry updated with desired quantity" );
@@ -706,6 +674,7 @@ public class ShoppingCartFacadeImpl
     		}
 
     		cartModel.setLineItems(cartItems);
+			productStock.checkCartStock(cartModel.getLineItems());
     		shoppingCartService.saveOrUpdate( cartModel );
 
 
@@ -798,6 +767,7 @@ public class ShoppingCartFacadeImpl
 
         readableShoppingCart.setImageUtils(imageUtils);
         readableShoppingCart.setPricingService(pricingService);
+        readableShoppingCart.setProductStock(productStock);
         readableShoppingCart.setProductAttributeService(productAttributeService);
         readableShoppingCart.setShoppingCartCalculationService(shoppingCartCalculationService);
 
@@ -933,6 +903,7 @@ public class ShoppingCartFacadeImpl
 
         readableShoppingCart.setImageUtils(imageUtils);
         readableShoppingCart.setPricingService(pricingService);
+        readableShoppingCart.setProductStock(productStock);
         readableShoppingCart.setProductAttributeService(productAttributeService);
         readableShoppingCart.setShoppingCartCalculationService(shoppingCartCalculationService);
 
@@ -951,6 +922,7 @@ public class ShoppingCartFacadeImpl
 
         readableShoppingCart.setImageUtils(imageUtils);
         readableShoppingCart.setPricingService(pricingService);
+        readableShoppingCart.setProductStock(productStock);
         readableShoppingCart.setProductAttributeService(productAttributeService);
         readableShoppingCart.setShoppingCartCalculationService(shoppingCartCalculationService);
 
@@ -1042,6 +1014,7 @@ public class ShoppingCartFacadeImpl
 
         readableShoppingCart.setImageUtils(imageUtils);
         readableShoppingCart.setPricingService(pricingService);
+        readableShoppingCart.setProductStock(productStock);
         readableShoppingCart.setProductAttributeService(productAttributeService);
         readableShoppingCart.setShoppingCartCalculationService(shoppingCartCalculationService);
 
@@ -1122,6 +1095,7 @@ public class ShoppingCartFacadeImpl
 
         readableShoppingCart.setImageUtils(imageUtils);
         readableShoppingCart.setPricingService(pricingService);
+        readableShoppingCart.setProductStock(productStock);
         readableShoppingCart.setProductAttributeService(productAttributeService);
         readableShoppingCart.setShoppingCartCalculationService(shoppingCartCalculationService);
 
@@ -1183,6 +1157,7 @@ public class ShoppingCartFacadeImpl
     }
 
     private void saveShoppingCart(ShoppingCart shoppingCart) throws Exception {
+        productStock.checkCartStock(shoppingCart.getLineItems());
 		shoppingCartService.save(shoppingCart);
 	}
 
@@ -1203,6 +1178,7 @@ public class ShoppingCartFacadeImpl
 
 	        readableShoppingCart.setImageUtils(imageUtils);
 	        readableShoppingCart.setPricingService(pricingService);
+	        readableShoppingCart.setProductStock(productStock);
 	        readableShoppingCart.setProductAttributeService(productAttributeService);
 	        readableShoppingCart.setShoppingCartCalculationService(shoppingCartCalculationService);
 
@@ -1233,6 +1209,7 @@ public class ShoppingCartFacadeImpl
 	        readableShoppingCart.setImageUtils(imageUtils);
  
 	        readableShoppingCart.setPricingService(pricingService);
+	        readableShoppingCart.setProductStock(productStock);
 	        readableShoppingCart.setProductAttributeService(productAttributeService);
 	        readableShoppingCart.setShoppingCartCalculationService(shoppingCartCalculationService);
 
@@ -1287,6 +1264,7 @@ public class ShoppingCartFacadeImpl
 
         readableShoppingCart.setImageUtils(imageUtils);
         readableShoppingCart.setPricingService(pricingService);
+        readableShoppingCart.setProductStock(productStock);
         readableShoppingCart.setProductAttributeService(productAttributeService);
         readableShoppingCart.setShoppingCartCalculationService(shoppingCartCalculationService);
 

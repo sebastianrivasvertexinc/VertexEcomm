@@ -95,7 +95,7 @@ public class ProductAvailability extends SalesManagerEntity<Long, ProductAvailab
 	private boolean productStatus = true; //can be used as flag for instance can be purchase or not
 
 	@Column(name = "FREE_SHIPPING")
-	private boolean productIsAlwaysFreeShipping;
+	private Boolean productIsAlwaysFreeShipping = false;
 
 	@Column(name = "AVAILABLE")
 	private Boolean available;
@@ -187,7 +187,7 @@ public class ProductAvailability extends SalesManagerEntity<Long, ProductAvailab
 	}
 
 	public boolean getProductIsAlwaysFreeShipping() {
-		return productIsAlwaysFreeShipping;
+		return Boolean.TRUE.equals(productIsAlwaysFreeShipping);
 	}
 
 	public void setProductIsAlwaysFreeShipping(boolean productIsAlwaysFreeShipping) {

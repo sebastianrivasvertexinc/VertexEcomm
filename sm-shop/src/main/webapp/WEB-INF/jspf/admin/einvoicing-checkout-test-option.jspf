@@ -1,0 +1,19 @@
+<c:set var="checkoutTestPath" value="${countryStoreCode eq 'HR' ? 'croatiaCheckoutSandbox' : (countryStoreCode eq 'MX' ? 'mexicoCheckoutSandbox' : 'peppolCheckoutSandbox')}" />
+<c:set var="checkoutTestId" value="${countryStoreCode eq 'HR' ? 'croatia-checkout-sandbox' : (countryStoreCode eq 'MX' ? 'mexico-checkout-sandbox' : 'peppol-checkout-sandbox')}" />
+<div class="form-check mb-3">
+    <form:checkbox path="${checkoutTestPath}" id="${checkoutTestId}" cssClass="form-check-input" />
+    <label for="${checkoutTestId}" class="form-check-label">Submit eligible checkout invoices to Vertex TEST</label>
+    <form:errors path="${checkoutTestPath}" cssClass="error" />
+    <div class="form-text">Applies to this store. Use the seller and buyer registered in the Vertex Inc - End2End test profile. Order Complete shows the message status.</div>
+    <c:choose>
+        <c:when test="${countryStoreCode eq 'HR'}">
+            <div class="form-text">Use the test buyer's VAT ID and a Croatian business billing address. Checkout sends invoices in EUR.</div>
+        </c:when>
+        <c:when test="${countryStoreCode eq 'MX'}">
+            <div class="form-text">Use registered RFCs and fiscal postal codes. At checkout, enter the buyer's registered business name and RFC and select offline money order.</div>
+        </c:when>
+    </c:choose>
+    <c:if test="${countryStoreCode eq 'IE' or countryStoreCode eq 'AE'}">
+        <div class="form-text">Set up the country's registered Vertex TEST receiver and parties in the End2End profile before enabling submission.</div>
+    </c:if>
+</div>

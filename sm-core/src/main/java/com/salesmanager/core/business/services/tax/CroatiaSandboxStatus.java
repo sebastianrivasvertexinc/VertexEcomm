@@ -49,7 +49,8 @@ public record CroatiaSandboxStatus(MessageStatus messageStatus, String buyerDeli
         return new CroatiaSandboxStatus(status,
                 results.getOrDefault(Stage.DELIVERY, "No delivery confirmation returned"),
                 results.getOrDefault(Stage.FISCALISATION, "No fiscalisation acknowledgement returned"),
-                results.getOrDefault(Stage.REPORTING, "No e-reporting acknowledgement returned"), errorCode,
+                results.getOrDefault(Stage.REPORTING, status == MessageStatus.TRANSMITTED && fiscalisationId != null
+                        ? "Awaiting payment" : "Payment reporting unavailable"), errorCode,
                 status == MessageStatus.ERROR || (status.terminal()
                         && results.containsKey(Stage.DELIVERY) && results.containsKey(Stage.FISCALISATION)));
     }

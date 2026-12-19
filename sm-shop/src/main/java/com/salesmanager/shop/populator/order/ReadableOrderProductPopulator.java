@@ -91,7 +91,7 @@ public class ReadableOrderProductPopulator extends
 
 			String productSku = source.getSku();
 			if(!StringUtils.isBlank(productSku)) {
-				Product product = productService.getByCode(productSku, language);
+				Product product = productService.getByCode(productSku, store);
 				if(product!=null) {
 					
 					

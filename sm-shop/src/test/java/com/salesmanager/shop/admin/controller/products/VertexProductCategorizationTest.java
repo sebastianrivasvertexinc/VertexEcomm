@@ -499,6 +499,32 @@ public class VertexProductCategorizationTest {
         assertEquals(List.of(originalId), deletedMappings);
     }
 
+    @Test
+    void checksLiveMappingBeforePublishingAndRequiresNewReviewWhenItChanges() {
+        JsonNode empty = vertex.publish("DEMO", null, CATEGORY, "DS001", "Dextrose Tabs", true, "", "").path("review");
+        assertTrue(empty.path("mappings").isEmpty());
+        assertEquals("DS001", empty.path("sku").asText());
+        assertEquals("Dextrose Tabs", empty.path("productClassCode").asText());
+        assertEquals(0, mappingAttempts);
+        assertTrue(driverRequests.isEmpty());
+
+        publish(true, "");
+        JsonNode existing = vertex.publish("DEMO", null, CATEGORY, "DS001", "Dextrose Tabs", true, "",
+                empty.path("revision").asText()).path("review");
+        assertEquals(MAPPING, existing.at("/mappings/0/id").asText());
+        assertEquals("Children's supplements", existing.at("/mappings/0/category").asText());
+        assertEquals("Dextrose Tabs", existing.at("/mappings/0/drivers/0/name").asText());
+        assertEquals("DS001", existing.at("/mappings/0/drivers/0/code").asText());
+        assertEquals("Dextrose Tabs", existing.at("/mappings/0/drivers/1/code").asText());
+        assertEquals(1, mappingAttempts);
+
+        JsonNode confirmed = vertex.publish("DEMO", null, CATEGORY, "DS001", "Dextrose Tabs", true, "",
+                existing.path("revision").asText());
+        assertEquals("unchanged", confirmed.path("action").asText());
+        assertEquals(1, mappingAttempts);
+        assertTrue(deletedMappings.isEmpty());
+    }
+
     private JsonNode publish(boolean includeClass, String notes) {
         return vertex.publish("DEMO", null, CATEGORY, "DS001", "Dextrose Tabs", includeClass, notes);
     }
@@ -610,6 +636,7 @@ public class VertexProductCategorizationTest {
                     .filter(driver -> query.contains("code eq '" + driver.path("code").asText() + "'"))
                     .map(driver -> json.createObjectNode().put("driverType", driver.path("driverType").asText())
                             .put("code", driver.path("code").asText())
+                            .put("name", driver.path("name").asText())
                             .put("owningTaxpayerId", driver.path("owningTaxpayerId").asText())
                             .put("id", "PRODUCT".equals(driver.path("driverType").asText()) ? PRODUCT : PRODUCT_CLASS))
                     .collect(java.util.stream.Collectors.toList()));

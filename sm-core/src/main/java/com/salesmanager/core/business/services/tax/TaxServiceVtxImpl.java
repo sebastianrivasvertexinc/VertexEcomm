@@ -8,7 +8,6 @@ import com.salesmanager.core.business.exception.ServiceException;
 import com.salesmanager.core.business.services.catalog.product.ProductService;
 import com.salesmanager.core.business.modules.integration.shipping.impl.StorePickupShippingQuote;
 import com.salesmanager.core.business.services.merchant.MerchantStoreService;
-import com.salesmanager.core.business.services.system.MerchantConfigurationService;
 import com.salesmanager.core.business.services.tax.taxamo.*;
 import com.salesmanager.core.business.services.tax.vertex.*;
 import com.salesmanager.core.model.catalog.product.Product.TaxMeasurementUnit;
@@ -25,7 +24,6 @@ import com.salesmanager.core.model.order.orderproduct.OrderProduct;
 import com.salesmanager.core.model.reference.language.Language;
 import com.salesmanager.core.model.shipping.ShippingSummary;
 import com.salesmanager.core.model.shoppingcart.ShoppingCartItem;
-import com.salesmanager.core.model.system.MerchantConfiguration;
 import com.salesmanager.core.model.tax.TaxConfiguration;
 import com.salesmanager.core.business.services.common.IntegrationHttpClient;
 import org.apache.hc.client5.http.classic.methods.HttpPost;
@@ -50,7 +48,6 @@ import java.util.*;
 public class  TaxServiceVtxImpl
 		implements TaxServiceVtx {
 	
-	private final static String TAX_CONFIGURATION = "TAX_CONFIG";
 	private final static String DEFAULT_TAX_CLASS = "DEFAULT";
 	private static final String SHIPPING_PRODUCT_CLASS = "SHIPPING";
 	private static final BigDecimal KILOGRAMS_PER_POUND = new BigDecimal("0.45359237");
@@ -60,7 +57,7 @@ public class  TaxServiceVtxImpl
 	private final ThreadLocal<List<String>> restCalls = ThreadLocal.withInitial(ArrayList::new);
 
 	@Inject
-	private MerchantConfigurationService merchantConfigurationService;
+	private TaxConfigurationService configurations;
 
 	@Inject
 	private MerchantStoreService merchantStoreService;
@@ -76,43 +73,18 @@ public class  TaxServiceVtxImpl
 	
 	@Override
 	public TaxConfiguration getTaxConfiguration(MerchantStore store) throws ServiceException {
-		
-		
-		
-		MerchantConfiguration configuration = merchantConfigurationService.getMerchantConfiguration(TAX_CONFIGURATION, store);
-		TaxConfiguration taxConfiguration = null;
-		if(configuration!=null) {
-			String value = configuration.getValue();
-			
-			try {
-				taxConfiguration = mapper.readValue(value, TaxConfiguration.class);
-			} catch(Exception e) {
-				throw new ServiceException("Cannot parse tax configuration");
-			}
-		}
-
-
-		return taxConfiguration;
+		return configurations.get(store);
 	}
-	
-	
+
 	@Override
-	public void saveTaxConfiguration(TaxConfiguration shippingConfiguration, MerchantStore store) throws ServiceException {
-		
-		MerchantConfiguration configuration = merchantConfigurationService.getMerchantConfiguration(TAX_CONFIGURATION, store);
-
-		if(configuration==null) {
-			configuration = new MerchantConfiguration();
-			configuration.setMerchantStore(store);
-			configuration.setKey(TAX_CONFIGURATION);
-		}
-		
-		String value = shippingConfiguration.toJSONString();
-		configuration.setValue(value);
-		merchantConfigurationService.saveOrUpdate(configuration);
-		
+	public MerchantStore checkoutInvoiceSeller(MerchantStore store) throws ServiceException {
+		return OseriesAddressRouting.checkoutSeller(getTaxConfiguration(store), store, merchantStoreService);
 	}
 
+	@Override
+	public void saveTaxConfiguration(TaxConfiguration settings, MerchantStore store) throws ServiceException {
+		configurations.save(settings, store);
+	}
 
 	@Override
 	public VtxTaxCalc calculateTax(OrderSummary orderSummary, Customer customer, MerchantStore store, Language language) throws ServiceException {
@@ -147,10 +119,6 @@ public class  TaxServiceVtxImpl
 				&& (StorePickupShippingQuote.MODULE_CODE.equals(shippingSummary.getShippingModule())
 				|| StorePickupShippingQuote.MODULE_CODE.equals(shippingSummary.getShippingOptionCode()));
 
-		if (!storePickup && taxConfiguration.getShippingPreset() == null && customer.getBilling().getZone() == null
-				&& StringUtils.isBlank(customer.getBilling().getState())) {
-			return null;
-		}
 //vtx begin
 
 		VtxTaxCalc vtxEngineCalculation=new VtxTaxCalc();
@@ -176,8 +144,9 @@ public class  TaxServiceVtxImpl
 			Delivery quotedDelivery = shippingSummary == null ? null : shippingSummary.getDeliveryAddress();
 			Delivery shipTo = quotedDelivery != null && quotedDelivery.getCountry() != null
 					? quotedDelivery : customer.getDelivery();
-			var routing = OseriesAddressRouting.apply(taxConfiguration, store, merchantStoreService,
+			var resolution = OseriesAddressRouting.apply(taxConfiguration, store, merchantStoreService,
 					customer.getBilling(), shipTo, storePickup, seller, cust);
+			applyCroatianRegistration(seller, resolution.invoiceSeller(), cust.destination);
 
 			cust.taxRegistrations = new ArrayList<TaxRegistration>();
 			TaxRegistration tr = new TaxRegistration();
@@ -254,7 +223,7 @@ public class  TaxServiceVtxImpl
 						.flatMap(line -> CollectionUtils.emptyIfNull(line.getTaxes()).stream())
 						.filter(Objects::nonNull).map(tax -> StringUtils.trimToNull(tax.situs))
 						.filter(Objects::nonNull).distinct().sorted().toList();
-				vtxEngineCalculation.taxRouting = routing.withSitus(situs);
+				vtxEngineCalculation.taxRouting = resolution.routing().withSitus(situs);
 			}
 		} catch (IOException e) {
 			throw new RuntimeException(e);
@@ -271,6 +240,23 @@ public class  TaxServiceVtxImpl
 
 
 	}
+	private static void applyCroatianRegistration(Seller seller, MerchantStore origin, Destination destination) {
+		if (origin == null || origin.getCountry() == null || !"HR".equals(origin.getCountry().getIsoCode())
+				|| !"HR".equals(seller.physicalOrigin.country) || !"HR".equals(destination.country)) {
+			return;
+		}
+		// Only a saved VAT registration identifies the seller for tax calculation. An OIB alone is insufficient.
+		String vat = StringUtils.deleteWhitespace(StringUtils.defaultString(origin.getVatNumber())).toUpperCase(Locale.ROOT);
+		if (!vat.startsWith("HR") || !CroatiaCheckoutInvoice.validOib(vat)) return;
+
+		seller.company = origin.getStorename();
+		TaxRegistration registration = new TaxRegistration();
+		registration.setIsoCountryCode("HR");
+		registration.setTaxRegistrationNumber(vat);
+		registration.setHasPhysicalPresenceIndicator(true);
+		seller.taxRegistrations = new ArrayList<>(List.of(registration));
+	}
+
 	public VtxTaxCalc commitTax(Order order, Customer customer, MerchantStore store, OrderTotalSummary summary)throws ServiceException {
 		Billing billing = order.getBilling() != null ? order.getBilling() : customer == null ? null : customer.getBilling();
 		if (customer == null || billing == null || billing.getCountry() == null) {
@@ -292,10 +278,6 @@ public class  TaxServiceVtxImpl
 		}
 
 		boolean storePickup = StorePickupShippingQuote.MODULE_CODE.equals(order.getShippingModuleCode());
-		if (!storePickup && taxConfiguration.getShippingPreset() == null && billing.getZone() == null
-				&& StringUtils.isBlank(billing.getState())) {
-			return null;
-		}
 
 		VtxTaxCalc vtxEngineCalculation=new VtxTaxCalc();
 		VtxTaxCalcReq calcRequest=new VtxTaxCalcReq();
@@ -321,7 +303,8 @@ public class  TaxServiceVtxImpl
 			Delivery orderDelivery = order.getDelivery();
 			Delivery shipTo = orderDelivery != null && orderDelivery.getCountry() != null
 					? orderDelivery : customer.getDelivery();
-			OseriesAddressRouting.apply(taxConfiguration, store, merchantStoreService, billing, shipTo, storePickup, seller, cust);
+			var resolution = OseriesAddressRouting.apply(taxConfiguration, store, merchantStoreService, billing, shipTo, storePickup, seller, cust);
+			applyCroatianRegistration(seller, resolution.invoiceSeller(), cust.destination);
 
 			cust.taxRegistrations = new ArrayList<TaxRegistration>();
 			TaxRegistration tr = new TaxRegistration();
@@ -378,7 +361,8 @@ public class  TaxServiceVtxImpl
 			calcRequest.setLineItems(itemsVtx);
 
 			vtxEngineCalculation=doCalculation(calcRequest, accessToken, taxConfiguration.getTaxCalcURL());
-			if (vtxEngineCalculation != null && taxConfiguration.getShippingPreset() != null) {
+			if (vtxEngineCalculation != null) {
+				order.setInvoiceMerchant(resolution.invoiceSeller());
 				vtxEngineCalculation.physicalOriginCountry = seller.physicalOrigin.country;
 				vtxEngineCalculation.destinationCountry = cust.destination.country;
 			}

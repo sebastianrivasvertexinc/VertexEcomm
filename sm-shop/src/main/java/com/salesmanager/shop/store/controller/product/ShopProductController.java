@@ -4,7 +4,6 @@ import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Collections;
 import java.util.Comparator;
-import java.util.HashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
@@ -30,11 +29,11 @@ import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.ResponseBody;
 
 import com.salesmanager.core.business.services.catalog.product.PricingService;
+import com.salesmanager.core.business.services.catalog.product.availability.ProductStockService;
 import com.salesmanager.core.business.services.catalog.product.ProductService;
 import com.salesmanager.core.business.services.catalog.product.attribute.ProductAttributeService;
 import com.salesmanager.core.business.services.catalog.product.relationship.ProductRelationshipService;
 import com.salesmanager.core.business.services.catalog.product.review.ProductReviewService;
-import com.salesmanager.core.business.utils.CacheUtils;
 import com.salesmanager.core.model.catalog.product.Product;
 import com.salesmanager.core.model.catalog.product.attribute.ProductAttribute;
 import com.salesmanager.core.model.catalog.product.attribute.ProductOptionDescription;
@@ -84,12 +83,12 @@ public class ShopProductController {
 	
 	@Inject
 	private PricingService pricingService;
+
+	@Inject
+	private ProductStockService productStock;
 	
 	@Inject
 	private ProductReviewService productReviewService;
-
-	@Inject
-	private CacheUtils cache;
 	
 	@Inject
 	private BreadcrumbsUtils breadcrumbsUtils;
@@ -155,6 +154,7 @@ public class ShopProductController {
 		ReadableProductPopulator populator = new ReadableProductPopulator();
 		populator.setPricingService(pricingService);
 		populator.setimageUtils(imageUtils);
+		populator.setProductStock(productStock);
 		
 		ReadableProduct productProxy = populator.populate(product, new ReadableProduct(), store, language);
 
@@ -179,47 +179,7 @@ public class ShopProductController {
 		
 
 		
-		StringBuilder relatedItemsCacheKey = new StringBuilder();
-		relatedItemsCacheKey
-		.append(store.getId())
-		.append("_")
-		.append(Constants.RELATEDITEMS_CACHE_KEY)
-		.append("-")
-		.append(language.getCode());
-		
-		StringBuilder relatedItemsMissed = new StringBuilder();
-		relatedItemsMissed
-		.append(relatedItemsCacheKey.toString())
-		.append(Constants.MISSED_CACHE_KEY);
-		
-		Map<Long,List<ReadableProduct>> relatedItemsMap = null;
-		List<ReadableProduct> relatedItems = null;
-		
-		if(store.isUseCache()) {
-
-			//get from the cache
-			relatedItemsMap = (Map<Long,List<ReadableProduct>>) cache.getFromCache(relatedItemsCacheKey.toString());
-			if(relatedItemsMap==null) {
-				//get from missed cache
-				//Boolean missedContent = (Boolean)cache.getFromCache(relatedItemsMissed.toString());
-
-				//if(missedContent==null) {
-					relatedItems = relatedItems(store, product, language);
-					if(relatedItems!=null) {
-						relatedItemsMap = new HashMap<Long,List<ReadableProduct>>();
-						relatedItemsMap.put(product.getId(), relatedItems);
-						cache.putInCache(relatedItemsMap, relatedItemsCacheKey.toString());
-					} else {
-						//cache.putInCache(new Boolean(true), relatedItemsMissed.toString());
-					}
-				//}
-			} else {
-				relatedItems = relatedItemsMap.get(product.getId());
-			}
-		} else {
-			relatedItems = relatedItems(store, product, language);
-		}
-		
+		List<ReadableProduct> relatedItems = relatedItems(store, product, language);
 		model.addAttribute("relatedProducts",relatedItems);	
 		Set<ProductAttribute> attributes = product.getAttributes();
 		
@@ -420,6 +380,7 @@ public class ShopProductController {
 		ReadableProductPopulator populator = new ReadableProductPopulator();
 		populator.setPricingService(pricingService);
 		populator.setimageUtils(imageUtils);
+		populator.setProductStock(productStock);
 		
 		List<ProductRelationship> relatedItems = productRelationshipService.getByType(store, product, ProductRelationshipType.RELATED_ITEM);
 		if(relatedItems!=null && relatedItems.size()>0) {

@@ -84,6 +84,17 @@ class CheckoutCartRecoveryTest {
                 .andExpect(jsonPath("$.grandTotal").value("$4.99"));
     }
 
+    @ParameterizedTest
+    @ValueSource(strings = {"shippingQuotes", "calculateOrderTotal"})
+    void recoversTheGuestCartForStoreCodesContainingUnderscores(String endpoint) throws Exception {
+        store.setCode("ES_EINV_TEST");
+        mvc.perform(quote(endpoint).cookie(new Cookie("cart", "ES_EINV_TEST_saved-cart")))
+                .andExpect(status().isOk())
+                .andExpect(request().sessionAttribute(Constants.SHOPPING_CART, "saved-cart"));
+        mvc.perform(quote(endpoint).cookie(new Cookie("cart", "SI_EINV_TEST_saved-cart")))
+                .andExpect(status().isGone());
+    }
+
     @Test
     void switchesTheSessionShippingModuleBetweenPickupAndDelivery() throws Exception {
         ShippingOption delivery = new ShippingOption();

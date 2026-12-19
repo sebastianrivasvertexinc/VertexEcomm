@@ -9,6 +9,7 @@ import org.springframework.stereotype.Service;
 import com.salesmanager.core.business.exception.ServiceException;
 import com.salesmanager.core.business.services.catalog.product.ProductService;
 import com.salesmanager.core.business.services.catalog.product.availability.ProductAvailabilityService;
+import com.salesmanager.core.business.services.catalog.product.availability.ProductStockService;
 import com.salesmanager.core.business.services.merchant.MerchantStoreService;
 import com.salesmanager.core.model.catalog.product.Product;
 import com.salesmanager.core.model.catalog.product.availability.ProductAvailability;
@@ -35,6 +36,9 @@ public class ProductInventoryFacadeImpl implements ProductInventoryFacade {
 
   @Autowired
   private ProductAvailabilityService productAvailabilityService;
+
+  @Autowired
+  private ProductStockService productStock;
 
   @Autowired
   private ProductService productService;
@@ -142,10 +146,14 @@ public class ProductInventoryFacadeImpl implements ProductInventoryFacade {
 
   private ProductAvailability getProductAvailabilityToSave(PersistableInventory inventory, MerchantStore store, Long productId) {
     Product product = getProductById(productId);
+    validateProductHasSameStore(store, product);
     ProductAvailability availability =
         productInventoryMapper.convert(inventory, store, store.getDefaultLanguage());
     availability.setProduct(product);
     availability.setMerchantStore(store);
+    if (productStock.usesHeadquartersStock(product, store)) {
+      availability.setProductQuantity(0);
+    }
     return availability;
   }
 
@@ -183,9 +191,13 @@ public class ProductInventoryFacadeImpl implements ProductInventoryFacade {
 
     inventory.setProductId(product.getId());
 
+    Integer existingQuantity = availability.getProductQuantity();
     availability = productInventoryMapper.merge(inventory, availability, store, language);
     availability.setProduct(product);
     availability.setMerchantStore(store);
+    if (productStock.usesHeadquartersStock(product, store)) {
+      availability.setProductQuantity(existingQuantity);
+    }
     saveOrUpdate(availability);
   }
 

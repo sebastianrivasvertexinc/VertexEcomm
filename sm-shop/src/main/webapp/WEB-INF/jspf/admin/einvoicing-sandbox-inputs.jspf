@@ -1,0 +1,90 @@
+<%@ page pageEncoding="UTF-8" %>
+<c:if test="${not empty storeSandboxRoutes}">
+    <c:set var="selectedSandboxRoute" value="${empty sandboxFormInputs['einvoicing-sandbox-route'] ? storeSandboxRoute.name() : sandboxFormInputs['einvoicing-sandbox-route']}" />
+    <fieldset class="einvoicing-input-group" data-sandbox-inputs>
+        <legend>Sandbox invoice inputs</legend>
+        <div class="row g-3 mb-3">
+            <div class="col-md-6">
+                <label for="einvoicing-sandbox-route" class="form-label">Test invoice route</label>
+                <select id="einvoicing-sandbox-route" name="einvoicing-sandbox-route" class="form-select" data-sandbox-route>
+                    <c:forEach var="sandboxRoute" items="${storeSandboxRoutes}">
+                        <option value="${sandboxRoute.name()}" ${selectedSandboxRoute eq sandboxRoute.name() ? 'selected' : ''}>
+                            <c:out value="${sandboxRoute.label()}" />
+                        </option>
+                    </c:forEach>
+                </select>
+            </div>
+            <c:if test="${not storeSandboxUsesRegisteredSeller}">
+            <div class="col-md-6">
+                <label for="einvoicing-sandbox-seller-vat" class="form-label">${polishStore ? 'Seller NIP override (optional)' : 'Seller VAT ID override (optional)'}</label>
+                <input id="einvoicing-sandbox-seller-vat" name="einvoicing-sandbox-seller-vat" class="form-control" maxlength="32"
+                       value="<c:out value='${sandboxFormInputs["einvoicing-sandbox-seller-vat"]}' />"
+                       placeholder="${polishStore ? 'Use store NIP' : 'Use store VAT ID'}" spellcheck="false" autocomplete="off"
+                       aria-describedby="einvoicing-sandbox-vat-help" data-sandbox-seller-vat>
+                <div id="einvoicing-sandbox-vat-help" class="form-text">
+                    Used for sandbox test invoices from this store.
+                    <c:if test="${polishStore}">Enter a 10-digit NIP with an optional PL prefix.</c:if>
+                    <c:if test="${croatianStore}">Enter an 11-digit OIB with an optional HR prefix.</c:if>
+                    <c:if test="${slovakStore}">Enter an SK VAT ID or its 10 digits to set the seller’s Peppol endpoint.</c:if>
+                </div>
+                <c:if test="${slovakStore}">
+                    <div class="form-text" data-sandbox-seller-endpoint role="status"></div>
+                    <div class="form-text" data-sandbox-buyer-endpoint></div>
+                </c:if>
+            </div>
+            </c:if>
+            <c:if test="${frenchStore or polishStore or croatianStore}">
+                <div class="col-md-6">
+                    <label for="einvoicing-sandbox-sender" class="form-label">Sandbox sender ID (optional)</label>
+                    <input id="einvoicing-sandbox-sender" name="einvoicing-sandbox-sender" class="form-control" maxlength="100"
+                           value="<c:out value='${sandboxFormInputs["einvoicing-sandbox-sender"]}' />"
+                           placeholder="Use profile sender" spellcheck="false" data-sandbox-sender>
+                </div>
+            </c:if>
+            <c:if test="${croatianStore}">
+                <div class="col-md-6">
+                    <label for="einvoicing-sandbox-buyer-oib" class="form-label">Sandbox buyer OIB</label>
+                    <input id="einvoicing-sandbox-buyer-oib" name="einvoicing-sandbox-buyer-oib" class="form-control" maxlength="24"
+                           value="<c:out value='${sandboxFormInputs["einvoicing-sandbox-buyer-oib"]}' />"
+                           placeholder="Enter 11-digit OIB" spellcheck="false" autocomplete="off" data-sandbox-buyer-oib>
+                </div>
+            </c:if>
+            <c:if test="${polishStore}">
+                <div class="col-md-6">
+                    <label for="einvoicing-sandbox-buyer-nip" class="form-label">Sandbox buyer NIP</label>
+                    <input id="einvoicing-sandbox-buyer-nip" name="einvoicing-sandbox-buyer-nip" class="form-control" maxlength="20"
+                           value="<c:out value='${sandboxFormInputs["einvoicing-sandbox-buyer-nip"]}' />"
+                           placeholder="Enter 10-digit NIP" spellcheck="false" autocomplete="off" data-sandbox-buyer-nip>
+                </div>
+            </c:if>
+        </div>
+        <c:if test="${germanStore}">
+            <details class="mb-3">
+                <summary>German test recipient settings</summary>
+                <p class="form-text">These fields override the End2End test recipient for the selected route.</p>
+                <%@ include file="/WEB-INF/jspf/admin/einvoicing-sandbox-germany.jspf" %>
+            </details>
+        </c:if>
+        <c:if test="${frenchStore or germanStore or slovakStore or belgianStore}">
+        <fieldset class="mt-3 pt-3 border-top">
+            <legend class="fs-6 float-none w-auto">Link sample to test order</legend>
+            <div class="row g-3">
+                <div class="col-md-6">
+                    <label for="einvoicing-sandbox-message-id" class="form-label">Vertex message ID</label>
+                    <input id="einvoicing-sandbox-message-id" name="einvoicing-sandbox-message-id" class="form-control" maxlength="36" spellcheck="false"
+                           value="<c:out value='${sandboxFormInputs["einvoicing-sandbox-message-id"]}' />"
+                           data-saved-route="<c:out value='${selectedSandboxRoute}' />"
+                           autocomplete="off" data-sandbox-message>
+                </div>
+                <div class="col-md-6">
+                    <label for="einvoicing-sandbox-order-id" class="form-label">Synthetic checkout order ID</label>
+                    <input id="einvoicing-sandbox-order-id" name="einvoicing-sandbox-order-id" class="form-control" inputmode="numeric" maxlength="19"
+                           value="<c:out value='${sandboxFormInputs["einvoicing-sandbox-order-id"]}' />"
+                           autocomplete="off" data-sandbox-order>
+                </div>
+            </div>
+            <button type="button" class="btn btn-outline-secondary mt-2" data-sandbox-link disabled>Link sample to order</button>
+        </fieldset>
+        </c:if>
+    </fieldset>
+</c:if>

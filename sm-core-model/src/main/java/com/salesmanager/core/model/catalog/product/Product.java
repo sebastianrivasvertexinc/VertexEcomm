@@ -123,7 +123,7 @@ public class Product extends SalesManagerEntity<Long, Product> implements Audita
 	
 
 	@Column(name = "PREORDER")
-	private boolean preOrder = false;
+	private Boolean preOrder = false;
 	
 
 	@ManyToOne(fetch = FetchType.LAZY, cascade = {CascadeType.REFRESH})
@@ -504,7 +504,7 @@ public class Product extends SalesManagerEntity<Long, Product> implements Audita
 	}
 	
 	public boolean isPreOrder() {
-		return preOrder;
+		return Boolean.TRUE.equals(preOrder);
 	}
 
 	public void setPreOrder(boolean preOrder) {

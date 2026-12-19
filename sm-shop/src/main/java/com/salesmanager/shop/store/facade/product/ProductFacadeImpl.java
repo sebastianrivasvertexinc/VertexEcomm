@@ -19,6 +19,7 @@ import org.springframework.stereotype.Service;
 import com.salesmanager.core.business.exception.ServiceException;
 import com.salesmanager.core.business.services.catalog.category.CategoryService;
 import com.salesmanager.core.business.services.catalog.product.PricingService;
+import com.salesmanager.core.business.services.catalog.product.availability.ProductStockService;
 import com.salesmanager.core.business.services.catalog.product.ProductService;
 import com.salesmanager.core.business.services.catalog.product.attribute.ProductAttributeService;
 import com.salesmanager.core.business.services.catalog.product.relationship.ProductRelationshipService;
@@ -79,6 +80,9 @@ public class ProductFacadeImpl implements ProductFacade {
 
 	@Inject
 	private PricingService pricingService;
+
+	@Inject
+	private ProductStockService productStock;
 
 	@Inject
 	private CustomerService customerService;
@@ -177,6 +181,7 @@ public class ProductFacadeImpl implements ProductFacade {
 		ReadableProductPopulator populator = new ReadableProductPopulator();
 		populator.setPricingService(pricingService);
 		populator.setimageUtils(imageUtils);
+		populator.setProductStock(productStock);
 		readableProduct = populator.populate(product, readableProduct, store, language);
 
 		return readableProduct;
@@ -197,6 +202,7 @@ public class ProductFacadeImpl implements ProductFacade {
 
 		populator.setPricingService(pricingService);
 		populator.setimageUtils(imageUtils);
+		populator.setProductStock(productStock);
 		populator.populate(product, readableProduct, store, language);
 
 		return readableProduct;
@@ -210,6 +216,9 @@ public class ProductFacadeImpl implements ProductFacade {
 
 		if (persistable == null) {
 			throw new Exception("product is null for id " + product.getId());
+		}
+		if (productStock.usesHeadquartersStock(persistable, persistable.getMerchantStore())) {
+			throw new ServiceException("Manage the quantity for this SKU on Vertex HQ (DEFAULT).");
 		}
 
 		java.util.Set<ProductAvailability> availabilities = persistable.getAvailabilities();
@@ -238,6 +247,7 @@ public class ProductFacadeImpl implements ProductFacade {
 
 		populator.setPricingService(pricingService);
 		populator.setimageUtils(imageUtils);
+		populator.setProductStock(productStock);
 		populator.populate(persistable, readableProduct, persistable.getMerchantStore(), language);
 
 		return readableProduct;
@@ -265,6 +275,7 @@ public class ProductFacadeImpl implements ProductFacade {
 
 		populator.setPricingService(pricingService);
 		populator.setimageUtils(imageUtils);
+		populator.setProductStock(productStock);
 		populator.populate(persistable, readableProduct, persistable.getMerchantStore(), language);
 
 		return readableProduct;
@@ -322,6 +333,7 @@ public class ProductFacadeImpl implements ProductFacade {
 		ReadableProductPopulator populator = new ReadableProductPopulator();
 		populator.setPricingService(pricingService);
 		populator.setimageUtils(imageUtils);
+		populator.setProductStock(productStock);
 
 		ReadableProductList productList = new ReadableProductList();
 		for (Product product : products) {
@@ -367,6 +379,7 @@ public class ProductFacadeImpl implements ProductFacade {
 
 		populator.setPricingService(pricingService);
 		populator.setimageUtils(imageUtils);
+		populator.setProductStock(productStock);
 		populator.populate(product, readableProduct, product.getMerchantStore(), language);
 
 		return readableProduct;
@@ -389,6 +402,7 @@ public class ProductFacadeImpl implements ProductFacade {
 
 		populator.setPricingService(pricingService);
 		populator.setimageUtils(imageUtils);
+		populator.setProductStock(productStock);
 		populator.populate(product, readableProduct, product.getMerchantStore(), language);
 
 		return readableProduct;
@@ -406,6 +420,7 @@ public class ProductFacadeImpl implements ProductFacade {
 
 		populator.setPricingService(pricingService);
 		populator.setimageUtils(imageUtils);
+		populator.setProductStock(productStock);
 		populator.populate(product, readableProduct, product.getMerchantStore(), language);
 
 		return readableProduct;
@@ -463,6 +478,7 @@ public class ProductFacadeImpl implements ProductFacade {
 		ReadableProductPopulator populator = new ReadableProductPopulator();
 		populator.setPricingService(pricingService);
 		populator.setimageUtils(imageUtils);
+		populator.setProductStock(productStock);
 
 		List<ProductRelationship> relatedItems = productRelationshipService.getByType(store, product,
 				ProductRelationshipType.RELATED_ITEM);
@@ -488,7 +504,9 @@ public class ProductFacadeImpl implements ProductFacade {
 		modified.setAvailable(product.isAvailable());
 
 		for (ProductAvailability availability : modified.getAvailabilities()) {
-			availability.setProductQuantity(product.getQuantity());
+			if (!productStock.usesHeadquartersStock(modified, merchant)) {
+				availability.setProductQuantity(product.getQuantity());
+			}
 			if (!StringUtils.isBlank(product.getPrice())) {
 				// set default price
 				for (ProductPrice price : availability.getPrices()) {
@@ -566,6 +584,7 @@ public class ProductFacadeImpl implements ProductFacade {
 
 		populator.setPricingService(pricingService);
 		populator.setimageUtils(imageUtils);
+		populator.setProductStock(productStock);
 		populator.populate(product, readableProduct, store, language);
 
 		return readableProduct;

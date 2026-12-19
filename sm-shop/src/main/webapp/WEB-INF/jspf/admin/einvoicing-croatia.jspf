@@ -4,22 +4,26 @@
     <div class="einvoicing-country">
         <c:set var="countryStoreCode" value="HR" />
         <%@ include file="/WEB-INF/jspf/admin/einvoicing-country-store.jspf" %>
+        <sec:authorize access="hasRole('SUPERADMIN')" var="canLookUpCroatiaPayment" />
         <c:if test="${croatianStore}">
             <c:set var="taxIdStore" value="${einvoicingStore}" />
             <c:set var="storeTaxIdField" value="einvoicing-hr-store-tax-id" />
             <%@ include file="/WEB-INF/jspf/admin/einvoicing-store-tax-id.jspf" %>
-            <fieldset class="tax-configuration-card einvoicing-card">
-                <legend>Croatia domestic B2B checkout</legend>
-                <div class="form-check mb-3">
-                    <form:checkbox path="croatiaCheckoutSandbox" id="croatia-checkout-sandbox" cssClass="form-check-input" />
-                    <label for="croatia-checkout-sandbox" class="form-check-label">Send eligible checkout invoices to the Vertex sandbox</label>
-                    <p class="form-text">Use the registered End2End buyer VAT ID and a Croatian business billing address. Checkout sends in EUR.</p>
-                </div>
+            <fieldset class="tax-configuration-card einvoicing-card einvoicing-inputs">
+                <legend>Croatia domestic B2B checkout inputs</legend>
+                <c:set var="checkoutDraftPath" value="croatiaCheckoutPreview" />
+                <c:set var="checkoutDraftId" value="croatia-checkout-preview" />
+                <%@ include file="/WEB-INF/jspf/admin/einvoicing-checkout-draft-option.jspf" %>
+                <%@ include file="/WEB-INF/jspf/admin/einvoicing-checkout-test-option.jspf" %>
                 <label class="form-label" for="croatia-checkout-kpd">KPD codes by SKU</label>
                 <form:textarea path="croatiaCheckoutKpd" id="croatia-checkout-kpd" cssClass="form-control" rows="4"
                                spellcheck="false" aria-describedby="croatia-checkout-kpd-help" />
                 <p class="form-text mb-0" id="croatia-checkout-kpd-help">Enter one SKU=KPD code per line. Use SHIPPING for a charged delivery line.</p>
+                <%@ include file="/WEB-INF/jspf/admin/einvoicing-sandbox-inputs.jspf" %>
+                <%@ include file="/WEB-INF/jspf/admin/einvoicing-croatia-payment-inputs.jspf" %>
+                <%@ include file="/WEB-INF/jspf/admin/einvoicing-test-fields.jspf" %>
             </fieldset>
+            <%@ include file="/WEB-INF/jspf/admin/einvoicing-checkout-transmission.jspf" %>
             <%@ include file="/WEB-INF/jspf/admin/einvoicing-sandbox.jspf" %>
         </c:if>
         <c:if test="${not croatianStore}">
@@ -37,7 +41,11 @@
                 </c:choose>
             </fieldset>
         </c:if>
-        <sec:authorize access="hasRole('SUPERADMIN')" var="canLookUpCroatiaPayment" />
+        <c:if test="${not croatianStore and canLookUpCroatiaPayment}">
+            <div class="tax-configuration-card einvoicing-card">
+                <%@ include file="/WEB-INF/jspf/admin/einvoicing-croatia-payment-inputs.jspf" %>
+            </div>
+        </c:if>
         <c:if test="${croatianStore or canLookUpCroatiaPayment}">
             <%@ include file="/WEB-INF/jspf/admin/einvoicing-croatia-payment.jspf" %>
         </c:if>

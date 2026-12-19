@@ -28,10 +28,14 @@ import org.springframework.ui.Model;
 import org.springframework.validation.BindingResult;
 import org.springframework.validation.ObjectError;
 import org.springframework.web.bind.annotation.ModelAttribute;
+import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestMethod;
 import org.springframework.web.bind.annotation.ResponseBody;
+import org.springframework.web.server.ResponseStatusException;
+import org.springframework.web.servlet.mvc.support.RedirectAttributes;
+import org.springframework.web.util.WebUtils;
 
 import com.salesmanager.core.business.exception.ServiceException;
 import com.salesmanager.core.business.services.merchant.MerchantStoreService;
@@ -164,10 +168,6 @@ public class MerchantStoreController {
 		MerchantStore store = new MerchantStore();
 
 		MerchantStore sessionStore = (MerchantStore) request.getAttribute(Constants.ADMIN_STORE);
-		store.setCurrency(sessionStore.getCurrency());
-		store.setCountry(sessionStore.getCountry());
-		store.setZone(sessionStore.getZone());
-		store.setStorestateprovince(sessionStore.getStorestateprovince());
 		store.setLanguages(sessionStore.getLanguages());
 		store.setDefaultLanguage(sessionStore.getDefaultLanguage());
 		store.setDomainName(sessionStore.getDomainName());
@@ -189,7 +189,7 @@ public class MerchantStoreController {
 	public String displayMerchantStore(@RequestParam("id") Integer id, Model model, HttpServletRequest request,
 			HttpServletResponse response, Locale locale) throws Exception {
 
-		MerchantStore store = merchantStoreService.getById(id);
+		MerchantStore store = merchantStoreService.findByIdWithDetails(id);
 		if (store == null) {
 			return "redirect:/admin/store/store.html";
 		}
@@ -245,6 +245,38 @@ public class MerchantStoreController {
 					.sorted(Comparator.comparing(MerchantStore::getStorename, String.CASE_INSENSITIVE_ORDER)
 							.thenComparing(MerchantStore::getCode)).toList());
 		}
+	}
+
+	@PreAuthorize("hasRole('SUPERADMIN') and hasRole('STORE')")
+	@PostMapping("/admin/store/linkToHq.html")
+	public String linkToHeadquarters(@RequestParam int storeId,
+			@RequestParam(Constants.ADMIN_STORE_CONTEXT) String context, HttpServletRequest request,
+			RedirectAttributes redirect) throws ServiceException {
+		var session = request.getSession();
+		synchronized (WebUtils.getSessionMutex(session)) {
+			if (!context.equals(session.getAttribute(Constants.ADMIN_STORE_CONTEXT))) {
+				throw new ResponseStatusException(HttpStatus.CONFLICT, "The active store changed. Reload the store directory.");
+			}
+			try {
+				merchantStoreService.linkToHeadquarters(storeId);
+				if (session.getAttribute(Constants.ADMIN_STORE) instanceof MerchantStore active
+						&& active.getId().equals(storeId)) {
+					session.setAttribute(Constants.ADMIN_STORE, merchantStoreService.findByIdWithDetails(storeId));
+				}
+				redirect.addFlashAttribute("hqLinkSucceeded", true);
+			} catch (ServiceException e) {
+				String messageCode = e.getMessageCode();
+				if (messageCode == null || !messageCode.startsWith("message.store.hqLink.")) {
+					throw e;
+				}
+				redirect.addFlashAttribute("hqLinkError", messageCode);
+				if ("message.store.hqLink.notFound".equals(messageCode)) {
+					return "redirect:/admin/store/store.html";
+				}
+			}
+		}
+		redirect.addAttribute("id", storeId);
+		return "redirect:/admin/store/editStore.html";
 	}
 
 	private boolean canEditStore(Integer id, MerchantStore activeStore, HttpServletRequest request) {
@@ -303,18 +335,26 @@ public class MerchantStoreController {
 			}
 		}
 
-		Language language = (Language) request.getAttribute("LANGUAGE");
-		Country c = store.getCountry();
-		List<Zone> zonesList = c == null ? List.of() : zoneService.getZones(c, language);
-
-		if ((zonesList == null || zonesList.size() == 0) && StringUtils.isBlank(store.getStorestateprovince())) {
-
-			ObjectError error = new ObjectError("zone.code", messages.getMessage("merchant.zone.invalid", locale));
-			result.addError(error);
-
+		String countryCode = store.getCountry() == null ? null : store.getCountry().getIsoCode();
+		Country country = StringUtils.isBlank(countryCode) ? null : countryService.getByCode(countryCode);
+		if (country == null) {
+			result.rejectValue("country.isoCode", "merchant.country.invalid", "Select a store country.");
+		}
+		Long currencyId = store.getCurrency() == null ? null : store.getCurrency().getId();
+		Currency currency = currencyId == null ? null : currencyService.getById(currencyId);
+		if (currency == null) {
+			result.rejectValue("currency.id", "merchant.currency.invalid", "Select a store currency.");
+		}
+		String zoneCode = store.getZone() == null ? null : store.getZone().getCode();
+		Zone zone = StringUtils.isBlank(zoneCode) ? null : zoneService.getByCode(zoneCode);
+		if (StringUtils.isNotBlank(zoneCode) && (zone == null || country == null
+				|| !Objects.equals(country.getId(), zone.getCountry().getId()))) {
+			result.rejectValue("zone.code", "merchant.zone.country.invalid", "Select a state or province in the store country.");
+		} else if (country != null && zone == null && StringUtils.isBlank(store.getStorestateprovince())) {
+			result.rejectValue("zone.code", "merchant.zone.invalid", "Enter the store state or province.");
 		}
 
-		if (store.isHeadquarters()) {
+		if (country != null && store.isHeadquarters()) {
 			if (StringUtils.isBlank(store.getStoreaddress())) {
 				result.rejectValue("storeaddress", "merchant.headquarters.addressRequired", "Enter the headquarters street address.");
 			}
@@ -325,16 +365,6 @@ public class MerchantStoreController {
 			populateStorePage(store, model, request);
 			return "admin-store";
 		}
-
-		// get country
-		Country country = store.getCountry();
-		country = countryService.getByCode(country.getIsoCode());
-		Zone zone = store.getZone();
-		if (zone != null) {
-			zone = zoneService.getByCode(zone.getCode());
-		}
-		Currency currency = store.getCurrency();
-		currency = currencyService.getById(currency.getId());
 
 		List<Language> supportedLanguages = store.getLanguages();
 		List<Language> supportedLanguagesList = new ArrayList<Language>();

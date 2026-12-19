@@ -1,0 +1,77 @@
+<c:forEach items="${einvoicingCountryTabs}" var="peppolTab">
+    <c:if test="${peppolTab.peppolCheckout()}">
+        <c:set var="countryStoreCode" value="${peppolTab.code()}" />
+        <c:set var="peppolStore" value="${einvoicingStore.country.isoCode eq countryStoreCode}" />
+        <section class="tab-pane ${activeEinvoicingCountry eq countryStoreCode ? 'active' : ''}"
+                 id="${peppolTab.panelId()}" role="tabpanel" aria-labelledby="${peppolTab.panelId()}-tab" tabindex="0">
+            <div class="einvoicing-country">
+                <%@ include file="/WEB-INF/jspf/admin/einvoicing-country-store.jspf" %>
+                <c:forEach var="taxIdStore" items="${einvoicingCountryStores[countryStoreCode]}">
+                    <c:if test="${not peppolStore or taxIdStore.id eq einvoicingStore.id}">
+                        <c:set var="storeTaxIdField" value="einvoicing-${peppolTab.flagCode()}-store-tax-id-${taxIdStore.id}" />
+                        <%@ include file="/WEB-INF/jspf/admin/einvoicing-store-tax-id.jspf" %>
+                    </c:if>
+                </c:forEach>
+                <fieldset class="tax-configuration-card einvoicing-card einvoicing-inputs">
+                    <legend>${peppolTab.label()} ${countryStoreCode eq 'AE' ? 'B2B and B2G Peppol PINT AE' : (countryStoreCode eq 'ES' ? 'B2B Peppol' : 'B2G Peppol')} inputs</legend>
+                    <c:choose>
+                        <c:when test="${peppolStore}">
+                            <c:set var="checkoutDraftPath" value="peppolCheckoutPreview" />
+                            <c:set var="checkoutDraftId" value="peppol-checkout-preview" />
+                            <%@ include file="/WEB-INF/jspf/admin/einvoicing-checkout-draft-option.jspf" %>
+                                <c:if test="${countryStoreCode eq 'EE'}">
+                                    <c:url var="estoniaVrblGuideUrl" value="/admin/tax/e-invoicing/estonia/vrbl-guide.zip" />
+                                    <div class="d-flex flex-wrap align-items-center gap-2 mt-2">
+                                        <button type="button" class="btn btn-outline-secondary btn-sm"
+                                                data-estonia-vrbl-guide="<c:out value='${estoniaVrblGuideUrl}' />">
+                                            Download VRBL field guide and example
+                                        </button>
+                                        <span class="form-text" id="estonia-vrbl-guide-status" role="status"></span>
+                                    </div>
+                                </c:if>
+                            <c:if test="${peppolTab.peppolSandbox()}">
+                                <%@ include file="/WEB-INF/jspf/admin/einvoicing-checkout-test-option.jspf" %>
+                            </c:if>
+                            <div class="row g-3">
+                                <div class="col-md-6 col-xl-3">
+                                    <label class="form-label" for="peppolCheckoutSender">Vertex sender ID</label>
+                                    <form:input path="peppolCheckoutSender" id="peppolCheckoutSender" cssClass="form-control" maxlength="100" spellcheck="false" />
+                                </div>
+                                <div class="col-md-6 col-xl-3">
+                                    <label class="form-label" for="peppolCheckoutSellerScheme">Seller Peppol scheme</label>
+                                    <form:input path="peppolCheckoutSellerScheme" id="peppolCheckoutSellerScheme" cssClass="form-control" maxlength="4" inputmode="numeric" />
+                                </div>
+                                <div class="col-md-6 col-xl-3">
+                                    <label class="form-label" for="peppolCheckoutSellerEndpoint">Seller Peppol endpoint ID</label>
+                                    <form:input path="peppolCheckoutSellerEndpoint" id="peppolCheckoutSellerEndpoint" cssClass="form-control" maxlength="100" spellcheck="false" />
+                                </div>
+                                <c:if test="${countryStoreCode ne 'AU'}">
+                                    <div class="col-md-6 col-xl-3">
+                                        <label class="form-label" for="peppolCheckoutPayeeIban">Payee IBAN</label>
+                                        <form:input path="peppolCheckoutPayeeIban" id="peppolCheckoutPayeeIban" cssClass="form-control" maxlength="34" spellcheck="false" />
+                                    </div>
+                                </c:if>
+                            </div>
+                            <%@ include file="/WEB-INF/jspf/admin/einvoicing-sandbox-inputs.jspf" %>
+                            <%@ include file="/WEB-INF/jspf/admin/einvoicing-test-fields.jspf" %>
+                        </c:when>
+                        <c:otherwise>
+                            <p class="form-text mb-0">Select a merchant store in ${peppolTab.label()} to manage checkout invoicing.</p>
+                        </c:otherwise>
+                    </c:choose>
+                </fieldset>
+                <c:if test="${peppolStore}">
+                    <%@ include file="/WEB-INF/jspf/admin/einvoicing-checkout-transmission.jspf" %>
+                    <c:choose>
+                        <c:when test="${not empty storeSandboxRoutes}">
+                            <%@ include file="/WEB-INF/jspf/admin/einvoicing-sandbox.jspf" %>
+                        </c:when>
+                        <c:otherwise>
+                            <p class="tax-configuration-card einvoicing-card">Vertex TEST sending is unavailable for this country. Local VRBL drafts are available.</p>
+                        </c:otherwise>
+                    </c:choose>
+                </c:if>
+            </div>
+        </section>
+    </c:if>
+</c:forEach>

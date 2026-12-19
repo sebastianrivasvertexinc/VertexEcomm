@@ -28,6 +28,8 @@ import com.sun.net.httpserver.HttpServer;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 import org.springframework.test.util.ReflectionTestUtils;
 
 import java.math.BigDecimal;
@@ -87,10 +89,11 @@ class TaxServiceVtxVolumeTest {
         billing.setCountry(country);
         billing.setState("PA");
         customer.setBilling(billing);
+        store.setCountry(country);
 
         ReflectionTestUtils.setField(taxService, "productService", productService);
         ReflectionTestUtils.setField(taxService, "merchantStoreService", merchantStoreService);
-        when(merchantStoreService.getHeadquarters(store)).thenReturn(store);
+        when(merchantStoreService.getByCode(MerchantStore.DEFAULT_STORE)).thenReturn(store);
     }
 
     @AfterEach
@@ -116,7 +119,7 @@ class TaxServiceVtxVolumeTest {
 
         assertEquals("QUOTATION", request.get().path("saleMessageType").asText());
         assertEquals("US", request.get().at("/customer/destination/country").asText());
-        assertFalse(request.get().path("seller").has("physicalOrigin"));
+        assertEquals("US", request.get().at("/seller/physicalOrigin/country").asText());
         JsonNode lines = request.get().path("lineItems");
         assertUnitVolume(lines.get(0));
         assertPoundWeight(lines.get(1));
@@ -130,11 +133,12 @@ class TaxServiceVtxVolumeTest {
     }
 
     @Test
-    void pickupQuotationUsesTheStoreAndOmitsShippingEvenWithACarrierInTheSummary() throws Exception {
-        configuration.setShippingPreset(ShippingPreset.HQ);
-        configuration.setDestinationSource(AddressSource.BILLING);
-        configuration.setAdministrativeDestinationSource(AddressSource.SHIPPING);
+    void pickupQuotationUsesPhysicalOriginAndOmitsShippingEvenWithACarrierInTheSummary() throws Exception {
         setStoreAddress("STOREFRONT", "US", "King of Prussia");
+        configurePickupOrigin();
+        configuration.setDestinationSource(AddressSource.SHIPPING);
+        configuration.setAdministrativeDestinationSource(AddressSource.SHIPPING);
+        quoteResponse.set("{\"data\":{\"lineItems\":[{}]}}");
         customer.setDelivery(delivery("US", "Lone Tree"));
         ShippingSummary shipping = new ShippingSummary();
         shipping.setShippingModule("customWeightBased");
@@ -145,24 +149,38 @@ class TaxServiceVtxVolumeTest {
         summary.setProducts(List.of(cartItem(null)));
         summary.setShippingSummary(shipping);
 
-        taxService.calculateTax(summary, customer, store, new Language());
+        var pickup = taxService.calculateTax(summary, customer, store, new Language()).taxRouting;
 
         assertEquals("QUOTATION", request.get().path("saleMessageType").asText());
         assertEquals(1, request.get().path("lineItems").size());
-        assertEquals("King of Prussia", request.get().at("/customer/destination/city").asText());
-        assertEquals("King of Prussia", request.get().at("/customer/administrativeDestination/city").asText());
+        JsonNode physicalOrigin = request.get().at("/seller/physicalOrigin");
+        assertEquals("1201 Filbert Street", physicalOrigin.path("streetAddress1").asText());
+        assertEquals(physicalOrigin, request.get().at("/customer/destination"));
+        assertEquals(physicalOrigin, request.get().at("/customer/administrativeDestination"));
+        assertEquals("Store pickup", pickup.destination().source());
+        assertEquals("1234", pickup.destination().storeCode());
+        assertEquals("Daves Philly BU", pickup.destination().storeName());
+        assertEquals(pickup.physicalOrigin().storeCode(), pickup.destination().storeCode());
 
         shipping.setShippingOptionCode("ground");
-        taxService.calculateTax(summary, customer, store, new Language());
+        var delivery = taxService.calculateTax(summary, customer, store, new Language()).taxRouting;
 
         assertEquals(2, request.get().path("lineItems").size());
         assertEquals("SHIPPING", request.get().at("/lineItems/1/product/productClass").asText());
+        assertEquals("Lone Tree", request.get().at("/customer/destination/city").asText());
         assertEquals("Lone Tree", request.get().at("/customer/administrativeDestination/city").asText());
+        assertEquals("Shipping address", delivery.destination().source());
+        assertNull(delivery.destination().storeCode());
     }
 
-    @Test
-    void pickupInvoiceUsesTheStoreAndOmitsPersistedShippingTotals() throws Exception {
+    @ParameterizedTest
+    @ValueSource(booleans = {true, false})
+    void pickupInvoiceUsesPhysicalOriginWhenConfiguredAndOmitsPersistedShippingTotals(boolean hasRouting) throws Exception {
         setStoreAddress("STOREFRONT", "US", "King of Prussia");
+        if (hasRouting) {
+            configurePickupOrigin();
+            configuration.setAdministrativeDestinationSource(AddressSource.HQ);
+        }
         Order order = new Order();
         order.setShippingModuleCode(StorePickupShippingQuote.MODULE_CODE);
         order.setDelivery(delivery("US", "Lone Tree"));
@@ -177,7 +195,89 @@ class TaxServiceVtxVolumeTest {
 
         assertEquals("INVOICE", request.get().path("saleMessageType").asText());
         assertEquals(1, request.get().path("lineItems").size());
-        assertEquals("King of Prussia", request.get().at("/customer/destination/city").asText());
+        assertEquals(hasRouting ? "Philadelphia" : "King of Prussia", request.get().at("/customer/destination/city").asText());
+        if (hasRouting) {
+            assertEquals("1234", order.invoiceSeller().getCode());
+            assertEquals(request.get().at("/seller/physicalOrigin"), request.get().at("/customer/destination"));
+            assertEquals("King of Prussia", request.get().at("/customer/administrativeDestination/city").asText());
+        }
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"HR12345678903", "HR12345678901", "12345678903", ""})
+    void croatianPickupUsesTheSameSellerRegistrationForQuoteAndCommit(String vat) throws Exception {
+        setStoreAddress("DEFAULT", "US", "King of Prussia");
+        store.setStorename("HQ");
+        MerchantStore origin = new MerchantStore(503, "HR_TEST", "Zagreb seller");
+        origin.setCountry(country("HR"));
+        origin.setStorecity("Zagreb");
+        origin.setVatNumber(vat);
+        when(merchantStoreService.getByCode(origin.getCode())).thenReturn(origin);
+        configuration.setPhysicalOriginSource(AddressSource.forStore(origin.getCode()));
+        configuration.setDestinationSource(AddressSource.SHIPPING);
+        quoteResponse.set("{\"data\":{\"lineItems\":[{}]}}");
+        ShippingSummary shipping = new ShippingSummary();
+        shipping.setShippingModule(StorePickupShippingQuote.MODULE_CODE);
+        OrderSummary summary = new OrderSummary();
+        summary.setShippingSummary(shipping);
+        summary.setProducts(List.of(cartItem(null)));
+        taxService.calculateTax(summary, customer, store, new Language());
+        JsonNode quoted = request.get().path("seller");
+
+        Order order = new Order();
+        order.setOrderProducts(new LinkedHashSet<>(List.of(new OrderProduct())));
+        order.setShippingModuleCode(StorePickupShippingQuote.MODULE_CODE);
+        taxService.commitTax(order, customer, store, new OrderTotalSummary());
+        assertEquals("INVOICE", request.get().path("saleMessageType").asText());
+        assertEquals(quoted, request.get().path("seller"));
+        if ("HR12345678903".equals(vat)) {
+            assertEquals(origin.getStorename(), quoted.path("company").asText());
+            assertEquals(vat, quoted.at("/taxRegistrations/0/taxRegistrationNumber").asText());
+            assertEquals("HR", quoted.at("/taxRegistrations/0/isoCountryCode").asText());
+            assertTrue(quoted.at("/taxRegistrations/0/hasPhysicalPresenceIndicator").asBoolean());
+        } else {
+            assertEquals("HQ", quoted.path("company").asText());
+            assertFalse(quoted.has("taxRegistrations"));
+        }
+    }
+
+    private void configurePickupOrigin() throws ServiceException {
+        MerchantStore pickupStore = new MerchantStore();
+        pickupStore.setCode("1234");
+        pickupStore.setStorename("Daves Philly BU");
+        pickupStore.setCountry(country("US"));
+        pickupStore.setStorestateprovince("PA");
+        pickupStore.setStorecity("Philadelphia");
+        pickupStore.setStorepostalcode("19107");
+        pickupStore.setStoreaddress("1201 Filbert Street");
+        when(merchantStoreService.getByCode(pickupStore.getCode())).thenReturn(pickupStore);
+        configuration.setShippingPreset(ShippingPreset.HQ);
+        configuration.setPhysicalOriginSource(AddressSource.forStore(pickupStore.getCode()));
+        assertEquals(pickupStore, taxService.checkoutInvoiceSeller(store));
+    }
+
+    @Test
+    void sellingStoreUsesMerchantOriginAndShippingWithoutAPreset() throws Exception {
+        setStoreAddress("FR1", "FR", "Paris");
+        configuration.setPhysicalOriginSource(AddressSource.SELLER);
+        configuration.setAdministrativeOriginSource(AddressSource.SELLER);
+        configuration.setAdministrativeDestinationSource(AddressSource.NONE);
+        var delivery = delivery("FR", "Lyon");
+        delivery.setAddress("18 Delivery Avenue");
+        delivery.setPostalCode("69002");
+        customer.setDelivery(delivery);
+        OrderSummary summary = new OrderSummary();
+        summary.setProducts(List.of());
+        quoteResponse.set("{\"data\":{\"lineItems\":[{}]}}");
+
+        var routing = taxService.calculateTax(summary, customer, store, new Language()).taxRouting;
+
+        assertEquals("FR1", routing.physicalOrigin().storeCode());
+        assertEquals("Selling store", routing.administrativeOrigin().source());
+        assertEquals("Paris", request.get().at("/seller/physicalOrigin/city").asText());
+        assertEquals("Lyon", routing.destination().city());
+        assertEquals("18 Delivery Avenue", routing.destination().street());
+        assertEquals("69002", routing.destination().postalCode());
     }
 
     @Test
@@ -191,7 +291,7 @@ class TaxServiceVtxVolumeTest {
         headquarters.setHeadquarters(true);
         headquarters.setCountry(country("US"));
         headquarters.setStorecity("Philadelphia");
-        when(merchantStoreService.getHeadquarters(store)).thenReturn(headquarters);
+        when(merchantStoreService.getByCode(MerchantStore.DEFAULT_STORE)).thenReturn(headquarters);
         when(merchantStoreService.findLocalStores("STOREFRONT", "FR")).thenReturn(List.of(localStore()));
         customer.setDelivery(delivery("DE", "Berlin"));
         ShippingSummary shipping = new ShippingSummary();
@@ -267,6 +367,7 @@ class TaxServiceVtxVolumeTest {
         taxService.commitTax(order, customer, store, summary);
 
         assertEquals("INVOICE", request.get().path("saleMessageType").asText());
+        assertEquals("FR", order.invoiceSeller().getCode());
         assertEquals("Lyon", request.get().at("/seller/administrativeOrigin/city").asText());
         assertEquals("Lyon", request.get().at("/seller/physicalOrigin/city").asText());
         assertEquals("US", request.get().at("/customer/destination/country").asText());

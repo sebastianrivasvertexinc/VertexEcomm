@@ -4,10 +4,32 @@ import static org.assertj.core.api.Assertions.assertThat;
 
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
+import com.salesmanager.core.business.services.catalog.category.CategoryService;
+import com.salesmanager.core.business.services.catalog.product.ProductService;
+import com.salesmanager.core.business.services.content.ContentService;
+import com.salesmanager.core.business.services.catalog.product.image.ProductImageService;
 import com.salesmanager.core.business.services.merchant.MerchantStoreService;
 import com.salesmanager.core.business.services.reference.country.CountryService;
 import com.salesmanager.core.business.services.search.SearchService;
 import com.salesmanager.core.business.services.system.MerchantConfigurationService;
+import com.salesmanager.core.model.catalog.category.Category;
+import com.salesmanager.core.model.catalog.category.CategoryDescription;
+import com.salesmanager.core.model.catalog.product.Product;
+import com.salesmanager.core.model.catalog.product.ProductCriteria;
+import com.salesmanager.core.model.catalog.product.availability.ProductAvailability;
+import com.salesmanager.core.model.catalog.product.description.ProductDescription;
+import com.salesmanager.core.model.catalog.product.file.ProductImageSize;
+import com.salesmanager.core.model.catalog.product.image.ProductImage;
+import com.salesmanager.core.model.content.FileContentType;
+import com.salesmanager.core.model.content.ImageContentFile;
+import com.salesmanager.core.model.catalog.product.price.ProductPrice;
+import com.salesmanager.core.model.catalog.product.relationship.ProductRelationship;
+import com.salesmanager.core.model.content.Content;
+import com.salesmanager.core.model.content.ContentDescription;
+import com.salesmanager.core.model.content.ContentType;
+import com.salesmanager.core.model.content.InputContentFile;
+import com.salesmanager.core.model.reference.country.Country;
+import com.salesmanager.shop.admin.controller.merchant.HeadquartersLayoutImportService;
 import com.salesmanager.core.model.merchant.MerchantStore;
 import com.salesmanager.shop.admin.controller.products.StorefrontEditorService;
 import com.salesmanager.shop.application.ShopApplication;
@@ -16,19 +38,28 @@ import com.salesmanager.shop.model.customer.address.Address;
 import com.salesmanager.shop.store.security.AuthenticationRequest;
 import com.salesmanager.shop.store.security.AuthenticationResponse;
 import java.awt.image.BufferedImage;
+import java.io.ByteArrayInputStream;
 import java.io.ByteArrayOutputStream;
+import java.math.BigDecimal;
 import java.net.CookieManager;
 import java.net.URI;
 import java.net.http.HttpClient;
 import java.net.http.HttpRequest;
 import java.net.http.HttpResponse;
+import java.nio.charset.StandardCharsets;
+import java.util.LinkedHashMap;
+import java.util.zip.ZipInputStream;
 import java.util.Arrays;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
+import jakarta.persistence.EntityManager;
 import javax.sql.DataSource;
 import javax.imageio.ImageIO;
+import org.jsoup.Jsoup;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.http.client.HttpRedirects;
 import org.springframework.boot.test.context.SpringBootTest;
@@ -44,6 +75,7 @@ import org.springframework.http.ResponseEntity;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.util.LinkedMultiValueMap;
+import org.springframework.transaction.annotation.Transactional;
 
 @AutoConfigureTestRestTemplate
 @SpringBootTest(classes = ShopApplication.class, webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT)
@@ -62,6 +94,24 @@ class SecurityAccessTest {
 
     @Autowired
     private MerchantStoreService merchantStores;
+
+    @Autowired
+    private ProductService products;
+
+    @Autowired
+    private ProductImageService productImages;
+
+    @Autowired
+    private HeadquartersLayoutImportService layoutImporter;
+
+    @Autowired
+    private ContentService cms;
+
+    @Autowired
+    private CategoryService categoryService;
+
+    @Autowired
+    private EntityManager entities;
 
     @Autowired
     private CountryService countries;
@@ -86,16 +136,138 @@ class SecurityAccessTest {
         store.setCurrency(active.getCurrency());
         store.setLanguages(new java.util.ArrayList<>(active.getLanguages()));
         store.setDefaultLanguage(active.getDefaultLanguage());
-        store.setParent(active);
         store.setInvoiceTemplate("custom-template");
         merchantStores.saveOrUpdate(store);
 
         try {
             assertThat(merchantConfigurations.getMerchantConfiguration("SMTP_ENABLED", store).getValue()).isEqualTo("false");
-            String page = admin.getForObject("/admin/store/editStore.html?id=" + store.getId(), String.class);
+            var pageResponse = admin.getForEntity("/admin/store/editStore.html?id=" + store.getId(), String.class);
+            String page = pageResponse.getBody();
             assertThat(page).contains("aria-label=\"Edit Store to edit (" + code + ")\"",
                     "aria-label=\"Delete Store to edit (" + code + ")\"", "id=\"store-save\"",
-                    "<option value=\"KG\">Kilograms</option>", "<option value=\"CM\">Centimeters</option>");
+                    "Selected store <strong>Store to edit</strong>", "form=\"select-directory-store\"",
+                    "<option value=\"KG\">Kilograms</option>", "<option value=\"CM\">Centimeters</option>",
+                    "form=\"edit-store-home\"", "Edit store home page", "/shop/?store=" + code);
+            assertThat(page).doesNotContain("id=\"storeLanding-tab\"", "id=\"storeDetails-tab\"");
+            assertThat(page).contains("form=\"link-store-to-hq\"", "Link to HQ");
+
+            var storeContext = java.util.regex.Pattern.compile("name=\"adminStoreContext\" value=\"([^\"]+)\"").matcher(page);
+            assertThat(storeContext.find()).isTrue();
+            var sessionCookie = pageResponse.getHeaders().getOrEmpty(HttpHeaders.SET_COOKIE).stream()
+                    .filter(cookie -> cookie.startsWith("JSESSIONID=")).findFirst().orElseThrow().split(";", 2)[0];
+            var sessionHeaders = new HttpHeaders();
+            sessionHeaders.add(HttpHeaders.COOKIE, sessionCookie);
+            var linkForm = new LinkedMultiValueMap<String, String>();
+            linkForm.add("storeId", store.getId().toString());
+            linkForm.add("adminStoreContext", "stale-context");
+            var noRedirect = admin.withRedirects(HttpRedirects.DONT_FOLLOW);
+            var staleLink = noRedirect.postForEntity("/admin/store/linkToHq.html",
+                    new HttpEntity<>(linkForm, sessionHeaders), String.class);
+            assertThat(staleLink.getStatusCode()).isEqualTo(HttpStatus.CONFLICT);
+            assertThat(merchantStores.getByCode(code).getParent()).isNull();
+
+            linkForm.set("adminStoreContext", storeContext.group(1));
+            var linked = noRedirect.postForEntity("/admin/store/linkToHq.html",
+                    new HttpEntity<>(linkForm, sessionHeaders), String.class);
+            assertThat(linked.getStatusCode().is3xxRedirection()).isTrue();
+            assertThat(linked.getHeaders().getLocation()).hasPath("/admin/store/editStore.html")
+                    .hasQuery("id=" + store.getId());
+            MerchantStore linkedStore = merchantStores.getByCode(code);
+            assertThat(linkedStore.getParent().getId()).isEqualTo(active.getId());
+            assertThat(linkedStore.getInvoiceTemplate()).isEqualTo("custom-template");
+            assertThat(linkedStore.getCountry().getId()).isEqualTo(store.getCountry().getId());
+            assertThat(merchantStores.findLocalStores(active.getCode(), store.getCountry().getIsoCode()))
+                    .extracting(MerchantStore::getCode).contains(code);
+            var linkedPage = admin.exchange("/admin/store/editStore.html?id=" + store.getId(), HttpMethod.GET,
+                    new HttpEntity<>(sessionHeaders), String.class);
+            assertThat(linkedPage.getBody()).contains("Store linked to HQ.", "Linked to " + active.getStorename() + " (DEFAULT)")
+                    .doesNotContain("form=\"link-store-to-hq\"");
+
+            MerchantStore duplicate = createLayoutStore(active, "HQ_DUPLICATE", store.getCountry());
+            try {
+                linkForm.set("storeId", duplicate.getId().toString());
+                var rejected = noRedirect.postForEntity("/admin/store/linkToHq.html",
+                        new HttpEntity<>(linkForm, sessionHeaders), String.class);
+                assertThat(rejected.getStatusCode().is3xxRedirection()).isTrue();
+                var conflictPage = admin.exchange("/admin/store/editStore.html?id=" + duplicate.getId(),
+                        HttpMethod.GET, new HttpEntity<>(sessionHeaders), String.class);
+                assertThat(conflictPage.getBody()).contains("HQ already has a linked store for this country.");
+                assertThat(merchantStores.getByCode(duplicate.getCode()).getParent()).isNull();
+            } finally {
+                merchantStores.delete(duplicate);
+            }
+
+            var switchForm = new LinkedMultiValueMap<String, String>();
+            switchForm.add("section", "store-home");
+            switchForm.add("storeId", store.getId().toString());
+            switchForm.add("adminStoreContext", storeContext.group(1));
+            var homeRedirect = admin.withRedirects(HttpRedirects.DONT_FOLLOW)
+                    .postForEntity("/admin/store/switch.html", new HttpEntity<>(switchForm, sessionHeaders), String.class);
+            assertThat(homeRedirect.getStatusCode().is3xxRedirection()).isTrue();
+            assertThat(homeRedirect.getHeaders().getLocation()).hasPath("/admin/store/storeLanding.html");
+            var homePage = admin.exchange("/admin/store/storeLanding.html", HttpMethod.GET,
+                    new HttpEntity<>(sessionHeaders), String.class);
+            assertThat(homePage.getBody()).contains("Editing the home page for Store to edit (" + code + ")",
+                    "Back to store settings").doesNotContain("id=\"storeLanding-tab\"");
+            assertThat(homePage.getBody()).contains("Import HQ layout");
+            var layoutPage = admin.exchange("/admin/store/importHqLayout.html", HttpMethod.GET,
+                    new HttpEntity<>(sessionHeaders), String.class);
+            assertThat(layoutPage.getStatusCode()).isEqualTo(HttpStatus.OK);
+            assertThat(layoutPage.getBody()).contains("Import HQ layout", active.getStorename(), "Store to edit", code);
+            verifyHeadquartersCopy(admin, sessionHeaders, active, store);
+
+            var taxPage = admin.exchange("/admin/tax/taxconfiguration/edit.html", HttpMethod.GET,
+                    new HttpEntity<>(sessionHeaders), String.class);
+            assertThat(taxPage.getBody()).contains("name=\"saveAddressMap\"", "data-address-source=\"SELLER\"")
+                    .doesNotContain("id=\"admin-active-store\"", "class=\"admin-store-switch\"");
+            var storeDirectory = admin.exchange("/admin/store/store.html", HttpMethod.GET,
+                    new HttpEntity<>(sessionHeaders), String.class);
+            var taxStoreContext = java.util.regex.Pattern.compile("name=\"adminStoreContext\" value=\"([^\"]+)\"")
+                    .matcher(storeDirectory.getBody());
+            assertThat(taxStoreContext.find()).isTrue();
+            switchForm.set("section", "tax");
+            switchForm.set("storeId", active.getId().toString());
+            switchForm.set("adminStoreContext", taxStoreContext.group(1));
+            var taxRedirect = noRedirect.postForEntity("/admin/store/switch.html",
+                    new HttpEntity<>(switchForm, sessionHeaders), String.class);
+            assertThat(taxRedirect.getStatusCode().is3xxRedirection()).isTrue();
+            assertThat(taxRedirect.getHeaders().getLocation()).hasPath("/admin/tax/taxconfiguration/edit.html");
+            var headquartersTaxPage = admin.exchange("/admin/tax/taxconfiguration/edit.html", HttpMethod.GET,
+                    new HttpEntity<>(sessionHeaders), String.class);
+            assertThat(headquartersTaxPage.getBody()).doesNotContain("id=\"admin-active-store\"").contains(
+                    "name=\"saveAddressMap\"", "data-address-source=\"SELLER\"",
+                    "/admin/tax/e-invoicing/edit.html?storeId=" + store.getId());
+
+            var headquartersStorePage = admin.exchange("/admin/store/store.html", HttpMethod.GET,
+                    new HttpEntity<>(sessionHeaders), String.class);
+            var directoryContext = java.util.regex.Pattern.compile("name=\"adminStoreContext\" value=\"([^\"]+)\"")
+                    .matcher(headquartersStorePage.getBody());
+            assertThat(directoryContext.find()).isTrue();
+            assertThat(headquartersStorePage.getBody()).contains("name=\"section\" value=\"store-settings\"",
+                    "Active store <strong>" + active.getStorename() + "</strong>");
+            switchForm.set("section", "store-settings");
+            switchForm.set("storeId", store.getId().toString());
+            switchForm.set("adminStoreContext", directoryContext.group(1));
+            var directoryRedirect = noRedirect.postForEntity("/admin/store/switch.html",
+                    new HttpEntity<>(switchForm, sessionHeaders), String.class);
+            assertThat(directoryRedirect.getStatusCode().is3xxRedirection()).isTrue();
+            assertThat(directoryRedirect.getHeaders().getLocation()).hasPath("/admin/store/store.html");
+            var selectedStorePage = admin.exchange("/admin/store/store.html", HttpMethod.GET,
+                    new HttpEntity<>(sessionHeaders), String.class);
+            assertThat(selectedStorePage.getBody()).contains("Active store <strong>Store to edit</strong>",
+                    "aria-label=\"Edit Store to edit (" + code + ")\" aria-current=\"page\"");
+            var selectedTaxPage = admin.exchange("/admin/tax/taxconfiguration/edit.html", HttpMethod.GET,
+                    new HttpEntity<>(sessionHeaders), String.class);
+            assertThat(selectedTaxPage.getBody()).contains("name=\"saveAddressMap\"")
+                    .doesNotContain("id=\"admin-active-store\"");
+
+            var preview = http.exchange("/shop/?store=" + code, HttpMethod.GET,
+                    new HttpEntity<>(sessionHeaders), String.class);
+            assertThat(preview.getBody()).contains("/services/public/" + code + "/products/group/FEATURED_ITEM");
+            var mainShop = http.withRedirects(HttpRedirects.DONT_FOLLOW).exchange("/", HttpMethod.GET,
+                    new HttpEntity<>(sessionHeaders), String.class);
+            assertThat(mainShop.getStatusCode().is3xxRedirection()).isTrue();
+            assertThat(mainShop.getHeaders().getLocation()).hasPath("/shop/").hasQuery("store=DEFAULT");
 
             var form = new LinkedMultiValueMap<String, String>();
             form.add("id", store.getId().toString());
@@ -146,6 +318,289 @@ class SecurityAccessTest {
                 merchantStores.delete(remaining);
             }
         }
+    }
+
+    private void verifyHeadquartersCopy(TestRestTemplate admin, HttpHeaders sessionHeaders, MerchantStore headquarters,
+            MerchantStore destination) throws Exception {
+        String sku = "HQ_COPY_" + UUID.randomUUID().toString().replace("-", "");
+        var original = new Product();
+        original.setMerchantStore(headquarters);
+        original.setSku(sku);
+        original.setProductShipeable(true);
+        var description = new ProductDescription();
+        description.setLanguage(headquarters.getDefaultLanguage());
+        description.setName("HQ copy integration fixture");
+        description.setProduct(original);
+        original.getDescriptions().add(description);
+        var availability = new ProductAvailability(original, headquarters);
+        availability.setProductQuantity(12);
+        var price = new ProductPrice();
+        price.setDefaultPrice(true);
+        price.setProductAvailability(availability);
+        price.setProductPriceAmount(new BigDecimal("25.00"));
+        availability.getPrices().add(price);
+        original.getAvailabilities().add(availability);
+        products.save(original);
+
+        String path = "/admin/products/copyFromHq.html";
+        try {
+            var jdbc = new JdbcTemplate(dataSource);
+            assertThat(jdbc.update("update SALESMANAGER.PRODUCT_AVAILABILITY set FREE_SHIPPING = null where PRODUCT_ID = ?",
+                    original.getId())).isEqualTo(1);
+            var criteria = new ProductCriteria();
+            criteria.setProductIds(List.of(original.getId()));
+            assertThat(products.listByStore(headquarters, headquarters.getDefaultLanguage(), criteria).getProducts())
+                    .singleElement().satisfies(product -> assertThat(product.getAvailabilities()).singleElement()
+                            .satisfies(item -> assertThat(item.getProductIsAlwaysFreeShipping()).isFalse()));
+            var pixels = new ByteArrayOutputStream();
+            ImageIO.write(new BufferedImage(3, 3, BufferedImage.TYPE_INT_RGB), "png", pixels);
+            var image = new ProductImage();
+            image.setProductImage("hq-copy.png");
+            var file = new ImageContentFile();
+            file.setFileName(image.getProductImage());
+            file.setFileContentType(FileContentType.PRODUCT);
+            file.setFile(new ByteArrayInputStream(pixels.toByteArray()));
+            productImages.addProductImage(original, image, file);
+            var catalogue = admin.exchange("/admin/products/products.html", HttpMethod.GET, new HttpEntity<>(sessionHeaders), String.class);
+            assertThat(catalogue.getBody()).contains("Select the store to manage", "Copy products from HQ", destination.getStorename(),
+                    "data-empty-message=\"This store has no products yet. Choose Create product or Copy products from HQ to get started.\"");
+            var picker = admin.exchange(path + "?sku=" + sku, HttpMethod.GET, new HttpEntity<>(sessionHeaders), String.class);
+            assertThat(picker.getStatusCode()).isEqualTo(HttpStatus.OK);
+            assertThat(picker.getBody()).contains("HQ copy integration fixture", sku, destination.getStorename());
+            var csrf = java.util.regex.Pattern.compile("name=\"_csrf\" value=\"([^\"]+)\"").matcher(picker.getBody());
+            assertThat(csrf.find()).isTrue();
+
+            var form = new LinkedMultiValueMap<String, String>();
+            form.add("destinationId", destination.getId().toString());
+            form.add("productIds", original.getId().toString());
+            assertThat(admin.postForEntity(path, new HttpEntity<>(form, sessionHeaders), String.class).getStatusCode())
+                    .isEqualTo(HttpStatus.FORBIDDEN);
+            form.add("_csrf", csrf.group(1));
+            var noRedirect = admin.withRedirects(HttpRedirects.DONT_FOLLOW);
+            assertThat(noRedirect.postForEntity(path, new HttpEntity<>(form, sessionHeaders), String.class)
+                    .getHeaders().getLocation()).hasPath("/admin/products/products.html");
+
+            Product copy = products.getByCode(sku, destination);
+            assertThat(copy).isNotNull();
+            assertThat(copy.isAvailable()).isFalse();
+            assertThat(copy.isProductShipeable()).isTrue();
+            assertThat(copy.getDescriptions()).anyMatch(item -> "HQ copy integration fixture".equals(item.getName()));
+            var copiedImage = productImages.getProductImage(destination.getCode(), sku, image.getProductImage(), ProductImageSize.LARGE);
+            assertThat(copiedImage).isNotNull();
+            assertThat(copiedImage.getFile().toByteArray()).isNotEmpty();
+            assertThat(jdbc.queryForObject("select QUANTITY from SALESMANAGER.PRODUCT_AVAILABILITY where PRODUCT_ID = ?",
+                    Integer.class, copy.getId())).isZero();
+            assertThat(jdbc.queryForObject("""
+                    select PRODUCT_PRICE_AMOUNT from SALESMANAGER.PRODUCT_PRICE
+                    join SALESMANAGER.PRODUCT_AVAILABILITY using (PRODUCT_AVAIL_ID) where PRODUCT_ID = ?
+                    """, BigDecimal.class, copy.getId())).isEqualByComparingTo(BigDecimal.ZERO);
+            assertThat(noRedirect.postForEntity(path, new HttpEntity<>(form, sessionHeaders), String.class).getStatusCode())
+                    .isEqualTo(HttpStatus.FOUND);
+            assertThat(products.getByCode(sku, destination).getId()).isEqualTo(copy.getId());
+            assertThat(products.getByCode(sku, headquarters).isAvailable()).isTrue();
+        } finally {
+            Product copy = products.getByCode(sku, destination);
+            if (copy != null) {
+                products.delete(copy);
+            }
+            products.delete(original);
+        }
+    }
+
+    @Test
+    @Transactional
+    void importsHqLayoutAndMediaWithoutReplacingLocalStoreSettings() throws Exception {
+        MerchantStore baseline = merchantStores.getByCode(MerchantStore.DEFAULT_STORE);
+        MerchantStore source = createLayoutStore(baseline, "LAYOUT_HQ", baseline.getCountry());
+        MerchantStore local = createLayoutStore(baseline, "LAYOUT_LOCAL", countries.getByCode("DE"));
+        source.setStoreTemplate("december");
+        source.setStoreLogo("layout-logo.png");
+        local.setStoreTemplate("generic");
+        local.setVatNumber("DE123456789");
+        local.setDomainName("local.example.test");
+        merchantStores.saveOrUpdate(source);
+        merchantStores.saveOrUpdate(local);
+
+        var pixels = new ByteArrayOutputStream();
+        ImageIO.write(new BufferedImage(4, 4, BufferedImage.TYPE_INT_RGB), "png", pixels);
+        byte[] imageBytes = pixels.toByteArray();
+        addLayoutAsset(source, FileContentType.LOGO, source.getStoreLogo(), imageBytes);
+        addLayoutAsset(source, FileContentType.IMAGE, "layout-banner.png", imageBytes);
+        try {
+            storeLayoutContent(source, "bannerImage", "<img src=\"/static/files/" + source.getCode() + "/IMAGE/layout-banner.png\">");
+            storeLayoutContent(local, "bannerImage", "Original local banner");
+            storeLayoutContent(local, "localNotes", "Local content to keep");
+
+            var parent = createLayoutCategory(source, null, "Accessories");
+            var category = createLayoutCategory(source, parent, "Bags");
+            parent.setParent(parent);
+            var product = new Product();
+            product.setMerchantStore(source);
+            product.setSku("LAYOUT_BAG");
+            product.getCategories().add(category);
+            var description = new ProductDescription();
+            description.setName("HQ layout bag");
+            description.setLanguage(source.getDefaultLanguage());
+            description.setProduct(product);
+            product.getDescriptions().add(description);
+            product.getAvailabilities().add(new ProductAvailability(product, source));
+            products.save(product);
+            var feature = new ProductRelationship();
+            feature.setStore(source);
+            feature.setCode("FEATURED_ITEM");
+            feature.setRelatedProduct(product);
+            feature.setFeaturedOrder(0);
+            entities.persist(feature);
+            entities.flush();
+            entities.createQuery("update CategoryDescription d set d.name = '' where d.category.id = :category")
+                    .setParameter("category", category.getId()).executeUpdate();
+            entities.clear();
+
+            var result = layoutImporter.copy(source, local.getId(), "");
+            assertThat(result.content()).isEqualTo(1);
+            assertThat(result.categories()).isEqualTo(2);
+            assertThat(result.drafts()).isEqualTo(1);
+            assertThat(result.unavailableAssets()).isZero();
+
+            MerchantStore updated = merchantStores.findByIdWithDetails(local.getId());
+            assertThat(updated.getStoreTemplate()).isEqualTo("december");
+            assertThat(updated.getVatNumber()).isEqualTo("DE123456789");
+            assertThat(updated.getCountry().getIsoCode()).isEqualTo("DE");
+            assertThat(updated.getDomainName()).isEqualTo("local.example.test");
+            assertThat(cms.getContentFile(local.getCode(), FileContentType.LOGO, updated.getStoreLogo())
+                    .getFile().toByteArray()).isEqualTo(imageBytes);
+
+            String banner = cms.getByCode("bannerImage", local).getDescription().getDescription();
+            assertThat(banner).contains("/static/files/" + local.getCode() + "/IMAGE/hq-").doesNotContain(source.getCode());
+            String filename = banner.substring(banner.lastIndexOf('/') + 1, banner.indexOf("\">"));
+            assertThat(cms.getContentFile(local.getCode(), FileContentType.IMAGE, filename).getFile().toByteArray()).isEqualTo(imageBytes);
+            assertThat(cms.getByCode("localNotes", local).getDescription().getDescription()).isEqualTo("Local content to keep");
+
+            Product draft = products.getByCode(product.getSku(), local);
+            assertThat(draft.isAvailable()).isFalse();
+            assertThat(draft.getCategories()).singleElement().satisfies(imported -> {
+                assertThat(imported.getCode()).isEqualTo("Bags");
+                assertThat(imported.getDescriptions()).allSatisfy(descriptionRow -> assertThat(descriptionRow.getName()).isEqualTo("Bags"));
+                assertThat(imported.getParent().getCode()).isEqualTo("Accessories");
+                assertThat(imported.getParent().getParent()).isNull();
+                assertThat(imported.getParent().getDepth()).isZero();
+                assertThat(imported.getMerchantStore().getId()).isEqualTo(local.getId());
+            });
+            assertThat(layoutImporter.copy(source, local.getId(), "").drafts()).isZero();
+            var featured = entities.createQuery("""
+                    select r from ProductRelationship r where r.store.id = :store and r.code = 'FEATURED_ITEM'
+                    """, ProductRelationship.class).setParameter("store", local.getId()).getResultList();
+            assertThat(featured).singleElement().satisfies(relationship -> {
+                assertThat(relationship.getRelatedProduct().getId()).isEqualTo(draft.getId());
+                assertThat(relationship.getFeaturedOrder()).isZero();
+            });
+            assertThat(products.getByCode(product.getSku(), source).isAvailable()).isTrue();
+        } finally {
+            cms.removeFile(source.getCode(), FileContentType.LOGO, source.getStoreLogo());
+            cms.removeFile(source.getCode(), FileContentType.IMAGE, "layout-banner.png");
+        }
+    }
+
+    @Test
+    void estoniaVrblDownloadContainsAnnotatedCheckoutXmlAndCurrentSellerInputs() throws Exception {
+        var admin = http.withBasicAuth(ADMIN_USER, ADMIN_PASSWORD);
+        var baseline = merchantStores.getByCode(MerchantStore.DEFAULT_STORE);
+        var store = createLayoutStore(baseline, "ESTONIA_VRBL_GUIDE", countries.getByCode("EE"));
+        try {
+            var page = admin.getForObject("/admin/tax/e-invoicing/edit.html?storeId=" + store.getId() + "&countryTab=EE",
+                    String.class);
+            assertThat(page).contains("Generate local VRBL drafts", "Download VRBL field guide and example",
+                    "/admin/tax/e-invoicing/estonia/vrbl-guide.zip");
+            var fields = new LinkedMultiValueMap<String, String>();
+            fields.add("storeId", store.getId().toString());
+            fields.add("peppolCheckoutPreview", "true");
+            fields.add("peppolCheckoutSandbox", "true");
+            fields.add("peppolCheckoutSender", "example-sender");
+            fields.add("peppolCheckoutSellerScheme", "0191");
+            fields.add("peppolCheckoutSellerEndpoint", "00000123");
+            fields.add("peppolCheckoutPayeeIban", "EE00 0000 0000 0000 0000");
+            fields.add("taxEinvClientSecret", "excluded-fixture-secret");
+            var response = admin.postForEntity("/admin/tax/e-invoicing/estonia/vrbl-guide.zip", fields, byte[].class);
+            assertThat(response.getStatusCode()).isEqualTo(HttpStatus.OK);
+            assertThat(response.getHeaders().getContentDisposition().getFilename()).isEqualTo("estonia-vrbl-guide.zip");
+            assertThat(response.getHeaders().getCacheControl()).isEqualTo("no-store");
+            var entries = new LinkedHashMap<String, String>();
+            try (var zip = new ZipInputStream(new ByteArrayInputStream(response.getBody()))) {
+                for (var entry = zip.getNextEntry(); entry != null; entry = zip.getNextEntry()) {
+                    entries.put(entry.getName(), new String(zip.readAllBytes(), StandardCharsets.UTF_8));
+                }
+            }
+            assertThat(entries).containsOnlyKeys("estonia-vrbl-field-guide.html", "estonia-example.vrbl.xml");
+            assertThat(entries.get("estonia-vrbl-field-guide.html")).contains("Vertex sender ID", "example-sender",
+                    "EndpointID/@schemeID", "Fields in the example XML", "ecosio Connect documentation", "Synthetic item")
+                    .doesNotContain("excluded-fixture-secret");
+            assertThat(entries.get("estonia-example.vrbl.xml")).contains("example-sender", "00000123",
+                    "EE000000000000000000", "Example public authority", "EXAMPLE-ITEM", "120.00",
+                    "GENERIC_PEPPOL_UBL_EE_1p0p0")
+                    .doesNotContain("excluded-fixture-secret");
+            var config = merchantConfigurations.getMerchantConfiguration("TAX_CONFIG", store);
+            assertThat(config).isNull();
+            fields.set("storeId", baseline.getId().toString());
+            assertThat(admin.postForEntity("/admin/tax/e-invoicing/estonia/vrbl-guide.zip", fields, byte[].class)
+                    .getStatusCode()).isEqualTo(HttpStatus.BAD_REQUEST);
+        } finally {
+            merchantStores.delete(store);
+        }
+    }
+
+    private MerchantStore createLayoutStore(MerchantStore baseline, String prefix, Country country) throws Exception {
+        var store = new MerchantStore();
+        store.setCode(prefix + "_" + UUID.randomUUID().toString().substring(0, 8));
+        store.setStorename(prefix);
+        store.setStorephone("555-0100");
+        store.setStoreEmailAddress("fixture@example.test");
+        store.setStorecity("Fixture city");
+        store.setStorepostalcode("12345");
+        store.setCountry(country);
+        store.setCurrency(baseline.getCurrency());
+        store.setDefaultLanguage(baseline.getDefaultLanguage());
+        store.setLanguages(new java.util.ArrayList<>(baseline.getLanguages()));
+        merchantStores.saveOrUpdate(store);
+        return store;
+    }
+
+    private void addLayoutAsset(MerchantStore store, FileContentType type, String name, byte[] image) throws Exception {
+        var file = new InputContentFile();
+        file.setFileName(name);
+        file.setMimeType("image/png");
+        file.setFileContentType(type);
+        file.setFile(new ByteArrayInputStream(image));
+        cms.addContentFile(store.getCode(), file);
+    }
+
+    private void storeLayoutContent(MerchantStore store, String code, String text) throws Exception {
+        var section = new Content();
+        section.setMerchantStore(store);
+        section.setCode(code);
+        section.setContentType(ContentType.SECTION);
+        section.setVisible(true);
+        var description = new ContentDescription();
+        description.setLanguage(store.getDefaultLanguage());
+        description.setName(code);
+        description.setDescription(text);
+        description.setContent(section);
+        section.getDescriptions().add(description);
+        cms.saveOrUpdate(section);
+    }
+
+    private Category createLayoutCategory(MerchantStore store, Category parent, String name) throws Exception {
+        var category = new Category();
+        category.setCode(name);
+        category.setVisible(true);
+        category.setCategoryStatus(true);
+        category.setMerchantStore(store);
+        var description = new CategoryDescription();
+        description.setLanguage(store.getDefaultLanguage());
+        description.setName(name);
+        description.setCategory(category);
+        category.getDescriptions().add(description);
+        categoryService.addChild(parent, category);
+        return category;
     }
 
     @Test
@@ -599,16 +1054,93 @@ class SecurityAccessTest {
             form.add("taxEinvClientId", "einvoicing-save-fixture");
             form.add("taxEinvURL", "https://einvoicing.example.test/documents");
             form.add("germanySandboxB2b.peppolScheme", "0088");
+            form.add("einvoicing-sandbox-route", "GERMANY_B2G");
+            form.add("einvoicing-sandbox-seller-vat", "DE123456789");
+            form.add("einvoicing-sandbox-message-id", "408dcaa4-bbf6-4d03-955d-c51f884ff428");
+            form.add("einvoicing-sandbox-order-id", "4711");
 
             var saved = admin.postForEntity("/admin/tax/e-invoicing/save.html", form, String.class);
             assertThat(saved.getStatusCode()).isEqualTo(HttpStatus.FOUND);
             assertThat(admin.getForObject(saved.getHeaders().getLocation(), String.class))
-                    .contains("einvoicing-save-fixture", "https://einvoicing.example.test/documents", "value=\"0088\"");
-            assertThat(merchantConfigurations.getMerchantConfiguration("TAX_CONFIG", store).getAuditSection())
+                    .contains("Shared Vertex connection", "value=\"0088\"",
+                            "value=\"GERMANY_B2G\" selected", "value=\"408dcaa4-bbf6-4d03-955d-c51f884ff428\"",
+                            "data-field=\"einvoicing-sandbox-seller-vat\" data-value=\"DE123456789\"",
+                            "data-field=\"einvoicing-sandbox-order-id\" data-value=\"4711\"", "Fill in blanks")
+                    .doesNotContain("id=\"taxEinvClientId\"", "einvoicing-save-fixture", "https://einvoicing.example.test/documents");
+            var configuration = merchantConfigurations.getMerchantConfiguration("TAX_CONFIG", store);
+            assertThat(configuration.getValue()).doesNotContain("taxEinvURL", "taxEinvClientId", "taxEinvClientSecret");
+            assertThat(configuration.getAuditSection())
                     .satisfies(audit -> {
                         assertThat(audit.getDateCreated()).isNotNull();
                         assertThat(audit.getDateModified()).isNotNull();
                     });
+        } finally {
+            for (var configuration : merchantConfigurations.listByStore(store)) {
+                merchantConfigurations.delete(configuration);
+            }
+            merchantStores.delete(store);
+        }
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"AE", "AU", "BE", "DE", "DK", "EE", "ES", "FI", "FR", "GB", "HR", "IE", "LT", "MX", "NO", "PL", "SI", "SK", "US"})
+    void einvoicingCountryFieldsSurviveSaveAndCanFillBlanks(String country) throws Exception {
+        var admin = http.withBasicAuth(ADMIN_USER, ADMIN_PASSWORD).withRedirects(HttpRedirects.DONT_FOLLOW);
+        var baseline = merchantStores.getByCode(MerchantStore.DEFAULT_STORE);
+        var store = createLayoutStore(baseline, "EINV_" + country, countries.getByCode(country));
+        try {
+            String pageUrl = "/admin/tax/e-invoicing/edit.html?storeId=" + store.getId() + "&countryTab=" + country;
+            var page = Jsoup.parse(admin.getForObject(pageUrl, String.class));
+            var form = page.selectFirst("form.einvoicing-form");
+            assertThat(form).isNotNull();
+            var data = new LinkedMultiValueMap<String, String>();
+            data.add("storeId", store.getId().toString());
+            data.add("countryTab", country);
+            Map<String, String> expected = new LinkedHashMap<>();
+            for (var field : form.select("input[type=text][name], input:not([type])[name], textarea[name], select[name]")) {
+                if (field.hasAttr("readonly") || field.hasAttr("disabled") || field.hasAttr("form")) continue;
+                String name = field.attr("name");
+                String value = switch (name) {
+                    case "einvoicing-sandbox-route" -> field.select("option").last().val();
+                    case "einvoicing-sandbox-buyer-oib" -> "65782857021";
+                    case "einvoicing-sandbox-buyer-nip" -> "5250007558";
+                    case "einvoicing-sandbox-order-id" -> "4711";
+                    case "einvoicing-sandbox-message-id", "croatia-payment-invoice-id", "croatia-payment-report-id" -> UUID.randomUUID().toString();
+                    case "slovakiaSandboxBuyerDic", "slovakiaSellerDic" -> "2020213393";
+                    case "croatiaCheckoutKpd" -> "SUPPORT=62.90.90\nSHIPPING=53.20.19";
+                    case "mexicoCheckoutSat" -> "SUPPORT=81111800,H87\nSHIPPING=78102200,E48";
+                    default -> name.toLowerCase(java.util.Locale.ROOT).endsWith("scheme") ? "0088" : "saved-" + country;
+                };
+                data.set(name, value);
+                expected.put(field.id(), value);
+            }
+            assertThat(form.select("#taxEinvURL, #taxEinvClientId, #taxEinvClientSecret")).isEmpty();
+            if (!"US".equals(country)) assertThat(expected).containsKey("einvoicing-sandbox-route");
+            var saved = admin.postForEntity("/admin/tax/e-invoicing/save.html", data, String.class);
+            assertThat(saved.getStatusCode()).as("save %s settings. Form errors: %s", country,
+                    Jsoup.parse(saved.getBody() == null ? "" : saved.getBody()).select(".alert-danger,.error").text()).isEqualTo(HttpStatus.FOUND);
+
+            var reloaded = Jsoup.parse(admin.getForObject(pageUrl, String.class));
+            if (expected.isEmpty()) {
+                assertThat(reloaded.select("#taxEinvURL, #taxEinvClientId, #taxEinvClientSecret")).isEmpty();
+                return;
+            }
+            assertThat(reloaded.selectFirst("#einvoicing-fill-test-fields").text()).isEqualTo("Fill in blanks");
+            var template = reloaded.getElementById("einvoicing-test-fields");
+            assertThat(template).isNotNull();
+            expected.forEach((id, value) -> {
+                var field = reloaded.getElementById(id);
+                String rendered = switch (field.tagName()) {
+                    case "select" -> field.selectFirst("option[selected]").val();
+                    case "textarea" -> field.wholeText().strip();
+                    default -> field.val();
+                };
+                assertThat(rendered).as("%s saved %s", country, id).isEqualTo(value);
+                var defaultValue = template.selectFirst("[data-field=" + id + "]");
+                assertThat(defaultValue).as("%s fill value for %s", country, id).isNotNull();
+                assertThat(defaultValue.attr("data-value")).isEqualTo(value);
+            });
+            assertThat(template.select("[data-field=taxEinvClientId], [data-field=taxEinvClientSecret]")).isEmpty();
         } finally {
             for (var configuration : merchantConfigurations.listByStore(store)) {
                 merchantConfigurations.delete(configuration);
@@ -641,7 +1173,7 @@ class SecurityAccessTest {
         assertThat(admin.getForObject("/admin/catalogue/featured/list.html", String.class))
                 .contains("<title>Store home page</title>", "action=\"/admin/store/saveLanding.html\"");
         assertThat(admin.getForObject("/admin/store/storeLanding.html", String.class))
-                .contains("aria-current=\"page\"", "<title>Store home page</title>",
+                .contains("Back to store settings", "<title>Store home page</title>",
                         "<h3 id=\"storefront-editor-title\">Storefront Editor</h3>",
                         "id=\"store-branding\"", "href=\"#store-branding\"", "action=\"/admin/store/saveBranding.html\"",
                         "action=\"/admin/store/saveTemplate.html\"",

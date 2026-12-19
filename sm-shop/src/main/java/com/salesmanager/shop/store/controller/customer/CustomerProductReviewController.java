@@ -1,6 +1,7 @@
 package com.salesmanager.shop.store.controller.customer;
 
 import com.salesmanager.core.business.services.catalog.product.PricingService;
+import com.salesmanager.core.business.services.catalog.product.availability.ProductStockService;
 import com.salesmanager.core.business.services.catalog.product.ProductService;
 import com.salesmanager.core.business.services.catalog.product.review.ProductReviewService;
 import com.salesmanager.core.business.services.customer.CustomerService;
@@ -64,6 +65,9 @@ public class CustomerProductReviewController extends AbstractController {
 	private PricingService pricingService;
 
 	@Inject
+	private ProductStockService productStock;
+
+	@Inject
 	private ProductReviewService productReviewService;
 
 	@Inject
@@ -102,6 +106,7 @@ public class CustomerProductReviewController extends AbstractController {
 		ReadableProductPopulator readableProductPopulator = new ReadableProductPopulator();
 		readableProductPopulator.setPricingService(pricingService);
 		readableProductPopulator.setimageUtils(imageUtils);
+		readableProductPopulator.setProductStock(productStock);
 		readableProductPopulator.populate(product, readableProduct, store, language);
 		model.addAttribute("product", readableProduct);
 
@@ -177,6 +182,7 @@ public class CustomerProductReviewController extends AbstractController {
 		ReadableProductPopulator readableProductPopulator = new ReadableProductPopulator();
 		readableProductPopulator.setPricingService(pricingService);
 		readableProductPopulator.setimageUtils(imageUtils);
+		readableProductPopulator.setProductStock(productStock);
 		readableProductPopulator.populate(product, readableProduct, store, language);
 		model.addAttribute("product", readableProduct);
 

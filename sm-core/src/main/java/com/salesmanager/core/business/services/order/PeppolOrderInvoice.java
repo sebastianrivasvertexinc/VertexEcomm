@@ -56,13 +56,7 @@ final class PeppolOrderInvoice {
         invoice.getAccountingCustomerParty().setSupplierAssignedAccountID(null);
         buyer.getPartyTaxScheme().clear();
         if (EInvoiceRouting.verifiedBusiness(billing)) {
-            var vat = new PartyTaxSchemeType();
-            vat.setCompanyID(new CompanyIDType());
-            vat.getCompanyID().setValue(compact(billing.getVatNumber()));
-            vat.setTaxScheme(new TaxSchemeType());
-            vat.getTaxScheme().setID(new IDType());
-            vat.getTaxScheme().getID().setValue("VAT");
-            buyer.getPartyTaxScheme().add(vat);
+            buyer.getPartyTaxScheme().add(vatScheme(billing.getVatNumber()));
         }
         invoice.getBuyerReference().setValue(buyerReference);
 
@@ -95,6 +89,16 @@ final class PeppolOrderInvoice {
 
     static String compact(String value) {
         return StringUtils.deleteWhitespace(StringUtils.defaultString(value)).toUpperCase(java.util.Locale.ROOT);
+    }
+
+    static PartyTaxSchemeType vatScheme(String number) {
+        var vat = new PartyTaxSchemeType();
+        vat.setCompanyID(new CompanyIDType());
+        vat.getCompanyID().setValue(compact(number));
+        vat.setTaxScheme(new TaxSchemeType());
+        vat.getTaxScheme().setID(new IDType());
+        vat.getTaxScheme().getID().setValue("VAT");
+        return vat;
     }
 
     private static EndpointIDType endpoint(String scheme, String id) {

@@ -94,6 +94,11 @@ public class MerchantStoreServiceImpl extends SalesManagerEntityServiceImpl<Inte
 	}
 
 	@Override
+	public MerchantStore findByIdWithDetails(int id) {
+		return merchantRepository.getById(id);
+	}
+
+	@Override
 	public boolean existByCode(String code) {
 		return merchantRepository.existsByCode(code);
 	}
@@ -135,6 +140,33 @@ public class MerchantStoreServiceImpl extends SalesManagerEntityServiceImpl<Inte
 				.filter(candidate -> candidate.getCountry().getId().equals(countryId))
 				.findFirst()
 				.orElse(null);
+	}
+
+	@Override
+	@Transactional(rollbackFor = ServiceException.class)
+	public void linkToHeadquarters(int storeId) throws ServiceException {
+		// Lock the shared headquarters first to serialize new links for the same country.
+		MerchantStore headquarters = merchantRepository.findByCodeForUpdate(MerchantStore.DEFAULT_STORE)
+				.orElseThrow(() -> new ServiceException("message.store.hqLink.unavailable"));
+		if (headquarters.getId().equals(storeId) || headquarters.getParent() != null) {
+			throw new ServiceException("message.store.hqLink.invalid");
+		}
+		MerchantStore local = merchantRepository.findByIdForUpdate(storeId)
+				.orElseThrow(() -> new ServiceException("message.store.hqLink.notFound"));
+		MerchantStore currentParent = local.getParent();
+		if (currentParent != null) {
+			if (headquarters.getId().equals(currentParent.getId())) {
+				return;
+			}
+			throw new ServiceException("message.store.hqLink.alreadyAssigned");
+		}
+		if (local.getCountry() == null || local.getCountry().getIsoCode() == null) {
+			throw new ServiceException("message.store.hqLink.countryRequired");
+		}
+		if (!findLocalStores(headquarters.getCode(), local.getCountry().getIsoCode()).isEmpty()) {
+			throw new ServiceException("message.store.hqLink.countryAssigned");
+		}
+		local.setParent(headquarters);
 	}
 
 	@Override

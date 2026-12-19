@@ -25,7 +25,7 @@ public final class GermanyInvoice {
     }
 
     static String receiver(Order order, MerchantStore store, VtxTaxCalc tax, TaxConfiguration config) {
-        if (config == null || !config.isGermanyInvoicePreview()
+        if (config == null || !(config.isGermanyInvoicePreview() || config.isPeppolCheckoutSandbox())
                 || !"DE".equals(EInvoiceRouting.domesticCountry(order, store, tax))
                 || !validSeller(config, store)) {
             return null;

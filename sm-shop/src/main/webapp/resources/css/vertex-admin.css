@@ -19,6 +19,8 @@
     font: 15px/1.55 var(--admin-font);
 }
 
+:root:has(body.vertex-admin) { scrollbar-gutter: stable; }
+
 .vertex-admin a { color: var(--admin-accent); }
 .vertex-admin a:hover { color: var(--vertex-plum); }
 .vertex-admin :focus-visible {
@@ -750,6 +752,90 @@
     padding-bottom: 10px;
     border-color: var(--admin-line);
 }
+.vertex-admin .tax-section-tabs {
+    position: sticky;
+    inset-block-start: 0;
+    margin-block: 0;
+    padding-block-start: 6px;
+    background: var(--admin-surface);
+}
+
+/* Keep the tab row at the same viewport edge when the destination has little content. */
+.admin-main:has(.tax-section-tabs:target) {
+    min-block-size: calc(100dvh + var(--admin-space));
+}
+
+.admin-store-context {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 14px 24px;
+    margin-block-end: 16px;
+    padding: 14px 16px;
+    border: 1px solid var(--admin-line);
+    border-inline-start: 4px solid var(--admin-accent);
+    border-radius: 12px;
+    background: var(--admin-wash);
+}
+
+.admin-store-current {
+    display: grid;
+    gap: 1px;
+    min-width: 0;
+}
+
+.admin-store-current > span,
+.admin-store-current > small { color: var(--admin-muted); }
+
+.admin-store-current > strong {
+    color: var(--vertex-plum);
+    font-size: 1.125rem;
+}
+
+.admin-store-switch {
+    display: grid;
+    flex: 0 1 29rem;
+    min-width: 0;
+    grid-template-columns: minmax(0, 1fr) auto;
+    align-items: end;
+    gap: 4px 8px;
+}
+
+.admin-store-switch > label { grid-column: 1 / -1; }
+
+@media (max-width: 420px) {
+    .admin-store-switch { grid-template-columns: minmax(0, 1fr); }
+    .admin-store-switch > .btn { justify-self: start; }
+}
+
+
+.selection-prompt {
+    --selection-ring: var(--admin-accent, #813265);
+}
+
+select.selection-prompt:not(:disabled, :focus),
+fieldset.selection-prompt:not(:focus-within, :has(:checked)) {
+    outline: 2px solid var(--selection-ring);
+    outline-offset: 2px;
+}
+
+#admin-active-store:valid:not(:focus) { outline: none; }
+
+@media (prefers-reduced-motion: no-preference) {
+    select.selection-prompt:not(:disabled, :focus),
+    fieldset.selection-prompt:not(:focus-within, :has(:checked)) {
+        animation: selection-pulse 1.25s ease-out 3;
+    }
+
+    #admin-active-store:valid { animation: none; }
+}
+
+@keyframes selection-pulse {
+    50% { box-shadow: 0 0 0 5px color-mix(in srgb, var(--selection-ring) 55%, transparent); }
+    100% { box-shadow: 0 0 0 9px transparent; }
+}
+
 .vertex-admin .nav-tabs::before,
 .vertex-admin .nav-tabs::after { display: none; }
 .vertex-admin .nav-tabs > li { min-width: 0; margin: 0; }

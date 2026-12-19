@@ -22,7 +22,7 @@ response.setDateHeader ("Expires", -1);
 <c:set var="creditCardInformationsPage" value="creditCardInformations-v2" scope="request"/>
 <!-- generic checkout script -->
 <c:url value="/resources/js/shop-checkout.js" var="checkoutScriptUrl">
-	<c:param name="v" value="peppol-buyer-routing-2"/>
+	<c:param name="v" value="shared-routing-9"/>
 </c:url>
 <script src="${checkoutScriptUrl}"></script>
 <link rel="stylesheet" href="<c:url value='/resources/css/checkout-tax-routing.css' />">
@@ -761,6 +761,7 @@ function initPayment(paymentSelection) {
 										</div>
 									</div>
 									<%@ include file="/WEB-INF/jspf/shop/peppol-invoice-buyer.jspf" %>
+									<%@ include file="/WEB-INF/jspf/shop/mexico-cfdi-buyer.jspf" %>
 									<sec:authorize access="!hasRole('AUTH_CUSTOMER') and !fullyAuthenticated">
 									<div class="col-md-12">
 									<label class="checkout-account-option" for="cbox">

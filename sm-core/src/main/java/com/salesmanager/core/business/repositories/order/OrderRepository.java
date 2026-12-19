@@ -1,6 +1,7 @@
 package com.salesmanager.core.business.repositories.order;
 
 import jakarta.persistence.LockModeType;
+import org.springframework.data.domain.Pageable;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Lock;
 import org.springframework.data.jpa.repository.Query;
@@ -22,6 +23,19 @@ public interface OrderRepository extends JpaRepository<Order, Long>, OrderReposi
             order by h.id desc
             """)
     List<OrderStatusHistory> findSandboxStatusHistory(Long orderId, Integer merchantId);
+
+    @Query("""
+            select o from Order o
+            where coalesce(o.invoiceMerchant.id, o.merchant.id) = ?1
+              and (o.channel is null or o.channel = com.salesmanager.core.model.order.OrderChannel.ONLINE)
+              and (lower(trim(o.eInvoiceId)) not in ('', 'null', 'n/a')
+                  or o.eInvoiceRestCall is not null
+                  or exists (select h.id from OrderStatusHistory h where h.order = o
+                             and h.einvoiceEvent in ('DRAFT_SAVED', 'SUBMISSION_FAILED')))
+              and not exists (select h.id from OrderStatusHistory h where h.order = o and h.einvoiceEvent = 'LINKED')
+            order by o.id desc
+            """)
+    List<Order> findCheckoutInvoices(Integer merchantId, Pageable pageable);
 
     @Query("select o from Order o join fetch o.merchant om "
     		+ "join fetch o.orderProducts op "

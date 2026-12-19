@@ -53,6 +53,13 @@ public class HardcodedValueFetcher {
         return StringUtils.trimToNull(getHardcodedValue(country.toUpperCase(Locale.ROOT), "AccountingSupplierPartyVAT"));
     }
 
+    public static String checkoutTestValue(String country, String field) {
+        JSONObject account = data.optJSONObject(DEFAULT_ACCOUNT);
+        JSONObject defaults = account == null ? null : account.optJSONObject("CHECKOUT_TEST_DEFAULTS");
+        JSONObject values = defaults == null ? null : defaults.optJSONObject(country);
+        return values == null ? "" : values.optString(field);
+    }
+
     public static String sellerVat(MerchantStore store) {
         return StringUtils.isNotBlank(store.getVatNumber()) ? store.getVatNumber().trim()
                 : configuredSellerVat(store.getCountry() == null ? null : store.getCountry().getIsoCode());

@@ -2,6 +2,7 @@ package com.salesmanager.core.business.services.tax;
 
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
+import com.salesmanager.core.business.services.merchant.MerchantStoreService;
 import com.salesmanager.core.business.services.tax.taxamo.Invoice;
 import com.salesmanager.core.model.common.Billing;
 import com.salesmanager.core.model.customer.Customer;
@@ -32,6 +33,7 @@ import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.Mockito.doReturn;
+import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.spy;
 
 class TaxamoCheckoutTest {
@@ -126,6 +128,11 @@ class TaxamoCheckoutTest {
 
         Country france = new Country();
         france.setIsoCode("FR");
+        store.setCode(MerchantStore.DEFAULT_STORE);
+        store.setCountry(france);
+        MerchantStoreService stores = mock(MerchantStoreService.class);
+        doReturn(store).when(stores).getByCode(MerchantStore.DEFAULT_STORE);
+        ReflectionTestUtils.setField(service, "merchantStoreService", stores);
         Billing billing = new Billing();
         billing.setCountry(france);
         billing.setState("Paris");

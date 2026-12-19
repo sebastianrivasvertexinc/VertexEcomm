@@ -51,6 +51,22 @@ class GermanyCheckoutBuyerTest {
     }
 
     @Test
+    void mexicoCheckoutUsesTheDedicatedRfcInsteadOfTheGenericVatInput() throws Exception {
+        store.getCountry().setIsoCode("MX");
+        billing.setCountry("MX");
+        configuration.setMexicoCheckoutSandbox(true);
+        billing.setVatNumber(",BUY010101B12");
+        billing.setMexicoCfdiRfc("BUY010101B12");
+        facade.validateGermanyBuyer(billing, store, errors, messages);
+        assertFalse(errors.hasErrors());
+        assertEquals("BUY010101B12", billing.getVatNumber());
+
+        billing.setMexicoCfdiRfc("invalid");
+        facade.validateGermanyBuyer(billing, store, errors, messages);
+        assertTrue(errors.hasFieldErrors("customer.billing.mexicoCfdiRfc"));
+    }
+
+    @Test
     void derivesBusinessWithoutASelectionAndIgnoresAClientVatClaim() throws Exception {
         billing.setCompany("Test Business");
         billing.setVatNumber("DE123456788");
@@ -130,6 +146,45 @@ class GermanyCheckoutBuyerTest {
         billing.setBuyerReference(" ");
         facade.validateGermanyBuyer(billing, store, errors, messages);
         assertTrue(errors.hasFieldErrors("customer.billing.buyerReference"));
+    }
+
+    @Test
+    void spanishBuyerUsesBusinessVatAndPeppolEndpoint() throws Exception {
+        store.getCountry().setIsoCode("ES");
+        billing.setCountry("ES");
+        configuration.setPeppolCheckoutPreview(true);
+        billing.setCompany("Test Business");
+        billing.setVatNumber("ESA12345678");
+        billing.setPeppolScheme("0088");
+        billing.setPeppolEndpoint("1234567890128");
+        facade.validateGermanyBuyer(billing, store, errors, messages);
+        facade.validateGermanCheckoutVat(order, true, errors, messages);
+
+        assertFalse(errors.hasErrors());
+        assertEquals(InvoiceBuyerType.BUSINESS, billing.getBuyerType());
+        assertEquals("true", billing.getIsVatValid());
+    }
+
+    @Test
+    void slovenianAuthorityRequiresBuyerReferenceAndCanOmitVat() throws Exception {
+        store.getCountry().setIsoCode("SI");
+        billing.setCountry("SI");
+        configuration.setPeppolCheckoutPreview(true);
+        billing.setBuyerType(InvoiceBuyerType.PUBLIC_AUTHORITY);
+        billing.setCompany("Test Authority");
+        billing.setPeppolScheme("0088");
+        billing.setPeppolEndpoint("1234567890128");
+        facade.validateGermanyBuyer(billing, store, errors, messages);
+        assertTrue(errors.hasFieldErrors("customer.billing.buyerReference"));
+
+        billing.setBuyerReference("  PO-42  ");
+        var valid = new BeanPropertyBindingResult(order, "order");
+        facade.validateGermanyBuyer(billing, store, valid, new LinkedHashMap<>());
+        facade.validateGermanCheckoutVat(order, null, valid, new LinkedHashMap<>());
+        assertFalse(valid.hasErrors());
+        assertEquals("PO-42", billing.getBuyerReference());
+        assertNull(billing.getVatNumber());
+        assertNull(billing.getLeitwegId());
     }
 
     private void configureBelgium() {

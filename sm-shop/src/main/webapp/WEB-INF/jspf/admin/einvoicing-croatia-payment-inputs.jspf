@@ -1,0 +1,23 @@
+<c:set var="savedPaymentInvoice" value="${canLookUpCroatiaPayment ? sandboxFormInputs['croatia-payment-invoice-id'] : ''}" />
+<c:set var="savedPaymentReport" value="${canLookUpCroatiaPayment ? sandboxFormInputs['croatia-payment-report-id'] : ''}" />
+<c:set var="paymentInvoiceInput" value="${empty croatiaSandboxInvoiceId ? savedPaymentInvoice : croatiaSandboxInvoiceId}" />
+<c:set var="paymentReportInput" value="${not empty croatiaSandboxPaymentId ? croatiaSandboxPaymentId : (paymentInvoiceInput eq savedPaymentInvoice ? savedPaymentReport : '')}" />
+<fieldset class="einvoicing-input-group">
+    <legend>Payment report inputs</legend>
+    <div class="row g-3 mb-3">
+        <div class="col-md-6">
+            <label class="form-label" for="croatia-payment-invoice-id">Invoice message ID</label>
+            <input class="form-control" id="croatia-payment-invoice-id" data-payment-invoice maxlength="36"
+                   ${croatianStore and canLookUpCroatiaPayment ? 'name="croatia-payment-invoice-id"' : ''}
+                   autocomplete="off" spellcheck="false" value="<c:out value='${paymentInvoiceInput}' />"
+                   ${canLookUpCroatiaPayment ? '' : 'readonly'}>
+        </div>
+        <div class="col-md-6">
+            <label class="form-label" for="croatia-payment-report-id">Payment report message ID</label>
+            <input class="form-control" id="croatia-payment-report-id" data-payment-report maxlength="36"
+                   ${croatianStore and canLookUpCroatiaPayment ? 'name="croatia-payment-report-id"' : ''}
+                   autocomplete="off" spellcheck="false" value="<c:out value='${paymentReportInput}' />"
+                   ${canLookUpCroatiaPayment ? '' : 'readonly'}>
+        </div>
+    </div>
+</fieldset>

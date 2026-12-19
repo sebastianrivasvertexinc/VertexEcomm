@@ -19,7 +19,7 @@
     <![endif]-->
 	<link href="<c:url value="/resources/css/shopizer-admin.css" />" rel="stylesheet">
     <c:url var="vertexAdminCss" value="/resources/css/vertex-admin.css">
-        <c:param name="v" value="16" />
+        <c:param name="v" value="20" />
     </c:url>
     <link href="${vertexAdminCss}" rel="stylesheet">
 
@@ -36,4 +36,9 @@
     <script SRC="<c:url value="/resources/smart-client/system/modules/ISC_Forms.js" />"></script>
     <script SRC="<c:url value="/resources/smart-client/system/modules/ISC_DataBinding.js" />"></script>
     <script SRC="<c:url value="/resources/smart-client/skins/Graphite/load_skin.js" />"></script>
-    <script src="<c:url value="/resources/js/vertex-admin.js" />"></script>
+    <script src="<c:url value="/resources/js/vertex-admin.js?v=2" />"></script>
+    <c:if test="${not empty requestScope.adminStoreContext}">
+        <script src="<c:url value='/resources/js/admin-store-context.js' />"
+                data-store-context="<c:out value='${requestScope.adminStoreContext}' />"
+                data-admin-path="<c:url value='/admin/' />"></script>
+    </c:if>
