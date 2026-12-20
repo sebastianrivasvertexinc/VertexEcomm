@@ -634,6 +634,12 @@ class InvoiceXmlTest {
         ReflectionTestUtils.setField(service, "electronicInvoices", electronicInvoices);
 
         var path = invoiceDirectory.resolve("eInvXMLfile_" + code + "-TEST-765_" + code + ".xml");
+        if (uae) {
+            var codes = new java.util.HashMap<String, InvoiceClassificationRule.Value>();
+            for (var product : order.getOrderProducts())
+                codes.put(product.getSku(), new InvoiceClassificationRule.Value("420221", "C62"));
+            order.setInvoiceLineCodes(new InvoiceLineCodes(InvoiceClassificationRule.AE, codes).snapshot());
+        }
         buyer.setBuyerType(buyerType == InvoiceBuyerType.BUSINESS ? InvoiceBuyerType.PUBLIC_AUTHORITY : InvoiceBuyerType.BUSINESS);
         service.createElectronicInvoice(order, customer, tax, store, null, invoiceDirectory);
         assertFalse(Files.exists(path));
@@ -661,6 +667,12 @@ class InvoiceXmlTest {
         var doc = DocumentBuilderFactory.newDefaultNSInstance().newDocumentBuilder().parse(path.toFile());
         assertEquals(receiver, doc.getElementsByTagNameNS("*", "Receiver").item(0).getTextContent());
         assertEquals(reference, doc.getElementsByTagNameNS("*", "BuyerReference").item(0).getTextContent());
+        if (uae) {
+            var classifications = doc.getElementsByTagNameNS("*", "ItemClassificationCode");
+            assertEquals(order.getOrderProducts().size(), classifications.getLength());
+            assertEquals("HS", ((Element) classifications.item(0)).getAttribute("listID"));
+            assertEquals("G", doc.getElementsByTagNameNS("*", "CommodityCode").item(0).getTextContent());
+        }
         assertEquals(currencyCode, doc.getElementsByTagNameNS("*", "DocumentCurrencyCode").item(0).getTextContent());
         assertEquals(total, doc.getElementsByTagNameNS("*", "PayableAmount").item(0).getTextContent());
         if ("DK".equals(code)) {
@@ -711,6 +723,8 @@ class InvoiceXmlTest {
                 shippingLine.getElementsByTagNameNS("*", "TaxAmount").item(0).getTextContent());
 
         var countryProfile = PeppolCheckoutInvoice.Country.forCode(code);
+        when(taxService.checkoutInvoiceSeller(store)).thenReturn(store);
+        ReflectionTestUtils.setField(service, "invoiceCodes", new InvoiceClassificationCatalog());
         if (!countryProfile.canSubmit()) {
             assertNull(order.getEInvoiceId());
             return;
@@ -1199,6 +1213,7 @@ class InvoiceXmlTest {
         });
         var config = new TaxConfiguration();
         config.setCroatiaCheckoutKpd("CB100=12.34.56");
+        when(taxes.checkoutInvoiceSeller(storefront)).thenReturn(seller);
         when(taxes.getTaxConfiguration(seller)).thenReturn(config);
         var conversion = new Invoice();
         conversion.currency_code = "EUR";
@@ -1214,7 +1229,7 @@ class InvoiceXmlTest {
                 .thenAnswer(call -> {
                     List<com.salesmanager.core.business.services.tax.CroatiaCheckoutInvoice.Line> lines = call.getArgument(3);
                     var item = lines.getFirst();
-                    assertEquals("12.34.56", item.classification());
+                    assertEquals("47.25.20", item.classification());
                     assertEquals("Storefront product", item.name());
                     assertEquals(new BigDecimal("7.20"), item.net());
                     assertEquals(new BigDecimal("1.80"), item.vat());
@@ -1225,13 +1240,17 @@ class InvoiceXmlTest {
         ReflectionTestUtils.setField(checkout, "productService", products);
         ReflectionTestUtils.setField(checkout, "franceSandbox", sandbox);
 
+        var catalog = spy(new InvoiceClassificationCatalog());
+        doReturn(java.util.Map.of("CB100", InvoiceClassificationRule.HR.retailExample()))
+                .when(catalog).approved(eq(InvoiceClassificationRule.HR), any());
+        ReflectionTestUtils.setField(checkout, "invoiceCodes", catalog);
         checkout.processOrder(order, customer, List.of(cartItem), summary, new Payment(), storefront);
         verifyNoInteractions(sandbox);
         config.setCroatiaCheckoutSandbox(true);
         buyer.setBuyerType(InvoiceBuyerType.PUBLIC_AUTHORITY);
         checkout.processOrder(order, customer, List.of(cartItem), summary, new Payment(), storefront);
         verifyNoInteractions(sandbox);
-        buyer.setBuyerType(null);
+        buyer.setBuyerType(InvoiceBuyerType.BUSINESS);
         conversion.currency_code = "USD";
         checkout.processOrder(order, customer, List.of(cartItem), summary, new Payment(), storefront);
         verifyNoInteractions(sandbox);
@@ -1239,6 +1258,8 @@ class InvoiceXmlTest {
         checkout.processOrder(order, customer, List.of(cartItem), summary, new Payment(), storefront);
         assertEquals(new SandboxInvoiceReference(SandboxInvoiceReference.Route.CROATIA_B2B, id),
                 SandboxInvoiceReference.parse(order.getEInvoiceId()));
+        assertEquals("47.25.20", InvoiceLineCodes.read(order.getInvoiceLineCodes(), InvoiceClassificationRule.HR)
+                .line("CB100").code());
         assertEquals(storefront, order.getMerchant());
         assertEquals(seller, order.invoiceSeller());
         assertEquals(usd, order.getCurrency());

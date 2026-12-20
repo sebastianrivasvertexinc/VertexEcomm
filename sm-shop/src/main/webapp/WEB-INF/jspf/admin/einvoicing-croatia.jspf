@@ -18,7 +18,7 @@
                 <label class="form-label" for="croatia-checkout-kpd">KPD codes by SKU</label>
                 <form:textarea path="croatiaCheckoutKpd" id="croatia-checkout-kpd" cssClass="form-control" rows="4"
                                spellcheck="false" aria-describedby="croatia-checkout-kpd-help" />
-                <p class="form-text mb-0" id="croatia-checkout-kpd-help">Enter one SKU=KPD code per line. Use SHIPPING for a charged delivery line.</p>
+                <p class="form-text mb-0" id="croatia-checkout-kpd-help">Optional seller fallback. Enter one SKU=KPD code per line. Use SHIPPING for a charged delivery line.</p>
                 <%@ include file="/WEB-INF/jspf/admin/einvoicing-sandbox-inputs.jspf" %>
                 <%@ include file="/WEB-INF/jspf/admin/einvoicing-croatia-payment-inputs.jspf" %>
                 <%@ include file="/WEB-INF/jspf/admin/einvoicing-test-fields.jspf" %>

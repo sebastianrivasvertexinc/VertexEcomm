@@ -16,7 +16,7 @@
                 <label class="form-label" for="mexico-checkout-sat">SAT product and unit codes by SKU</label>
                 <form:textarea path="mexicoCheckoutSat" id="mexico-checkout-sat" cssClass="form-control" rows="4" aria-describedby="mexico-checkout-sat-help" />
                 <form:errors path="mexicoCheckoutSat" cssClass="error" />
-                <p class="form-text mb-0" id="mexico-checkout-sat-help">Enter one SKU=product code,unit code per line. Use SHIPPING for a charged delivery line.</p>
+                <p class="form-text mb-0" id="mexico-checkout-sat-help">Optional seller fallback. Enter one SKU=product code,unit code per line. Use SHIPPING for a charged delivery line.</p>
                 <%@ include file="/WEB-INF/jspf/admin/einvoicing-sandbox-inputs.jspf" %>
                 <%@ include file="/WEB-INF/jspf/admin/einvoicing-test-fields.jspf" %>
             </fieldset>

@@ -946,19 +946,15 @@ public class TaxConfigurationController {
 				result.reject("tax.croatiaCheckout.seller", "Set the Croatian seller VAT ID in Store Details.");
 			}
 			try {
-				if (CroatiaCheckoutInvoice.classifications(submitted.getCroatiaCheckoutKpd()).isEmpty()) {
-					result.rejectValue("croatiaCheckoutKpd", "tax.croatiaCheckout.kpd", "Enter a KPD code for each checkout invoice SKU.");
-				}
+				// Optional legacy fallbacks. DEFAULT resolves coverage against the actual cart.
+				CroatiaCheckoutInvoice.classifications(submitted.getCroatiaCheckoutKpd());
 			} catch (IllegalArgumentException e) {
 				result.rejectValue("croatiaCheckoutKpd", "tax.croatiaCheckout.kpd", e.getMessage());
 			}
 		}
 		if ("MX".equals(storeCountry)) {
 			try {
-				var classifications = MexicoCheckoutInvoice.classifications(submitted.getMexicoCheckoutSat());
-				if ((submitted.isMexicoCheckoutSandbox() || submitted.isMexicoCheckoutPreview()) && classifications.isEmpty()) {
-					result.rejectValue("mexicoCheckoutSat", "tax.mexicoCheckout.sat", "Enter SAT product and unit codes for the checkout invoice SKUs.");
-				}
+				MexicoCheckoutInvoice.classifications(submitted.getMexicoCheckoutSat());
 			} catch (IllegalArgumentException e) {
 				result.rejectValue("mexicoCheckoutSat", "tax.mexicoCheckout.sat", e.getMessage());
 			}

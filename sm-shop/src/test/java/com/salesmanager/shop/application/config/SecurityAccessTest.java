@@ -501,6 +501,60 @@ class SecurityAccessTest {
         }
     }
 
+    @Autowired
+    private com.salesmanager.core.business.services.order.InvoiceClassificationCatalog invoiceCatalog;
+
+    @Test
+    void headquartersApprovesInvoiceMappingsBeforeTheyAffectCheckout() throws Exception {
+        var store = merchantStores.getByCode(MerchantStore.DEFAULT_STORE);
+        String sku = "COLA_" + UUID.randomUUID().toString().replace("-", "");
+        var product = new Product();
+        product.setMerchantStore(store);
+        product.setSku(sku);
+        product.setProductShipeable(true);
+        var desc = new ProductDescription();
+        desc.setLanguage(store.getDefaultLanguage());
+        desc.setProduct(product);
+        desc.setName("Retail Coca-Cola 16oz");
+        product.getDescriptions().add(desc);
+        products.save(product);
+        String url = "/admin/products/invoice-classifications/";
+        var admin = http.withBasicAuth(ADMIN_USER, ADMIN_PASSWORD);
+        var headers = new HttpHeaders();
+        headers.setContentType(MediaType.APPLICATION_JSON);
+        headers.set("X-Requested-With", "XMLHttpRequest");
+        var settings = new com.salesmanager.core.model.tax.TaxConfiguration();
+        settings.setPeppolCheckoutSandbox(true);
+        settings.setEinvoicingSandboxInputs(Map.of("country", "MY"));
+        var seller = new MerchantStore(777, "MY_TEST", "Malaysian physical origin");
+        seller.setCountry(countries.getByCode("MY"));
+        var business = com.salesmanager.core.model.common.InvoiceBuyerType.BUSINESS;
+        try {
+            assertThat(admin.getForObject(url + "edit.html", String.class)).contains("Product invoice classifications", "ic-save");
+            assertThat(admin.getForObject(url + "data.html", String.class)).contains(sku, "50202306", "220210");
+            assertThat(admin.getForObject(url + "suggest.html?sku=" + sku, String.class)).contains("022", "47.25.20");
+            org.junit.jupiter.api.Assertions.assertThrows(IllegalArgumentException.class,
+                    () -> invoiceCatalog.resolve(store, seller, "MY", business, settings, List.of(sku), null, null));
+            String edit = "[{\"sku\":\"" + sku + "\",\"rule\":\"MY\",\"code\":\"022\",\"unit\":\"C62\"}]";
+            assertThat(admin.postForEntity(url + "save.html", new HttpEntity<>(edit.replace("022", "999"), headers),
+                    String.class).getStatusCode()).isEqualTo(HttpStatus.BAD_REQUEST);
+            assertThat(admin.postForEntity(url + "save.html", new HttpEntity<>(edit, headers), String.class)
+                    .getStatusCode()).isEqualTo(HttpStatus.OK);
+            var result = invoiceCatalog.resolve(store, seller, "MY", business, settings, List.of("CB100", sku), null, null);
+            assertThat(result.line(sku).code()).isEqualTo("022");
+            assertThat(result.line("CB100").code()).isEqualTo("022");
+            assertThat(admin.postForEntity(url + "save.html", new HttpEntity<>(edit, headers), String.class)
+                    .getStatusCode()).isEqualTo(HttpStatus.BAD_REQUEST);
+            assertThat(invoiceCatalog.resolve(store, seller, "HR", business, settings, List.of(sku), null, null)).isNull();
+        } finally {
+            var rows = invoiceCatalog.entries().stream().filter(r -> sku.equals(r.getSku()))
+                    .map(r -> new com.salesmanager.core.business.services.order.InvoiceClassificationCatalog.Edit(sku,
+                            com.salesmanager.core.business.services.order.InvoiceClassificationRule.MY, "", "", r.getRevision())).toList();
+            invoiceCatalog.save(rows);
+            products.delete(product);
+        }
+    }
+
     @Test
     void estoniaVrblDownloadContainsAnnotatedCheckoutXmlAndCurrentSellerInputs() throws Exception {
         var admin = http.withBasicAuth(ADMIN_USER, ADMIN_PASSWORD);
