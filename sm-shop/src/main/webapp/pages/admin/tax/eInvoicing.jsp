@@ -22,6 +22,8 @@
         </div>
         <img src="${einvoicingGlobe}" alt="" width="640" height="320">
     </header>
+    <p><a href="<c:url value='/admin/products/invoice-classifications/edit.html'/>?country=<c:out value='${activeEinvoicingCountry}'/>">Product invoice classifications</a>
+        &middot; Manage shared DEFAULT codes by SKU. Existing seller KPD and SAT mappings remain fallbacks.</p>
     <c:set var="germanyActive" value="${activeEinvoicingCountry eq 'DE'}" />
     <c:set var="franceActive" value="${activeEinvoicingCountry eq 'FR'}" />
     <c:set var="usActive" value="${activeEinvoicingCountry eq 'US'}" />

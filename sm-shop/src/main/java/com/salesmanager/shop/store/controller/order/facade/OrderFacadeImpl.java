@@ -50,6 +50,8 @@ import com.salesmanager.core.business.exception.ConversionException;
 import com.salesmanager.core.business.exception.ServiceException;
 import com.salesmanager.core.business.services.catalog.product.PricingService;
 import com.salesmanager.core.business.services.catalog.product.ProductService;
+import com.salesmanager.core.business.services.order.InvoiceClassificationCatalog;
+import com.salesmanager.core.business.services.order.InvoiceClassificationRule;
 import com.salesmanager.core.business.services.catalog.product.attribute.ProductAttributeService;
 import com.salesmanager.core.business.services.catalog.product.file.DigitalProductService;
 import com.salesmanager.core.business.services.order.OrderService;
@@ -150,6 +152,9 @@ public class OrderFacadeImpl implements OrderFacade {
 	private ZoneService zoneService;
 	@Inject
 	private TaxServiceVtx taxService;
+
+	@Inject
+	private InvoiceClassificationCatalog invoiceCodes;
 
 	@Autowired
 	private PersistableOrderApiPopulator persistableOrderApiPopulator;
@@ -723,6 +728,19 @@ public class OrderFacadeImpl implements OrderFacade {
 			var seller = taxService.checkoutInvoiceSeller(store);
 			validateGermanyBuyer(order.getCustomer().getBilling(), seller, bindingResult, messagesResult);
 			validateMalaysiaStates(order, seller, bindingResult, messagesResult);
+			var invoiceBuyer = order.getCustomer().getBilling();
+			if (InvoiceClassificationRule.forRoute(invoiceBuyer.getCountry(), invoiceBuyer.getBuyerType()) != null
+					&& order.getShoppingCartItems() != null) {
+				try {
+					var skus = order.getShoppingCartItems().stream().map(item -> item.getProduct().getSku()).toList();
+					invoiceCodes.resolve(store, seller, invoiceBuyer.getCountry(), invoiceBuyer.getBuyerType(),
+							taxService.getTaxConfiguration(seller), skus, order.getOrderTotalSummary(),
+							order.getShippingSummary() == null ? order.getShippingModule() : order.getShippingSummary().getShippingModule());
+				} catch (IllegalArgumentException ex) {
+					bindingResult.reject("checkout.invoice.classification", ex.getMessage());
+					messagesResult.put("invoiceClassification", ex.getMessage());
+				}
+			}
 			// validate order shipping and billing
 			if (StringUtils.isBlank(order.getCustomer().getBilling().getFirstName())) {
 				FieldError error = new FieldError("customer.billing.firstName", "customer.billing.firstName",

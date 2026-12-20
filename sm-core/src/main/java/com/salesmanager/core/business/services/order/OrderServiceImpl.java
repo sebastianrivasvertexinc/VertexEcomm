@@ -152,6 +152,9 @@ public class OrderServiceImpl  extends SalesManagerEntityServiceImpl<Long, Order
     private TaxServiceVtx taxService;
 
     @Inject
+    private InvoiceClassificationCatalog invoiceCodes;
+
+    @Inject
     private CustomerService customerService;
 
     @Inject
@@ -387,6 +390,18 @@ OrderProductDownloadRepository orderProductDownloadRepository) {
             }
         }
 
+        // Resolve again from the authoritative order lines before stock, payment and external invoice calls.
+        if (order.getInvoiceLineCodes() == null && order.getBilling() != null && InvoiceClassificationRule.forRoute(
+                EInvoiceRouting.countryCode(order.getBilling().getCountry()), order.getBilling().getBuyerType()) != null) {
+            var seller = taxService.checkoutInvoiceSeller(store);
+            var selection = invoiceCodes.resolve(store, seller, EInvoiceRouting.countryCode(order.getBilling().getCountry()),
+                    order.getBilling().getBuyerType(), taxService.getTaxConfiguration(seller),
+                    order.getOrderProducts().stream().map(OrderProduct::getSku).toList(), summary, order.getShippingModuleCode());
+            if (selection != null) {
+                order.setInvoiceMerchant(seller);
+                order.setInvoiceLineCodes(selection.snapshot());
+            }
+        }
         ServiceException placementError = orderTransactions.execute(status -> {
             try {
                 productStock.deduct(quantities);
@@ -1406,7 +1421,9 @@ OrderProductDownloadRepository orderProductDownloadRepository) {
             var currency = InvoiceCurrency.resolve(order, store, taxService);
             BigDecimal originalTotal = BigDecimal.ZERO;
             BigDecimal invoiceTotal = BigDecimal.ZERO;
-            var classifications = MexicoCheckoutInvoice.classifications(configuration.getMexicoCheckoutSat());
+            var codes = order.getInvoiceLineCodes() == null ? null :
+                    InvoiceLineCodes.read(order.getInvoiceLineCodes(), InvoiceClassificationRule.MX);
+            var classifications = codes == null ? MexicoCheckoutInvoice.classifications(configuration.getMexicoCheckoutSat()) : null;
             var products = orderProductsBySku(order);
             Map<String, String> descriptions = new HashMap<>();
             Map<String, BigDecimal> remaining = new HashMap<>();
@@ -1420,7 +1437,10 @@ OrderProductDownloadRepository orderProductDownloadRepository) {
             for (var taxLine : tax.data.getlineItems()) {
                 var item = invoiceItem(taxLine, products, descriptions, order.getMerchant(), customer);
                 if (item.shipping() && taxLine.extendedPrice != null && taxLine.extendedPrice.signum() == 0) continue;
-                var classification = classifications.get(item.shipping() ? "SHIPPING" : item.sku());
+                var key = item.shipping() ? "SHIPPING" : item.sku();
+                var mapped = codes == null ? null : codes.line(key);
+                var classification = mapped == null ? classifications.get(key)
+                        : new MexicoCheckoutInvoice.Classification(mapped.code(), mapped.unit());
                 var taxes = CollectionUtils.emptyIfNull(taxLine.getTaxes());
                 if (classification == null || (item.orderedProduct() == null && !item.shipping())
                         || taxes.size() != 1 || taxLine.quantity == null || taxLine.quantity.value <= 0
@@ -1476,7 +1496,9 @@ OrderProductDownloadRepository orderProductDownloadRepository) {
     private List<CroatiaCheckoutInvoice.Line> croatiaCheckoutLines(Order order, Customer customer, VtxTaxCalc calculation,
                                                                   MerchantStore store, TaxConfiguration configuration) {
         var currency = InvoiceCurrency.resolve(order, store, taxService);
-        var classifications = CroatiaCheckoutInvoice.classifications(configuration.getCroatiaCheckoutKpd());
+        var codes = order.getInvoiceLineCodes() == null ? null :
+                InvoiceLineCodes.read(order.getInvoiceLineCodes(), InvoiceClassificationRule.HR);
+        var classifications = codes == null ? CroatiaCheckoutInvoice.classifications(configuration.getCroatiaCheckoutKpd()) : null;
         var products = orderProductsBySku(order);
         Map<String, Integer> remaining = new HashMap<>();
         for (var product : order.getOrderProducts()) {
@@ -1492,7 +1514,9 @@ OrderProductDownloadRepository orderProductDownloadRepository) {
             if (item.orderedProduct() == null && !item.shipping()) {
                 throw new IllegalArgumentException("A tax line does not match a Croatia checkout product.");
             }
-            String classification = classifications.get(item.shipping() ? CroatiaCheckoutInvoice.SHIPPING : item.sku());
+            var key = item.shipping() ? CroatiaCheckoutInvoice.SHIPPING : item.sku();
+            var mapped = codes == null ? null : codes.line(key);
+            String classification = mapped == null ? classifications.get(key) : mapped.code();
             if (classification == null) throw new IllegalArgumentException("A Croatia checkout line is missing a KPD code.");
             var taxes = CollectionUtils.emptyIfNull(line.getTaxes());
             if (taxes.size() != 1 || line.quantity == null || line.quantity.value <= 0 || line.extendedPrice.signum() < 0) {
@@ -1519,7 +1543,8 @@ OrderProductDownloadRepository orderProductDownloadRepository) {
             var invoiceNet = currency.amount(net);
             var unitPrice = invoiceNet.divide(quantity, 6, RoundingMode.HALF_UP).stripTrailingZeros();
             lines.add(new CroatiaCheckoutInvoice.Line(item.sku(), item.name(), item.description(), classification, quantity,
-                    StringUtils.defaultIfBlank(line.quantity.unitOfMeasure, "C62"), unitPrice, invoiceNet, rate.intValue(), currency.vat(invoiceNet, rate)));
+                    StringUtils.defaultIfBlank(mapped == null ? null : mapped.unit(),
+                            StringUtils.defaultIfBlank(line.quantity.unitOfMeasure, "C62")), unitPrice, invoiceNet, rate.intValue(), currency.vat(invoiceNet, rate)));
         }
         if (lines.isEmpty() || remaining.values().stream().anyMatch(quantity -> quantity != 0)
                 || order.getTotal() == null || total.compareTo(order.getTotal()) != 0) {
@@ -1731,6 +1756,13 @@ OrderProductDownloadRepository orderProductDownloadRepository) {
         var product = new OrderProduct();
         product.setSku("EXAMPLE-ITEM");
         product.setProductName("Example order item");
+        var sampleRule = profileRoute == null ? null :
+                InvoiceClassificationRule.forRoute(profileRoute.country(), buyer.getBuyerType());
+        if (sampleRule != null && sampleRule.retailExample() != null) {
+            product.setProductName("Example soft drink");
+            order.setInvoiceLineCodes(new InvoiceLineCodes(sampleRule,
+                    Map.of(product.getSku(), sampleRule.retailExample())).snapshot());
+        }
         product.setProductQuantity(1);
         product.setOneTimeCharge(new BigDecimal("100.00"));
         order.getOrderProducts().add(product);
@@ -1751,7 +1783,8 @@ OrderProductDownloadRepository orderProductDownloadRepository) {
         calculation.data = new com.salesmanager.core.business.services.tax.vertex.VtxTaxCalcResp();
         calculation.data.getlineItems().add(line);
 
-        var descriptions = new HashMap<>(Map.of(product.getSku(), "Synthetic test item"));
+        var descriptions = new HashMap<>(Map.of(product.getSku(),
+                order.getInvoiceLineCodes() == null ? "Synthetic test item" : "Example retail soft drink"));
         if (profileRoute != null) return renderProfileInvoice(order, customer, calculation, seller, example, profileRoute, descriptions);
         return marshalExample(buildElectronicInvoice(order, customer, calculation, seller, null, example, false,
                 Route.ESTONIA_B2G.receiver(), descriptions, null));
@@ -2140,10 +2173,13 @@ OrderProductDownloadRepository orderProductDownloadRepository) {
         taxTotalHeader.getTaxAmount().setValue(BigDecimal.valueOf(0));
 
         var orderProductsBySku = orderProductsBySku(order);
+        var rule = InvoiceClassificationRule.forRoute(EInvoiceRouting.countryCode(store.getCountry()), order.getBilling().getBuyerType());
+        var selected = order.getInvoiceLineCodes() == null ? null : InvoiceLineCodes.read(order.getInvoiceLineCodes(), rule);
         Integer cont=0;
         for (LineItem itemProduct :vertexResponse.data.getlineItems()) {
             TaxTotalType taxTotalItem=new TaxTotalType();
             var merchandise = invoiceItem(itemProduct, orderProductsBySku, descriptionsBySku, order.getMerchant(), customer);
+            if (selected != null && merchandise.shipping() && itemProduct.extendedPrice.signum() == 0) continue;
 
             InvoiceLineType invoiceLine=new InvoiceLineType();
             invoiceLine.setID(new IDType());
@@ -2194,12 +2230,32 @@ OrderProductDownloadRepository orderProductDownloadRepository) {
             invoiceLine.getPrice().getPriceAmount().setCurrencyID(currencyDetails.currency_code);
 
 
-            CommodityClassificationType commodityClassificationType= new CommodityClassificationType();
-            commodityClassificationType.setItemClassificationCode(new ItemClassificationCodeType());
-            commodityClassificationType.getItemClassificationCode().setValue(invoiceSetting.apply("ItemClassificationCode"));
-            commodityClassificationType.getItemClassificationCode().setListID(invoiceSetting.apply("ItemClassificationListID"));
-            if (! commodityClassificationType.getItemClassificationCode().getValue().isEmpty())
-                invoiceLine.getItem().getCommodityClassification().add(commodityClassificationType);
+            // Freight is a service. A goods HS code must never be copied to it.
+            var mapped = selected == null || (merchandise.shipping() && rule == InvoiceClassificationRule.AE)
+                    ? null : selected.line(merchandise.shipping() ? "SHIPPING" : merchandise.sku());
+            if (mapped != null) {
+                var group = new CommodityClassificationType();
+                var code = new ItemClassificationCodeType();
+                code.setValue(mapped.code());
+                code.setListID(rule.listId);
+                if (rule == InvoiceClassificationRule.DK) code.setListVersionID("26.08.01");
+                if (rule == InvoiceClassificationRule.AE) {
+                    var type = new CommodityCodeType();
+                    type.setValue("G");
+                    group.setCommodityCode(type);
+                }
+                group.setItemClassificationCode(code);
+                invoiceLine.getItem().getCommodityClassification().add(group);
+                if (!mapped.unit().isBlank()) invoiceLine.getInvoicedQuantity().setUnitCode(mapped.unit());
+            } else if (selected == null && profileRoute == null && !peppolOrder && !"MY".equals(eInvCountry)
+                    && StringUtils.isNotBlank(invoiceSetting.apply("ItemClassificationCode"))) {
+                var group = new CommodityClassificationType();
+                var code = new ItemClassificationCodeType();
+                code.setValue(invoiceSetting.apply("ItemClassificationCode"));
+                code.setListID(invoiceSetting.apply("ItemClassificationListID"));
+                group.setItemClassificationCode(code);
+                invoiceLine.getItem().getCommodityClassification().add(group);
+            }
 
             invoiceLine.setItemPriceExtension(new PriceExtensionType());
             invoiceLine.getItemPriceExtension().setAmount(new AmountType());

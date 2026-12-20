@@ -112,6 +112,12 @@ class CountryProfileInvoiceTest {
         order.setMerchant(storefront);
         order.setInvoiceMerchant(seller);
         order.setBilling(billing);
+        var rule = com.salesmanager.core.business.services.order.InvoiceClassificationRule.forRoute(
+                seller.getCountry().getIsoCode(), billing.getBuyerType());
+        if (rule != null && rule.required) {
+            order.setInvoiceLineCodes(new com.salesmanager.core.business.services.order.InvoiceLineCodes(
+                    rule, Map.of("CB100", rule.retailExample())).snapshot());
+        }
         if ("MY".equals(route.country())) {
             var delivery = new com.salesmanager.core.model.common.Delivery();
             delivery.setCountry(seller.getCountry());
@@ -168,6 +174,11 @@ class CountryProfileInvoiceTest {
                 .parse(new ByteArrayInputStream(payload.getValue()));
         assertEquals(conversion.currency_code, doc.getElementsByTagNameNS("*", "DocumentCurrencyCode").item(0).getTextContent());
         assertEquals("24.00", doc.getElementsByTagNameNS("*", "PayableAmount").item(0).getTextContent());
+        if (rule != null && rule.required) {
+            var classification = (org.w3c.dom.Element) doc.getElementsByTagNameNS("*", "ItemClassificationCode").item(0);
+            assertEquals("MY".equals(route.country()) ? "VRBL:MY:CLASS" : "STI", classification.getAttribute("listID"));
+            assertEquals("MY".equals(route.country()) ? "022" : "15982000-5", classification.getTextContent());
+        }
         if ("MY".equals(route.country())) {
             var supplier = (org.w3c.dom.Element) doc.getElementsByTagNameNS("*", "AccountingSupplierParty").item(0);
             var buyer = (org.w3c.dom.Element) doc.getElementsByTagNameNS("*", "AccountingCustomerParty").item(0);

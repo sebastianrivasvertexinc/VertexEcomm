@@ -170,6 +170,14 @@ public class Order extends SalesManagerEntity<Long, Order> {
 	@JoinColumn(name="INVOICE_MERCHANT_ID")
 	private MerchantStore invoiceMerchant;
 
+	@JsonIgnore
+	@Lob
+	@Column(name = "INVOICE_LINE_CODES")
+	private String invoiceLineCodes;
+
+	public String getInvoiceLineCodes() { return invoiceLineCodes; }
+	public void setInvoiceLineCodes(String invoiceLineCodes) { this.invoiceLineCodes = invoiceLineCodes; }
+
 	public MerchantStore invoiceSeller() {
 		return invoiceMerchant == null ? merchant : invoiceMerchant;
 	}
