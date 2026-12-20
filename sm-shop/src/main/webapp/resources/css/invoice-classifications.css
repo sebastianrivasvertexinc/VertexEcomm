@@ -1,0 +1,27 @@
+#invoice-codes{color:#20364b;max-width:1180px;margin:16px auto;font-size:14px;line-height:1.5}
+#invoice-codes header{padding:21px 24px;background:#113754;color:white;border-radius:8px}
+#invoice-codes header small{letter-spacing:1.6px;color:#a9dfef;font-weight:bold}
+#invoice-codes h2{font-size:24px;line-height:1.2;color:inherit;margin:5px 0}
+#invoice-codes p{margin:10px 0}
+#invoice-codes .ic-bar{display:flex;gap:12px;flex-wrap:wrap;align-items:end;margin:20px 0}
+#invoice-codes label{margin:0;font-weight:600}
+#invoice-codes :is(input,select,button){font:inherit;height:36px;padding:6px 10px;border:1px solid #adbfcc;border-radius:5px;margin:0;box-sizing:border-box;background:#fff;color:inherit}
+#invoice-codes input:invalid{border-color:#b33027;background:#fff3ef}
+#invoice-codes input[type=file]{width:250px}
+#invoice-codes select{display:block;min-width:155px;max-width:230px}
+#invoice-codes button{font-weight:600;cursor:pointer}
+#invoice-codes button:hover{background:#e6f5fa}
+#invoice-codes #ic-save{background:#006895;color:white;border-color:#006895}
+#invoice-codes button:disabled{opacity:.5;cursor:default}
+#invoice-codes .ic-scroll{overflow:auto;border:1px solid #d6e2e9;border-radius:7px}
+#invoice-codes table{width:100%;border-collapse:collapse;text-align:left}
+#invoice-codes :is(th,td){padding:10px;border-bottom:1px solid #dee7ec;white-space:nowrap}
+#invoice-codes th{background:#edf4f7}
+#invoice-codes td:first-child{font-weight:600}
+#invoice-codes td input{width:135px}
+#invoice-codes td:nth-child(5) input{width:76px}
+#invoice-codes [data-state=approved]{color:#12684c}
+#invoice-codes [data-state=review],#invoice-codes [data-state=example]{color:#8b5400}
+#invoice-codes [data-state=missing],#invoice-codes .ic-error{color:#a12b26}
+#invoice-codes #ic-status{font-weight:600}
+#invoice-codes summary{cursor:pointer;font-weight:600}

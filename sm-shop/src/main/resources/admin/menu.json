@@ -86,6 +86,9 @@
 			}},
 			{"menu":{
 				"code":"catalogue","url":"/admin/products/products.html","role":"PRODUCTS","order":2
+			}},
+			{"menu":{
+				"code":"catalogue-invoice-codes","url":"/admin/products/invoice-classifications/edit.html","role":"PRODUCTS","order":3
 			}}
 		]
 	}},
