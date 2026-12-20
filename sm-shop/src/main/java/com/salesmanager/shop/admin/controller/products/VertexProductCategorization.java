@@ -276,6 +276,20 @@ public class VertexProductCategorization {
                 .set("qualifyingConditions", qualifyingConditions(category));
     }
 
+    public record Taxpayer(String id, String code, String name) {}
+
+    public Taxpayer resolveTaxpayer(String storeCode, TaxConfiguration settings, String id) {
+        String requested = validTaxpayer(id);
+        OseriesConnection connection = configConnection(storeCode, settings, false);
+        JsonNode details = validateTaxpayer(new OseriesConnection(connection.base, connection.token, requested),
+                LocalDate.now().toString());
+        String code = details.path("code").asText("").strip();
+        if (code.isEmpty() || code.length() > 255) {
+            throw new ResponseStatusException(HttpStatus.CONFLICT, "Select a taxpayer with a valid company code.");
+        }
+        return new Taxpayer(identifier(details), code, details.path("name").asText(""));
+    }
+
     public ObjectNode findTaxpayers(String storeCode, TaxConfiguration storeSettings, String query) {
         OseriesConnection connection = configConnection(storeCode, storeSettings, false);
         ArrayNode taxpayers = json.createArrayNode();
@@ -305,6 +319,21 @@ public class VertexProductCategorization {
 
     synchronized ObjectNode publish(String storeCode, TaxConfiguration storeSettings, String categoryId, String sku,
                                     String name, boolean includeProductClass, String qualifyingConditions, String reviewed) {
+        return publish(storeCode, storeSettings, categoryId, sku, name, includeProductClass, qualifyingConditions,
+                reviewed, false);
+    }
+
+    synchronized ObjectNode publish(String storeCode, TaxConfiguration storeSettings, String categoryId, String sku,
+                                    String name, boolean includeProductClass, String qualifyingConditions,
+                                    String reviewed, boolean keepSkuMapping) {
+        return publish(storeCode, storeSettings, categoryId, sku, name, includeProductClass, qualifyingConditions,
+                reviewed, keepSkuMapping, null);
+    }
+
+    synchronized ObjectNode publish(String storeCode, TaxConfiguration storeSettings, String categoryId, String sku,
+                                    String name, boolean includeProductClass, String qualifyingConditions,
+                                    String reviewed, boolean keepSkuMapping, JsonNode savedConfirmation) {
+        if (keepSkuMapping && (!includeProductClass || reviewed == null || reviewed.isBlank())) throw mappingConflict();
         OseriesConnection connection = configConnection(storeCode, storeSettings, true);
         String taxpayer = connection.taxpayer;
         String today = LocalDate.now().toString();
@@ -323,6 +352,15 @@ public class VertexProductCategorization {
         MappingReview review = null;
         if (reviewed != null) {
             review = reviewMappings(storeCode, category, productDriver, classDriver, today, connection, taxpayerDetails);
+            // A product save reloads Smart Categorization. A matching live assignment
+            // needs neither a publish revision nor a new local confirmation timestamp.
+            JsonNode verified = verifiedAssignment(savedConfirmation, review.details());
+            if (verified != null) {
+                var unchanged = confirmation(category, identifier(verified), "unchanged");
+                unchanged.set("confirmation", savedConfirmation);
+                unchanged.set("verifiedMapping", verified);
+                return unchanged;
+            }
             if (!reviewed.equals(review.details().path("revision").asText())) {
                 return json.createObjectNode().set("review", review.details());
             }
@@ -336,10 +374,36 @@ public class VertexProductCategorization {
         String note = qualifyingConditions.isEmpty() ? "" : "Reviewed qualifying conditions: " + qualifyingConditions;
         JsonNode reviewedMappings = review == null ? null
                 : review.byDriver().getOrDefault(productId == null ? "" : productId, json.createArrayNode());
-        if (productId == null) {
+        if (keepSkuMapping) {
+            // Explicit opt-in only. Preserve an older, unscoped SKU assignment and
+            // add a taxpayer-specific combination without changing its history.
+            if (productId == null || classId == null || review == null) throw mappingConflict();
+            JsonNode rows = review.details().path("mappings");
+            JsonNode fallback = null;
+            JsonNode combined = null;
+            for (JsonNode row : rows) {
+                if (!row.path("active").asBoolean() || !row.path("endDate").asText().isEmpty()) throw mappingConflict();
+                Set<String> ids = new HashSet<>();
+                for (JsonNode driver : row.path("drivers")) {
+                    if (!driver.path("active").asBoolean()) throw mappingConflict();
+                    ids.add(driver.path("id").asText());
+                }
+                if (ids.equals(Set.of(productId)) && row.path("taxpayerId").asText().isBlank()
+                        && !row.path("startDate").asText().isBlank() && row.path("startDate").asText().compareTo(today) < 0
+                        && fallback == null) {
+                    fallback = row;
+                } else if (ids.equals(Set.of(productId, classId)) && taxpayer.equalsIgnoreCase(row.path("taxpayerId").asText())
+                        && categoryId.equalsIgnoreCase(row.path("categoryId").asText()) && combined == null) {
+                    combined = row;
+                } else throw mappingConflict();
+            }
+            if (fallback == null) throw mappingConflict();
+            if (combined != null)
+                return confirmation(category, identifier(combined), "unchanged").put("keptSkuMapping", true);
+        } else if (productId == null) {
             productId = createDriver(productDriver, today, connection);
         }
-        ObjectNode result = reconcileMapping(category, taxpayer, productId, classId,
+        ObjectNode result = keepSkuMapping ? null : reconcileMapping(category, taxpayer, productId, classId,
                 classDriver, today, note, connection, reviewedMappings);
         if (result != null) {
             return result;
@@ -357,10 +421,58 @@ public class VertexProductCategorization {
             driverIds.add(classId);
         }
         MappingWrite saved = saveMapping(mapping, productId, connection);
-        return confirmation(category, saved.id(), saved.existing() ? "unchanged" : "created");
+        var publication = confirmation(category, saved.id(), saved.existing() ? "unchanged" : "created");
+        if (keepSkuMapping) publication.put("keptSkuMapping", true);
+        return publication;
     }
 
     private record MappingReview(ObjectNode details, Map<String, JsonNode> byDriver) { }
+
+    static JsonNode verifiedAssignment(JsonNode saved, JsonNode review) {
+        boolean withClass = review.hasNonNull("productClassCode");
+        if (saved == null || saved.path("mappingId").asText("").isBlank()
+                || !review.path("sku").equals(saved.path("sku"))
+                || !review.path("categoryId").equals(saved.path("categoryId"))
+                || withClass != saved.path("includeProductClass").asBoolean()
+                || withClass && !review.path("productClassCode").equals(saved.path("productClassCode"))) return null;
+
+        JsonNode verified = null;
+        Set<String> seen = new HashSet<>();
+        for (JsonNode row : review.path("mappings")) {
+            String scope = row.path("taxpayerId").asText("");
+            if (!row.path("active").asBoolean()
+                    || !scope.isEmpty() && !scope.equalsIgnoreCase(review.path("taxpayerId").asText())) return null;
+            boolean sku = false, productClass = false;
+            for (JsonNode driver : row.path("drivers")) {
+                if (!driver.path("active").asBoolean()) return null;
+                String type = driver.path("type").asText();
+                String code = driver.path("code").asText();
+                if (!sku && "PRODUCT".equals(type) && code.equalsIgnoreCase(review.path("sku").asText())) sku = true;
+                else if (withClass && !productClass && "PRODUCT_CLASS".equals(type)
+                        && code.equalsIgnoreCase(review.path("productClassCode").asText())) productClass = true;
+                else return null;
+            }
+            boolean sameCategory = row.path("categoryId").equals(saved.path("categoryId"));
+            if (sku && productClass == withClass) {
+                if (verified != null || !sameCategory || !row.path("id").equals(saved.path("mappingId"))) return null;
+                verified = row;
+            } else {
+                // A combined mapping can coexist with older single-driver fallbacks.
+                if (!withClass || !(sku || productClass) || !seen.add(sku ? "PRODUCT" : "PRODUCT_CLASS")) return null;
+                if (!sameCategory && !(sku && scope.isEmpty() && saved.path("keptSkuMapping").asBoolean())) return null;
+            }
+        }
+        return verified;
+    }
+
+    ObjectNode inspectDrivers(String storeCode, TaxConfiguration settings, String sku, String name) {
+        var connection = configConnection(storeCode, settings, true);
+        String today = LocalDate.now().toString();
+        var taxpayer = validateTaxpayer(connection, today);
+        return reviewMappings(storeCode, null, driver(sku, name, "PRODUCT", connection.taxpayer, today),
+                name.isBlank() ? null : driver(name, name, "PRODUCT_CLASS", connection.taxpayer, today),
+                today, connection, taxpayer).details();
+    }
 
     private MappingReview reviewMappings(String storeCode, JsonNode category, ObjectNode product, ObjectNode productClass,
                                          String today, OseriesConnection connection, JsonNode taxpayer) {
@@ -387,20 +499,34 @@ public class VertexProductCategorization {
                     if (!containsDriver) {
                         throw upstream("O Series returned a mapping for a different driver.");
                     }
-                    matches.add(mapping);
-                    if (!expired(mapping, today)) mappings.put(identifier(mapping), mapping);
+                    // Filtered lists can project just the queried driver. Read the complete
+                    // assignment once so review and publication agree on its scope.
+                    if (expired(mapping, today)) {
+                        matches.add(mapping);
+                        continue;
+                    }
+                    var full = mappings.computeIfAbsent(identifier(mapping),
+                            id -> configurationItem(MAPPINGS, id, connection));
+                    if (!full.path("categoryId").equals(mapping.path("categoryId"))
+                            || !java.util.stream.StreamSupport.stream(full.at("/mappedEntities/driverIds").spliterator(), false)
+                                    .anyMatch(id -> driverId.equalsIgnoreCase(id.asText()))) {
+                        throw mappingConflict();
+                    }
+                    matches.add(full);
                 }
                 byDriver.put(driverId, matches);
             }
         }
-        var details = json.createObjectNode().put("categoryId", identifier(category))
-                .put("category", category.path("name").asText()).put("taxpayerId", connection.taxpayer)
+        var details = json.createObjectNode().put("taxpayerId", connection.taxpayer)
                 .put("taxpayerName", taxpayer.path("name").asText()).put("taxpayerCode", taxpayer.path("code").asText())
                 .put("startDate", today).put("sku", product.path("code").asText())
                 .put("driverName", product.path("name").asText());
         if (productClass != null) details.put("productClassCode", productClass.path("code").asText());
         var categories = new TreeMap<String, JsonNode>();
-        categories.put(identifier(category), category);
+        if (category != null) {
+            details.put("categoryId", identifier(category)).put("category", category.path("name").asText());
+            categories.put(identifier(category), category);
+        }
         var rows = details.putArray("mappings");
         var bodies = json.createArrayNode();
         mappings.forEach((mappingId, mapping) -> {
@@ -411,7 +537,7 @@ public class VertexProductCategorization {
                     id -> configurationItem(CATEGORIES, id, connection));
             var row = rows.addObject().put("id", mappingId).put("categoryId", categoryId)
                     .put("category", mappedCategory.path("name").asText())
-                    .put("active", active(mapping, today))
+                    .put("active", active(mapping, today) && active(mappedCategory, today))
                     .put("startDate", mapping.path("startDate").asText(""))
                     .put("endDate", mapping.path("endDate").asText(""))
                     .put("taxpayerId", mapping.path("mappedEntities").path("taxpayerId").asText(""));
@@ -420,7 +546,9 @@ public class VertexProductCategorization {
                 String id = value.asText();
                 var driver = drivers.computeIfAbsent(id, key -> configurationItem(DRIVERS, key, connection));
                 actualDrivers.addObject().put("id", id).put("name", driver.path("name").asText())
-                        .put("code", driver.path("code").asText()).put("type", driver.path("driverType").asText());
+                        .put("code", driver.path("code").asText()).put("type", driver.path("driverType").asText())
+                        .put("active", active(driver, today)
+                                && connection.taxpayer.equalsIgnoreCase(driver.path("owningTaxpayerId").asText()));
             });
         });
         String revision = UUID.nameUUIDFromBytes(json.createArrayNode().add(storeCode).add(connection.base)
@@ -752,8 +880,7 @@ public class VertexProductCategorization {
 
     private OseriesConnection configConnection(String storeCode, TaxConfiguration storeSettings, boolean publishing) {
         if (storeSettings != null && (!blank(storeSettings.getOseriesConfigUrl())
-                || !blank(storeSettings.getOseriesClientId()) || !blank(storeSettings.getOseriesClientSecret())
-                || !blank(storeSettings.getOseriesTaxpayerId()))) {
+                || !blank(storeSettings.getOseriesClientId()) || !blank(storeSettings.getOseriesClientSecret()))) {
             URI configUri = OseriesConfigurationUrl.base(storeSettings.getOseriesConfigUrl());
             if (configUri == null) {
                 throw new ResponseStatusException(HttpStatus.SERVICE_UNAVAILABLE,
@@ -789,7 +916,8 @@ public class VertexProductCategorization {
         }
         String base = trimSlash(required("VERTEX_OSERIES_CONFIG_URL"));
         uri(base);
-        String taxpayer = publishing ? validTaxpayer(settings.getProperty("VERTEX_OSERIES_TAXPAYER_ID")) : "";
+        String taxpayer = publishing ? validTaxpayer(storeSettings != null && !blank(storeSettings.getOseriesTaxpayerId())
+                ? storeSettings.getOseriesTaxpayerId() : settings.getProperty("VERTEX_OSERIES_TAXPAYER_ID")) : "";
         return new OseriesConnection(base, taxConfiguration.token("VERTEX_OSERIES_", "verx://migration-api"), taxpayer);
     }
 
@@ -800,7 +928,7 @@ public class VertexProductCategorization {
     private String validTaxpayer(String taxpayer) {
         if (blank(taxpayer) || !isUuid(taxpayer.strip())) {
             throw new ResponseStatusException(HttpStatus.SERVICE_UNAVAILABLE,
-                    "Use Find taxpayers in O Series connection settings to select an active taxpayer before publishing.");
+                    "Use Find taxpayers in Address Routing to select an active taxpayer before publishing.");
         }
         return taxpayer.strip();
     }
@@ -812,14 +940,14 @@ public class VertexProductCategorization {
         } catch (ResponseStatusException failure) {
             if (failure.getStatusCode() == HttpStatus.NOT_FOUND || failure.getStatusCode() == HttpStatus.BAD_REQUEST) {
                 throw new ResponseStatusException(HttpStatus.CONFLICT,
-                        "The saved taxpayer is unavailable in this O Series partition. Open O Series connection settings, "
+                        "The saved taxpayer is unavailable in this O Series partition. Open Address Routing, "
                                 + "use Find taxpayers, and save a taxpayer from the list.", failure);
             }
             throw failure;
         }
         if (!connection.taxpayer.equalsIgnoreCase(identifier(taxpayer)) || !active(taxpayer, today)) {
             throw new ResponseStatusException(HttpStatus.CONFLICT,
-                    "The saved taxpayer is inactive. Open O Series connection settings and select an active taxpayer.");
+                    "The saved taxpayer is inactive. Open Address Routing and select an active taxpayer.");
         }
         return taxpayer;
     }

@@ -15,11 +15,14 @@
     <%@ include file="/common/modernUi.jspf" %>
     <link href="<c:url value="/resources/css/shopizer-admin.css" />" rel="stylesheet">
     <link href="<c:url value="/resources/css/vertex-admin.css" />" rel="stylesheet">
+    <link href="<c:url value="/resources/css/admin-workspace.css" />" rel="stylesheet">
 </head>
 <body class="vertex-admin admin-auth sm">
     <main class="admin-auth-card">
-        <p class="admin-auth-brand">Vertex</p>
-        <h1><s:message code="label.storeadministration" text="Store administration" /></h1>
+        <header class="admin-panel-header">
+            <small>Vertex</small>
+            <h1><s:message code="label.storeadministration" text="Store administration" /></h1>
+        </header>
         <c:if test="${not empty param.login_error}">
             <div class="alert alert-error" role="alert">
                 <s:message code="errors.invalidcredentials" text="Invalid username or password" />

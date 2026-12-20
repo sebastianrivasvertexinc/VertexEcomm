@@ -34,6 +34,7 @@ import com.salesmanager.core.model.customer.Customer;
 import com.salesmanager.core.model.merchant.MerchantStore;
 import com.salesmanager.core.model.order.CheckoutInvoiceOutcome;
 import com.salesmanager.core.model.order.Order;
+import com.salesmanager.core.model.order.CheckoutTaxRouting;
 import com.salesmanager.core.model.order.OrderChannel;
 import com.salesmanager.core.model.order.OrderTotalSummary;
 import com.salesmanager.core.model.order.orderproduct.OrderProduct;
@@ -533,7 +534,7 @@ class CheckoutPersistenceTest {
                             .param("taxEinvClientId", "shared-invoice-client")
                             .param("taxEinvClientSecret", "shared-invoice-secret"))
                     .andExpect(redirectedUrl("/admin/tax/e-invoicing/edit.html"));
-            saveAddressMap(mvc, admin, "HQ", "", "", "", "");
+            saveAddressMap(mvc, admin, "NONE", "NONE", "NONE", "SHIPPING");
             mvc.perform(post("/admin/store/switch.html").session(admin)
                             .param("section", "tax")
                             .param("storeId", storefront.getId().toString())
@@ -553,17 +554,17 @@ class CheckoutPersistenceTest {
 
             JsonNode hqQuote = checkoutRoutingQuote(mvc, shopper, cartCode, country, request, mapper);
             JsonNode hqRequest = request.getAndSet(null);
-            JsonNode hqAddress = hqRequest.at("/seller/physicalOrigin");
             assertTrue(authenticationRequest.get().contains("client_id=routing-test"));
             assertTrue(authenticationRequest.get().contains("client_secret=routing-test-secret"));
             assertEquals(endpoint + "/taxamo", taxServiceVtx.getTaxConfiguration(storefront).getTaxamoValidationURL());
             assertEquals("routing-test-taxamo", taxServiceVtx.getTaxConfiguration(storefront).getTaxamoAuthToken());
-            assertEquals(storefront.getStorename(), hqRequest.at("/seller/company").asText());
-            assertEquals(headquarters.getStorecity(), hqAddress.path("city").asText());
-            assertEquals(hqAddress, hqRequest.at("/seller/administrativeOrigin"));
-            assertEquals("Headquarters", hqQuote.at("/taxRouting/administrativeOrigin/source").asText());
+            assertEquals(headquarters.getStorename(), hqRequest.at("/seller/company").asText());
+            assertEquals(hqRequest.at("/seller/company"), hqQuote.at("/taxRouting/taxpayerCode"));
+            assertEquals(1, hqRequest.path("seller").size());
+            assertFalse(hqQuote.path("taxRouting").hasNonNull("administrativeOrigin"));
+            assertFalse(hqQuote.path("taxRouting").hasNonNull("physicalOrigin"));
             assertEquals("18 Delivery Avenue", hqRequest.at("/customer/destination/streetAddress1").asText());
-            assertEquals("101 Fixture Warehouse Road", hqRequest.at("/customer/administrativeDestination/streetAddress1").asText());
+            assertFalse(hqRequest.path("customer").has("administrativeDestination"));
 
             mvc.perform(get("/admin/tax/e-invoicing/edit.html").session(admin))
                     .andExpect(model().attribute("sharedEinvoicingConnectionEditable", false));
@@ -588,7 +589,7 @@ class CheckoutPersistenceTest {
                             .param(Constants.ADMIN_STORE_CONTEXT, admin.getAttribute(Constants.ADMIN_STORE_CONTEXT).toString()))
                     .andExpect(redirectedUrl("/admin/tax/taxconfiguration/edit.html"));
 
-            saveAddressMap(mvc, admin, "LOCAL", "", "", "", "");
+            saveAddressMap(mvc, admin, "LOCAL", "LOCAL", "LOCAL", "SHIPPING");
             JsonNode localQuote = checkoutRoutingQuote(mvc, shopper, cartCode, country, request, mapper);
             JsonNode localRequest = request.getAndSet(null);
             JsonNode localAddress = localRequest.at("/seller/physicalOrigin");
@@ -599,7 +600,7 @@ class CheckoutPersistenceTest {
             assertEquals(localAddress, localRequest.at("/seller/administrativeOrigin"));
             assertEquals("Local country store", localQuote.at("/taxRouting/administrativeOrigin/source").asText());
 
-            saveAddressMap(mvc, admin, "HQ", namedStore, namedStore, "BILLING", "SHIPPING");
+            saveAddressMap(mvc, admin, namedStore, namedStore, "BILLING", "SHIPPING");
             TaxConfiguration saved = taxServiceVtx.getTaxConfiguration(storefront);
             assertEquals(namedStore, saved.getAdministrativeOriginSource());
             assertEquals(namedStore, saved.getPhysicalOriginSource());
@@ -612,7 +613,7 @@ class CheckoutPersistenceTest {
             assertEquals("42 Billing Street", namedRequest.at("/customer/administrativeDestination/streetAddress1").asText());
             assertEquals(storefront.getCode(), namedQuote.at("/taxRouting/administrativeOrigin/storeCode").asText());
 
-            saveAddressMap(mvc, admin, "HQ", "SHIPPING", "SHIPPING", "NONE", "SHIPPING");
+            saveAddressMap(mvc, admin, "SHIPPING", "SHIPPING", "NONE", "SHIPPING");
             JsonNode shipToQuote = checkoutRoutingQuote(mvc, shopper, cartCode, country, request, mapper);
             JsonNode shipToRequest = request.getAndSet(null);
             assertEquals("18 Delivery Avenue", shipToRequest.at("/seller/administrativeOrigin/streetAddress1").asText());
@@ -620,7 +621,7 @@ class CheckoutPersistenceTest {
             assertEquals(shipToRequest.at("/seller/physicalOrigin"), shipToRequest.at("/seller/administrativeOrigin"));
             assertEquals("Shipping address", shipToQuote.at("/taxRouting/administrativeOrigin/source").asText());
 
-            saveAddressMap(mvc, admin, "HQ", "BILLING", namedStore, "NONE", "BILLING");
+            saveAddressMap(mvc, admin, "BILLING", namedStore, "NONE", "BILLING");
             JsonNode splitQuote = checkoutRoutingQuote(mvc, shopper, cartCode, country, request, mapper);
             JsonNode splitRequest = request.getAndSet(null);
             assertEquals(localAddress, splitRequest.at("/seller/physicalOrigin"));
@@ -630,7 +631,7 @@ class CheckoutPersistenceTest {
             assertTrue(splitRequest.at("/customer/administrativeDestination").isMissingNode());
             assertEquals("Billing address", splitQuote.at("/taxRouting/administrativeOrigin/source").asText());
 
-            saveAddressMap(mvc, admin, "LOCAL", "", "", "", "");
+            saveAddressMap(mvc, admin, "LOCAL", "LOCAL", "LOCAL", "SHIPPING");
             record CountryRouting(String country, String storeCity, String storePostalCode,
                     String deliveryCity, String deliveryRegion, String deliveryPostalCode) {}
             for (var routing : List.of(
@@ -680,13 +681,12 @@ class CheckoutPersistenceTest {
         }
     }
 
-    private void saveAddressMap(MockMvc mvc, MockHttpSession admin, String preset,
+    private void saveAddressMap(MockMvc mvc, MockHttpSession admin,
             String administrativeOrigin, String physicalOrigin, String administrativeDestination, String destination)
             throws Exception {
         mvc.perform(post("/admin/tax/taxconfiguration/save.html").session(admin)
                         .param(Constants.ADMIN_STORE_CONTEXT, admin.getAttribute(Constants.ADMIN_STORE_CONTEXT).toString())
                         .param("saveAddressMap", "true")
-                        .param("shippingPreset", preset)
                         .param("administrativeOriginSource", administrativeOrigin)
                         .param("physicalOriginSource", physicalOrigin)
                         .param("administrativeDestinationSource", administrativeDestination)
@@ -814,11 +814,19 @@ class CheckoutPersistenceTest {
         order.setMerchant(store);
         order.setBilling(billing);
         order.setCustomerEmailAddress("authority@example.test");
+        var shipTo = new CheckoutTaxRouting.Location("Shipping address", null, null, "BE",
+                "DE", "Example street", "Berlin", "10115");
+        var routing = new CheckoutTaxRouting("Selected taxpayer", "Example company", null, null, null,
+                shipTo, false, List.of("DESTINATION"));
+        order.recordOseriesRouting(routing);
         entityManager.persist(order);
         entityManager.flush();
         entityManager.clear();
 
-        Billing saved = entityManager.find(Order.class, order.getId()).getBilling();
+        Order storedOrder = entityManager.find(Order.class, order.getId());
+        assertEquals("Selected taxpayer", storedOrder.getOseriesTaxpayerCode());
+        assertEquals(routing, storedOrder.getOseriesRouting());
+        Billing saved = storedOrder.getBilling();
         assertEquals(InvoiceBuyerType.PUBLIC_AUTHORITY, saved.getBuyerType());
         assertEquals("0204", saved.getPeppolScheme());
         assertEquals("99-112345-73", saved.getPeppolEndpoint());

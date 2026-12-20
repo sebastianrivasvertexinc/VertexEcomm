@@ -58,11 +58,9 @@
                 </ul>
             </li>
         </ul>
-        <jsp:include page="/common/adminLists.jsp" />
     </sec:authorize>
 </c:when>
 <c:when test="${currentMenu.code ne 'store' and fn:length(currentMenu.menus)>0}">
-    <c:if test="${currentMenu.code eq 'content'}"><jsp:include page="/common/adminLists.jsp" /></c:if>
     <c:set var="taxSection" value="${currentMenu.code eq 'tax'}" />
     <ul class="nav nav-tabs${taxSection ? ' tax-section-tabs' : ''}" id="admin-section-tabs">
         <c:forEach items="${currentMenu.menus}" var="menu">

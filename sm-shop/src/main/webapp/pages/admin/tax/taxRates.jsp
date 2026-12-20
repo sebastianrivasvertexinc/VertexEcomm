@@ -1,3 +1,4 @@
+<%@ taglib tagdir="/WEB-INF/tags" prefix="admin" %>
 <%@ taglib uri="jakarta.tags.core" prefix="c" %>
 <%@ taglib uri="jakarta.tags.functions" prefix="fn" %>
 <%@ taglib uri="http://www.springframework.org/tags" prefix="s" %>
@@ -227,36 +228,15 @@ function getZones(countryCode){
 				            	 
 				            	 
 				            	 <br/><br/>
-				            	 <!-- Listing grid include -->
-								 <c:set value="/admin/tax/taxrates/page.html" var="pagingUrl" scope="request"/>
-								 <c:set value="/admin/tax/taxrates/remove.html" var="removeUrl" scope="request"/>
-								 <c:set value="/admin/tax/taxrates/list.html" var="refreshUrl" scope="request"/>
-								 <c:set value="/admin/tax/taxrates/edit.html" var="editUrl" scope="request"/>
-								 <c:set var="entityId" value="taxRateId" scope="request"/>
-								 <c:set var="componentTitleKey" value="label.tax.taxclass.title" scope="request"/>
-								 <c:set var="gridHeader" value="/pages/admin/tax/taxRates-gridHeader.jsp" scope="request"/>
-								 <c:set var="canRemoveEntry" value="true" scope="request"/>
 
-				
-				            	 <jsp:include page="/pages/admin/components/list.jsp"></jsp:include> 
-								 <!-- End listing grid include -->
-				     
-	      			     
-      					</div>
-      					
-
-      			     
-      			     
-
-
-      			     
-      			     
-    
-
-
-   					</div>
-
-
-  					</div>
-
-				</div>		      			     
+                <s:message code="menu.taxrates" text="Tax rates" var="listTitle" />
+                <admin:catalogueList title="${listTitle}" entity="taxRateId"
+                                     endpoint="/admin/tax/taxrates/page.html"
+                                     edit="/admin/tax/taxrates/edit.html"
+                                     remove="/admin/tax/taxrates/remove.html"
+                                     afterRemove="/admin/tax/taxrates/list.html"
+                                     columns="taxRateId:label.entity.id,country:label.generic.country.code,zone:label.generic.stateprovince,code:label.entity.code,name:label.entity.name,rate:menu.taxrates.rate,priority:label.entity.order,piggyback:label.tax.compound,taxClass:label.taxclass" />
+            </div>
+        </div>
+    </div>
+</div>

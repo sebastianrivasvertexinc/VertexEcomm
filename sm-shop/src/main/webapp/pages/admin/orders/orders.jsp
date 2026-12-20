@@ -1,59 +1,21 @@
-<%@ taglib uri="jakarta.tags.core" prefix="c" %>
-<%@ taglib uri="jakarta.tags.functions" prefix="fn" %>
 <%@ taglib uri="http://www.springframework.org/tags" prefix="s" %>
-<%@ taglib uri="http://www.springframework.org/tags/form" prefix="form" %>
+<%@ taglib tagdir="/WEB-INF/tags" prefix="admin" %>
+<%@ page session="false" %>
 
-<%@ page session="false" %>				
-				
-
-
-
-<div class="tabbable">
-
- 					<jsp:include page="/common/adminTabs.jsp" />
-  					
-  					 <div class="tab-content">
-
-    					<div class="tab-pane active" id="catalogue-section">
-
-
-
-								<div class="sm-ui-component">
-								<h3><s:message code="label.order.title" text="Orders" /></h3>	
-								<br/>
-								
-								
-								
-								
-				 <!-- Listing grid include -->
-				 <c:set value="/admin/orders/paging.html" var="pagingUrl" scope="request"/>
-				 <c:set value="/admin/orders/remove.html" var="removeUrl" scope="request"/>
-				 <c:set value="/admin/orders/editOrder.html" var="editUrl" scope="request"/>
-				 <c:set value="/admin/orders/list.html" var="afterRemoveUrl" scope="request"/>
-				 <c:set var="entityId" value="orderId" scope="request"/>
-				 <c:set var="componentTitleKey" value="label.order.title" scope="request"/>
-				 <c:set var="gridHeader" value="/pages/admin/orders/orders-gridHeader.jsp" scope="request"/>
-				 <c:set var="canRemoveEntry" value="false" scope="request"/>
-
-            	 <jsp:include page="/pages/admin/components/list.jsp"></jsp:include> 
-				 <!-- End listing grid include -->
-			      			     
-			      			     
-      					</div>
-      					
-
-      			     
-      			     
-
-
-      			     
-      			     
-    
-
-
-   					</div>
-
-
-  					</div>
-
-				</div>		      			     
+<jsp:include page="/common/adminTabs.jsp" />
+<s:message code="label.order.title" text="orders" var="listTitle" />
+<admin:catalogueList title="${listTitle}" entity="orderId"
+                     endpoint="/admin/orders/paging.html"
+                     edit="/admin/orders/editOrder.html"
+                     paged="true"
+                     columns="orderId:label.entity.id,customer:label.customer.name,amount:label.order.total,date:label.order.date,status:label.entity.status,paymentModule:label.order.module">
+    <jsp:attribute name="filters">
+        <label><s:message code="label.customer.name" text="customer" />
+            <input type="search" name="customer" class="form-control">
+        </label>
+        <label><s:message code="label.order.module" text="paymentModule" />
+            <input type="search" name="paymentModule" class="form-control">
+        </label>
+        <button type="submit" class="btn btn-primary">Search</button>
+    </jsp:attribute>
+</admin:catalogueList>

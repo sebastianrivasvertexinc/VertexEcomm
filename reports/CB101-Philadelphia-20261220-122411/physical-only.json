@@ -1,0 +1,229 @@
+{
+  "scenario" : "physical-only",
+  "method" : "POST",
+  "url" : "https://calcconnect.vertexsmb.com/vertex-ws/v2/supplies",
+  "httpStatus" : 200,
+  "request" : {
+    "saleMessageType" : "QUOTATION",
+    "seller" : {
+      "company" : "Vertex HQ",
+      "physicalOrigin" : {
+        "city" : "philadelphia",
+        "country" : "US",
+        "mainDivision" : "PA",
+        "postalCode" : "19107",
+        "streetAddress1" : "1201 Filbert Street"
+      }
+    },
+    "customer" : {
+      "destination" : {
+        "city" : "Philadelphia",
+        "country" : "US",
+        "mainDivision" : "PA",
+        "postalCode" : "19107",
+        "streetAddress1" : "1400 John F Kennedy Blvd"
+      },
+      "isTaxExempt" : false
+    },
+    "lineItems" : [ {
+      "extendedPrice" : 1.99,
+      "lineItemNumber" : 1,
+      "product" : {
+        "productClass" : "Coca-Cola 16oz",
+        "value" : "CB101"
+      },
+      "quantity" : {
+        "value" : 1.0
+      },
+      "taxIncludedIndicator" : false,
+      "unitPrice" : 1.99,
+      "volume" : {
+        "unitOfMeasure" : "FO",
+        "value" : 16.0
+      }
+    } ],
+    "transactionType" : "SALE"
+  },
+  "response" : {
+    "data" : {
+      "customer" : {
+        "destination" : {
+          "city" : "Philadelphia",
+          "country" : "US",
+          "mainDivision" : "PA",
+          "postalCode" : "19107",
+          "streetAddress1" : "1400 John F Kennedy Blvd",
+          "taxAreaId" : "391013000"
+        }
+      },
+      "documentDate" : "2026-12-20",
+      "lineItems" : [ {
+        "customer" : {
+          "destination" : {
+            "city" : "Philadelphia",
+            "country" : "US",
+            "mainDivision" : "PA",
+            "postalCode" : "19107",
+            "streetAddress1" : "1400 John F Kennedy Blvd",
+            "taxAreaId" : "391013000"
+          }
+        },
+        "extendedPrice" : 1.99,
+        "fairMarketValue" : 1.99,
+        "lineItemNumber" : 1,
+        "product" : {
+          "productClass" : "Coca-Cola 16oz",
+          "value" : "CB101"
+        },
+        "quantity" : {
+          "value" : 1.0
+        },
+        "seller" : {
+          "company" : "Vertex HQ",
+          "physicalOrigin" : {
+            "city" : "philadelphia",
+            "country" : "US",
+            "mainDivision" : "PA",
+            "postalCode" : "19107",
+            "streetAddress1" : "1201 Filbert Street",
+            "taxAreaId" : "391013000"
+          },
+          "taxRegistrations" : [ ]
+        },
+        "taxIncludedIndicator" : false,
+        "taxes" : [ {
+          "assistedParameters" : [ {
+            "paramName" : "tax.taxCode",
+            "phase" : "POST",
+            "ruleName" : "Tax Code Assignment"
+          } ],
+          "calculatedTax" : 0.12,
+          "calculationRuleId" : {
+            "salesTaxHolidayIndicator" : false,
+            "userDefined" : false,
+            "value" : "v301033706"
+          },
+          "effectiveRate" : 0.06,
+          "exempt" : 0.0,
+          "imposition" : {
+            "impositionId" : "1",
+            "jurisdictionId" : "31152",
+            "userDefined" : false,
+            "value" : "Sales and Use Tax"
+          },
+          "impositionType" : {
+            "impositionTypeId" : "v1",
+            "userDefined" : false,
+            "value" : "General Sales and Use Tax",
+            "informationOnly" : false
+          },
+          "inclusionRuleId" : {
+            "salesTaxHolidayIndicator" : false,
+            "userDefined" : false,
+            "value" : "v313442122"
+          },
+          "isService" : false,
+          "jurisdiction" : {
+            "effectiveDate" : "1900-01-01",
+            "expirationDate" : "9999-12-31",
+            "jurisdictionId" : "31152",
+            "jurisdictionType" : "STATE",
+            "value" : "PENNSYLVANIA"
+          },
+          "maxTaxIndicator" : false,
+          "nominalRate" : 0.06,
+          "nonTaxable" : 0.0,
+          "notRegisteredIndicator" : false,
+          "situs" : "DESTINATION",
+          "taxCollectedFromParty" : "BUYER",
+          "taxRateReductionExempt" : 0.0,
+          "taxResult" : "TAXABLE",
+          "taxStructure" : "SINGLE_RATE",
+          "taxType" : "SALES",
+          "taxable" : 1.99
+        }, {
+          "assistedParameters" : [ {
+            "paramName" : "tax.taxCode",
+            "phase" : "POST",
+            "ruleName" : "Tax Code Assignment"
+          } ],
+          "calculatedTax" : 0.04,
+          "calculationRuleId" : {
+            "salesTaxHolidayIndicator" : false,
+            "userDefined" : false,
+            "value" : "v325709973"
+          },
+          "effectiveRate" : 0.02,
+          "exempt" : 0.0,
+          "imposition" : {
+            "impositionId" : "1",
+            "jurisdictionId" : "33126",
+            "userDefined" : false,
+            "value" : "Local Sales and Use Tax"
+          },
+          "impositionType" : {
+            "impositionTypeId" : "v1",
+            "userDefined" : false,
+            "value" : "General Sales and Use Tax",
+            "informationOnly" : false
+          },
+          "inclusionRuleId" : {
+            "salesTaxHolidayIndicator" : false,
+            "userDefined" : false,
+            "value" : "v313442124"
+          },
+          "isService" : false,
+          "jurisdiction" : {
+            "effectiveDate" : "1900-01-01",
+            "expirationDate" : "9999-12-31",
+            "jurisdictionId" : "33126",
+            "jurisdictionType" : "CITY",
+            "value" : "PHILADELPHIA"
+          },
+          "maxTaxIndicator" : false,
+          "nominalRate" : 0.02,
+          "nonTaxable" : 0.0,
+          "notRegisteredIndicator" : false,
+          "situs" : "DESTINATION",
+          "taxCollectedFromParty" : "BUYER",
+          "taxRateReductionExempt" : 0.0,
+          "taxResult" : "TAXABLE",
+          "taxStructure" : "SINGLE_RATE",
+          "taxType" : "SALES",
+          "taxable" : 1.99
+        } ],
+        "totalTax" : 0.16,
+        "transactionType" : "SALE",
+        "unitPrice" : 1.99,
+        "volume" : {
+          "unitOfMeasure" : "FO",
+          "value" : 16.0
+        }
+      } ],
+      "returnAssistedParametersIndicator" : true,
+      "roundAtLineLevel" : false,
+      "saleMessageType" : "QUOTATION",
+      "seller" : {
+        "company" : "Vertex HQ",
+        "physicalOrigin" : {
+          "city" : "philadelphia",
+          "country" : "US",
+          "mainDivision" : "PA",
+          "postalCode" : "19107",
+          "streetAddress1" : "1201 Filbert Street",
+          "taxAreaId" : "391013000"
+        },
+        "taxRegistrations" : [ ]
+      },
+      "subTotal" : 1.99,
+      "total" : 2.15,
+      "totalTax" : 0.16,
+      "transactionType" : "SALE"
+    },
+    "meta" : {
+      "app" : "vertex-ws.war v9.0.24.4.9",
+      "timeElapsed(ms)" : 2,
+      "timeReceived" : "2026-12-20T17:28:09.296Z"
+    }
+  }
+}

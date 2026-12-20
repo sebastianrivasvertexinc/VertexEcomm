@@ -804,6 +804,8 @@ $(function() {
 	if (!initial) return;
 
 	const routing = {
+		taxpayerCode: initial.dataset.taxpayerCode,
+		taxpayerName: initial.dataset.taxpayerName,
 		alternativeAddresses: initial.dataset.alternative === 'true',
 		situs: Array.from(initial.querySelectorAll('[data-situs]'), item => item.textContent)
 	};
@@ -817,6 +819,7 @@ function updateCheckoutTaxRouting(routing, pending) {
 	const panel = document.getElementById('checkout-tax-routing');
 	if (!panel) return;
 
+	const taxpayer = panel.querySelector('#checkout-taxpayer');
 	const treatment = panel.querySelector('#checkout-tax-treatment');
 	const origin = panel.querySelector('#checkout-tax-ship-from');
 	const alternate = panel.querySelector('#checkout-tax-alternate');
@@ -825,6 +828,9 @@ function updateCheckoutTaxRouting(routing, pending) {
 	const situsValues = panel.querySelector('#checkout-tax-situs-values');
 	const destinationLabel = panel.querySelector('[data-tax-role="destination"]')?.previousElementSibling;
 
+	taxpayer.hidden = !routing?.taxpayerCode;
+	taxpayer.textContent = taxpayer.hidden ? '' : ['Taxpayer', routing.taxpayerCode, routing.taxpayerName]
+		.filter(Boolean).join(' \u00b7 ');
 	origin.hidden = !routing;
 	alternate.hidden = !routing?.alternativeAddresses;
 	result.hidden = !routing;

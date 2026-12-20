@@ -1,62 +1,11 @@
-<%@ taglib uri="jakarta.tags.core" prefix="c" %>
-<%@ taglib uri="jakarta.tags.functions" prefix="fn" %>
 <%@ taglib uri="http://www.springframework.org/tags" prefix="s" %>
-<%@ taglib uri="http://www.springframework.org/tags/form" prefix="form" %>
-<%@ page session="false" %>				
-				
+<%@ taglib tagdir="/WEB-INF/tags" prefix="admin" %>
+<%@ page session="false" %>
 
-
-<div class="tabbable">
-
-					<jsp:include page="/common/adminTabs.jsp" />
-  					
-  					 <div class="tab-content">
-
-    					<div class="tab-pane active" id="customer-section">
-
-
-
-								<div class="sm-ui-component">	
-								
-								
-				<h3>
-						<s:message code="menu.customer-options" text="Option management" />
-				</h3>	
-				<br/>
-
-				 <!-- Listing grid include -->
-				 <c:set value="/admin/customers/options/paging.html" var="pagingUrl" scope="request"/>
-				 <c:set value="/admin/customers/options/remove.html" var="removeUrl" scope="request"/>
-				 <c:set value="/admin/customers/options/edit.html" var="editUrl" scope="request"/>
-				 <c:set value="/admin/customers/options/list.html" var="afterRemoveUrl" scope="request"/>
-				 <c:set var="entityId" value="id" scope="request"/>
-				 <c:set var="componentTitleKey" value="menu.catalogue-options-list" scope="request"/>
-				 <c:set var="gridHeader" value="/pages/admin/customers/options-gridHeader.jsp" scope="request"/>
-				 <c:set var="canRemoveEntry" value="true" scope="request"/>
-
-            	 <jsp:include page="/pages/admin/components/list.jsp"></jsp:include> 
-				 <!-- End listing grid include -->
-
-
-			      			     
-            	 
-            	 
-	      			     
-      					</div>
-      					
-
-      			     
-      			     
-
-
-      			     
-      			     
-    
-
-
-   					</div>
-
-
-  					</div>
-
-				</div>		      			     
+<jsp:include page="/common/adminTabs.jsp" />
+<s:message code="menu.customer-options" text="Customer options" var="listTitle" />
+<admin:catalogueList title="${listTitle}" entity="id"
+                     endpoint="/admin/customers/options/paging.html"
+                     edit="/admin/customers/options/edit.html"
+                     remove="/admin/customers/options/remove.html"
+                     columns="id:label.entity.id,name:label.entity.name,type:label.entity.type,active:label.entity.active,public:label.entity.public" />

@@ -1,3 +1,4 @@
+<%@ taglib tagdir="/WEB-INF/tags" prefix="admin" %>
 <%@ taglib uri="jakarta.tags.core" prefix="c"%>
 <%@ taglib uri="jakarta.tags.functions" prefix="fn"%>
 <%@ taglib uri="http://www.springframework.org/tags" prefix="s"%>
@@ -98,26 +99,13 @@ $(document).ready(function() {
 
 
 
-				<!-- Listing grid include -->
-				<c:set value="/admin/customers/optionsset/paging.html"
-					var="pagingUrl" scope="request" />
-				<c:set value="/admin/customers/optionsset/remove.html"
-					var="removeUrl" scope="request" />
-				<c:set value="/admin/customers/optionsset/edit.html" var="editUrl"
-					scope="request" />
-				<c:set value="/admin/customers/optionsset/list.html"
-					var="afterRemoveUrl" scope="request" />
-				<c:set var="entityId" value="id" scope="request" />
-				<c:set var="groupByEntity" value="optionCode" scope="request" />
-				<c:set var="componentTitleKey" value="menu.customer-options-list"
-					scope="request" />
-				<c:set var="gridHeader"
-					value="/pages/admin/customers/optionsset-gridHeader.jsp"
-					scope="request" />
-				<c:set var="canRemoveEntry" value="true" scope="request" />
-
-				<jsp:include page="/pages/admin/components/list.jsp"></jsp:include>
-				<!-- End listing grid include -->
+				<s:message code="menu.customer-options-list" text="Customer option sets" var="listTitle" />
+				<admin:catalogueList title="${listTitle}" entity="id"
+				                     endpoint="/admin/customers/optionsset/paging.html"
+				                     groupBy="optionCode"
+				                     remove="/admin/customers/optionsset/remove.html"
+				                     update="/admin/customers/optionsset/update.html"
+				                     columns="id:label.entity.id,optionCode:label.customer.option.code,optionName:label.customer.option.name,optionValueCode:label.customer.optionvalue.code,optionValueName:label.customer.optionvalue.name,order:label.entity.order:integer" />
 
 
 

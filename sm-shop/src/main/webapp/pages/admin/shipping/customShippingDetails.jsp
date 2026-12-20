@@ -1,3 +1,4 @@
+<%@ taglib tagdir="/WEB-INF/tags" prefix="admin" %>
 <%@ taglib uri="jakarta.tags.core" prefix="c" %>
 <%@ taglib uri="jakarta.tags.functions" prefix="fn" %>
 <%@ taglib uri="http://www.springframework.org/tags" prefix="s" %>
@@ -113,17 +114,12 @@ $(document).ready(function() {
 								
 			      				
 			      				
-								 <!-- Listing grid include -->
-								 <c:set value="/admin/shipping/weightBasedDetails/page.html?region=${customRegion.customRegionName}" var="pagingUrl" scope="request"/>
-								 <c:set value="/admin/shipping/weightBased/removePrice.html?region=${customRegion.customRegionName}" var="removeUrl" scope="request"/>
-								 <c:set var="entityId" value="maximumWeight" scope="request"/>
-								 <c:set value="/admin/shipping/weightBased/edit.html?customRegionName=${customRegion.customRegionName}" var="afterRemoveUrl" scope="request"/>
-								 <c:set var="componentTitleKey" value="module.shipping.weightBased" scope="request"/>
-								 <c:set var="gridHeader" value="/pages/admin/shipping/weightBasedDetails-gridHeader.jsp" scope="request"/>
-								 <c:set var="canRemoveEntry" value="true" scope="request"/>
-				
-				            	 <jsp:include page="/pages/admin/components/list.jsp"></jsp:include> 
-								 <!-- End listing grid include -->
+								 <s:message code="module.shipping.weightBased" text="customShippingDetails" var="listTitle" />
+								 <admin:catalogueList title="${listTitle}" entity="weight"
+								                      endpoint="/admin/shipping/weightBasedDetails/page.html"
+								                      region="${customRegion.customRegionName}"
+								                      remove="/admin/shipping/weightBased/removePrice.html"
+								                      columns="weight:label.shipping.maximumWeight,price:label.generic.price" />
 			      				
 			      				<br/><br/>
 			      				<c:url var="removeRegion" value="/admin/shipping/weightBased/deleteRegion.html"/>

@@ -23,16 +23,17 @@ public record InvoiceLineCodes(InvoiceClassificationRule rule, Map<String, Value
                 ? CroatiaCheckoutInvoice.classifications(settings.getCroatiaCheckoutKpd()) : Map.of();
         var sat = rule == InvoiceClassificationRule.MX
                 ? MexicoCheckoutInvoice.classifications(settings.getMexicoCheckoutSat()) : Map.<String, MexicoCheckoutInvoice.Classification>of();
+        boolean examples = hq && switch (rule) {
+            case HR -> settings.isCroatiaCheckoutSandbox() || settings.isCroatiaCheckoutPreview();
+            case MX -> settings.isMexicoCheckoutSandbox() || settings.isMexicoCheckoutPreview();
+            default -> settings.isPeppolCheckoutSandbox() || settings.isPeppolCheckoutPreview();
+        };
         for (String sku : keys) {
             if (sku == null || sku.isBlank()) throw new IllegalArgumentException("An invoice product is missing its SKU.");
             var value = overrides.get(sku);
             if (value == null && kpd.containsKey(sku)) value = rule.validate(kpd.get(sku), "");
             if (value == null && sat.containsKey(sku)) value = rule.validate(sat.get(sku).productCode(), sat.get(sku).unit());
-            // Only checkout preview/TEST profiles may use the explicitly requested CB100 examples.
-            if (value == null && hq && "CB100".equals(sku) && (settings.isPeppolCheckoutSandbox()
-                    || settings.isPeppolCheckoutPreview() || settings.isMexicoCheckoutSandbox()
-                    || settings.isMexicoCheckoutPreview() || settings.isCroatiaCheckoutSandbox()
-                    || settings.isCroatiaCheckoutPreview())) value = rule.retailExample();
+            if (value == null && examples) value = InvoiceProductExamples.value(sku, rule);
             if (value != null) result.put(sku, value);
             else if (rule.required) throw missing(rule, sku);
         }

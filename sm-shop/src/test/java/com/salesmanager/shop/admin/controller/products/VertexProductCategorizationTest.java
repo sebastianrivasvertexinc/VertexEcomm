@@ -61,6 +61,7 @@ public class VertexProductCategorizationTest {
     private boolean delayNextMappingReadback;
     private boolean changeNextMappingReadback;
     private boolean failNextDelete;
+    private boolean projectDriver;
     private final List<String> deletedMappings = new ArrayList<>();
     private int startJobCode = 200;
     private String startJobError = "";
@@ -395,6 +396,16 @@ public class VertexProductCategorizationTest {
     }
 
     @Test
+    public void resolvesOnlyActiveTaxpayersFromTheSavedConnection() {
+        var selected = vertex.resolveTaxpayer("DEMO", null, TAXPAYER);
+        assertEquals(TAXPAYER, selected.id());
+        assertEquals("Vertex HQ", selected.code());
+        taxpayerStatus = 400;
+        assertThrows(ResponseStatusException.class, () -> vertex.resolveTaxpayer("DEMO", null, TAXPAYER));
+        assertThrows(ResponseStatusException.class, () -> vertex.resolveTaxpayer("DEMO", null, "bad-id"));
+    }
+
+    @Test
     public void rejectsATaxpayerFromAnotherPartitionBeforeWritingAnyDriversOrMappings() {
         taxpayerStatus = 400;
         ResponseStatusException error = assertThrows(ResponseStatusException.class, () -> publish(true, ""));
@@ -525,6 +536,112 @@ public class VertexProductCategorizationTest {
         assertTrue(deletedMappings.isEmpty());
     }
 
+    @Test
+    void keepsReviewedUnscopedSkuAndPublishesOnlyTheNewTaxpayerCombination() {
+        publish(true, "");
+        var original = mappings.get(0).put("startDate", "2020-01-01");
+        var entities = (com.fasterxml.jackson.databind.node.ObjectNode) original.path("mappedEntities");
+        entities.remove("taxpayerId");
+        entities.putArray("driverIds").add(PRODUCT);
+        var before = original.deepCopy();
+        var review = vertex.publish("DEMO", null, NEW_CATEGORY, "DS001", "Dextrose Tabs", true, "", "").path("review");
+        assertTrue(vertex.publish("DEMO", null, NEW_CATEGORY, "DS001", "Dextrose Tabs", true, "", "stale", true)
+                .has("review"));
+        assertEquals(1, mappingAttempts);
+        var saved = vertex.publish("DEMO", null, NEW_CATEGORY, "DS001", "Dextrose Tabs", true, "",
+                review.path("revision").asText(), true);
+        assertTrue(saved.path("keptSkuMapping").asBoolean());
+        assertEquals(before, mappings.get(0));
+        assertTrue(deletedMappings.isEmpty());
+        assertEquals(2, mappings.size());
+        assertEquals(TAXPAYER, mappings.get(1).at("/mappedEntities/taxpayerId").asText());
+        assertEquals(2, mappings.get(1).at("/mappedEntities/driverIds").size());
+        assertEquals(NEW_CATEGORY, mappings.get(1).path("categoryId").asText());
+        saved.put("sku", "DS001").put("includeProductClass", true).put("productClassCode", "Dextrose Tabs")
+                .put("categoryId", NEW_CATEGORY);
+        var live = vertex.inspectDrivers("DEMO", null, "DS001", "Dextrose Tabs");
+        assertEquals("Verified with fallback", check(saved, live));
+        assertEquals("Mapping changed", check(saved.deepCopy().put("keptSkuMapping", false), live));
+        var refreshed = vertex.publish("DEMO", null, NEW_CATEGORY, "DS001", "Dextrose Tabs", true, "",
+                "", false, saved);
+        assertEquals(saved, refreshed.path("confirmation"));
+        assertFalse(refreshed.has("review"));
+        assertEquals(2, mappingAttempts);
+        assertTrue(deletedMappings.isEmpty());
+    }
+
+    @Test
+    void reloadingOrResubmittingAnExactAssignmentOnlyVerifiesIt() {
+        publish(true, "");
+        projectDriver = true;
+        var saved = json.createObjectNode().put("sku", "DS001").put("categoryId", CATEGORY)
+                .put("includeProductClass", true).put("productClassCode", "Dextrose Tabs").put("mappingId", MAPPING);
+        for (String revision : List.of("", "stale")) {
+            var result = vertex.publish("DEMO", null, CATEGORY, "DS001", "Dextrose Tabs", true, "",
+                    revision, false, saved);
+            assertEquals("unchanged", result.path("action").asText());
+            assertFalse(result.has("review"));
+            assertEquals(2, result.at("/verifiedMapping/drivers").size());
+            assertEquals(saved, result.path("confirmation"));
+        }
+        assertTrue(vertex.publish("DEMO", null, NEW_CATEGORY, "DS001", "Dextrose Tabs", true, "",
+                "", false, saved).has("review"));
+        assertTrue(vertex.publish("DEMO", null, CATEGORY, "DS001", "Dextrose Tabs", false, "",
+                "", false, saved).has("review"));
+        assertTrue(vertex.publish("DEMO", null, CATEGORY, "DS001", "Dextrose Tabs", true, "",
+                "", false, saved.deepCopy().put("mappingId", OLD_CATEGORY)).has("review"));
+        assertEquals(1, mappingAttempts);
+        assertEquals(2, driverRequests.size());
+        assertTrue(deletedMappings.isEmpty());
+    }
+
+    @Test
+    void skuOnlyConfirmationStillRequiresReviewForOverlapsOrInactiveDrivers() {
+        publish(false, "");
+        var saved = json.createObjectNode().put("sku", "DS001").put("categoryId", CATEGORY)
+                .put("includeProductClass", false).put("mappingId", MAPPING);
+        var result = vertex.publish("DEMO", null, CATEGORY, "DS001", "Dextrose Tabs", false, "", "", false, saved);
+        assertEquals(saved, result.path("confirmation"));
+        mappings.add(mappings.get(0).deepCopy().put("id", OLD_CATEGORY).put("categoryId", NEW_CATEGORY));
+        var conflict = vertex.publish("DEMO", null, CATEGORY, "DS001", "Dextrose Tabs", false, "", "", false, saved);
+        assertTrue(conflict.has("review"));
+        mappings.remove(1);
+        mappings.get(0).put("startDate", "2099-01-01");
+        assertTrue(vertex.publish("DEMO", null, CATEGORY, "DS001", "Dextrose Tabs", false, "",
+                "", false, saved).has("review"));
+        assertEquals(1, mappingAttempts);
+        assertTrue(deletedMappings.isEmpty());
+    }
+
+    @Test
+    void inspectsBothDriversWhenFilteredResultsProjectOnlyOneAndDetectsDrift() {
+        publish(true, "");
+        projectDriver = true;
+        var review = vertex.inspectDrivers("DEMO", null, "DS001", "Dextrose Tabs");
+        assertEquals(2, review.at("/mappings/0/drivers").size());
+        var saved = json.createObjectNode().put("sku", "DS001").put("categoryId", CATEGORY)
+                .put("includeProductClass", true).put("productClassCode", "Dextrose Tabs").put("mappingId", MAPPING);
+        assertEquals("Verified", check(saved, review));
+        assertEquals("Unconfirmed", check(null, review));
+        assertEquals("Mapping changed", check(saved.deepCopy().put("mappingId", OLD_CATEGORY), review));
+        assertEquals("Mapping changed", check(saved.deepCopy().put("categoryId", OLD_CATEGORY), review));
+        var row = (com.fasterxml.jackson.databind.node.ObjectNode) review.at("/mappings/0");
+        row.put("taxpayerId", OLD_CATEGORY);
+        assertEquals("Missing", check(saved, review));
+        row.put("taxpayerId", TAXPAYER);
+        row.withArray("drivers").remove(1);
+        assertEquals("Missing", check(saved, review));
+        assertEquals("Verified", check(saved.deepCopy().put("includeProductClass", false), review));
+        row.put("active", false);
+        assertEquals("Missing", check(saved, review));
+        assertEquals(1, mappingAttempts);
+        assertTrue(deletedMappings.isEmpty());
+    }
+
+    private String check(JsonNode saved, JsonNode review) {
+        return ClassificationDriverController.verify("DS001", "Dextrose Tabs", saved, review).status();
+    }
+
     private JsonNode publish(boolean includeClass, String notes) {
         return vertex.publish("DEMO", null, CATEGORY, "DS001", "Dextrose Tabs", includeClass, notes);
     }
@@ -620,6 +737,13 @@ public class VertexProductCategorizationTest {
                     .put("startDate", "2020-01-01").put("endDate", "2021-01-01");
             return response(200, listing.toString());
         }
+        if (path.endsWith("/taxability-drivers/" + PRODUCT_CLASS)) {
+            assertEquals("GET", request.method());
+            var driver = driverRequests.stream().filter(d -> "PRODUCT_CLASS".equals(d.path("driverType").asText()))
+                    .findFirst().orElseThrow();
+            return response(200, ((com.fasterxml.jackson.databind.node.ObjectNode) driver.deepCopy())
+                    .put("id", PRODUCT_CLASS).toString());
+        }
         if (path.endsWith("/taxability-drivers")) {
             if (post) {
                 JsonNode body = json.readTree(body(request));
@@ -661,8 +785,17 @@ public class VertexProductCategorizationTest {
                 }
                 return response(201, mapping.toString());
             }
-            return response(200, mappings.isEmpty() ? json.createObjectNode().put("count", 0).toString()
-                    : json.createObjectNode().set("mappings", json.createArrayNode().addAll(mappings)).toString());
+            if (projectDriver) {
+                var result = mappings.get(0).deepCopy();
+                ((com.fasterxml.jackson.databind.node.ObjectNode) result.path("mappedEntities")).putArray("driverIds")
+                        .add(request.uri().getQuery().contains(PRODUCT_CLASS) ? PRODUCT_CLASS : PRODUCT);
+                return response(200, json.createObjectNode().set("mappings", json.createArrayNode().add(result)).toString());
+            }
+            var visible = mappings.stream().filter(mapping ->
+                    java.util.stream.StreamSupport.stream(mapping.at("/mappedEntities/driverIds").spliterator(), false)
+                            .anyMatch(driver -> request.uri().getQuery().contains(driver.asText()))).toList();
+            return response(200, visible.isEmpty() ? json.createObjectNode().put("count", 0).toString()
+                    : json.createObjectNode().set("mappings", json.createArrayNode().addAll(visible)).toString());
         }
         if (path.contains("/taxability-mappings/")) {
             String id = path.substring(path.lastIndexOf('/') + 1);

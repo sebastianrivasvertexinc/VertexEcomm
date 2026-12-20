@@ -17,6 +17,10 @@
             <c:otherwise>
                 <div class="admin-table-scroll">
                     <table class="table table-hover">
+                        <thead><tr>
+                            <th scope="col"><s:message code="label.cache.key" text="Cache key" /></th>
+                            <th scope="col" class="text-end"><s:message code="label.generic.actions" text="Actions" /></th>
+                        </tr></thead>
                         <tbody>
                             <c:forEach items="${keys}" var="key">
                                 <tr>

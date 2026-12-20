@@ -754,7 +754,7 @@ OrderProductDownloadRepository orderProductDownloadRepository) {
         ArrayList<LineItem> vtxLineItems=null;
         if (vtxTaxCalc != null && vtxTaxCalc.data != null) {
             vtxLineItems = vtxTaxCalc.data.getlineItems();
-            totalSummary.setTaxRouting(vtxTaxCalc.taxRouting);
+            totalSummary.recordTaxRouting(vtxTaxCalc.taxRouting);
         }
 
         int totalSortOrder = 500;

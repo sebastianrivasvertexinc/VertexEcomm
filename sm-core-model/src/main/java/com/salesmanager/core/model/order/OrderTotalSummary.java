@@ -1,5 +1,7 @@
 package com.salesmanager.core.model.order;
 
+import com.fasterxml.jackson.annotation.JsonProperty;
+
 import java.io.Serializable;
 import java.time.LocalDate;
 import java.math.BigDecimal;
@@ -96,11 +98,13 @@ public class OrderTotalSummary implements Serializable {
 		this.vatNumberValid = vatNumberValid;
 	}
 
+	@JsonProperty(access = JsonProperty.Access.READ_ONLY)
 	public CheckoutTaxRouting getTaxRouting() {
 		return taxRouting;
 	}
 
-	public void setTaxRouting(CheckoutTaxRouting taxRouting) {
+	// Only a server-side quote can supply the routing used for the final tax request.
+	public void recordTaxRouting(CheckoutTaxRouting taxRouting) {
 		this.taxRouting = taxRouting;
 	}
 

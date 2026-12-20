@@ -4,6 +4,7 @@ import com.salesmanager.core.business.services.order.InvoiceClassificationCatalo
 import com.salesmanager.core.business.services.order.InvoiceClassificationCatalog.Edit;
 import com.salesmanager.core.business.services.order.InvoiceClassificationRule;
 import com.salesmanager.core.business.services.order.InvoiceClassificationRule.Value;
+import com.salesmanager.core.business.services.order.InvoiceProductExamples;
 import com.salesmanager.core.model.catalog.product.Product;
 import com.salesmanager.core.model.merchant.MerchantStore;
 import com.salesmanager.shop.constants.Constants;
@@ -53,9 +54,9 @@ public class InvoiceClassificationController {
         return "admin-invoice-classifications";
     }
 
-    public record Profile(String id, String country, String scheme, String scope, boolean required, String pattern,
-                          Value sample) {}
-    public record Data(List<String> skus, List<Profile> profiles, List<Edit> saved) {}
+    public record Profile(String id, String country, String scheme, String scope, boolean required, String pattern) {}
+    public record Data(List<String> skus, List<Profile> profiles, List<Edit> saved,
+                       Map<String, InvoiceProductExamples.Example> examples) {}
 
     private List<String> skus(MerchantStore store) {
         var result = new TreeSet<>(db.createQuery(
@@ -72,15 +73,30 @@ public class InvoiceClassificationController {
     public Data data(HttpServletRequest request) {
         var store = headquarters(request);
         var profiles = Arrays.stream(InvoiceClassificationRule.values())
-                .map(r -> new Profile(r.name(), r.country, r.scheme, r.scope, r.required, r.pattern, r.retailExample())).toList();
+                .map(r -> new Profile(r.name(), r.country, r.scheme, r.scope, r.required, r.pattern)).toList();
         var saved = catalog.entries().stream().map(c -> new Edit(c.getSku(), InvoiceClassificationRule.valueOf(c.getProfile()),
                 c.getCode(), c.getUnit(), c.getRevision())).toList();
-        return new Data(skus(store), profiles, saved);
+        return new Data(skus(store), profiles, saved, InvoiceProductExamples.all());
     }
 
     public record Suggestions(String name, String reason, Map<String, Value> codes) {}
     private static final Pattern DRINK = Pattern.compile("\\b(coca[ -]?cola|pepsi|soft drinks?|carbonated (soft )?(beverages?|drinks?)|sodas?)\\b", Pattern.CASE_INSENSITIVE);
     private static final Pattern DEVICE = Pattern.compile("\\b(laptop|smartphone|tablet computer|desktop computer)s?\\b", Pattern.CASE_INSENSITIVE);
+
+    private static final Pattern ACCESSORY = Pattern.compile("\\b(bags?|cases?|sleeves?|covers?)\\b", Pattern.CASE_INSENSITIVE);
+
+    private static String savedGtin(Product product) {
+        String json = product.getSmartCategorizationRecommendation();
+        if (StringUtils.isBlank(json) || product.getSku() == null) return "";
+        try {
+            var record = new JSONObject(json);
+            if (product.getSku().equals(record.optString("sku")) && "GTIN".equalsIgnoreCase(record.optString("identifierType")))
+                return record.optString("identifier", "").strip();
+        } catch (JSONException ignored) {
+            // Older recommendations may be plain text.
+        }
+        return "";
+    }
 
     static Suggestions suggest(Product product) {
         var names = new StringJoiner(" ");
@@ -91,11 +107,19 @@ public class InvoiceClassificationController {
             // Existing confirmed Vertex product categories are stored on the product description.
             if (description.getMetatagDescription() != null) text.add(description.getMetatagDescription());
         }
+        String sku = StringUtils.defaultString(product.getSku());
+        var example = InvoiceProductExamples.all().get(sku);
+        var byGtin = InvoiceProductExamples.byGtin(StringUtils.defaultIfBlank(savedGtin(product), sku));
+        if (example != null && byGtin != null && !example.equals(byGtin))
+            return new Suggestions(names.toString(), "The GTIN and SKU identify different products. Verify both.", Map.of());
+        if (example == null) example = byGtin;
+        if (example != null)
+            return new Suggestions(names.toString(), example.product() + ". " + example.review(), example.codes());
         String input = names + " " + text;
         var matches = new LinkedHashMap<String, Value>();
         String reason = "No reliable local match. Enter verified codes manually.";
         boolean drink = DRINK.matcher(input).find();
-        boolean device = DEVICE.matcher(input).find();
+        boolean device = DEVICE.matcher(input).find() && !ACCESSORY.matcher(names.toString()).find();
         if (drink && !device) {
             reason = "Possible retail soft drink. Verify seller role, packaging and procurement contract.";
             for (var rule : InvoiceClassificationRule.values()) {

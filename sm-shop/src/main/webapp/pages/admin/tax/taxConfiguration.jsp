@@ -9,13 +9,13 @@
 <c:url var="saveTaxConfiguration" value="/admin/tax/taxconfiguration/save.html" />
 <c:url var="einvoicingUrl" value="/admin/tax/e-invoicing/edit.html" />
 <c:url var="addressRoutingMap" value="/resources/img/address-routing-map.jpg" />
-<c:url var="taxAddressRoutingStyles" value="/resources/css/tax-address-routing.css"><c:param name="v" value="6" /></c:url>
+<c:url var="taxAddressRoutingStyles" value="/resources/css/tax-address-routing.css"><c:param name="v" value="8" /></c:url>
 <link rel="stylesheet" href="${taxAddressRoutingStyles}">
 
 <header class="tax-admin-banner tax-routing-banner">
     <div>
         <h3 id="address-routing-title">Address Routing</h3>
-        <p>All stores use the address map saved on Vertex HQ (DEFAULT).</p>
+        <p>All stores use the taxpayer and address map saved on DEFAULT.</p>
     </div>
     <img src="${addressRoutingMap}" alt="" width="960" height="480">
 </header>
@@ -29,33 +29,48 @@
     </c:if>
 
     <c:if test="${routingEditable}">
-    <fieldset class="tax-configuration-card tax-routing" id="tax-address-routing" aria-labelledby="address-routing-title"
-              data-saved-preset="<c:out value='${savedAddressRouting.shippingPreset}' />">
+    <fieldset class="tax-configuration-card tax-routing" id="tax-address-routing" aria-labelledby="address-routing-title">
         <c:if test="${addressMapSaved}">
-            <div class="alert alert-success" id="tax-routing-saved" role="status">Address routing saved for all stores.</div>
+            <div class="alert alert-success" id="tax-routing-saved" role="status">Taxpayer and address routing saved for all stores.</div>
         </c:if>
-        <div class="tax-routing-presets">
-            <label class="tax-routing-preset" for="ship-from-hq">
-                <form:radiobutton cssClass="form-check-input" id="ship-from-hq" path="shippingPreset" value="HQ" aria-describedby="ship-from-hq-help" />
-                <span><strong>Ship from HQ</strong><small id="ship-from-hq-help">Use Vertex HQ (DEFAULT) for both seller origins.</small></span>
-            </label>
-            <label class="tax-routing-preset" for="ship-from-local">
-                <form:radiobutton cssClass="form-check-input" id="ship-from-local" path="shippingPreset" value="LOCAL" aria-describedby="ship-from-local-help" />
-                <span><strong>Ship from Local Country Store</strong><small id="ship-from-local-help">Use a store in the ship-to country for both seller origins.</small></span>
-            </label>
-        </div>
-        <c:set var="routingLocked" value="${empty taxConfiguration.shippingPreset}" />
-        <p class="tax-routing-instructions ${routingLocked ? 'is-routing-warning' : ''}" id="tax-routing-instructions" role="status"><c:choose>
-            <c:when test="${routingLocked}">Select Ship from HQ or Ship from Local Country Store to assign addresses.</c:when>
-            <c:otherwise>Drag a source to a role, or choose one from its menu.</c:otherwise>
-        </c:choose></p>
+        <c:url var="oseriesTaxpayersUrl" value="/admin/tax/taxconfiguration/oseries-taxpayers.html" />
+        <section class="tax-routing-taxpayer" id="oseries-routing-taxpayer" aria-labelledby="routing-taxpayer-title"
+                 data-taxpayers-url="<c:out value='${oseriesTaxpayersUrl}' />">
+            <div>
+                <h3 id="routing-taxpayer-title">O Series taxpayer</h3>
+                <input type="hidden" id="oseriesTaxpayerId" name="oseriesTaxpayerId" value="">
+                <output id="taxpayer-selection" for="oseries-taxpayer-choice"><c:choose>
+                    <c:when test="${not empty savedAddressRouting.oseriesTaxpayerCode}">
+                        <c:out value="${savedAddressRouting.oseriesTaxpayerCode}" /><c:if test="${not empty savedAddressRouting.oseriesTaxpayerName}"> · <c:out value="${savedAddressRouting.oseriesTaxpayerName}" /></c:if>
+                    </c:when>
+                    <c:otherwise><c:out value="${oseriesSellerCode}" /> (default company)</c:otherwise>
+                </c:choose></output>
+                <p class="form-text">Used for tax mappings, quotes and orders. Choose origin addresses separately below.</p>
+            </div>
+            <div class="taxpayer-search">
+                <label class="form-label" for="oseries-taxpayer-query">Taxpayer code or name</label>
+                <div class="d-flex flex-wrap gap-2">
+                    <input class="form-control flex-grow-1 w-auto" type="search" id="oseries-taxpayer-query" maxlength="128"
+                           placeholder="Search by exact code or name">
+                    <button type="button" class="btn btn-outline-secondary" id="oseries-find-taxpayers">
+                        <span class="spinner-border spinner-border-sm align-middle me-2" id="oseries-taxpayer-spinner" aria-hidden="true" hidden></span>Find taxpayers
+                    </button>
+                </div>
+                <div class="form-text">Leave the search blank to browse active taxpayers.</div>
+                <div class="mt-2" id="oseries-taxpayer-results" hidden>
+                    <label class="form-label" for="oseries-taxpayer-choice">Taxpayer in O Series</label>
+                    <select class="form-select" id="oseries-taxpayer-choice"></select>
+                </div>
+                <p class="form-text mb-0" id="oseries-taxpayer-status" role="status"></p>
+            </div>
+        </section>
+        <p class="tax-routing-instructions" id="tax-routing-instructions">Drag a source to a role, or choose one from its menu. Leave either origin empty to omit it.</p>
         <div class="tax-routing-flow" aria-describedby="tax-routing-instructions">
             <div class="tax-routing-addresses">
                 <h3>Address sources</h3>
                 <div class="tax-routing-source-list">
                     <div class="tax-routing-source-group">
-                        <h4>Order and preset addresses</h4>
-                        <span class="tax-routing-node" draggable="false" data-address-source="HQ" data-source-label="Default HQ">Default HQ</span>
+                        <h4>Order and store addresses</h4>
                         <span class="tax-routing-node" draggable="false" data-address-source="SELLER" data-source-label="Selling store">Selling store</span>
                         <span class="tax-routing-node" draggable="false" data-address-source="LOCAL" data-source-label="Local country store">Local country store</span>
                         <span class="tax-routing-node" draggable="false" data-address-source="SHIPPING" data-source-label="Ship-to address">Ship-to address</span>
@@ -97,10 +112,11 @@
                          data-saved-source="<c:out value='${savedAddressRouting[rolePath]}' />">
                         <label for="tax-route-${role}">${roleLabel}</label>
                         <form:select cssClass="form-select" path="${rolePath}" id="tax-route-${role}"
-                                     disabled="${routingLocked}" htmlEscape="true">
-                            <form:option value="" label="Use preset" />
-                            <optgroup label="Order and preset addresses">
-                                <form:option value="HQ" label="Default HQ" />
+                                     htmlEscape="true">
+                            <c:if test="${role != 'destination'}">
+                                <form:option value="NONE" label="Leave empty" />
+                            </c:if>
+                            <optgroup label="Order and store addresses">
                                 <form:option value="SELLER" label="Selling store" />
                                 <form:option value="LOCAL" label="Local country store" />
                                 <form:option value="SHIPPING" label="Ship-to address" />
@@ -112,9 +128,6 @@
                             <c:if test="${fn:startsWith(selectedSource, 'STORE:') and empty routingStores[selectedSource]}">
                                 <form:option value="${selectedSource}" label="Unavailable merchant store" />
                             </c:if>
-                            <c:if test="${role == 'administrativeDestination'}">
-                                <form:option value="NONE" label="Leave empty" />
-                            </c:if>
                         </form:select>
                         <form:errors path="${rolePath}" cssClass="error" />
                     </div>
@@ -122,10 +135,10 @@
             </div>
         </div>
         <div class="tax-routing-footer">
-            <p class="form-text">Selling store uses the merchant taking the order. A named store always supplies its own address. Ship-to uses checkout shipping details, falling back to billing when delivery is absent.</p>
+            <p class="form-text">Selling store uses the merchant taking the order. A named store supplies its own address. Pickup uses the collection location as the destination. Ship-to uses checkout shipping details, falling back to billing when delivery is absent.</p>
             <div class="tax-routing-actions">
-                <button type="button" class="btn btn-outline-secondary btn-sm" id="tax-routing-reset" hidden>Reset to preset</button>
-                <button type="submit" class="btn btn-primary btn-sm" name="saveAddressMap" value="true">Save address routing</button>
+                <button type="button" class="btn btn-outline-secondary btn-sm" id="tax-routing-reset" hidden>Discard changes</button>
+                <button type="submit" class="btn btn-primary btn-sm" name="saveAddressMap" value="true">Save taxpayer and routing</button>
             </div>
         </div>
         <p class="tax-routing-status" id="tax-routing-status" role="status"></p>
@@ -209,21 +222,14 @@
         </div>
     </fieldset>
 
-    <c:url var="oseriesTaxpayersUrl" value="/admin/tax/taxconfiguration/oseries-taxpayers.html" />
-    <fieldset id="oseries-configuration-settings" class="tax-configuration-card"
-              data-taxpayers-url="<c:out value='${oseriesTaxpayersUrl}' />" data-seller-code="<c:out value='${oseriesSellerCode}' />">
+    <fieldset id="oseries-configuration-settings" class="tax-configuration-card">
         <legend>O Series Tax Configuration</legend>
         <div class="row g-3">
-            <div class="col-md-7">
+            <div class="col-12">
                 <label class="form-label" for="oseriesConfigUrl">Configuration API base URL</label>
                 <form:input cssClass="form-control" id="oseriesConfigUrl" path="oseriesConfigUrl"
                             inputmode="url" spellcheck="false" aria-describedby="oseriesConfigHelp" />
                 <div id="oseriesConfigHelp" class="form-text">Enter your Vertex HTTPS site address or the full /tax-config-api/config/v2 URL.</div>
-            </div>
-            <div class="col-md-5">
-                <label class="form-label" for="oseriesTaxpayerId">Taxpayer ID (UUID)</label>
-                <form:input cssClass="form-control" id="oseriesTaxpayerId" path="oseriesTaxpayerId" maxlength="36" spellcheck="false" />
-                <div class="form-text">Choose a taxpayer from the connected O Series partition.</div>
             </div>
             <div class="col-md-6">
                 <label class="form-label" for="oseriesClientId">Configuration client ID</label>
@@ -244,22 +250,6 @@
                     </c:choose>
                 </div>
             </div>
-            <div class="col-12">
-                <label class="form-label" for="oseries-taxpayer-query">Taxpayer code or name</label>
-                <div class="d-flex flex-wrap gap-2">
-                    <input class="form-control flex-grow-1 w-auto" type="search" id="oseries-taxpayer-query" maxlength="128"
-                           value="<c:out value='${oseriesSellerCode}' />">
-                    <button type="button" class="btn btn-outline-secondary" id="oseries-find-taxpayers">
-                        <span class="spinner-border spinner-border-sm align-middle me-2" id="oseries-taxpayer-spinner" aria-hidden="true" hidden></span>Find taxpayers
-                    </button>
-                </div>
-                <div class="form-text">Uses the saved connection. Clear the search to browse active taxpayers.</div>
-                <div class="mt-2" id="oseries-taxpayer-results" hidden>
-                    <label class="form-label" for="oseries-taxpayer-choice">Taxpayer in O Series</label>
-                    <select class="form-select" id="oseries-taxpayer-choice"></select>
-                </div>
-                <p class="form-text mb-0" id="oseries-taxpayer-status" role="status"></p>
-            </div>
         </div>
     </fieldset>
 
@@ -268,8 +258,8 @@
     </div>
 </form:form>
 <c:url var="oseriesTaxpayerScript" value="/resources/js/oseries-taxpayer-picker.js">
-    <c:param name="v" value="2" />
+    <c:param name="v" value="3" />
 </c:url>
 <script defer src="${oseriesTaxpayerScript}"></script>
-<c:url var="taxAddressRoutingScript" value="/resources/js/tax-address-routing.js"><c:param name="v" value="6" /></c:url>
+<c:url var="taxAddressRoutingScript" value="/resources/js/tax-address-routing.js"><c:param name="v" value="8" /></c:url>
 <script defer src="${taxAddressRoutingScript}"></script>

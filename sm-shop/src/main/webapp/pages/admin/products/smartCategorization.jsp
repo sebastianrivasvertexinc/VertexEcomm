@@ -3,7 +3,7 @@
 <%@ page session="false" %>
 <c:url var="categorizationUrl" value="/admin/products/smart-categorization" />
 <c:url var="categorizationScript" value="/resources/js/product-smart-categorization.js">
-    <c:param name="v" value="25" />
+    <c:param name="v" value="26" />
 </c:url>
 <section class="smart-categorization" id="smart-categorization" data-url="${categorizationUrl}"
          data-store-id="<c:out value='${requestScope.ADMIN_STORE.id}'/>"

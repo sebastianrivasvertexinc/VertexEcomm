@@ -530,7 +530,10 @@ class SecurityAccessTest {
         seller.setCountry(countries.getByCode("MY"));
         var business = com.salesmanager.core.model.common.InvoiceBuyerType.BUSINESS;
         try {
-            assertThat(admin.getForObject(url + "edit.html", String.class)).contains("Product invoice classifications", "ic-save");
+            assertThat(admin.getForObject(url + "edit.html", String.class))
+                    .contains("Product invoice classifications", "ic-save", "<dialog id=\"ic-approval\"",
+                            "aria-labelledby=\"ic-title\"", "aria-describedby=\"ic-summary ic-message\"",
+                            "id=\"ic-cancel\"", "id=\"ic-confirm\"");
             assertThat(admin.getForObject(url + "data.html", String.class)).contains(sku, "50202306", "220210");
             assertThat(admin.getForObject(url + "suggest.html?sku=" + sku, String.class)).contains("022", "47.25.20");
             org.junit.jupiter.api.Assertions.assertThrows(IllegalArgumentException.class,
@@ -1205,9 +1208,68 @@ class SecurityAccessTest {
     }
 
     @Test
+    void adminListsUseTheCatalogueTable() throws Exception {
+        var admin = http.withBasicAuth(ADMIN_USER, ADMIN_PASSWORD);
+        for (String path : List.of("/admin/shipping/shippingMethods.html", "/admin/payments/paymentMethods.html")) {
+            assertThat(admin.getForObject(path, String.class)).as(path)
+                    .contains("data-method-list", "catalogue-table admin-methods", "class=\"catalogue-filters\"");
+        }
+        for (String path : List.of("shipping/shippingConfigs", "orders/list", "customers/list",
+                "customers/options/list", "customers/options/values/list", "customers/optionsset/list",
+                "shipping/weightBased", "user/groups", "user/permissions", "users/list",
+                "tax/taxclass/list", "tax/taxrates/list")) {
+            assertThat(admin.getForObject("/admin/" + path + ".html", String.class)).as(path)
+                    .contains("data-catalogue-list", "class=\"catalogue-table\"", "class=\"catalogue-filters\"")
+                    .containsOnlyOnce("admin-catalogue.js")
+                    .doesNotContain("isc.AdminListGrid.create", "id=\"admin-grid\"");
+        }
+        var form = new LinkedMultiValueMap<String, String>();
+        form.add("_startRow", "0");
+        form.add("_endRow", "1");
+        for (String path : List.of("/admin/orders/paging.html", "/admin/customers/page.html")) {
+            var page = new ObjectMapper().readTree(admin.postForObject(path, form, String.class)).path("response");
+            assertThat(page.path("status").asInt(-1)).as(path).isZero();
+            assertThat(page.path("data").size()).as(path).isEqualTo(Math.min(1, page.path("endRow").asInt()));
+        }
+    }
+
+    @Test
+    void shippingCountryChangesSurviveReload() throws Exception {
+        var admin = http.withBasicAuth(ADMIN_USER, ADMIN_PASSWORD);
+        assertThat(admin.getForObject("/admin/shipping/shippingConfigs.html", String.class))
+                .contains("name=\"shipType\"", "name=\"shipBaseType\"", "name=\"shipOptionPriceType\"",
+                        "data-boolean-filter=\"supported\"", "data-column=\"supported\" data-type=\"toggle\"",
+                        "data-update=\"/admin/shipping/countries/update.html\"")
+                .doesNotContain("catalogue-actions-heading");
+        var mapper = new ObjectMapper();
+        String url = "/admin/shipping/countries/paging.html";
+        var filter = new LinkedMultiValueMap<String, String>();
+        filter.add("name", "Norway");
+        var country = mapper.readTree(admin.postForObject(url, filter, String.class)).at("/response/data/0");
+        assertThat(country.path("code").asText()).isEqualTo("NO");
+        boolean original = country.path("supported").asBoolean();
+        for (boolean enabled : List.of(!original, original)) {
+            var update = new LinkedMultiValueMap<String, String>();
+            update.add("_oldValues", "{\"code\":\"NO\"}");
+            update.add("supported", Boolean.toString(enabled));
+            assertThat(admin.postForObject("/admin/shipping/countries/update.html", update, String.class))
+                    .contains("\"status\":9999");
+            var saved = mapper.readTree(admin.postForObject(url, filter, String.class)).at("/response/data/0");
+            assertThat(saved.path("supported").booleanValue()).isEqualTo(enabled);
+        }
+    }
+
+    @Test
     void adminNavigationTargetsExistingPages() {
         TestRestTemplate admin = http.withBasicAuth(ADMIN_USER, ADMIN_PASSWORD);
         for (String path : List.of("/admin/store/storeCreate.html", "/admin/store/storeBranding.html",
+                "/admin/groups/new.html", "/admin/customers/customer.html", "/admin/customers/options/create.html",
+                "/admin/customers/options/values/create.html", "/admin/shipping/shippingOptions.html",
+                "/admin/shipping/shippingPackaging.html", "/admin/shipping/origin/get.html",
+                "/admin/cache/cacheManagement.html", "/admin/configuration/accounts.html",
+                "/admin/configuration/email.html", "/admin/configuration/system.html",
+                "/admin/categories/hierarchy.html", "/admin/products/invoice-classifications/edit.html",
+                "/admin/tax/taxconfiguration/edit.html", "/admin/tax/e-invoicing/edit.html",
                 "/admin/users/displayUser.html", "/admin/users/password.html", "/admin/users/list.html",
                 "/admin/users/createUser.html", "/admin/options/options.html", "/admin/options/createOption.html",
                 "/admin/options/optionvalues.html", "/admin/options/createOptionValue.html",
@@ -1218,7 +1280,10 @@ class SecurityAccessTest {
                 "/admin/content/boxes/list.html", "/admin/content/pages/create.html", "/admin/content/boxes/create.html",
                 "/admin/content/contentImages.html", "/admin/content/static/contentFiles.html",
                 "/admin/content/fileBrowser.html")) {
-            assertThat(admin.getForEntity(path, String.class).getStatusCode()).as(path).isEqualTo(HttpStatus.OK);
+            var page = admin.getForEntity(path, String.class);
+            assertThat(page.getStatusCode()).as(path).isEqualTo(HttpStatus.OK);
+            assertThat(page.getBody()).as(path).contains("admin-workspace.css", "admin-workspace.js")
+                    .doesNotContain("isc.AdminListGrid.create");
         }
         assertThat(admin.getForObject("/admin/products/products.html", String.class))
                 .contains("Manage catalogue", "data-catalogue-list",
@@ -1319,7 +1384,50 @@ class SecurityAccessTest {
 
         HttpResponse<String> dashboard = browser.send(home, HttpResponse.BodyHandlers.ofString());
         assertThat(dashboard.statusCode()).isEqualTo(HttpStatus.OK.value());
-        assertThat(dashboard.body()).contains("admin-navigation");
+        assertThat(dashboard.body()).contains("admin-navigation", "admin-home.css", "store-directory-banner.jpg",
+                "admin-workspace.css", "admin-workspace.js", "admin-panel-header",
+                "home-store-title", "home-profile-title", "home-orders-title", "admin-home-orders.js",
+                "orders/recent.html", "orders/editOrder.html", "orders/list.html", "ic-scroll")
+                .doesNotContain("id=\"admin-grid\"", "isc.ListGrid.create", "orders/remove.html");
+    }
+
+    @Test
+    void homeOrderSearchUsesTheActiveStoreAndEachOrdersOwnPaymentAndCurrency() throws Exception {
+        var active = merchantStores.getByCode(MerchantStore.DEFAULT_STORE);
+        var jdbc = new JdbcTemplate(dataSource);
+        String fixture = "home" + UUID.randomUUID().toString().substring(0, 8);
+        try {
+            for (int i = 1; i <= 12; i++) {
+                jdbc.update("""
+                        insert into SALESMANAGER.ORDERS (ORDER_ID, MERCHANTID, CUSTOMER_EMAIL_ADDRESS, BILLING_FIRST_NAME,
+                            BILLING_LAST_NAME, ORDER_STATUS, PAYMENT_MODULE_CODE, ORDER_TOTAL, CURRENCY_ID,
+                            BILLING_COUNTRY_ID, DATE_PURCHASED)
+                        values (?, ?, 'buyer@example.test', 'Buyer', ?, 'ORDERED', ?, 12.50, ?, ?, '2026-01-20')
+                        """, 900000L + i, i == 12 ? null : active.getId(), fixture,
+                        i == 10 ? null : "card", active.getCurrency().getId(), active.getCountry().getId());
+            }
+            var rows = recentOrders("search=" + fixture.toUpperCase(java.util.Locale.ROOT) + "&status=&payment=");
+            assertThat(rows.length()).isEqualTo(10);
+            assertThat(rows.getJSONObject(0).getLong("id")).isEqualTo(900011L);
+            assertThat(rows.getJSONObject(0).getString("currency")).isEqualTo(active.getCurrency().getCode());
+            assertThat(rows.getJSONObject(0).getString("date")).isEqualTo("2026-01-20");
+            assertThat(rows.getJSONObject(0).getString("paymentModule")).isEqualTo("card");
+            assertThat(rows.getJSONObject(1).isNull("paymentModule")).isTrue();
+            assertThat(recentOrders("search=%23900001&payment=CARD&status=ORDERED").length()).isEqualTo(1);
+            assertThat(recentOrders("search=Buyer+" + fixture + "&status=REFUNDED").length()).isZero();
+            assertThat(recentOrders("search=900010&payment=card").length()).isZero();
+        } finally {
+            jdbc.update("delete from SALESMANAGER.ORDERS where BILLING_LAST_NAME = ?", fixture);
+        }
+    }
+
+    private org.json.JSONArray recentOrders(String filters) throws Exception {
+        var headers = new HttpHeaders();
+        headers.setContentType(MediaType.APPLICATION_FORM_URLENCODED);
+        var response = http.withBasicAuth(ADMIN_USER, ADMIN_PASSWORD).postForEntity(
+                "/admin/orders/recent.html", new HttpEntity<>(filters, headers), String.class);
+        assertThat(response.getStatusCode()).isEqualTo(HttpStatus.OK);
+        return new org.json.JSONArray(response.getBody());
     }
 
     @Test

@@ -2,7 +2,6 @@ package com.salesmanager.shop.admin.controller.orders;
 
 import com.fasterxml.jackson.annotation.JsonAutoDetect;
 import com.salesmanager.core.business.services.order.OrderService;
-import com.salesmanager.core.business.services.system.ModuleConfigurationService;
 import com.salesmanager.core.business.utils.ProductPriceUtils;
 import com.salesmanager.core.business.utils.ajax.AjaxPageableResponse;
 import com.salesmanager.core.business.utils.ajax.AjaxResponse;
@@ -11,8 +10,6 @@ import com.salesmanager.core.model.merchant.MerchantStore;
 import com.salesmanager.core.model.order.Order;
 import com.salesmanager.core.model.order.OrderCriteria;
 import com.salesmanager.core.model.order.OrderList;
-import com.salesmanager.core.model.reference.language.Language;
-import com.salesmanager.core.model.system.IntegrationModule;
 import com.salesmanager.shop.admin.controller.ControllerConstants;
 import com.salesmanager.shop.admin.model.web.Menu;
 import com.salesmanager.shop.constants.Constants;
@@ -36,7 +33,6 @@ import jakarta.inject.Inject;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 import java.util.HashMap;
-import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 
@@ -44,39 +40,37 @@ import java.util.Map;
 /**
  * Manage order list
  * Manage search order
- * @author csamson 
+ * @author csamson
  *
  */
 @Controller
 @JsonAutoDetect(getterVisibility=com.fasterxml.jackson.annotation.JsonAutoDetect.Visibility.NONE)
 public class OrdersController {
-	
+
 	@Inject
 	OrderService orderService;
-	
+
 	@Inject
 	LabelUtils messages;
-	
+
 	@Inject
 	private ProductPriceUtils priceUtil;
-	
-	@Inject
-	protected ModuleConfigurationService moduleConfigurationService;
-	 
+
+
 	private static final Logger LOGGER = LoggerFactory.getLogger(OrderControler.class);
 
-	
+
 	@PreAuthorize("hasRole('ORDER')")
 	@RequestMapping(value="/admin/orders/list.html", method=RequestMethod.GET)
 	public String displayOrders(Model model, HttpServletRequest request, HttpServletResponse response) throws Exception {
-		
+
 		setMenu(model,request);
 
 		//the list of orders is from page method
-		
+
 		return ControllerConstants.Tiles.Order.orders;
-		
-		
+
+
 	}
 
 
@@ -84,40 +78,41 @@ public class OrdersController {
 	@SuppressWarnings({ "unchecked", "unused"})
 	@RequestMapping(value="/admin/orders/paging.html", method=RequestMethod.POST)
 	public @ResponseBody ResponseEntity<String> pageOrders(HttpServletRequest request, HttpServletResponse response, Locale locale) {
-		
+
 
 		AjaxPageableResponse resp = new AjaxPageableResponse();
 
 		try {
-			
+
 			int startRow = Integer.parseInt(request.getParameter("_startRow"));
 			int endRow = Integer.parseInt(request.getParameter("_endRow"));
 			String	paymentModule = request.getParameter("paymentModule");
 			String customerName = request.getParameter("customer");
-			
+
 			OrderCriteria criteria = new OrderCriteria();
 			criteria.setOrderBy(CriteriaOrderBy.DESC);
 			criteria.setStartIndex(startRow);
-			criteria.setMaxCount(endRow);
+			criteria.setMaxCount(endRow - startRow);
 			if(!StringUtils.isBlank(paymentModule)) {
 				criteria.setPaymentMethod(paymentModule);
 			}
-			
+
 			if(!StringUtils.isBlank(customerName)) {
 				criteria.setCustomerName(customerName);
 			}
-			
-			Language language = (Language)request.getAttribute("LANGUAGE");
+
 			MerchantStore store = (MerchantStore)request.getAttribute(Constants.ADMIN_STORE);
-			List<IntegrationModule> paymentModules = moduleConfigurationService.getIntegrationModules( "PAYMENT" );
+
 
 
 			OrderList orderList = orderService.listByStore(store, criteria);
-		
-			if(orderList.getOrders()!=null) {	
-			
+
+			resp.setStartRow(startRow);
+			resp.setEndRow(Math.toIntExact(orderList.getTotalCount()));
+			if(orderList.getOrders()!=null) {
+
 				for(Order order : orderList.getOrders()) {
-					
+
 					@SuppressWarnings("rawtypes")
 					Map entry = new HashMap();
 					entry.put("orderId", order.getId());
@@ -125,46 +120,31 @@ public class OrdersController {
 					entry.put("amount", priceUtil.getAdminFormatedAmountWithCurrency(store,order.getTotal()));//todo format total
 					entry.put("date", DateUtil.formatDate(order.getDatePurchased()));
 					entry.put("status", order.getStatus().name());
-					
-					
-					if ( paymentModules!= null && paymentModules.size() > 0 ) 
-					{	
-						for ( int index = 0; index < paymentModules.size(); index++ )
-						{
-							if ( paymentModules.get(index).getCode().equalsIgnoreCase( order.getPaymentModuleCode() ) )
-							{
-								 paymentModule = paymentModules.get(index).getCode();
-								 break;
-							}
-						}
-	
-					}
-	
-					entry.put("paymentModule", paymentModule );
-					resp.addDataEntry(entry);				
-					
+					entry.put("paymentModule", order.getPaymentModuleCode());
+					resp.addDataEntry(entry);
+
 				}
 			}
-			
-			resp.setStatus(AjaxResponse.RESPONSE_STATUS_SUCCESS);
-			
 
-		
+			resp.setStatus(AjaxResponse.RESPONSE_STATUS_SUCCESS);
+
+
+
 		} catch (Exception e) {
 			LOGGER.error("Error while paging orders", e);
 			resp.setStatus(AjaxResponse.RESPONSE_STATUS_FAIURE);
 		}
-		
+
 		String returnString = resp.toJSONString();
 
 		final HttpHeaders httpHeaders= new HttpHeaders();
 	    httpHeaders.setContentType(MediaType.APPLICATION_JSON);
 		return new ResponseEntity<String>(returnString,httpHeaders,HttpStatus.OK);
 	}
-	
-	
+
+
 	private void setMenu(Model model, HttpServletRequest request) throws Exception {
-		
+
 		//display menu
 		Map<String,String> activeMenus = new HashMap<String,String>();
 		activeMenus.put("order", "order");
@@ -172,12 +152,12 @@ public class OrdersController {
 
 		@SuppressWarnings("unchecked")
 		Map<String, Menu> menus = (Map<String, Menu>)request.getAttribute("MENUMAP");
-		
+
 		Menu currentMenu = (Menu)menus.get("order");
 		model.addAttribute("currentMenu",currentMenu);
 		model.addAttribute("activeMenus",activeMenus);
 		//
-		
+
 	}
 
 }

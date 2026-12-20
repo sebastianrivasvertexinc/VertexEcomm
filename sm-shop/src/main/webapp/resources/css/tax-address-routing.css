@@ -22,41 +22,21 @@
     #taxAuthURL { scroll-margin-block-start: 128px; }
 }
 
-.tax-routing-presets {
-    clear: left;
+.tax-routing-taxpayer {
     display: grid;
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-    gap: .75rem;
-}
-
-.tax-routing-preset {
-    display: flex;
-    align-items: flex-start;
-    gap: .65rem;
-    padding: .8rem .9rem;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1.3fr);
+    align-items: center;
+    gap: 1rem;
+    padding: 1rem;
     border: 1px solid var(--routing-border);
     border-radius: .65rem;
     background: var(--routing-paper);
-    cursor: pointer;
 }
-
-.tax-routing-preset:has(input:checked) {
-    border-color: var(--routing-accent);
-    background: #faf0f7;
-    box-shadow: inset 0 0 0 1px var(--routing-accent);
-}
-
-.tax-routing-preset input { flex: none; }
-.tax-routing-preset small { display: block; margin-top: .15rem; color: var(--routing-muted); }
+.tax-routing-taxpayer h3 { font-size: 1rem; margin-bottom: .35rem; }
+.tax-routing-taxpayer output { color: var(--routing-accent); font-weight: 600; overflow-wrap: anywhere; }
+.tax-routing-taxpayer input { min-width: 0; }
+.tax-routing-taxpayer .form-text { margin-bottom: 0; }
 .tax-routing-instructions { margin: .8rem 0 .45rem; color: var(--routing-muted); font-size: .875rem; }
-.tax-routing-instructions.is-routing-warning {
-    padding: .55rem .7rem;
-    border-left: 3px solid #bd7119;
-    border-radius: .25rem;
-    background: #fff5e4;
-    color: #78400c;
-    font-weight: 600;
-}
 
 .tax-routing-flow {
     --routing-diagram-active: 1;
@@ -89,8 +69,8 @@
     padding: .1rem .55rem .25rem .1rem;
     scrollbar-width: thin;
 }
-.tax-routing-addresses { min-width: 0; }
-.tax-routing-source-group { display: grid; gap: .3rem; }
+.tax-routing-addresses { min-width: 0; container-type: inline-size; }
+.tax-routing-source-group { display: grid; grid-template-columns: minmax(0, 1fr); gap: .3rem; }
 .tax-routing-source-group h4 {
     margin: 0 0 .1rem;
     font-size: .72rem;
@@ -123,16 +103,43 @@
 .tax-routing-node.is-connected::before { background: currentColor; }
 .tax-routing-node[draggable="true"]:hover, .tax-routing-node.is-connected { border-color: #b584ad; }
 .tax-routing-node[draggable="false"] { cursor: not-allowed; opacity: .68; }
-.tax-routing-store { background: #f8eff9; }
-.tax-routing-store span { overflow-wrap: anywhere; }
+.tax-routing-store {
+    display: grid;
+    grid-template-columns: .6rem minmax(0, 1fr) auto;
+    gap: .12rem .6rem;
+    padding: .45rem .65rem;
+    line-height: 1.35;
+}
+.tax-routing-store::before { grid-row: 1 / 3; }
+.tax-routing-store.is-connected { background: #faf0f7; border-color: var(--routing-accent); }
+.tax-routing-store > span {
+    grid-column: 2 / -1;
+    font-weight: 600;
+    overflow-wrap: anywhere;
+}
 .tax-routing-store small {
-    margin-left: auto;
-    padding: .1rem .3rem;
-    border-radius: .25rem;
-    background: var(--routing-paper);
+    grid-column: 2;
     color: var(--routing-muted);
     font-size: .72rem;
     overflow-wrap: anywhere;
+}
+.tax-routing-store a {
+    grid-column: 3;
+    white-space: nowrap;
+    color: var(--routing-accent);
+    font-size: .75rem;
+    text-decoration: none;
+}
+.tax-routing-store a:hover,
+.tax-routing-store a:focus-visible { text-decoration: underline; }
+@container (max-width: 15rem) {
+    .tax-routing-store {
+        grid-template-columns: .6rem minmax(0, 1fr);
+        padding-inline: .35rem;
+        column-gap: .35rem;
+    }
+    .tax-routing-store::before { grid-row: 1 / 4; }
+    .tax-routing-store a { grid-column: 2; justify-self: start; }
 }
 
 .tax-routing-roles { display: grid; gap: .45rem; }
@@ -170,7 +177,7 @@
 .tax-routing-status.is-unsaved { color: #82440c; font-weight: 600; }
 
 @media (max-width: 767px) {
-    .tax-routing-presets, .tax-routing-flow { grid-template-columns: minmax(0, 1fr); }
+    .tax-routing-taxpayer, .tax-routing-flow { grid-template-columns: minmax(0, 1fr); }
     .tax-routing-flow { --routing-diagram-active: 0; gap: 1rem; }
     .tax-routing-source-list { max-height: 17rem; }
 }

@@ -41,10 +41,13 @@
     lists.forEach(list => {
         const settings = list.dataset;
         const paged = settings.paged === 'true';
-        const form = list.querySelector('form');
+        const localPaging = settings.localPaging === 'true';
+        const form = list.querySelector('.catalogue-filters');
+        const flag = form.querySelector('[data-boolean-filter]');
         const status = list.querySelector('[data-list-status]');
         const retry = list.querySelector('[data-list-retry]');
         const table = list.querySelector('table');
+        const hasActions = !!table.querySelector('.catalogue-actions-heading');
         const columns = Array.from(table.querySelectorAll('[data-column]'), header => header.dataset);
         const pagination = list.querySelector('[data-list-pagination]');
         const previous = list.querySelector('[data-list-previous]');
@@ -58,6 +61,31 @@
         let reloadRequested = false;
         let changing = false;
         let memberIds;
+        let sortHeader;
+        const collator = new Intl.Collator(undefined, {numeric: true, sensitivity: 'base'});
+
+        // Only sort complete lists. The server owns ordering for paged results.
+        if (!paged) table.querySelectorAll('th[data-column]').forEach(header => {
+            if (['image', 'details'].includes(header.dataset.type)) return;
+            const button = document.createElement('button');
+            button.type = 'button';
+            button.className = 'catalogue-sort';
+            button.textContent = header.textContent.trim();
+            header.replaceChildren(button);
+            if (localPaging && header.dataset.column === 'name') {
+                sortHeader = header;
+                header.setAttribute('aria-sort', 'ascending');
+            }
+            button.addEventListener('click', () => {
+                if (loading || changing) return;
+                const descending = header.getAttribute('aria-sort') === 'ascending';
+                sortHeader?.removeAttribute('aria-sort');
+                sortHeader = header;
+                header.setAttribute('aria-sort', descending ? 'descending' : 'ascending');
+                start = 0;
+                render();
+            });
+        });
 
         function updateMembership() {
             list.querySelectorAll('[data-add-to-group]').forEach(button => {
@@ -71,10 +99,22 @@
 
         function render() {
             const query = String(form.elements.filter?.value || '').trim().toLowerCase();
-            const visible = rows.filter(row => !query
-                || String(row[settings.groupBy] ?? '').toLowerCase().includes(query)
-                || columns.some(column => column.type !== 'image'
-                    && String(row[column.column] ?? '').toLowerCase().includes(query)));
+            const filtered = rows.filter(row => {
+                if (flag?.value && String(row[flag.dataset.booleanFilter]) !== flag.value) return false;
+                return !query || String(row[settings.groupBy] ?? '').toLowerCase().includes(query)
+                    || columns.some(column => column.type !== 'image'
+                        && String(row[column.column] ?? '').toLowerCase().includes(query));
+            });
+            if (sortHeader) {
+                const key = sortHeader.dataset.column;
+                const direction = sortHeader.getAttribute('aria-sort') === 'ascending' ? 1 : -1;
+                filtered.sort((a, b) => direction * collator.compare(a[key] ?? '', b[key] ?? ''));
+            }
+            if (localPaging) {
+                total = filtered.length;
+                if (start >= total) start = Math.max(0, Math.floor((total - 1) / pageSize) * pageSize);
+            }
+            const visible = localPaging ? filtered.slice(start, start + pageSize) : filtered;
             const groups = new Map();
             visible.forEach(row => {
                 const group = settings.groupBy ? row[settings.groupBy] : '';
@@ -86,7 +126,7 @@
                 if (settings.groupBy) {
                     const heading = body.appendChild(document.createElement('tr')).appendChild(document.createElement('th'));
                     heading.className = 'catalogue-table-group';
-                    heading.colSpan = columns.length + 1;
+                    heading.colSpan = table.tHead.rows[0].cells.length;
                     heading.textContent = group;
                 }
                 entries.forEach(entry => {
@@ -96,15 +136,29 @@
                     columns.forEach(column => {
                         const value = entry[column.column];
                         const cell = row.insertCell();
-                        if (column.type === 'toggle') {
-                            const checkbox = document.createElement('input');
-                            checkbox.type = 'checkbox';
-                            checkbox.checked = value === true;
-                            checkbox.setAttribute('aria-label', 'Enable ' + id);
-                            checkbox.addEventListener('change', () => change(settings.update, {
-                                _oldValues: JSON.stringify({code: id}), active: checkbox.checked
-                            }));
-                            cell.append(checkbox);
+                        if (column.type === 'details' && value) {
+                            const details = cell.appendChild(document.createElement('details'));
+                            details.appendChild(document.createElement('summary')).textContent = 'Details';
+                            details.append(document.createTextNode(value));
+                        } else if (column.type === 'integer' || column.type === 'toggle') {
+                            const toggle = column.type === 'toggle';
+                            const input = document.createElement('input');
+                            input.type = toggle ? 'checkbox' : 'number';
+                            if (toggle) input.checked = value === true;
+                            else {
+                                input.min = '0';
+                                input.required = true;
+                                input.value = value;
+                            }
+                            input.setAttribute('aria-label', (toggle ? 'Enable ' : 'Sort order for ') + (entry.name || id));
+                            input.addEventListener('change', () => {
+                                if (!input.reportValidity()) return;
+                                change(settings.update, {
+                                    _oldValues: JSON.stringify({[settings.entity]: String(id)}),
+                                    [column.column]: toggle ? input.checked : input.value
+                                });
+                            });
+                            cell.append(input);
                         } else if (column.type === 'image') {
                             if (value) {
                                 const image = document.createElement('img');
@@ -124,6 +178,7 @@
                             cell.textContent = value ?? '';
                         }
                     });
+                    if (!hasActions) return;
                     const actionCell = row.insertCell();
                     actionCell.className = 'catalogue-actions-cell';
                     const actions = actionCell.appendChild(document.createElement('div'));
@@ -176,13 +231,17 @@
             });
             table.tBodies[0].replaceChildren(body);
             if (settings.add) updateMembership();
-            table.parentElement.hidden = visible.length === 0;
-            const hasFilters = query || Object.values(criteria).some(value => value.trim() !== '');
-            const emptyMessage = hasFilters ? 'No matching results.' : settings.emptyMessage || 'No results found.';
-            status.textContent = visible.length === 0 ? emptyMessage
-                : paged ? `${start + 1}–${start + visible.length} of ${total}`
+            table.parentElement.hidden = false;
+            if (!visible.length) {
+                const cell = table.tBodies[0].insertRow().insertCell();
+                cell.colSpan = table.tHead.rows[0].cells.length;
+                const hasFilters = query || flag?.value || Object.values(criteria).some(value => value.trim() !== '');
+                cell.textContent = hasFilters ? 'No matching results.' : settings.emptyMessage || 'No results found.';
+            }
+            status.textContent = visible.length === 0 ? '0 results'
+                : paged || localPaging ? `${start + 1}–${start + visible.length} of ${total}`
                     : `${visible.length} ${visible.length === 1 ? 'result' : 'results'}`;
-            pagination.hidden = !paged || total <= pageSize;
+            pagination.hidden = !(paged || localPaging) || total <= pageSize;
             previous.disabled = start === 0;
             next.disabled = start + pageSize >= total;
         }
@@ -231,9 +290,13 @@
         async function change(url, parameters) {
             if (changing || loading) return;
             changing = true;
-            table.querySelectorAll('button, input').forEach(control => { control.disabled = true; });
+            table.tBodies[0].querySelectorAll('button, input').forEach(control => { control.disabled = true; });
             try {
                 await post(url, parameters);
+                if (url === settings.remove && settings.afterRemove) {
+                    location.assign(settings.afterRemove);
+                    return;
+                }
                 list.dispatchEvent(new Event('catalogue-change', {bubbles: true}));
             } catch (error) {
                 render();
@@ -252,17 +315,22 @@
             start = 0;
             load();
         });
-        if (!paged) form.addEventListener('input', () => { if (!loading && !changing) render(); });
+        if (!paged) form.addEventListener('input', () => {
+            start = 0;
+            if (!loading && !changing) render();
+        });
         previous.addEventListener('click', () => {
             if (!loading && !changing && start > 0) {
                 start -= pageSize;
-                load();
+                if (localPaging) render();
+                else load();
             }
         });
         next.addEventListener('click', () => {
             if (!loading && !changing && start + pageSize < total) {
                 start += pageSize;
-                load();
+                if (localPaging) render();
+                else load();
             }
         });
         (group || list).addEventListener('catalogue-change', load);

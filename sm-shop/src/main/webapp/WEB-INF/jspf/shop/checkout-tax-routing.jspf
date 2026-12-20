@@ -1,7 +1,8 @@
 <details id="checkout-tax-routing" class="checkout-tax-routing">
     <summary>
-        <span class="checkout-tax-routing-label">O Series tax sourcing</span>
-        <strong id="checkout-tax-treatment" aria-live="polite">Waiting for tax quote</strong>
+        <span class="checkout-tax-routing-label">O Series transaction</span>
+        <strong id="checkout-taxpayer" hidden></strong>
+        <span id="checkout-tax-treatment" aria-live="polite">Waiting for tax quote</span>
         <span id="checkout-tax-ship-from" hidden></span>
         <span id="checkout-tax-alternate" hidden>Alternative addresses in use</span>
     </summary>
@@ -27,7 +28,9 @@
 <c:set var="initialTaxRouting" value="${order.orderTotalSummary.taxRouting}" />
 <c:if test="${not empty initialTaxRouting}">
     <template id="checkout-tax-routing-initial">
-        <div data-alternative="${initialTaxRouting.alternativeAddresses()}">
+        <div data-alternative="${initialTaxRouting.alternativeAddresses()}"
+             data-taxpayer-code="<c:out value='${initialTaxRouting.taxpayerCode()}' />"
+             data-taxpayer-name="<c:out value='${initialTaxRouting.taxpayerName()}' />">
             <c:forEach var="situs" items="${initialTaxRouting.situs()}">
                 <span data-situs><c:out value="${situs}" /></span>
             </c:forEach>

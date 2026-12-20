@@ -14,11 +14,10 @@ import java.util.Map;
  * @author carl samson
  *
  */
-@JsonIgnoreProperties("taxEinvCredentialAuthUrl")
+@JsonIgnoreProperties({"taxEinvCredentialAuthUrl", "shippingPreset"})
 public class TaxConfiguration implements JSONAware {
 	
 	private TaxBasisCalculation taxBasisCalculation = TaxBasisCalculation.SHIPPINGADDRESS;
-	public enum ShippingPreset { HQ, LOCAL }
 	public static final class AddressSource {
 		public static final String HQ = "HQ";
 		public static final String SELLER = "SELLER";
@@ -40,7 +39,6 @@ public class TaxConfiguration implements JSONAware {
 		}
 	}
 
-	private ShippingPreset shippingPreset;
 	private String administrativeOriginSource;
 	private String physicalOriginSource;
 	private String administrativeDestinationSource;
@@ -55,6 +53,8 @@ public class TaxConfiguration implements JSONAware {
 	private String oseriesClientId = "";
 	private String oseriesClientSecret = "";
 	private String oseriesTaxpayerId = "";
+	private String oseriesTaxpayerCode = "";
+	private String oseriesTaxpayerName = "";
 	public static final class SandboxRecipient {
 		@Size(max = 100)
 		private String senderId = "";
@@ -149,11 +149,13 @@ public class TaxConfiguration implements JSONAware {
 		JSONObject data = new JSONObject();
 		data.put("taxBasisCalculation", this.getTaxBasisCalculation().name());
 		if (includeSharedSettings) {
-			data.put("shippingPreset", shippingPreset == null ? null : shippingPreset.name());
-			data.put("administrativeOriginSource", administrativeOriginSource);
-			data.put("physicalOriginSource", physicalOriginSource);
-			data.put("administrativeDestinationSource", administrativeDestinationSource);
-			data.put("destinationSource", destinationSource);
+			data.put("oseriesTaxpayerId", oseriesTaxpayerId);
+			data.put("oseriesTaxpayerCode", oseriesTaxpayerCode);
+			data.put("oseriesTaxpayerName", oseriesTaxpayerName);
+			data.put("administrativeOriginSource", getAdministrativeOriginSource());
+			data.put("physicalOriginSource", getPhysicalOriginSource());
+			data.put("administrativeDestinationSource", getAdministrativeDestinationSource());
+			data.put("destinationSource", getDestinationSource());
 			data.put("taxAuthURL", authenticationURL);
 			data.put("taxCalcURL", taxCalcURL);
 			data.put("taxCalcClientId", taxCalcClientId);
@@ -170,7 +172,6 @@ public class TaxConfiguration implements JSONAware {
 		data.put("oseriesConfigUrl", oseriesConfigUrl);
 		data.put("oseriesClientId", oseriesClientId);
 		data.put("oseriesClientSecret", oseriesClientSecret);
-		data.put("oseriesTaxpayerId", oseriesTaxpayerId);
 		data.put("germanySandboxB2b", germanySandboxB2b.toJson());
 		data.put("germanySandboxB2g", germanySandboxB2g.toJson());
 		data.put("germanySandboxLeitwegId", germanySandboxLeitwegId);
@@ -485,23 +486,31 @@ public class TaxConfiguration implements JSONAware {
 	}
 
 	public void copyAddressRoutingFrom(TaxConfiguration shared) {
-		shippingPreset = shared == null ? null : shared.shippingPreset;
+		oseriesTaxpayerId = shared == null ? "" : shared.oseriesTaxpayerId;
+		oseriesTaxpayerCode = shared == null ? "" : shared.oseriesTaxpayerCode;
+		oseriesTaxpayerName = shared == null ? "" : shared.oseriesTaxpayerName;
 		administrativeOriginSource = shared == null ? null : shared.administrativeOriginSource;
 		physicalOriginSource = shared == null ? null : shared.physicalOriginSource;
 		administrativeDestinationSource = shared == null ? null : shared.administrativeDestinationSource;
 		destinationSource = shared == null ? null : shared.destinationSource;
 	}
 
-	public ShippingPreset getShippingPreset() {
-		return shippingPreset;
+	public String getOseriesTaxpayerCode() { return oseriesTaxpayerCode; }
+	public void setOseriesTaxpayerCode(String code) { oseriesTaxpayerCode = code; }
+	public String getOseriesTaxpayerName() { return oseriesTaxpayerName; }
+	public void setOseriesTaxpayerName(String name) { oseriesTaxpayerName = name; }
+
+	public String taxpayerCompany(String fallback) {
+		return oseriesTaxpayerCode == null || oseriesTaxpayerCode.isBlank() ? fallback : oseriesTaxpayerCode;
 	}
 
-	public void setShippingPreset(ShippingPreset shippingPreset) {
-		this.shippingPreset = shippingPreset;
+	// Legacy HQ meant omit the address. An explicit STORE:DEFAULT is an actual store address.
+	private static String addressSource(String source, String fallback) {
+		return source == null || source.isBlank() || AddressSource.HQ.equals(source) ? fallback : source;
 	}
 
 	public String getAdministrativeOriginSource() {
-		return administrativeOriginSource;
+		return addressSource(administrativeOriginSource, AddressSource.NONE);
 	}
 
 	public void setAdministrativeOriginSource(String source) {
@@ -509,7 +518,7 @@ public class TaxConfiguration implements JSONAware {
 	}
 
 	public String getPhysicalOriginSource() {
-		return physicalOriginSource;
+		return addressSource(physicalOriginSource, AddressSource.NONE);
 	}
 
 	public void setPhysicalOriginSource(String source) {
@@ -517,7 +526,7 @@ public class TaxConfiguration implements JSONAware {
 	}
 
 	public String getAdministrativeDestinationSource() {
-		return administrativeDestinationSource;
+		return addressSource(administrativeDestinationSource, AddressSource.NONE);
 	}
 
 	public void setAdministrativeDestinationSource(String source) {
@@ -525,7 +534,7 @@ public class TaxConfiguration implements JSONAware {
 	}
 
 	public String getDestinationSource() {
-		return destinationSource;
+		return addressSource(destinationSource, AddressSource.SHIPPING);
 	}
 
 	public void setDestinationSource(String source) {

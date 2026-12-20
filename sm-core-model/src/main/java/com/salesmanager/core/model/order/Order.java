@@ -11,6 +11,7 @@ import java.util.Set;
 
 import jakarta.persistence.CascadeType;
 import jakarta.persistence.Column;
+import jakarta.persistence.Convert;
 import jakarta.persistence.Embedded;
 import jakarta.persistence.Entity;
 import jakarta.persistence.EnumType;
@@ -169,6 +170,25 @@ public class Order extends SalesManagerEntity<Long, Order> {
 	@ManyToOne
 	@JoinColumn(name="INVOICE_MERCHANT_ID")
 	private MerchantStore invoiceMerchant;
+
+	@JsonIgnore
+	@Column(name = "OSERIES_TAXPAYER_CODE")
+	private String oseriesTaxpayerCode;
+
+	@JsonIgnore
+	@Lob
+	@Convert(converter = CheckoutTaxRoutingConverter.class)
+	@Column(name = "OSERIES_ROUTING")
+	private CheckoutTaxRouting oseriesRouting;
+
+	public CheckoutTaxRouting getOseriesRouting() { return oseriesRouting; }
+	public void recordOseriesRouting(CheckoutTaxRouting routing) {
+		oseriesRouting = routing;
+		oseriesTaxpayerCode = routing.taxpayerCode();
+	}
+
+	public String getOseriesTaxpayerCode() { return oseriesTaxpayerCode; }
+	public void setOseriesTaxpayerCode(String code) { this.oseriesTaxpayerCode = code; }
 
 	@JsonIgnore
 	@Lob

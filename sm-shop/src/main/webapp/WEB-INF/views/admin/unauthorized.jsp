@@ -15,11 +15,14 @@
     <%@ include file="/common/modernUi.jspf" %>
     <link href="<c:url value="/resources/css/shopizer-admin.css" />" rel="stylesheet">
     <link href="<c:url value="/resources/css/vertex-admin.css" />" rel="stylesheet">
+    <link href="<c:url value="/resources/css/admin-workspace.css" />" rel="stylesheet">
 </head>
 <body class="vertex-admin admin-auth sm">
     <main class="admin-auth-card">
-        <p class="admin-auth-brand">Vertex</p>
-        <h1><s:message code="label.storeadministration" text="Store administration" /></h1>
+        <header class="admin-panel-header">
+            <small>Vertex</small>
+            <h1><s:message code="label.storeadministration" text="Store administration" /></h1>
+        </header>
         <p role="alert"><s:message code="message.login.duallogin" text="Dual login not authorized on the same browser" /></p>
         <a class="btn btn-primary" href="<c:url value="/admin/logon.html" />"><s:message code="button.label.logon" text="Logon" /></a>
     </main>

@@ -1,0 +1,91 @@
+.admin-home {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: 1rem;
+    color: var(--vertex-plum);
+}
+
+.admin-home-summary {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 19rem), 1fr));
+    gap: .75rem;
+}
+
+.admin-home-card {
+    padding: 1rem;
+    border: 1px solid var(--admin-line);
+    border-radius: var(--admin-radius);
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr);
+    gap: .85rem;
+    font-size: .9rem;
+    overflow-wrap: anywhere;
+    color: var(--admin-muted);
+    background: var(--admin-surface);
+}
+
+.admin-home-card svg {
+    width: 2.4rem;
+    height: 2.4rem;
+    padding: .55rem;
+    border-radius: .65rem;
+    background: #faf0f7;
+    fill: none;
+    stroke: #85366d;
+    stroke-width: 1.7;
+    stroke-linejoin: round;
+    stroke-linecap: round;
+}
+
+.admin-home h4 {
+    margin: 0;
+    font-size: 1rem;
+    font-weight: 700;
+    color: var(--vertex-plum);
+}
+
+.admin-home-card h4 { margin-bottom: .4rem; }
+.admin-home-card address { margin: 0; font-style: normal; }
+.admin-home-last-access { margin-top: .5rem; }
+.admin-home-last-access strong { display: block; font-size: .8rem; }
+
+#home-orders {
+    min-width: 0;
+    width: 100%;
+    margin-block: 0;
+}
+
+#home-orders header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    flex-wrap: wrap;
+    gap: .75rem;
+}
+
+#home-orders header small { text-transform: uppercase; }
+#home-orders header a { color: #fff; font-weight: 600; }
+#home-orders header a:focus-visible { outline-color: #fff; }
+#home-orders label { min-width: 0; flex: 1 1 10rem; }
+#home-orders label:first-child { flex: 2 1 14rem; }
+#home-orders .ic-bar :is(input, select) { display: block; width: 100%; min-width: 0; max-width: none; }
+#home-orders button[type=submit] { color: #fff; background: #006895; border-color: #006895; }
+#home-orders button[type=submit]:hover { background: #004e71; }
+#home-orders [role=status] { font-weight: 600; }
+#home-orders tbody tr:hover { background: #f5fafc; }
+#home-orders tbody tr:last-child td { border-bottom: 0; }
+#home-orders :is(th,td):nth-child(4) { text-align: end; font-variant-numeric: tabular-nums; }
+#home-orders td a { color: #006895; font-weight: 600; }
+#home-orders [data-status] {
+    display: inline-block;
+    padding: 2px 9px;
+    border-radius: 1rem;
+    font-weight: 600;
+    font-size: .8rem;
+    color: #205474;
+    background: #e6f3fa;
+}
+#home-orders [data-status=DELIVERED],
+#home-orders [data-status=PROCESSED] { color: #12684c; background: #e4f5ed; }
+#home-orders [data-status=CANCELED] { color: #a12b26; background: #fcecea; }
+#home-orders [data-status=REFUNDED] { color: #805100; background: #fff2d7; }

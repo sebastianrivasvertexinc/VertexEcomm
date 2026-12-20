@@ -40,9 +40,8 @@
 								
 
 							  
-							  isc.ListGrid.create({
+							  isc.AdminListGrid.create({
     								ID: "entityList",
-    								border:1,
     								dataSource: "dataSource",
     								showRecordComponents: true,    
     								showRecordComponentsByCell: true,
@@ -86,9 +85,10 @@
         							if (fieldName == "buttonField") {  
 
 	        						
-	           						var button = isc.IButton.create({
-	                						height: 18,
-	                						width: 65,
+                                        var button = isc.Button.create({
+                                            baseStyle: "adminGridAction",
+                                            height: 30,
+                                            width: 76,
 	               					 		title: "<s:message code="label.entity.details" text="Details"/>",
 	                						click : function () {
 	                							
@@ -138,7 +138,7 @@ isc.HLayout.create({
     ]
 });
 
-mountAdminGrid(pageLayout, 540);
+mountAdminGrid(pageLayout, Math.max(540, entityList.fields.length * 128));
 			      			     
 			 </script>
 </div>

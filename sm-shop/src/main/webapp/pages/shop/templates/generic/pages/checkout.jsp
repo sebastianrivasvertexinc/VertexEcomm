@@ -23,10 +23,10 @@ response.setDateHeader ("Expires", -1);
 
 <!-- generic checkout script -->
 <c:url value="/resources/js/shop-checkout.js" var="checkoutScriptUrl">
-	<c:param name="v" value="invoice-profiles-13"/>
+	<c:param name="v" value="order-routing-14"/>
 </c:url>
 <script src="${checkoutScriptUrl}"></script>
-<link rel="stylesheet" href="<c:url value='/resources/css/checkout-tax-routing.css' />">
+<link rel="stylesheet" href="<c:url value='/resources/css/checkout-tax-routing.css?v=2' />">
 <c:if test="${not empty checkoutInvoiceCountry}">
 	<link rel="stylesheet" href="<c:url value='/resources/css/checkout-purchase-type.css?v=4' />">
 </c:if>
@@ -649,7 +649,6 @@ function initPayment(paymentSelection) {
 										</div>
 									</c:if>
 									</div>
-									<%@ include file="/WEB-INF/jspf/shop/checkout-tax-routing.jspf" %>
 								</div>
 								<div class="row">
 									<div class="col-md-6">
@@ -871,6 +870,7 @@ function initPayment(paymentSelection) {
 							<section class="your-order" aria-labelledby="orderSummaryTitle">
 								<h3 id="orderSummaryTitle"><s:message code="label.order.summary" text="Order summary" /></h3>
 								<%@ include file="/WEB-INF/jspf/shop/checkout-invoice-summary.jspf" %>
+								<%@ include file="/WEB-INF/jspf/shop/checkout-tax-routing.jspf" %>
 								<div class="your-order-table">
 									<table id="summary-table"><!-- requires summary-table -->
 										<thead>

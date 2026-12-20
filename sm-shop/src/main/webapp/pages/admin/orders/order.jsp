@@ -362,7 +362,31 @@ function captureOrder(orderId){
                        </div>       
                   </div>
            </h3>
-		<br/>
+           <c:set var="transactionRouting" value="${order.order.oseriesRouting}" />
+           <c:if test="${not empty order.order.oseriesTaxpayerCode or not empty transactionRouting}">
+               <section class="card card-body mb-3" aria-label="O Series transaction">
+                   <p class="mb-1">O Series taxpayer <strong><c:out value="${order.order.oseriesTaxpayerCode}" /></strong>
+                       <c:if test="${not empty transactionRouting and not empty transactionRouting.taxpayerName()}">
+                           &middot; <c:out value="${transactionRouting.taxpayerName()}" />
+                       </c:if>
+                   </p>
+                   <c:if test="${not empty transactionRouting}">
+                       <details>
+                           <summary>Transaction addresses</summary>
+                           <dl class="row mt-2 mb-0">
+                               <dt class="col-sm-4">Administrative origin</dt>
+                               <dd class="col-sm-8"><c:out value="${empty transactionRouting.administrativeOrigin() ? 'No address sent' : transactionRouting.administrativeOrigin().display()}" /></dd>
+                               <dt class="col-sm-4">Physical origin</dt>
+                               <dd class="col-sm-8"><c:out value="${empty transactionRouting.physicalOrigin() ? 'No address sent' : transactionRouting.physicalOrigin().display()}" /></dd>
+                               <dt class="col-sm-4">Administrative destination</dt>
+                               <dd class="col-sm-8"><c:out value="${empty transactionRouting.administrativeDestination() ? 'No address sent' : transactionRouting.administrativeDestination().display()}" /></dd>
+                               <dt class="col-sm-4">Destination</dt>
+                               <dd class="col-sm-8"><c:out value="${empty transactionRouting.destination() ? 'No address sent' : transactionRouting.destination().display()}" /></dd>
+                           </dl>
+                       </details>
+                   </c:if>
+               </section>
+           </c:if>
 		<br/>
 		    <div class="btn-group" style="z-index:400000;">
                     <button class="btn btn-info dropdown-toggle" data-bs-toggle="dropdown"><s:message code="label.generic.moreoptions" text="More options"/> ... <span class="caret"></span></button>

@@ -526,18 +526,6 @@
     function showMappingReview(review, selection) {
         mappingReview = {result: review, selection: selection};
         var existing = review.mappings.length > 0;
-        var savedMapping = review.mappings.find(function (mapping) {
-            if (!lastConfirmation || !mapping.active || mapping.id !== lastConfirmation.mappingId
-                    || mapping.categoryId !== lastConfirmation.categoryId
-                    || (mapping.taxpayerId && mapping.taxpayerId !== review.taxpayerId)
-                    || mapping.drivers.length !== (lastConfirmation.includeProductClass ? 2 : 1)) return false;
-            return mapping.drivers.some(function (driver) {
-                return driver.type === 'PRODUCT' && driver.code === lastConfirmation.sku;
-            }) && (!lastConfirmation.includeProductClass || mapping.drivers.some(function (driver) {
-                return driver.type === 'PRODUCT_CLASS' && driver.code === lastConfirmation.productClassCode;
-            }));
-        });
-        if (savedMapping) showConfirmation(lastConfirmation, savedMapping);
         fields.mappingReview.className = existing ? 'alert alert-warning' : 'alert alert-info';
         fields.mappingReviewTitle.textContent = existing ? 'Potential duplicate or overlapping mapping' : 'No current or scheduled mapping found';
         fields.mappingReviewMessage.textContent = existing
@@ -745,10 +733,12 @@
             }
             if (result.confirmation) {
                 lastConfirmation = result.confirmation;
-                showConfirmation(lastConfirmation);
-                form.querySelectorAll('[data-vertex-tax-category]').forEach(function (input) {
-                    input.value = result.confirmation.category;
-                });
+                showConfirmation(lastConfirmation, result.verifiedMapping);
+                if (!result.verifiedMapping) {
+                    form.querySelectorAll('[data-vertex-tax-category]').forEach(function (input) {
+                        input.value = result.confirmation.category;
+                    });
+                }
                 status('');
                 return;
             }

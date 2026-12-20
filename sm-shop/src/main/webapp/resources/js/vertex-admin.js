@@ -1,6 +1,15 @@
 isc.SectionStack.addProperties({ sectionHeaderClass: "SectionHeader", headerHeight: 32 });
 isc.SectionItem.addProperties({ sectionHeaderClass: "SectionHeader", height: 32 });
 
+// Use the widget's sizing API so its virtual rows and editor hit areas stay aligned.
+isc.defineClass("AdminListGrid", "ListGrid").addProperties({
+    border: 0,
+    headerHeight: 42,
+    cellHeight: 42,
+    filterEditorHeight: 40,
+    alternateRecordStyles: false
+});
+
 isc.defineClass("AdminCategoryTree", "TreeGrid").addProperties({
     styleName: "admin-category-tree",
     border: 0,

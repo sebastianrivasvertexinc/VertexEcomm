@@ -1,27 +1,66 @@
-#invoice-codes{color:#20364b;max-width:1180px;margin:16px auto;font-size:14px;line-height:1.5}
-#invoice-codes header{padding:21px 24px;background:#113754;color:white;border-radius:8px}
-#invoice-codes header small{letter-spacing:1.6px;color:#a9dfef;font-weight:bold}
-#invoice-codes h2{font-size:24px;line-height:1.2;color:inherit;margin:5px 0}
-#invoice-codes p{margin:10px 0}
-#invoice-codes .ic-bar{display:flex;gap:12px;flex-wrap:wrap;align-items:end;margin:20px 0}
-#invoice-codes label{margin:0;font-weight:600}
-#invoice-codes :is(input,select,button){font:inherit;height:36px;padding:6px 10px;border:1px solid #adbfcc;border-radius:5px;margin:0;box-sizing:border-box;background:#fff;color:inherit}
+:is(#invoice-codes,#home-orders){color:#20364b;max-width:1180px;margin:16px auto;font-size:14px;line-height:1.5}
+:is(#invoice-codes,#home-orders) p{margin:10px 0}
+:is(#invoice-codes,#home-orders) .ic-bar{display:flex;gap:12px;flex-wrap:wrap;align-items:end;margin:20px 0}
+:is(#invoice-codes,#home-orders) label{margin:0;font-weight:600}
+:is(#invoice-codes,#home-orders) :is(input,select,button){font:inherit;height:36px;padding:6px 10px;border:1px solid #adbfcc;border-radius:5px;margin:0;box-sizing:border-box;background:#fff;color:inherit}
 #invoice-codes input:invalid{border-color:#b33027;background:#fff3ef}
 #invoice-codes input[type=file]{width:250px}
-#invoice-codes select{display:block;min-width:155px;max-width:230px}
-#invoice-codes button{font-weight:600;cursor:pointer}
-#invoice-codes button:hover{background:#e6f5fa}
-#invoice-codes #ic-save{background:#006895;color:white;border-color:#006895}
-#invoice-codes button:disabled{opacity:.5;cursor:default}
-#invoice-codes .ic-scroll{overflow:auto;border:1px solid #d6e2e9;border-radius:7px}
-#invoice-codes table{width:100%;border-collapse:collapse;text-align:left}
-#invoice-codes :is(th,td){padding:10px;border-bottom:1px solid #dee7ec;white-space:nowrap}
-#invoice-codes th{background:#edf4f7}
-#invoice-codes td:first-child{font-weight:600}
+:is(#invoice-codes,#home-orders) select{display:block;min-width:155px;max-width:230px}
+:is(#invoice-codes,#home-orders) button{font-weight:600;cursor:pointer}
+:is(#invoice-codes,#home-orders) button:hover{background:#e6f5fa}
+#invoice-codes :is(#ic-save,#ic-confirm){background:var(--panel-action);color:white;border-color:var(--panel-action)}
+#invoice-codes :is(#ic-save,#ic-confirm):enabled:hover{background:#004e71}
+:is(#invoice-codes,#home-orders) button:disabled{opacity:.5;cursor:default}
+:is(#invoice-codes,#home-orders) :is(th,td){white-space:nowrap}
 #invoice-codes td input{width:135px}
+#invoice-codes .ic-drivers{margin:16px 0;padding:16px 18px;border:1px solid #cbdce6;border-radius:10px;background:#f5fafd;overflow-wrap:anywhere}
+#invoice-codes .ic-drivers .ic-bar{margin:0 0 8px;align-items:center}
+#invoice-codes .ic-drivers .ic-bar div:first-child{flex:1 1 320px}
+#ic-check{display:inline-block;margin-left:6px;padding:2px 9px;background:#e2ecf5;border-radius:14px;font-weight:600;font-size:13px}
+#ic-check[data-state="Verified"]{color:#07573f;background:#d6f3e7}
+#ic-check:is([data-state="Missing"],[data-state="Mapping changed"],[data-state="Unavailable"]){color:#853914;background:#ffead5}
+#ic-detail{margin-top:4px}
+#invoice-codes #ic-test{background:#123650;color:white;border-color:#123650}
+#invoice-codes #ic-test:enabled:hover{background:#055780}
+#ic-quote:not(:empty){margin-top:12px;padding-top:10px;border-top:1px solid #cbdce6;white-space:pre-line;font-variant-numeric:tabular-nums}
 #invoice-codes td:nth-child(5) input{width:76px}
 #invoice-codes [data-state=approved]{color:#12684c}
 #invoice-codes [data-state=review],#invoice-codes [data-state=example]{color:#8b5400}
-#invoice-codes [data-state=missing],#invoice-codes .ic-error{color:#a12b26}
+#invoice-codes [data-state=missing],:is(#invoice-codes,#home-orders) .ic-error{color:#a12b26}
 #invoice-codes #ic-status{font-weight:600}
 #invoice-codes summary{cursor:pointer;font-weight:600}
+
+#ic-approval {
+  position: fixed;
+  inset: 0;
+  margin: auto;
+  width: min(440px, calc(100% - 32px));
+  max-height: calc(100dvh - 32px);
+  padding: 0;
+  border: 0;
+  border-radius: 12px;
+  background: white;
+  color: var(--panel-ink);
+  box-shadow: 0 20px 64px rgb(7 32 52 / 28%);
+  overflow-wrap: anywhere;
+}
+#ic-approval::backdrop { background: rgb(9 27 43 / 50%); }
+#invoice-codes #ic-approval .admin-panel-header { margin: 0; padding: 18px 22px; border-radius: 0; }
+#ic-approval .ic-review { padding: 20px 22px; }
+#invoice-codes #ic-summary { margin: 0; font-size: 17px; font-weight: 600; }
+#invoice-codes #ic-message { margin: 6px 0 0; }
+#ic-approval footer {
+  display: flex;
+  justify-content: flex-end;
+  flex-wrap: wrap;
+  gap: 10px;
+  padding: 16px 22px;
+  border-top: 1px solid var(--panel-border);
+  background: var(--panel-hover);
+}
+#invoice-codes #ic-approval button { height: auto; min-height: 40px; padding-inline: 14px; }
+#ic-approval button:focus-visible { outline: 3px solid #0086b9; outline-offset: 3px; }
+@media (max-width: 380px) {
+  #ic-approval footer { padding: 14px; }
+  #ic-approval footer button { flex: 1 1 auto; }
+}

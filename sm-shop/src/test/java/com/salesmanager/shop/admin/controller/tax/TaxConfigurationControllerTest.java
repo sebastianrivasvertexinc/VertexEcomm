@@ -18,6 +18,7 @@ import com.salesmanager.core.model.order.orderstatus.OrderStatusHistory;
 import com.salesmanager.core.model.reference.country.Country;
 import com.salesmanager.core.model.tax.TaxConfiguration;
 import com.salesmanager.shop.constants.Constants;
+import com.salesmanager.shop.admin.controller.products.VertexProductCategorization;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
@@ -361,7 +362,6 @@ class TaxConfigurationControllerTest {
         var request = saveRequest();
         request.addUserRole("SUPERADMIN");
         request.setParameter("saveAddressMap", "true");
-        submitted.setShippingPreset(TaxConfiguration.ShippingPreset.HQ);
         submitted.setPhysicalOriginSource(TaxConfiguration.AddressSource.SELLER);
         controller.saveTaxConfiguration(submitted, new BeanPropertyBindingResult(submitted, "taxConfiguration"),
                 new ExtendedModelMap(), request, Locale.ENGLISH, new RedirectAttributesModelMap());
@@ -385,12 +385,59 @@ class TaxConfigurationControllerTest {
     }
 
     @Test
+    void routingUsesVerifiedTaxpayerEvenWhenBothOriginsAreEmpty() throws Exception {
+        var vertex = mock(VertexProductCategorization.class);
+        ReflectionTestUtils.setField(controller, "vertex", vertex);
+        var saved = taxService.getTaxConfiguration(store);
+        String id = UUID.randomUUID().toString();
+        submitted.setOseriesTaxpayerId(id);
+        submitted.setOseriesTaxpayerCode("untrusted");
+        when(vertex.resolveTaxpayer(store.getCode(), saved, id))
+                .thenReturn(new VertexProductCategorization.Taxpayer(id, "VTX", "Selected company"));
+        var request = saveRequest();
+        request.setParameter("saveAddressMap", "true");
+        controller.saveTaxConfiguration(submitted, new BeanPropertyBindingResult(submitted, "taxConfiguration"),
+                new ExtendedModelMap(), request, Locale.ENGLISH, new RedirectAttributesModelMap());
+
+        verify(taxService).saveTaxConfiguration(saved, store);
+        assertEquals(id, saved.getOseriesTaxpayerId());
+        assertEquals("VTX", saved.getOseriesTaxpayerCode());
+        assertEquals("Selected company", saved.getOseriesTaxpayerName());
+        assertEquals("NONE", saved.getAdministrativeOriginSource());
+        assertEquals("NONE", saved.getPhysicalOriginSource());
+    }
+
+    @Test
+    void failedTaxpayerLookupLeavesSavedRoutingUntouched() throws Exception {
+        var vertex = mock(VertexProductCategorization.class);
+        ReflectionTestUtils.setField(controller, "vertex", vertex);
+        var saved = taxService.getTaxConfiguration(store);
+        saved.setOseriesTaxpayerCode("Original");
+        submitted.setOseriesTaxpayerId("unknown");
+        submitted.setPhysicalOriginSource("BILLING");
+        when(vertex.resolveTaxpayer(store.getCode(), saved, "unknown"))
+                .thenThrow(new org.springframework.web.server.ResponseStatusException(
+                        org.springframework.http.HttpStatus.CONFLICT, "Inactive taxpayer"));
+        var request = saveRequest();
+        request.setParameter("saveAddressMap", "true");
+        var errors = new BeanPropertyBindingResult(submitted, "taxConfiguration");
+        controller.saveTaxConfiguration(submitted, errors, new ExtendedModelMap(), request, Locale.ENGLISH,
+                new RedirectAttributesModelMap());
+
+        assertTrue(errors.hasFieldErrors("oseriesTaxpayerId"));
+        verify(taxService, never()).saveTaxConfiguration(saved, store);
+        assertEquals("Original", saved.getOseriesTaxpayerCode());
+        assertEquals("NONE", saved.getPhysicalOriginSource());
+    }
+
+    @Test
     void savesAnExistingStoreAsAnAddressSource() throws Exception {
         when(merchantStores.findAllStoreNames()).thenReturn(List.of(new MerchantStore(1, "FR", "France Store")));
-        submitted.setShippingPreset(TaxConfiguration.ShippingPreset.HQ);
         submitted.setAdministrativeOriginSource(TaxConfiguration.AddressSource.forStore("FR"));
         submitted.setTaxAuthURL("https://unused.example.test");
+        submitted.setOseriesTaxpayerCode("unverified");
         TaxConfiguration saved = taxService.getTaxConfiguration(store);
+        saved.setOseriesTaxpayerCode("Original");
         var redirect = new RedirectAttributesModelMap();
         var request = saveRequest();
         request.setParameter("saveAddressMap", "true");
@@ -398,6 +445,7 @@ class TaxConfigurationControllerTest {
                 new ExtendedModelMap(), request, Locale.ENGLISH, redirect);
         verify(taxService).saveTaxConfiguration(saved, store);
         assertEquals(TaxConfiguration.AddressSource.forStore("FR"), saved.getAdministrativeOriginSource());
+        assertEquals("Original", saved.getOseriesTaxpayerCode());
         assertEquals("https://oauth.example.test", saved.getTaxAuthURL());
         assertEquals("fixture-invoicing", saved.getTaxEinvClientSecret());
         assertEquals("redirect:/admin/tax/taxconfiguration/edit.html#tax-address-routing", view);
@@ -406,7 +454,6 @@ class TaxConfigurationControllerTest {
 
     @Test
     void rejectsAnUnavailableStoreAddressSource() throws Exception {
-        submitted.setShippingPreset(TaxConfiguration.ShippingPreset.HQ);
         submitted.setAdministrativeOriginSource(TaxConfiguration.AddressSource.forStore("UNAVAILABLE"));
         var errors = new BeanPropertyBindingResult(submitted, "taxConfiguration");
         var model = new ExtendedModelMap();
@@ -430,7 +477,7 @@ class TaxConfigurationControllerTest {
 
         TaxConfiguration previous = taxService.getTaxConfiguration(store);
         previous.setGermanyInvoiceSender("saved-domestic-sender");
-        previous.setShippingPreset(TaxConfiguration.ShippingPreset.HQ);
+        previous.setOseriesTaxpayerCode("Shared company");
         submitted.setTaxCalcClientId("outside-the-invoicing-form");
         TaxConfiguration saved = saveEinvoicing();
 
@@ -447,7 +494,7 @@ class TaxConfigurationControllerTest {
         assertEquals("saved-domestic-sender", restored.getGermanyInvoiceSender());
         assertEquals("calculation", restored.getTaxCalcClientId());
         assertEquals("fixture-calculation", restored.getTaxCalcClientSecret());
-        assertEquals(TaxConfiguration.ShippingPreset.HQ, restored.getShippingPreset());
+        assertEquals("Shared company", restored.getOseriesTaxpayerCode());
         verifyNoInteractions(sandbox);
     }
 

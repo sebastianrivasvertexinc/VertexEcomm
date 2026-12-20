@@ -68,7 +68,7 @@
 							  });
 							  
 							  
-							  isc.ListGrid.create({
+							  isc.AdminListGrid.create({
     								ID: "itemList",
     								dataSource: "products",
     								showRecordComponents: true,    
@@ -88,9 +88,10 @@
     								createRecordComponent : function (record, colNum) {  
         								var fieldName = this.getFieldName(colNum);
         								if (fieldName == "buttonField") {  
-	           								var button = isc.IButton.create({
-	                							height: 18,
-	                							width: 65,
+                                        var button = isc.Button.create({
+                                            baseStyle: "adminGridAction",
+                                            height: 30,
+                                            width: 76,
 	               					 			title: "<s:message code="label.entity.details" text="Details"/>",
 	                							click : function () {
 	                    							var url = '<c:url value="/admin/products/editProduct.html" />?id=' + record["productId"];
@@ -108,7 +109,7 @@
 
 								});
 								
-								isc.ListGrid.create({
+								isc.AdminListGrid.create({
     									ID: "containerList",
     									dataSource: "container",
     									canAcceptDroppedRecords: true,
@@ -199,11 +200,5 @@ isc.HLayout.create({
 
 
 mountAdminGrid(pageLayout, 700);
-
-      			     
-
-								
-								
 </script>
 </div>
-	      			     
