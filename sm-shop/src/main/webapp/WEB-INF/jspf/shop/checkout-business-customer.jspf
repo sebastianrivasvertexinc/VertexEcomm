@@ -1,0 +1,15 @@
+<div class="col-md-12 mb-3">
+    <div class="form-check">
+        <%-- A blank value keeps automatic detection. A manual uncheck must submit false. --%>
+        <form:hidden path="businessCustomer" id="checkout-business-choice" />
+        <input type="checkbox" id="checkout-business-customer" class="form-check-input"
+               aria-describedby="checkout-business-help"
+               <c:if test="${order.businessCustomer eq true or (order.businessCustomer eq null and order.orderTotalSummary.taxRouting ne null and order.orderTotalSummary.taxRouting.businessIndicator() eq true)}">checked</c:if> />
+        <label class="form-check-label" for="checkout-business-customer">
+            <s:message code="label.checkout.businessCustomer" text="This is a business" />
+        </label>
+        <div id="checkout-business-help" class="form-text">
+            <s:message code="label.checkout.businessCustomer.help" text="A billing or shipping company name checks this box automatically. Uncheck it for a retail purchase, even if you keep the company name." />
+        </div>
+    </div>
+</div>

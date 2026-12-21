@@ -83,7 +83,7 @@
                             <c:forEach var="routingStore" items="${routingStoreNodes}">
                                 <span class="tax-routing-node tax-routing-store" draggable="false" data-address-source="STORE:<c:out value='${routingStore.code}' />">
                                     <span><c:out value="${routingStore.storename}" /></span>
-                                    <small><c:out value="${routingStore.code}" /><c:if test="${routingHeadquarters[routingStore.code]}"> · HQ</c:if></small>
+                                    <small><c:out value="${routingStore.code}" /><c:if test="${routingStore.businessAddress}"> · Business</c:if><c:if test="${routingHeadquarters[routingStore.code]}"> · HQ</c:if></small>
                                     <c:if test="${canConfigureMerchantInvoices}">
                                         <c:url var="merchantInvoices" value="/admin/tax/e-invoicing/edit.html">
                                             <c:param name="storeId" value="${routingStore.id}" />

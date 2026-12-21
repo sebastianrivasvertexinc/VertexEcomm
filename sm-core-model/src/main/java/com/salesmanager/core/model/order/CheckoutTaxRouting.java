@@ -7,7 +7,7 @@ import java.util.List;
 public record CheckoutTaxRouting(String taxpayerCode, String taxpayerName,
         Location administrativeOrigin, Location physicalOrigin,
         Location administrativeDestination, Location destination, boolean alternativeAddresses,
-        List<String> situs) implements Serializable {
+        List<String> situs, Boolean businessIndicator) implements Serializable {
     public record Location(String source, String storeName, String storeCode, String region,
             String country, String street, String city, String postalCode) implements Serializable {
         public String display() {
@@ -18,8 +18,8 @@ public record CheckoutTaxRouting(String taxpayerCode, String taxpayerName,
         }
     }
 
-    public CheckoutTaxRouting withSitus(List<String> values) {
+    public CheckoutTaxRouting withTaxResult(boolean business, List<String> values) {
         return new CheckoutTaxRouting(taxpayerCode, taxpayerName, administrativeOrigin, physicalOrigin, administrativeDestination,
-                destination, alternativeAddresses, List.copyOf(values));
+                destination, alternativeAddresses, List.copyOf(values), business);
     }
 }

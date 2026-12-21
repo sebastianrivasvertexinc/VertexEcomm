@@ -29,6 +29,16 @@ public class ShopOrder extends PersistableOrder implements Serializable {
 	private String cartCode = null;
 	@DateTimeFormat(iso = DateTimeFormat.ISO.DATE)
 	private LocalDate taxDateOverride;
+	// Null infers business status from the buyer. False is an explicit retail purchase.
+	private Boolean businessCustomer;
+
+	public Boolean getBusinessCustomer() {
+		return businessCustomer;
+	}
+
+	public void setBusinessCustomer(Boolean businessCustomer) {
+		this.businessCustomer = businessCustomer;
+	}
 
 	private OrderTotalSummary orderTotalSummary;//The order total displayed to the end user. That object will be used when committing the order
 	

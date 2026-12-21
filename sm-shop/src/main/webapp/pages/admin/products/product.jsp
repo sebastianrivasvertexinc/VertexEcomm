@@ -169,6 +169,12 @@ var priceFormatMessage = '<s:message code="message.price.cents" text="Wrong form
                                             <label for="sku"><s:message code="label.product.sku" text="SKU"/></label>
                                             <form:input cssClass="highlight" id="sku" path="product.sku"/>
                                             <small class="form-text"><s:message code="label.generic.alphanumeric" text="Alphanumeric"/></small>
+                                            <c:if test="${requestScope.ADMIN_STORE.code eq 'DEFAULT' and product.product.id gt 0 and not empty product.product.sku}">
+                                                <c:url var="invoiceCodesUrl" value="/admin/products/invoice-classifications/edit.html">
+                                                    <c:param name="sku" value="${product.product.sku}"/>
+                                                </c:url>
+                                                <a class="form-text" href="<c:out value='${invoiceCodesUrl}'/>" target="_blank" rel="noopener">Invoice classifications for <c:out value="${product.product.sku}"/></a>
+                                            </c:if>
                                             <form:errors path="product.sku" cssClass="error"/>
                                         </div>
                                         <div>

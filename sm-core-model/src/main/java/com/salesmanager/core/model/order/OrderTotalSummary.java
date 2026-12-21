@@ -33,6 +33,12 @@ public class OrderTotalSummary implements Serializable {
 
 	private BigDecimal totalLocal;//final price in local currency
 
+	@com.fasterxml.jackson.annotation.JsonIgnore
+	private BigDecimal invoiceExchangeRate;
+
+	public BigDecimal getInvoiceExchangeRate() { return invoiceExchangeRate; }
+	public void setInvoiceExchangeRate(BigDecimal rate) { invoiceExchangeRate = rate; }
+
 	private String currency; // final price local currency
 	private List<OrderTotal> totals;//all other fees (tax, shipping ....)
 	private List<String> restCalls;
@@ -40,6 +46,16 @@ public class OrderTotalSummary implements Serializable {
 	private String taxNotes;
 	private CheckoutTaxRouting taxRouting;
 	private LocalDate taxDateOverride;
+	// Null infers business status from the buyer. False is an explicit retail purchase.
+	private Boolean businessCustomer;
+
+	public Boolean getBusinessCustomer() {
+		return businessCustomer;
+	}
+
+	public void setBusinessCustomer(Boolean businessCustomer) {
+		this.businessCustomer = businessCustomer;
+	}
 
 	public BigDecimal getSubTotal() {
 		return subTotal;

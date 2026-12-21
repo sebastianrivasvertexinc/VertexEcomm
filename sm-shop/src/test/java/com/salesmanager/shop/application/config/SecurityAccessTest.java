@@ -255,6 +255,7 @@ class SecurityAccessTest {
             var selectedStorePage = admin.exchange("/admin/store/store.html", HttpMethod.GET,
                     new HttpEntity<>(sessionHeaders), String.class);
             assertThat(selectedStorePage.getBody()).contains("Active store <strong>Store to edit</strong>",
+                    "id=\"store-business-address\"", "name=\"_businessAddress\"",
                     "aria-label=\"Edit Store to edit (" + code + ")\" aria-current=\"page\"");
             var selectedTaxPage = admin.exchange("/admin/tax/taxconfiguration/edit.html", HttpMethod.GET,
                     new HttpEntity<>(sessionHeaders), String.class);
@@ -280,6 +281,8 @@ class SecurityAccessTest {
             form.add("storestateprovince", store.getStorestateprovince());
             form.add("weightunitcode", "KG");
             form.add("seizeunitcode", "CM");
+            form.add("_businessAddress", "on");
+            form.add("businessAddress", "true");
             form.add("country.isoCode", active.getCountry().getIsoCode());
             form.add("currency.id", active.getCurrency().getId().toString());
             form.add("defaultLanguage.id", active.getDefaultLanguage().getId().toString());
@@ -292,6 +295,10 @@ class SecurityAccessTest {
 
             MerchantStore updated = merchantStores.getByCode(code);
             assertThat(updated.getStorename()).isEqualTo("Renamed store");
+            assertThat(updated.isBusinessAddress()).isTrue();
+            assertThat(updated.isHeadquarters()).isFalse();
+            assertThat(admin.getForObject("/admin/tax/taxconfiguration/edit.html", String.class))
+                    .contains("Renamed store (" + code + ") · Business");
             assertThat(updated.getParent().getId()).isEqualTo(active.getId());
             assertThat(updated.getInvoiceTemplate()).isEqualTo("custom-template");
             assertThat(updated.getWeightunitcode()).isEqualTo("KG");
@@ -300,8 +307,10 @@ class SecurityAccessTest {
 
             form.remove("weightunitcode");
             form.remove("seizeunitcode");
+            form.remove("businessAddress");
             assertThat(admin.postForObject("/admin/store/save.html", form, String.class)).contains("alert-success");
             MerchantStore unchangedUnits = merchantStores.getByCode(code);
+            assertThat(unchangedUnits.isBusinessAddress()).isFalse();
             assertThat(unchangedUnits.getWeightunitcode()).isEqualTo("KG");
             assertThat(unchangedUnits.getSeizeunitcode()).isEqualTo("CM");
 

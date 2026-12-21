@@ -134,6 +134,47 @@ class OrderConfirmationTest {
     }
 
     @Test
+    void explainsCrossBorderBusinessOrdersWithoutOverridingSubmissionEvidence() throws Exception {
+        var croatia = new Country();
+        croatia.setIsoCode("HR");
+        var seller = new MerchantStore();
+        seller.setCountry(croatia);
+        order.setInvoiceMerchant(seller);
+        var billing = new com.salesmanager.core.model.common.Billing();
+        var us = new Country();
+        us.setIsoCode("US");
+        billing.setCountry(us);
+        billing.setCompany("Test buyer");
+        order.setBilling(billing);
+
+        mvc.perform(confirmation().locale(Locale.ENGLISH)).andExpect(status().isOk())
+                .andExpect(model().attribute("invoiceCountryMismatch", new String[]{"Croatia", "United States"}))
+                .andExpect(model().attributeDoesNotExist("invoiceTransmissionId"))
+                .andExpect(model().attribute("orderInvoiceUrl", INVOICE_URL));
+
+        order.setEInvoiceRestCall("Vertex VRBL submission - POST - HTTP 400");
+        mvc.perform(confirmation()).andExpect(status().isOk())
+                .andExpect(model().attribute("invoiceTransmissionState", "submission-error"))
+                .andExpect(model().attributeDoesNotExist("invoiceCountryMismatch"));
+        verifyNoInteractions(electronicInvoices, franceSandbox);
+    }
+
+    @Test
+    void explainsMissingCroatianBusinessNameOnlyWhenBillingCountryIsKnown() throws Exception {
+        var croatia = new Country();
+        croatia.setIsoCode("HR");
+        store.setCountry(croatia);
+        var billing = new com.salesmanager.core.model.common.Billing();
+        order.setBilling(billing);
+        mvc.perform(confirmation()).andExpect(status().isOk())
+                .andExpect(model().attributeDoesNotExist("invoiceCountryMismatch", "invoiceMissingBusiness"));
+
+        billing.setCountry(croatia);
+        mvc.perform(confirmation()).andExpect(status().isOk())
+                .andExpect(model().attribute("invoiceMissingBusiness", true));
+    }
+
+    @Test
     void showsRecordedDraftAndSubmissionFailureWithoutPollingVertex() throws Exception {
         var country = new Country();
         country.setIsoCode("FI");

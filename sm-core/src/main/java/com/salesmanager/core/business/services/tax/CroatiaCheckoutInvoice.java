@@ -26,6 +26,14 @@ public final class CroatiaCheckoutInvoice {
         return mappings;
     }
 
+    public static boolean sameOib(String first, String second) {
+        try {
+            return SandboxStoreInvoice.croatianOib(first, "buyer").equals(SandboxStoreInvoice.croatianOib(second, "buyer"));
+        } catch (IllegalArgumentException e) {
+            return false;
+        }
+    }
+
     public static boolean validOib(String value) {
         try {
             SandboxStoreInvoice.croatianOib(value, "seller");

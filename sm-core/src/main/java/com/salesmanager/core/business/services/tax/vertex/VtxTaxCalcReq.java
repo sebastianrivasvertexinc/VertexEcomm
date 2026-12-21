@@ -32,8 +32,13 @@ public class VtxTaxCalcReq{
     public ArrayList<LineItem> getLineItems() {
         return this.lineItems; }
     public void setLineItems(ArrayList<LineItem> lineItems) {
-        this.lineItems = lineItems; }
-    ArrayList<LineItem> lineItems;
+        // Number the complete request in submission order, including any shipping lines.
+        for (int i = 0; i < lineItems.size(); i++) {
+            lineItems.get(i).lineItemNumber = i + 1;
+        }
+        this.lineItems = lineItems;
+    }
+    private ArrayList<LineItem> lineItems;
 
     public String getDocumentNumber() {
         return this.documentNumber; }

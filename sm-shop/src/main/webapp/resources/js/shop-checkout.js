@@ -517,6 +517,38 @@ function scheduleAddressQuote() {
 	}, 350);
 }
 
+function setupBusinessCustomer() {
+	const box = document.getElementById('checkout-business-customer');
+	const choice = document.getElementById('checkout-business-choice');
+	if (!box || !choice) return;
+
+	const billingCompany = document.getElementById('customer.billing.company');
+	const shippingCompany = document.getElementById('customer.delivery.company');
+	const separate = document.getElementById('shipToDeliveryAddress');
+
+	function hasCompany() {
+		const pickup = document.querySelector('.shippingOption:checked')?.getAttribute('code') === 'storePickUp';
+		return Boolean(billingCompany?.value.trim() || (separate?.checked && !pickup && shippingCompany?.value.trim()));
+	}
+
+	let hadCompany = hasCompany();
+	if (choice.value) box.checked = choice.value === 'true';
+	else if (hadCompany) box.checked = true;
+	$(box).on('change', function() {
+		choice.value = String(box.checked);
+		scheduleAddressQuote();
+	});
+	$([billingCompany, shippingCompany, separate].filter(Boolean)).on('input change', function() {
+		const current = hasCompany();
+		if (current === hadCompany) return;
+		hadCompany = current;
+		if (choice.value) return;
+		box.checked = current;
+		// The delivery toggle already requests a new shipping quote.
+		if (this !== separate) scheduleAddressQuote();
+	});
+}
+
 function setupInvoiceSummary() {
 	const summary = document.getElementById('checkout-invoice-summary');
 	if (!summary) return;
@@ -708,6 +740,7 @@ $(function() {
 		$('#' + address + 'StateList').empty().prev('.checkout-zone-search').prop('hidden', true);
 		$('#' + address + 'StateProvince').val('');
 	});
+	setupBusinessCustomer();
 	setupInvoiceSummary();
 	setupPeppolPurchaseType();
 	var input = $('#customerBillingVatNumber');
@@ -734,7 +767,7 @@ $(function() {
 		return changed;
 	}
 
-	function queueVatQuote() {
+	function queueBuyerQuote() {
 		markCheckoutQuotePending();
 		setVatCheckState(getVatNumber() ? 'checking' : '');
 		clearTimeout(timer);
@@ -748,12 +781,12 @@ $(function() {
 	if (getVatNumber() && (initial === 'true' || initial === 'false')) {
 		setVatCheckState(initial === 'true' ? 'valid' : 'invalid');
 	}
-	input.on('input', queueVatQuote);
+	input.on('input', queueBuyerQuote);
 	company.on('input change', function() {
 		var enabledChanged = updateVatField();
 		var peppolInvoice = country.val() === document.getElementById('peppol-invoice-buyer')?.dataset.country;
 		if ((enabledChanged || peppolInvoice) && (input.val() || '').trim()) {
-			queueVatQuote();
+			queueBuyerQuote();
 		}
 	});
 	country.on('change', function() {
@@ -806,6 +839,7 @@ $(function() {
 	const routing = {
 		taxpayerCode: initial.dataset.taxpayerCode,
 		taxpayerName: initial.dataset.taxpayerName,
+		businessIndicator: initial.dataset.businessIndicator === 'true',
 		alternativeAddresses: initial.dataset.alternative === 'true',
 		situs: Array.from(initial.querySelectorAll('[data-situs]'), item => item.textContent)
 	};
@@ -816,10 +850,16 @@ $(function() {
 });
 
 function updateCheckoutTaxRouting(routing, pending) {
+	const choice = document.getElementById('checkout-business-choice');
+	const box = document.getElementById('checkout-business-customer');
+	if (box && choice && !choice.value && typeof routing?.businessIndicator === 'boolean') {
+		box.checked = routing.businessIndicator;
+	}
 	const panel = document.getElementById('checkout-tax-routing');
 	if (!panel) return;
 
 	const taxpayer = panel.querySelector('#checkout-taxpayer');
+	const buyer = panel.querySelector('#checkout-tax-business');
 	const treatment = panel.querySelector('#checkout-tax-treatment');
 	const origin = panel.querySelector('#checkout-tax-ship-from');
 	const alternate = panel.querySelector('#checkout-tax-alternate');
@@ -831,6 +871,8 @@ function updateCheckoutTaxRouting(routing, pending) {
 	taxpayer.hidden = !routing?.taxpayerCode;
 	taxpayer.textContent = taxpayer.hidden ? '' : ['Taxpayer', routing.taxpayerCode, routing.taxpayerName]
 		.filter(Boolean).join(' \u00b7 ');
+	buyer.hidden = typeof routing?.businessIndicator !== 'boolean';
+	buyer.textContent = buyer.hidden ? '' : 'Business customer \u00b7 ' + (routing.businessIndicator ? 'Yes' : 'No');
 	origin.hidden = !routing;
 	alternate.hidden = !routing?.alternativeAddresses;
 	result.hidden = !routing;

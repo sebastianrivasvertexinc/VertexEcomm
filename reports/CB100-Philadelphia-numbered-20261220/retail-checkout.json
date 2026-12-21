@@ -1,0 +1,14 @@
+{
+    "method":  "POST",
+    "url":  "https://calcconnect.vertexsmb.com/vertex-ws/v2/supplies",
+    "httpStatus":  200,
+    "checkout":  {
+                     "store":  "DEFAULT",
+                     "billingCompany":  "Philadelphia Retailer",
+                     "shippingCompany":  "Philadelphia Retailer",
+                     "businessCustomer":  false,
+                     "businessIndicator":  false,
+                     "total":  "$14.60",
+                     "taxNotes":  "CB100(CB100) - TOTAL ITEM TAX - 0.37\r\nSales and Use Tax in the STATE of PENNSYLVANIA (6.00%) - 0.10\r\nLocal Sales and Use Tax in the CITY of PHILADELPHIA (2.00%) - 0.03\r\nSugar-Sweetened Beverage Fee in the CITY of PHILADELPHIA - 0.24\r\nSHIPPING(SHIPPING) - TOTAL ITEM TAX - 0.98\r\nSales and Use Tax in the STATE of PENNSYLVANIA (6.00%) - 0.72\r\nLocal Sales and Use Tax in the CITY of PHILADELPHIA (2.00%) - 0.24\r\nSugar-Sweetened Beverage Fee in the CITY of PHILADELPHIA - 0.02\r\n"
+                 }
+}

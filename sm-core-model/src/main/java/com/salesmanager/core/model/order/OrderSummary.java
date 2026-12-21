@@ -26,6 +26,9 @@ public class OrderSummary implements Serializable {
 	private ShippingSummary shippingSummary;
 	private String promoCode;
 	private LocalDate taxDateOverride;
+	// Null infers business status from the buyer. False is an explicit retail purchase.
+	private Boolean businessCustomer;
+	private boolean shipToBillingAddress;
 	private List<ShoppingCartItem> products = new ArrayList<ShoppingCartItem>();
 
 	public void setProducts(List<ShoppingCartItem> products) {
@@ -51,6 +54,22 @@ public class OrderSummary implements Serializable {
 	}
 	public void setPromoCode(String promoCode) {
 		this.promoCode = promoCode;
+	}
+
+	public Boolean getBusinessCustomer() {
+		return businessCustomer;
+	}
+
+	public void setBusinessCustomer(Boolean businessCustomer) {
+		this.businessCustomer = businessCustomer;
+	}
+
+	public boolean isShipToBillingAddress() {
+		return shipToBillingAddress;
+	}
+
+	public void setShipToBillingAddress(boolean shipToBillingAddress) {
+		this.shipToBillingAddress = shipToBillingAddress;
 	}
 
 	public LocalDate getTaxDateOverride() {

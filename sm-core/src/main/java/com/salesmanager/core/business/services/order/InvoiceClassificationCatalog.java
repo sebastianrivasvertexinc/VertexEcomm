@@ -61,6 +61,9 @@ public class InvoiceClassificationCatalog {
         if (rule == null) return null;
         var options = CheckoutInvoiceOptions.forSeller(billingCountry, settings);
         if (!(buyer == InvoiceBuyerType.PUBLIC_AUTHORITY ? options.government() : options.business())) return null;
+        if (skus == null || skus.isEmpty() || skus.stream().anyMatch(sku -> sku == null || sku.isBlank())) {
+            throw new IllegalArgumentException("An invoice product is missing its SKU. Review the cart before submitting.");
+        }
         var keys = new HashSet<>(skus);
         if (rule != InvoiceClassificationRule.AE && !StorePickupShippingQuote.MODULE_CODE.equals(shippingModule)
                 && summary != null && summary.getTotals() != null

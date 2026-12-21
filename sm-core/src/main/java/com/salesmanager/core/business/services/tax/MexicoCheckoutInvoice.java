@@ -62,6 +62,17 @@ public final class MexicoCheckoutInvoice {
                 && !Set.of("XAXX010101000", "XEXX010101000").contains(normalize(value));
     }
 
+    public static boolean matchesTestParties(MerchantStore store, String rfc, String name, String zip,
+                                             java.util.function.Function<String, String> field) {
+        String seller = normalize(field.apply("AccountingSupplierPartyVAT"));
+        String buyer = normalize(field.apply("AccountingCustomerPartyVAT"));
+        return validRfc(seller) && validRfc(buyer) && !seller.equals(buyer)
+                && seller.equals(normalize(store.getVatNumber()))
+                && field.apply("SellerFiscalPostalCode").equals(store.getStorepostalcode())
+                && buyer.equals(normalize(rfc)) && field.apply("BuyerFiscalPostalCode").equals(zip)
+                && normalize(field.apply("BuyerLegalName")).equals(normalize(name));
+    }
+
     public static byte[] build(JsonNode profile, MerchantStore store, Billing buyer, long orderId,
                                Instant issued, List<Line> lines, BigDecimal orderTotal) throws IOException {
         String sender = profile.path("Sender").asText();
@@ -82,9 +93,8 @@ public final class MexicoCheckoutInvoice {
                 || !Set.of("G01", "G03").contains(cfdiUse) || !timeZone.startsWith("America/")) {
             throw new IllegalArgumentException("Provision the Mexico CFDI receiver and registered seller and buyer fiscal details in Vertex End2End TEST.");
         }
-        if (!sellerRfc.equals(normalize(store.getVatNumber())) || !sellerZip.equals(store.getStorepostalcode())
-                || !buyerRfc.equals(normalize(buyer.getVatNumber())) || !buyerZip.equals(buyer.getPostalCode())
-                || !normalize(buyerName).equals(normalize(buyer.getCompany()))) {
+        if (!matchesTestParties(store, buyer.getVatNumber(), buyer.getCompany(), buyer.getPostalCode(),
+                field -> profile.path(field).asText())) {
             throw new IllegalArgumentException("Use the registered Mexico TEST seller RFC and fiscal postal code, plus the buyer's registered name, RFC and fiscal postal code.");
         }
         if (lines.isEmpty() || orderTotal == null || orderTotal.signum() <= 0) {

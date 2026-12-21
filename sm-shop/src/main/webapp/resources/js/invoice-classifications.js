@@ -50,10 +50,18 @@
   }
   function selectItem() {
     selection++;
+    filter.disabled = !sku.value;
+    validate.disabled = !sku.value;
+    el('reset').disabled = !sku.value;
     el('mode').value = 'both';
-    el('mode').disabled = false;
+    el('mode').disabled = !sku.value;
     quote.textContent = '';
-    test.disabled = false;
+    test.disabled = !sku.value;
+    if (!sku.value) {
+      driverStatus('Select a product', '');
+      el('basis').textContent = '';
+      return;
+    }
     el('basis').textContent = 'Philadelphia, PA 19107 · ' +
       (sku.value === 'SHIPPING' ? '$12 shipping sample' : 'One item at the DEFAULT price') +
       ' · Anonymous quote only. No order or invoice is created.';
@@ -111,7 +119,11 @@
     const s = sku.value;
     el('lines').replaceChildren();
     el('examples').disabled = !data.examples[s]?.codes;
-    el('suggest').disabled = s === 'SHIPPING';
+    el('suggest').disabled = !s || s === 'SHIPPING';
+    if (!s) {
+      save.disabled = true;
+      return status('This SKU is no longer in the DEFAULT catalog. Select another product.', true);
+    }
     for (const r of data.profiles) {
       if (s === 'SHIPPING' && r.id === 'AE') continue;
       const k = key(s, r.id), saved = approved.get(k), sample = example(s, r);
@@ -161,14 +173,16 @@
     data = await request('data.html');
     approved.clear();
     for (const row of data.saved) approved.set(key(row.sku, row.rule), row);
-    const selected = sku.value || 'CB100';
+    const params = new URLSearchParams(location.search);
+    const selected = sku.value || params.get('sku');
     sku.replaceChildren(...data.skus.map(s => new Option(s, s)));
-    if (data.skus.includes(selected)) sku.value = selected;
+    // An unknown SKU leaves the picker empty so another product cannot be edited by accident.
+    if (selected) sku.value = selected;
     if (filter.options.length === 2) {
       for (const r of data.profiles) {
         if (r.id.length === 2) filter.add(new Option(r.country, r.id));
       }
-      const country = new URLSearchParams(location.search).get('country');
+      const country = params.get('country');
       if (data.profiles.some(r => r.id === country)) filter.value = country;
     }
     selectItem();

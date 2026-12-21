@@ -344,6 +344,7 @@ class CheckoutPersistenceTest {
         MockMvc mvc = MockMvcBuilders.webAppContextSetup(web).apply(springSecurity()).build();
         MockHttpSession admin = new MockHttpSession();
         mvc.perform(get("/admin/products/products.html").session(admin)).andExpect(status().isOk());
+        assertOrderProductLink(mvc, admin, headquartersProduct);
         saveProductAvailability(mvc, admin, headquartersProduct, 17, false);
         entityManager.find(Product.class, headquartersProduct.getId())
                 .setDateAvailable(Date.from(Instant.now().plus(2, ChronoUnit.DAYS)));
@@ -362,6 +363,7 @@ class CheckoutPersistenceTest {
                 .andExpect(jsonPath("$.response.endRow").value(1))
                 .andExpect(jsonPath("$.response.data[0].productId").value(localProduct.getId().intValue()));
         assertFalse(entityManager.find(Product.class, localProduct.getId()).isPreOrder());
+        assertOrderProductLink(mvc, admin, localProduct);
         mvc.perform(get("/admin/products/editProduct.html").session(admin).param("id", localProduct.getId().toString()))
                 .andExpect(status().isOk()).andExpect(model().attribute("headquartersQuantity", 17));
         saveProductAvailability(mvc, admin, localProduct, 100000, true);
@@ -385,6 +387,13 @@ class CheckoutPersistenceTest {
         Product unmatched = unavailableProduct(local, "STOCK_LOCAL_ONLY");
         unmatched.getAvailabilities().iterator().next().setProductQuantity(10);
         assertEquals(0, productStock.availableQuantity(unmatched));
+    }
+
+    private void assertOrderProductLink(MockMvc mvc, MockHttpSession admin, Product expected) throws Exception {
+        var view = mvc.perform(get("/admin/products/viewEditProduct.html").session(admin).param("sku", expected.getSku()))
+                .andExpect(status().isOk()).andExpect(model().attributeExists("product")).andReturn().getModelAndView();
+        var selected = (com.salesmanager.shop.admin.model.catalog.Product) view.getModel().get("product");
+        assertEquals(expected.getId(), selected.getProduct().getId());
     }
 
     private Product unavailableProduct(MerchantStore store) {
@@ -582,6 +591,25 @@ class CheckoutPersistenceTest {
             assertEquals("18 Delivery Avenue", hqQuote.at("/taxRouting/destination/street").asText());
             assertEquals("Harrisburg", hqQuote.at("/taxRouting/destination/city").asText());
             assertEquals("17101", hqQuote.at("/taxRouting/destination/postalCode").asText());
+            assertEquals("false", hqQuote.at("/taxRouting/businessIndicator").asText());
+            for (var buyerForm : List.of(
+                    new BuyerForm("Billing retailer", "", null, true, true),
+                    new BuyerForm("Billing retailer", "", false, true, false),
+                    new BuyerForm("", "Shipping retailer", null, true, true),
+                    new BuyerForm("", "Shipping retailer", false, true, false),
+                    new BuyerForm("Billing retailer", "Shipping retailer", false, true, false),
+                    new BuyerForm("Billing retailer", "Shipping retailer", true, true, true),
+                    new BuyerForm("", "Inactive retailer", null, false, false),
+                    new BuyerForm("", "", true, false, true),
+                    new BuyerForm("", "", null, true, false))) {
+                JsonNode refreshed = checkoutQuote(mvc, shopper, cartCode, "US", "US", "Philadelphia", "PA",
+                        "19107", mapper, buyerForm);
+                assertSuccessfulQuote(refreshed, request);
+                JsonNode buyer = request.getAndSet(null).path("customer");
+                assertEquals(Boolean.toString(buyerForm.expected()), buyer.at("/customerCode/isBusinessIndicator").asText(), buyerForm.toString());
+                assertEquals(buyer.at("/customerCode/isBusinessIndicator"), refreshed.at("/taxRouting/businessIndicator"));
+                assertFalse(buyer.path("isTaxExempt").asBoolean(true));
+            }
 
             mvc.perform(post("/admin/store/switch.html").session(admin)
                             .param("section", "tax")
@@ -705,11 +733,23 @@ class CheckoutPersistenceTest {
     private JsonNode checkoutQuote(MockMvc mvc, MockHttpSession shopper, String cartCode, String billingCountry,
             String deliveryCountry, String deliveryCity, String deliveryRegion, String deliveryPostalCode,
             ObjectMapper mapper) throws Exception {
-        var result = mvc.perform(post("/shop/order/shippingQuotes.json").session(shopper)
+        return checkoutQuote(mvc, shopper, cartCode, billingCountry, deliveryCountry, deliveryCity,
+                deliveryRegion, deliveryPostalCode, mapper, new BuyerForm("", "", null, true, false));
+    }
+
+    private record BuyerForm(String billingCompany, String shippingCompany, Boolean choice, boolean separate, boolean expected) {}
+
+    private JsonNode checkoutQuote(MockMvc mvc, MockHttpSession shopper, String cartCode, String billingCountry,
+            String deliveryCountry, String deliveryCity, String deliveryRegion, String deliveryPostalCode,
+            ObjectMapper mapper, BuyerForm buyer) throws Exception {
+        var form = post("/shop/order/shippingQuotes.json").session(shopper)
                         .param("cartCode", cartCode)
-                        .param("shipToDeliveryAddress", "true")
+                        .param("businessCustomer", buyer.choice() == null ? "" : buyer.choice().toString())
+                        .param("_shipToDeliveryAddress", "on")
                         .param("customer.emailAddress", "routing@example.test")
                         .param("customer.billing.country", billingCountry)
+                        .param("customer.billing.company", buyer.billingCompany())
+                        .param("customer.delivery.company", buyer.shippingCompany())
                         .param("customer.billing.city", "Philadelphia")
                         .param("customer.billing.stateProvince", "PA")
                         .param("customer.billing.postalCode", "19103")
@@ -718,8 +758,9 @@ class CheckoutPersistenceTest {
                         .param("customer.delivery.city", deliveryCity)
                         .param("customer.delivery.stateProvince", deliveryRegion)
                         .param("customer.delivery.postalCode", deliveryPostalCode)
-                        .param("customer.delivery.address", "18 Delivery Avenue"))
-                .andExpect(status().isOk()).andReturn();
+                        .param("customer.delivery.address", "18 Delivery Avenue");
+        if (buyer.separate()) form.param("shipToDeliveryAddress", "true");
+        var result = mvc.perform(form).andExpect(status().isOk()).andReturn();
         return mapper.readTree(result.getResponse().getContentAsString());
     }
 
@@ -727,6 +768,9 @@ class CheckoutPersistenceTest {
         assertTrue(checkout.path("errorMessage").asText("").isEmpty(), () -> checkout.path("errorMessage").asText());
         assertNotNull(request.get(), "Checkout did not reach the O Series test receiver");
         assertEquals("QUOTATION", request.get().path("saleMessageType").asText());
+        assertEquals(1, request.get().at("/lineItems/0/lineItemNumber").asInt());
+        assertEquals("SHIPPING", request.get().at("/lineItems/1/product/value").asText());
+        assertEquals(2, request.get().at("/lineItems/1/lineItemNumber").asInt());
     }
 
     private void sendRoutingTestResponse(HttpExchange exchange, String body) throws IOException {
@@ -817,7 +861,7 @@ class CheckoutPersistenceTest {
         var shipTo = new CheckoutTaxRouting.Location("Shipping address", null, null, "BE",
                 "DE", "Example street", "Berlin", "10115");
         var routing = new CheckoutTaxRouting("Selected taxpayer", "Example company", null, null, null,
-                shipTo, false, List.of("DESTINATION"));
+                shipTo, false, List.of("DESTINATION"), true);
         order.recordOseriesRouting(routing);
         entityManager.persist(order);
         entityManager.flush();

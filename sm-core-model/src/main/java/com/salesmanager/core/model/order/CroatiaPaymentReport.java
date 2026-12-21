@@ -11,6 +11,7 @@ import jakarta.persistence.OrderColumn;
 import jakarta.persistence.Table;
 import jakarta.persistence.Version;
 import java.math.BigDecimal;
+import java.time.Instant;
 import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.List;
@@ -20,6 +21,7 @@ import java.util.UUID;
 @Entity
 @Table(name = "HR_SANDBOX_PAYMENT")
 public class CroatiaPaymentReport {
+    public static final int MAX_ATTEMPTS = 3;
     @Id
     @Column(name = "ORDER_ID")
     private Long orderId;
@@ -43,6 +45,9 @@ public class CroatiaPaymentReport {
     private String reportingId;
     private String requestId;
     private boolean terminal;
+    // Only newly confirmed POSTs are eligible for server-side monitoring.
+    @Column(name = "MONITOR_UNTIL")
+    private Instant monitorUntil;
 
     protected CroatiaPaymentReport() { }
 
@@ -54,15 +59,24 @@ public class CroatiaPaymentReport {
     }
 
     public void reserveRetry() {
+        if (isRetryLimitReached() || paymentMessageId == null || !terminal
+                || reportingId != null || requestId != null || timestampFailures.contains(paymentMessageId)) {
+            throw new IllegalStateException("Payment report cannot be reserved again.");
+        }
         timestampFailures.add(paymentMessageId);
         paymentMessageId = null;
+        monitorUntil = null;
         transportStatus = null;
         acknowledgement = null;
         terminal = false;
     }
 
     public void submitted(UUID messageId) {
+        if (paymentMessageId != null || messageId == null || timestampFailures.contains(messageId)) {
+            throw new IllegalStateException("Expected a new payment message ID.");
+        }
         paymentMessageId = messageId;
+        monitorUntil = Instant.now().plusSeconds(300);
         transportStatus = "Submitted";
         acknowledgement = "Awaiting payment e-report acknowledgement";
     }
@@ -73,12 +87,15 @@ public class CroatiaPaymentReport {
         if (!reportingId.isBlank()) this.reportingId = reportingId;
         if (!requestId.isBlank()) this.requestId = requestId;
         this.terminal = terminal;
+        if (terminal) monitorUntil = null;
     }
 
     public Long getOrderId() { return orderId; }
     public UUID getInvoiceMessageId() { return invoiceMessageId; }
     public UUID getPaymentMessageId() { return paymentMessageId; }
     public List<UUID> getTimestampFailures() { return List.copyOf(timestampFailures); }
+    public int getAttemptCount() { return timestampFailures.size() + 1; }
+    public boolean isRetryLimitReached() { return getAttemptCount() >= MAX_ATTEMPTS; }
     public LocalDate getPaidDate() { return paidDate; }
     public BigDecimal getAmount() { return amount; }
     public String getTransportStatus() { return transportStatus; }

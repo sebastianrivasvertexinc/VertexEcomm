@@ -9,6 +9,7 @@ import org.json.JSONObject;
 import java.util.Collection;
 import java.util.LinkedHashMap;
 import java.util.Map;
+import java.util.TreeSet;
 
 /** A fixed selection per SKU, including freight when billed as its own line. */
 public record InvoiceLineCodes(InvoiceClassificationRule rule, Map<String, Value> values) {
@@ -19,15 +20,18 @@ public record InvoiceLineCodes(InvoiceClassificationRule rule, Map<String, Value
     static InvoiceLineCodes resolve(InvoiceClassificationRule rule, TaxConfiguration settings,
                                     Collection<String> keys, Map<String, Value> overrides, boolean hq) {
         var result = new LinkedHashMap<String, Value>();
-        Map<String, String> kpd = rule == InvoiceClassificationRule.HR
+        // A fully classified cart has no dependency on the seller's legacy SKU lists.
+        boolean needsFallback = keys.stream().anyMatch(sku -> !overrides.containsKey(sku));
+        Map<String, String> kpd = needsFallback && rule == InvoiceClassificationRule.HR
                 ? CroatiaCheckoutInvoice.classifications(settings.getCroatiaCheckoutKpd()) : Map.of();
-        var sat = rule == InvoiceClassificationRule.MX
+        var sat = needsFallback && rule == InvoiceClassificationRule.MX
                 ? MexicoCheckoutInvoice.classifications(settings.getMexicoCheckoutSat()) : Map.<String, MexicoCheckoutInvoice.Classification>of();
         boolean examples = hq && switch (rule) {
             case HR -> settings.isCroatiaCheckoutSandbox() || settings.isCroatiaCheckoutPreview();
             case MX -> settings.isMexicoCheckoutSandbox() || settings.isMexicoCheckoutPreview();
             default -> settings.isPeppolCheckoutSandbox() || settings.isPeppolCheckoutPreview();
         };
+        var missing = new TreeSet<String>();
         for (String sku : keys) {
             if (sku == null || sku.isBlank()) throw new IllegalArgumentException("An invoice product is missing its SKU.");
             var value = overrides.get(sku);
@@ -35,8 +39,9 @@ public record InvoiceLineCodes(InvoiceClassificationRule rule, Map<String, Value
             if (value == null && sat.containsKey(sku)) value = rule.validate(sat.get(sku).productCode(), sat.get(sku).unit());
             if (value == null && examples) value = InvoiceProductExamples.value(sku, rule);
             if (value != null) result.put(sku, value);
-            else if (rule.required) throw missing(rule, sku);
+            else if (rule.required) missing.add(sku);
         }
+        if (!missing.isEmpty()) throw missing(rule, String.join(", ", missing));
         return new InvoiceLineCodes(rule, result);
     }
 
@@ -65,7 +70,7 @@ public record InvoiceLineCodes(InvoiceClassificationRule rule, Map<String, Value
         var values = new LinkedHashMap<String, Value>();
         for (String sku : rows.keySet()) {
             var row = rows.getJSONObject(sku);
-            values.put(sku, new Value(row.getString("code"), row.getString("unit")));
+            values.put(sku, expected.validate(row.getString("code"), row.getString("unit")));
         }
         return new InvoiceLineCodes(expected, values);
     }

@@ -115,15 +115,11 @@ public class ProductController {
 	@RequestMapping(value="/admin/products/viewEditProduct.html", method=RequestMethod.GET)
 	public String displayProductEdit(@RequestParam("sku") String sku, Model model, HttpServletRequest request, HttpServletResponse response) throws Exception {
 		
-		Language language = (Language)request.getAttribute("LANGUAGE");
-		Product dbProduct = productService.getByCode(sku, language);
-		
-		long productId = -1;//non existent
-		if(dbProduct!=null) {
-			productId = dbProduct.getId();
-		}
-		
-		return displayProduct(productId,model,request,response);
+		// HQ and the country stores can share the same SKU.
+		MerchantStore store = (MerchantStore) request.getAttribute(Constants.ADMIN_STORE);
+		Product dbProduct = productService.getByCode(sku, store);
+		if (dbProduct == null) return "redirect:/admin/products/products.html";
+		return displayProduct(dbProduct.getId(), model, request, response);
 	}
 	
 	@PreAuthorize("hasRole('PRODUCTS')")
