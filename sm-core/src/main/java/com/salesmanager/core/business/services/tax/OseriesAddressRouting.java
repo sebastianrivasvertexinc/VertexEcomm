@@ -43,7 +43,7 @@ final class OseriesAddressRouting {
     }
 
     static Resolution apply(TaxConfiguration config, MerchantStore store, MerchantStoreService stores, Billing billing,
-                      Delivery delivery, boolean storePickup, Seller seller, Customer customer) throws ServiceException {
+                      Delivery delivery, boolean storePickup, Boolean businessChoice, Seller seller, Customer customer) throws ServiceException {
         Destination billTo = address(billing.getCountry(), billing.getZone(), billing.getState(), billing.getCity(),
                 billing.getPostalCode(), billing.getAddress());
         Destination storefront = address(store);
@@ -111,6 +111,10 @@ final class OseriesAddressRouting {
         customer.destination = requiredAddress(addresses, destination, "destination", store, shipTo.country);
         customer.administrativeDestination = AddressSource.NONE.equals(administrativeDestination) ? null
                 : requiredAddress(addresses, administrativeDestination, "administrative destination", store, shipTo.country);
+        // The shopper can buy for personal use even at a business address.
+        customer.customerCode.isBusinessIndicator = businessChoice != null ? businessChoice
+                : customer.customerCode.isBusinessIndicator || businessDestination(destination, storeSources)
+                        || businessDestination(administrativeDestination, storeSources);
         boolean alternative = customer.administrativeDestination != null
                 || (shipFrom != null && !sameAddress(storefront, shipFrom))
                 || (seller.administrativeOrigin != null && !sameAddress(storefront, seller.administrativeOrigin))
@@ -121,7 +125,7 @@ final class OseriesAddressRouting {
                 describe(shipFrom, physicalOrigin, storeSources, shippingLabel),
                 describe(customer.administrativeDestination, administrativeDestination, storeSources, shippingLabel),
                 describe(customer.destination, destination, storeSources, shippingLabel),
-                alternative, List.of());
+                alternative, List.of(), null);
         return new Resolution(routing, invoiceSeller,
                 shipFrom == null ? countryCode(invoiceSeller.getCountry()) : shipFrom.country);
     }
@@ -140,8 +144,17 @@ final class OseriesAddressRouting {
         seller.physicalOrigin = origin == null ? null : new PhysicalOrigin(address(origin));
         customer.administrativeDestination = address(routing.administrativeDestination());
         customer.destination = address(routing.destination());
+        if (routing.businessIndicator() != null) {
+            customer.customerCode.isBusinessIndicator = routing.businessIndicator();
+        }
         return new Resolution(routing, invoiceSeller,
                 origin == null ? countryCode(invoiceSeller.getCountry()) : origin.country());
+    }
+
+    private static boolean businessDestination(String source, Map<String, MerchantStore> stores) {
+        if (PICKUP.equals(source) || AddressSource.SHIPPING.equals(source)) return false;
+        MerchantStore store = stores.get(source);
+        return store != null && store.isBusinessAddress();
     }
 
     private static Destination address(Location location) {

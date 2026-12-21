@@ -133,29 +133,15 @@ public class  TaxServiceVtxImpl
 
 			calcRequest.setSeller(seller);
 
-			com.salesmanager.core.business.services.tax.vertex.Customer cust = new com.salesmanager.core.business.services.tax.vertex.Customer();
-			CustomerCode custCode=new CustomerCode();
-			custCode.value	=customer.getEmailAddress();
-
-			cust.customerCode=custCode;
-		/*	if (validVAT==Boolean.TRUE)//TODO need to make sure this logic is valid for US
-				cust.isTaxExempt= true;*/
 			Delivery quotedDelivery = shippingSummary == null ? null : shippingSummary.getDeliveryAddress();
 			Delivery shipTo = quotedDelivery != null && quotedDelivery.getCountry() != null
 					? quotedDelivery : customer.getDelivery();
+			// The form can still contain a previous shipping company after switching back to billing.
+			Delivery buyerDelivery = storePickup || orderSummary.isShipToBillingAddress() ? null : shipTo;
+			var cust = vertexBuyer(customer, customer.getBilling(), validVAT, buyerDelivery);
 			var resolution = OseriesAddressRouting.apply(taxConfiguration, store, merchantStoreService,
-					customer.getBilling(), shipTo, storePickup, seller, cust);
+					customer.getBilling(), shipTo, storePickup, orderSummary.getBusinessCustomer(), seller, cust);
 			applyCroatianRegistration(seller, resolution.invoiceSeller(), cust.destination);
-
-			cust.taxRegistrations = new ArrayList<TaxRegistration>();
-			TaxRegistration tr = new TaxRegistration();
-			if (validVAT) {
-				tr.setTaxRegistrationNumber(customer.getBilling().getVatNumber()); //modified to get VAT number from front page
-				tr.setIsoCountryCode(customer.getBilling().getCountry().getIsoCode());
-				cust.customerCode.isBusinessIndicator=true;
-				cust.taxRegistrations.add(tr)		;
-			}
-
 
 			calcRequest.setCustomer(cust);
 
@@ -217,7 +203,8 @@ public class  TaxServiceVtxImpl
 			vtxEngineCalculation=doCalculation(calcRequest, accessToken, taxConfiguration.getTaxCalcURL());
 			if (vtxEngineCalculation != null && vtxEngineCalculation.data != null
 					&& vtxEngineCalculation.data.getlineItems() != null) {
-				vtxEngineCalculation.taxRouting = resolution.routing().withSitus(situs(vtxEngineCalculation));
+				vtxEngineCalculation.taxRouting = resolution.routing().withTaxResult(
+						cust.customerCode.isBusinessIndicator, situs(vtxEngineCalculation));
 			}
 		} catch (IOException e) {
 			throw new RuntimeException(e);
@@ -234,6 +221,25 @@ public class  TaxServiceVtxImpl
 
 
 	}
+	private static com.salesmanager.core.business.services.tax.vertex.Customer vertexBuyer(
+			Customer customer, Billing billing, boolean validVAT, Delivery buyerDelivery) {
+		var buyer = new com.salesmanager.core.business.services.tax.vertex.Customer();
+		buyer.customerCode = new CustomerCode();
+		buyer.customerCode.value = customer.getEmailAddress();
+		String country = billing.getCountry().getIsoCode();
+		// Business status does not grant an exemption or create a VAT registration.
+		buyer.customerCode.isBusinessIndicator = validVAT || StringUtils.isNotBlank(billing.getCompany())
+				|| (buyerDelivery != null && StringUtils.isNotBlank(buyerDelivery.getCompany()));
+		buyer.taxRegistrations = new ArrayList<>();
+		if (validVAT) {
+			var registration = new TaxRegistration();
+			registration.setTaxRegistrationNumber(billing.getVatNumber());
+			registration.setIsoCountryCode(country);
+			buyer.taxRegistrations.add(registration);
+		}
+		return buyer;
+	}
+
 	private static List<String> situs(VtxTaxCalc result) {
 		if (result.data == null || result.data.getlineItems() == null) return List.of();
 		return result.data.getlineItems().stream()
@@ -293,31 +299,17 @@ public class  TaxServiceVtxImpl
 
 			calcRequest.setSeller(seller);
 
-			com.salesmanager.core.business.services.tax.vertex.Customer cust = new com.salesmanager.core.business.services.tax.vertex.Customer();
-			CustomerCode custCode=new CustomerCode();
-			custCode.value	=customer.getEmailAddress();
-
-
-
-			boolean validVAT = validateBillingVat(billing, taxConfiguration);
-			cust.customerCode=custCode;
 			Delivery orderDelivery = order.getDelivery();
 			Delivery shipTo = orderDelivery != null && orderDelivery.getCountry() != null
 					? orderDelivery : customer.getDelivery();
+			var cust = vertexBuyer(customer, billing, validateBillingVat(billing, taxConfiguration),
+					storePickup ? null : shipTo);
 			var quoted = summary.getTaxRouting();
 			var resolution = quoted == null
-					? OseriesAddressRouting.apply(taxConfiguration, store, merchantStoreService, billing, shipTo, storePickup, seller, cust)
+					? OseriesAddressRouting.apply(taxConfiguration, store, merchantStoreService, billing, shipTo,
+							storePickup, summary.getBusinessCustomer(), seller, cust)
 					: OseriesAddressRouting.fromQuote(quoted, store, merchantStoreService, seller, cust);
 			applyCroatianRegistration(seller, resolution.invoiceSeller(), cust.destination);
-
-			cust.taxRegistrations = new ArrayList<TaxRegistration>();
-			TaxRegistration tr = new TaxRegistration();
-			if (validVAT) {
-				tr.setTaxRegistrationNumber(billing.getVatNumber());
-				tr.setIsoCountryCode(billing.getCountry().getIsoCode());
-				cust.customerCode.isBusinessIndicator=true;
-				cust.taxRegistrations.add(tr);
-			}
 
 			calcRequest.setCustomer(cust);
 
@@ -368,7 +360,8 @@ public class  TaxServiceVtxImpl
 			vtxEngineCalculation=doCalculation(calcRequest, accessToken, taxConfiguration.getTaxCalcURL());
 			if (vtxEngineCalculation != null) {
 				order.setInvoiceMerchant(resolution.invoiceSeller());
-				vtxEngineCalculation.taxRouting = resolution.routing().withSitus(situs(vtxEngineCalculation));
+				vtxEngineCalculation.taxRouting = resolution.routing().withTaxResult(
+						cust.customerCode.isBusinessIndicator, situs(vtxEngineCalculation));
 				order.recordOseriesRouting(vtxEngineCalculation.taxRouting);
 				vtxEngineCalculation.physicalOriginCountry = resolution.physicalOriginCountry();
 				vtxEngineCalculation.destinationCountry = cust.destination.country;
@@ -449,7 +442,6 @@ public class  TaxServiceVtxImpl
 		customer.destination.postalCode = "19107";
 		request.setCustomer(customer);
 		var line = new LineItem();
-		line.lineItemNumber = 1;
 		line.unitPrice = line.extendedPrice = amount;
 		line.quantity = new Quantity();
 		line.quantity.value = 1;

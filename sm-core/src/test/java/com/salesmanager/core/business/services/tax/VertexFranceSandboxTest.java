@@ -469,7 +469,7 @@ class VertexFranceSandboxTest {
                 new CroatiaCheckoutInvoice.Line("SUPPORT", "IT support", "Remote help & troubleshooting", "62.90.90",
                         new BigDecimal("3"), "C62", new BigDecimal("10.25"), new BigDecimal("30.75"), 25, new BigDecimal("7.69")),
                 new CroatiaCheckoutInvoice.Line("SECOND", "Second product", "Second description", "58.11.11",
-                        new BigDecimal("2"), "C62", new BigDecimal("4.00"), new BigDecimal("8.00"), 5, new BigDecimal("0.40")));
+                        new BigDecimal("2"), "XBX", new BigDecimal("4.00"), new BigDecimal("8.00"), 5, new BigDecimal("0.40")));
         var sandbox = new VertexFranceSandbox(documents, client, profileFile());
         assertThrows(IllegalArgumentException.class, () -> sandbox.submitCroatiaCheckout(store, "HR42523247815", 6250L, lines, com.salesmanager.core.model.payments.PaymentType.MONEYORDER));
         verifyNoInteractions(client);
@@ -483,6 +483,14 @@ class VertexFranceSandboxTest {
             var first = (org.w3c.dom.Element) invoiceLines.item(0);
             var sellerItem = (org.w3c.dom.Element) first.getElementsByTagNameNS("*", "SellersItemIdentification").item(0);
             assertEquals("SUPPORT", sellerItem.getElementsByTagNameNS("*", "ID").item(0).getTextContent());
+            assertEquals("62.90.90", first.getElementsByTagNameNS("*", "ItemClassificationCode").item(0).getTextContent());
+            assertEquals("C62", ((org.w3c.dom.Element) first.getElementsByTagNameNS("*", "InvoicedQuantity").item(0)).getAttribute("unitCode"));
+            var second = (org.w3c.dom.Element) invoiceLines.item(1);
+            var quantity = (org.w3c.dom.Element) second.getElementsByTagNameNS("*", "InvoicedQuantity").item(0);
+            assertEquals("SECOND", second.getElementsByTagNameNS("*", "SellersItemIdentification").item(0).getTextContent().strip());
+            assertEquals("58.11.11", second.getElementsByTagNameNS("*", "ItemClassificationCode").item(0).getTextContent());
+            assertEquals("XBX", quantity.getAttribute("unitCode"));
+            assertEquals("2", quantity.getTextContent());
             assertEquals("Remote help & troubleshooting", first.getElementsByTagNameNS("*", "Description").item(0).getTextContent());
             assertEquals("3", first.getElementsByTagNameNS("*", "InvoicedQuantity").item(0).getTextContent());
             assertEquals("30.75", first.getElementsByTagNameNS("*", "LineExtensionAmount").item(0).getTextContent());

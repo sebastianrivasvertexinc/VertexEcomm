@@ -86,6 +86,14 @@ public class Order extends SalesManagerEntity<Long, Order> {
 	//What was the exchange rate
 	@Column (name ="CURRENCY_VALUE")
 	private BigDecimal currencyValue = new BigDecimal(1);//default 1-1
+
+	// Keep the full quoted rate. Recomputing it from a rounded invoice total loses precision.
+	@JsonIgnore
+	@Column(name = "INVOICE_EXCHANGE_RATE", precision = 32, scale = 16)
+	private BigDecimal invoiceExchangeRate;
+
+	public BigDecimal getInvoiceExchangeRate() { return invoiceExchangeRate; }
+	public void setInvoiceExchangeRate(BigDecimal rate) { invoiceExchangeRate = rate; }
 	
 	@Column (name ="ORDER_TOTAL")
 	private BigDecimal total;

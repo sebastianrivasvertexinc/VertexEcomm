@@ -1,0 +1,11 @@
+{
+  "mappedEntities" : {
+    "taxpayerId" : "12512ff9-d3e5-a147-3e8c-92201258af11",
+    "owningTaxpayerCode" : "DavesEcomm HQ",
+    "owningTaxpayerName" : "Ecomm_test"
+  },
+  "categoryId" : "df9d02a1-defd-e305-f260-8e3ba561a8b4",
+  "taxabilityCategoryName" : "Carbonated Soft Drinks",
+  "startDate" : "2026-12-20",
+  "id" : "a956b54e-8f4b-5620-952b-a91ca45ed94e"
+}

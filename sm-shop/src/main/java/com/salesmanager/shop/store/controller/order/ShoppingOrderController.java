@@ -250,6 +250,7 @@ public class ShoppingOrderController extends AbstractController {
 				if(anonymousCustomer!=null && anonymousCustomer.getBilling()!=null) {
 					Billing billing = customer.getBilling();
 					billing.setCity(anonymousCustomer.getBilling().getCity());
+					billing.setCompany(anonymousCustomer.getBilling().getCompany());
 					billing.setBuyerType(anonymousCustomer.getBilling().getBuyerType());
 					billing.setPeppolScheme(anonymousCustomer.getBilling().getPeppolScheme());
 					billing.setPeppolEndpoint(anonymousCustomer.getBilling().getPeppolEndpoint());

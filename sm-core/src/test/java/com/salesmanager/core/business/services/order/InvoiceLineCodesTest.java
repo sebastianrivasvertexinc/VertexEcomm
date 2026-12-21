@@ -12,6 +12,30 @@ import java.util.Map;
 import static org.junit.jupiter.api.Assertions.*;
 
 class InvoiceLineCodesTest {
+    @Test
+    void reportsEveryUnclassifiedSkuOnceAndKeepsFreightSeparate() {
+        var rule = InvoiceClassificationRule.HR;
+        var config = new TaxConfiguration();
+        config.setCroatiaCheckoutSandbox(true);
+        var keys = List.of("NEW-B", "NEW-A", "NEW-B", "SHIPPING", "NEW-C");
+        var error = assertThrows(IllegalArgumentException.class, () -> InvoiceLineCodes.resolve(rule,
+                config, keys, Map.of("NEW-C", rule.validate("47.24.02", "XBX")), true));
+        assertEquals("Missing Croatia KPD 2025 classification for NEW-A, NEW-B, SHIPPING. Review Product Invoice Classifications.",
+                error.getMessage());
+    }
+
+    @Test
+    void approvedMixedCartDoesNotReadObsoleteSellerMappings() {
+        var rule = InvoiceClassificationRule.MX;
+        var config = new TaxConfiguration();
+        config.setMexicoCheckoutSandbox(true);
+        config.setMexicoCheckoutSat("obsolete");
+        var approved = Map.of("PACK", rule.validate("50161813", "XBX"), "DEVICE", rule.validate("52141526", "H87"),
+                "SHIPPING", rule.validate("78102200", "E48"));
+        var codes = InvoiceLineCodes.resolve(rule, config, List.of("PACK", "DEVICE", "SHIPPING"), approved, true);
+        assertEquals(approved, InvoiceLineCodes.read(codes.snapshot(), rule).values());
+    }
+
     @ParameterizedTest
     @CsvSource({
         "HR,BUSINESS,VRBL:HR:KPD,47.25.20,C62", "MX,BUSINESS,VRBL:MX:ProductService,50202306,H87",

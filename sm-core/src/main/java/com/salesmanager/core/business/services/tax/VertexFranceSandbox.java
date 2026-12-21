@@ -892,6 +892,8 @@ public class VertexFranceSandbox {
         return submit(profile(DEFAULT_PROFILE), statement);
     }
 
+    static final String NO_PAYMENT_RECEIPT = "No payment e-report acknowledgement returned";
+
     public record CroatiaPaymentStatus(String messageStatus, String acknowledgement, String reportingId,
                                        String requestId, String diagnostic, boolean terminal) { }
 
@@ -937,7 +939,7 @@ public class VertexFranceSandbox {
         UUID reportingId = VertexEInvoiceDocuments.documentId(response.path("externalReferences").path("EREPORTING_ID").asText());
         String reference = reportingId == null ? "" : reportingId.toString();
         if (acknowledgement == null) return new CroatiaPaymentStatus(status.label(),
-                status == MessageStatus.ERROR ? "No payment e-report acknowledgement returned"
+                status == MessageStatus.ERROR ? NO_PAYMENT_RECEIPT
                         : "Awaiting payment e-report acknowledgement",
                 reference, "", paymentDiagnostic(response, report.status()), status == MessageStatus.ERROR);
         String label = acknowledgement.accepted() ? "Payment e-report accepted by Croatian Tax Administration"

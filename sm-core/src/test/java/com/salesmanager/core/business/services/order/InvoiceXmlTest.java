@@ -4,6 +4,8 @@ import com.salesmanager.core.business.repositories.order.OrderRepository;
 import com.salesmanager.core.business.repositories.order.orderproduct.OrderProductDownloadRepository;
 import com.salesmanager.core.business.services.catalog.product.ProductService;
 import com.salesmanager.core.business.services.catalog.product.availability.ProductStockService;
+import com.salesmanager.core.business.services.order.ordertotal.OrderTotalService;
+import com.salesmanager.core.business.services.shipping.ShippingService;
 import com.salesmanager.core.business.services.payments.PaymentService;
 import com.salesmanager.core.business.services.tax.SandboxInvoiceReference;
 import com.salesmanager.core.business.services.tax.SandboxInvoiceReference.Route;
@@ -32,7 +34,9 @@ import com.salesmanager.core.model.order.CheckoutInvoiceOutcome;
 import com.salesmanager.core.model.customer.Customer;
 import com.salesmanager.core.model.merchant.MerchantStore;
 import com.salesmanager.core.model.order.Order;
+import com.salesmanager.core.model.order.OrderSummary;
 import com.salesmanager.core.model.order.OrderTotalSummary;
+import com.salesmanager.core.model.order.OrderTotalVariation;
 import com.salesmanager.core.model.order.orderproduct.OrderProduct;
 import com.salesmanager.core.model.payments.Payment;
 import com.salesmanager.core.model.shoppingcart.ShoppingCartItem;
@@ -1145,6 +1149,176 @@ class InvoiceXmlTest {
         assertTrue(PeppolCheckoutInvoice.validEndpoint(country, "0184", "DK30698894"));
         assertFalse(PeppolCheckoutInvoice.validEndpoint(country, "0198", "30698894"));
         assertTrue(PeppolCheckoutInvoice.validEndpoint(country, "0198", "DK30698894"));
+    }
+
+    @ParameterizedTest
+    @CsvSource({"3.78,3.79", "3.77,3.76", "4.05,4.05"})
+    void croatianCheckoutAndInvoiceUseTheSameRoundedLines(String converted, String expected) throws Exception {
+        var hq = new MerchantStore(1, MerchantStore.DEFAULT_STORE, "HQ");
+        var usd = new Currency();
+        usd.setCurrency(java.util.Currency.getInstance("USD"));
+        hq.setCurrency(usd);
+        var seller = new MerchantStore(503, "HR_EINV_TEST", "Seller");
+        var hr = new Country();
+        hr.setIsoCode("HR");
+        seller.setCountry(hr);
+        var eur = new Currency();
+        eur.setCurrency(java.util.Currency.getInstance("EUR"));
+        seller.setCurrency(eur);
+        var order = new Order();
+        order.setMerchant(hq);
+        order.setCurrency(usd);
+        var buyer = new Billing();
+        buyer.setCountry(hr);
+        buyer.setCompany("Business");
+        buyer.setVatNumber("HR65782857021");
+        buyer.setBuyerType(InvoiceBuyerType.BUSINESS);
+        order.setBilling(buyer);
+        var customer = new Customer();
+        customer.setBilling(buyer);
+        var settings = new TaxConfiguration();
+        settings.setCroatiaCheckoutSandbox(true);
+        var calculation = new VtxTaxCalc();
+        calculation.data = new VtxTaxCalcResp();
+        var cart = new OrderSummary();
+        var items = new ArrayList<ShoppingCartItem>();
+        for (String sku : List.of("CB100", "CB101")) {
+            var item = new ShoppingCartItem();
+            item.setItemPrice(new BigDecimal(sku.equals("CB100") ? "1.25" : "1.99"));
+            item.setQuantity(1);
+            items.add(item);
+            var product = new OrderProduct();
+            product.setSku(sku);
+            product.setProductName(sku);
+            product.setProductQuantity(1);
+            order.getOrderProducts().add(product);
+            var line = line("Drinks", item.getItemPrice(), 1);
+            line.product.value = sku;
+            var vat = new VtxTaxItem();
+            vat.nominalRate = 0.25;
+            line.totalTax = new BigDecimal(sku.equals("CB100") ? "0.31" : "0.50");
+            vat.calculatedTax = line.totalTax.doubleValue();
+            line.setTaxes(new ArrayList<>(List.of(vat)));
+            calculation.data.getlineItems().add(line);
+        }
+        cart.setProducts(items);
+        var taxes = mock(TaxServiceVtx.class);
+        var language = new Language();
+        when(taxes.calculateTax(cart, customer, hq, language)).thenReturn(calculation);
+        when(taxes.checkoutInvoiceSeller(hq)).thenReturn(seller);
+        when(taxes.getTaxConfiguration(seller)).thenReturn(settings);
+        var conversion = new Invoice();
+        conversion.currency_code = "EUR";
+        conversion.amount = new BigDecimal(converted);
+        when(taxes.currencyConversion(hq, "HR", null, new BigDecimal("4.05"))).thenReturn(conversion);
+        var totals = mock(OrderTotalService.class);
+        when(totals.findOrderTotalVariation(cart, customer, hq, language)).thenReturn(mock(OrderTotalVariation.class));
+        var service = new OrderServiceImpl(mock(OrderRepository.class), null);
+        ReflectionTestUtils.setField(service, "taxService", taxes);
+        ReflectionTestUtils.setField(service, "shippingService", mock(ShippingService.class));
+        ReflectionTestUtils.setField(service, "orderTotalService", totals);
+        ReflectionTestUtils.setField(service, "productService", mock(ProductService.class));
+        var catalog = spy(new InvoiceClassificationCatalog());
+        var rule = InvoiceClassificationRule.HR;
+        var value = rule.validate("47.25.20", "C62");
+        doReturn(java.util.Map.of("CB100", value, "CB101", value)).when(catalog)
+                .approved(rule, java.util.Set.of("CB100", "CB101"));
+        ReflectionTestUtils.setField(service, "invoiceCodes", catalog);
+
+        var quote = service.caculateOrderTotal(cart, customer, hq, language);
+        assertEquals(new BigDecimal("4.05"), quote.getTotal());
+        assertEquals(new BigDecimal(expected), quote.getTotalLocal());
+        order.setTotal(quote.getTotal());
+        ReflectionTestUtils.invokeMethod(service, "resolveInvoiceProducts", order, hq, quote);
+        assertNotNull(order.getInvoiceExchangeRate());
+        conversion.amount = BigDecimal.TEN; // A later conversion must not change the accepted quote.
+        List<com.salesmanager.core.business.services.tax.CroatiaCheckoutInvoice.Line> lines =
+                ReflectionTestUtils.invokeMethod(service, "croatiaCheckoutLines", order, customer, calculation, seller, settings);
+        assertEquals(quote.getTotalLocal(), lines.stream().map(l -> l.net().add(l.vat())).reduce(BigDecimal.ZERO, BigDecimal::add));
+        verify(taxes).currencyConversion(hq, "HR", null, order.getTotal());
+
+        buyer.setCompany(null);
+        conversion.amount = new BigDecimal(converted);
+        var retail = service.caculateOrderTotal(cart, customer, hq, language);
+        assertEquals(conversion.amount, retail.getTotalLocal());
+        assertNull(retail.getInvoiceExchangeRate());
+    }
+
+    @Test
+    void mixedCroatiaOrderMatchesEachCommittedLineBySkuAndFreezesTheCatalogSelection() throws Exception {
+        var hq = new MerchantStore(1, MerchantStore.DEFAULT_STORE, "Headquarters");
+        var seller = new MerchantStore(503, "HR_TEST", "Seller");
+        var hr = new Country();
+        hr.setIsoCode("HR");
+        seller.setCountry(hr);
+        var eur = new Currency();
+        eur.setCurrency(java.util.Currency.getInstance("EUR"));
+        seller.setCurrency(eur);
+        var order = new Order();
+        order.setMerchant(hq);
+        order.setCurrency(eur);
+        order.setTotal(new BigDecimal("15.00"));
+        var buyer = new Billing();
+        buyer.setCountry(hr);
+        buyer.setCompany("Business customer");
+        buyer.setVatNumber("HR65782857021");
+        order.setBilling(buyer);
+        var customer = new Customer();
+        customer.setBilling(buyer);
+        var config = new TaxConfiguration();
+        config.setCroatiaCheckoutSandbox(true);
+        var taxes = mock(TaxServiceVtx.class);
+        when(taxes.checkoutInvoiceSeller(hq)).thenReturn(seller);
+        when(taxes.getTaxConfiguration(seller)).thenReturn(config);
+        var catalog = spy(new InvoiceClassificationCatalog());
+        var service = new OrderServiceImpl(mock(OrderRepository.class), mock(OrderProductDownloadRepository.class));
+        ReflectionTestUtils.setField(service, "taxService", taxes);
+        ReflectionTestUtils.setField(service, "productService", mock(ProductService.class));
+        ReflectionTestUtils.setField(service, "invoiceCodes", catalog);
+        for (var sku : List.of("NEW-PACK", "NEW-BAG")) {
+            var product = new OrderProduct();
+            product.setSku(sku);
+            product.setProductName("Same display name");
+            product.setProductQuantity(sku.equals("NEW-PACK") ? 2 : 1);
+            order.getOrderProducts().add(product);
+        }
+        var rule = InvoiceClassificationRule.HR;
+        var summary = new OrderTotalSummary();
+        var shipping = new com.salesmanager.core.model.order.OrderTotal();
+        shipping.setOrderTotalCode("order.total.shipping");
+        shipping.setValue(new BigDecimal("2.00"));
+        summary.setTotals(List.of(shipping));
+        var keys = java.util.Set.of("NEW-PACK", "NEW-BAG", "SHIPPING");
+        doReturn(java.util.Map.of("NEW-PACK", rule.validate("47.24.02", "XBX"),
+                "NEW-BAG", rule.validate("47.72.02", "C62"), "SHIPPING", rule.validate("53.20.01", "E48")))
+                .when(catalog).approved(rule, keys);
+        ReflectionTestUtils.invokeMethod(service, "resolveInvoiceProducts", order, hq, summary);
+        assertSame(seller, order.invoiceSeller());
+        assertEquals(InvoiceBuyerType.BUSINESS, buyer.getBuyerType());
+        verify(catalog).approved(rule, keys);
+        doReturn(java.util.Map.of()).when(catalog).approved(rule, keys);
+        ReflectionTestUtils.invokeMethod(service, "resolveInvoiceProducts", order, hq, summary);
+        var calculation = new VtxTaxCalc();
+        calculation.data = new VtxTaxCalcResp();
+        var bag = line("Goods", new BigDecimal("4.00"), 1);
+        bag.product.value = "NEW-BAG";
+        var freight = line("SHIPPING", new BigDecimal("2.00"), 1);
+        freight.product.value = "carrier";
+        var pack = line("Goods", new BigDecimal("6.00"), 2);
+        pack.product.value = "NEW-PACK";
+        for (var item : List.of(bag, freight, pack)) {
+            var tax = new VtxTaxItem();
+            tax.nominalRate = 0.25;
+            tax.calculatedTax = item.extendedPrice.doubleValue() / 4;
+            item.setTaxes(new ArrayList<>(List.of(tax)));
+            calculation.data.getlineItems().add(item);
+        }
+        List<com.salesmanager.core.business.services.tax.CroatiaCheckoutInvoice.Line> lines =
+                ReflectionTestUtils.invokeMethod(service, "croatiaCheckoutLines", order, customer, calculation, seller, config);
+        assertEquals(List.of("47.72.02", "53.20.01", "47.24.02"), lines.stream().map(l -> l.classification()).toList());
+        assertEquals(List.of("C62", "E48", "XBX"), lines.stream().map(l -> l.unit()).toList());
+        assertEquals(new BigDecimal("2"), lines.getLast().quantity());
+        assertEquals(new BigDecimal("3"), lines.getLast().unitPrice());
     }
 
     @Test

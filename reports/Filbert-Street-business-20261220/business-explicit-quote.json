@@ -1,0 +1,253 @@
+{
+  "method" : "POST",
+  "url" : "https://calcconnect.vertexsmb.com/vertex-ws/v2/supplies",
+  "httpStatus" : 200,
+  "request" : {
+    "customer" : {
+      "customerCode" : {
+        "isBusinessIndicator" : true
+      },
+      "destination" : {
+        "city" : "philadelphia",
+        "mainDivision" : "PA",
+        "postalCode" : "19107",
+        "streetAddress1" : "1201 Filbert Street"
+      }
+    },
+    "documentDate" : "2026-12-20",
+    "saleMessageType" : "QUOTATION",
+    "seller" : {
+      "company" : "DavesEcomm HQ"
+    },
+    "transactionType" : "SALE",
+    "lineItems" : [ {
+      "extendedPrice" : 1.25,
+      "lineItemNumber" : 1,
+      "volume" : {
+        "unitOfMeasure" : "FO",
+        "value" : 16
+      },
+      "quantity" : {
+        "value" : 1
+      }
+    } ],
+    "returnAssistedParametersIndicator" : true
+  },
+  "response" : {
+    "data" : {
+      "customer" : {
+        "customerCode" : {
+          "isBusinessIndicator" : true
+        },
+        "destination" : {
+          "city" : "philadelphia",
+          "mainDivision" : "PA",
+          "postalCode" : "19107",
+          "streetAddress1" : "1201 Filbert Street",
+          "taxAreaId" : "391013000"
+        },
+        "isTaxExempt" : false,
+        "taxRegistrations" : [ ]
+      },
+      "documentDate" : "2026-12-20",
+      "lineItems" : [ {
+        "customer" : {
+          "customerCode" : {
+            "isBusinessIndicator" : true
+          },
+          "destination" : {
+            "city" : "philadelphia",
+            "mainDivision" : "PA",
+            "postalCode" : "19107",
+            "streetAddress1" : "1201 Filbert Street",
+            "taxAreaId" : "391013000"
+          },
+          "isTaxExempt" : false,
+          "taxRegistrations" : [ ]
+        },
+        "extendedPrice" : 1.25,
+        "fairMarketValue" : 1.25,
+        "lineItemNumber" : 1,
+        "quantity" : {
+          "value" : 1.0
+        },
+        "seller" : {
+          "company" : "DavesEcomm HQ",
+          "taxRegistrations" : [ ]
+        },
+        "taxIncludedIndicator" : false,
+        "taxes" : [ {
+          "assistedParameters" : [ {
+            "paramName" : "tax.taxCode",
+            "phase" : "POST",
+            "ruleName" : "Tax Code Assignment"
+          } ],
+          "calculatedTax" : 0.09,
+          "calculationRuleId" : {
+            "salesTaxHolidayIndicator" : false,
+            "userDefined" : false,
+            "value" : "v301033706"
+          },
+          "effectiveRate" : 0.06,
+          "exempt" : 0.0,
+          "imposition" : {
+            "impositionId" : "1",
+            "jurisdictionId" : "31152",
+            "userDefined" : false,
+            "value" : "Sales and Use Tax"
+          },
+          "impositionType" : {
+            "impositionTypeId" : "v1",
+            "userDefined" : false,
+            "value" : "General Sales and Use Tax",
+            "informationOnly" : false
+          },
+          "includedTax" : 0.24,
+          "inclusionRuleId" : {
+            "salesTaxHolidayIndicator" : false,
+            "userDefined" : false,
+            "value" : "v313442122"
+          },
+          "isService" : false,
+          "jurisdiction" : {
+            "effectiveDate" : "1900-01-01",
+            "expirationDate" : "9999-12-31",
+            "jurisdictionId" : "31152",
+            "jurisdictionType" : "STATE",
+            "value" : "PENNSYLVANIA"
+          },
+          "maxTaxIndicator" : false,
+          "nominalRate" : 0.06,
+          "nonTaxable" : 0.0,
+          "notRegisteredIndicator" : false,
+          "situs" : "DESTINATION",
+          "taxCollectedFromParty" : "BUYER",
+          "taxRateReductionExempt" : 0.0,
+          "taxResult" : "TAXABLE",
+          "taxStructure" : "SINGLE_RATE",
+          "taxType" : "SALES",
+          "taxable" : 1.49
+        }, {
+          "assistedParameters" : [ {
+            "paramName" : "tax.taxCode",
+            "phase" : "POST",
+            "ruleName" : "Tax Code Assignment"
+          } ],
+          "calculatedTax" : 0.03,
+          "calculationRuleId" : {
+            "salesTaxHolidayIndicator" : false,
+            "userDefined" : false,
+            "value" : "v325709973"
+          },
+          "effectiveRate" : 0.02,
+          "exempt" : 0.0,
+          "imposition" : {
+            "impositionId" : "1",
+            "jurisdictionId" : "33126",
+            "userDefined" : false,
+            "value" : "Local Sales and Use Tax"
+          },
+          "impositionType" : {
+            "impositionTypeId" : "v1",
+            "userDefined" : false,
+            "value" : "General Sales and Use Tax",
+            "informationOnly" : false
+          },
+          "includedTax" : 0.24,
+          "inclusionRuleId" : {
+            "salesTaxHolidayIndicator" : false,
+            "userDefined" : false,
+            "value" : "v313442124"
+          },
+          "isService" : false,
+          "jurisdiction" : {
+            "effectiveDate" : "1900-01-01",
+            "expirationDate" : "9999-12-31",
+            "jurisdictionId" : "33126",
+            "jurisdictionType" : "CITY",
+            "value" : "PHILADELPHIA"
+          },
+          "maxTaxIndicator" : false,
+          "nominalRate" : 0.02,
+          "nonTaxable" : 0.0,
+          "notRegisteredIndicator" : false,
+          "situs" : "DESTINATION",
+          "taxCollectedFromParty" : "BUYER",
+          "taxRateReductionExempt" : 0.0,
+          "taxResult" : "TAXABLE",
+          "taxStructure" : "SINGLE_RATE",
+          "taxType" : "SALES",
+          "taxable" : 1.49
+        }, {
+          "assistedParameters" : [ {
+            "paramName" : "tax.taxCode",
+            "phase" : "POST",
+            "ruleName" : "Tax Code Assignment"
+          } ],
+          "calculatedTax" : 0.24,
+          "calculationRuleId" : {
+            "salesTaxHolidayIndicator" : false,
+            "userDefined" : false,
+            "value" : "v315440421"
+          },
+          "effectiveRate" : 0.192,
+          "exempt" : 0.0,
+          "filingCategoryCode" : 111,
+          "imposition" : {
+            "impositionId" : "8",
+            "jurisdictionId" : "33126",
+            "userDefined" : false,
+            "value" : "Sugar-Sweetened Beverage Tax"
+          },
+          "impositionType" : {
+            "impositionTypeId" : "v35",
+            "userDefined" : false,
+            "value" : "Beverage Tax (Alcohol or Soft Drinks)",
+            "informationOnly" : false
+          },
+          "isService" : false,
+          "jurisdiction" : {
+            "effectiveDate" : "1900-01-01",
+            "expirationDate" : "9999-12-31",
+            "jurisdictionId" : "33126",
+            "jurisdictionType" : "CITY",
+            "value" : "PHILADELPHIA"
+          },
+          "maxTaxIndicator" : false,
+          "nominalRate" : 0.192,
+          "nonTaxable" : 0.0,
+          "notRegisteredIndicator" : false,
+          "situs" : "DESTINATION",
+          "taxCollectedFromParty" : "BUYER",
+          "taxRateReductionExempt" : 0.0,
+          "taxResult" : "TAXABLE",
+          "taxStructure" : "QUANTITY",
+          "taxType" : "SALES",
+          "taxable" : 1.25
+        } ],
+        "totalTax" : 0.36,
+        "transactionType" : "SALE",
+        "volume" : {
+          "unitOfMeasure" : "FO",
+          "value" : 16.0
+        }
+      } ],
+      "returnAssistedParametersIndicator" : true,
+      "roundAtLineLevel" : false,
+      "saleMessageType" : "QUOTATION",
+      "seller" : {
+        "company" : "DavesEcomm HQ",
+        "taxRegistrations" : [ ]
+      },
+      "subTotal" : 1.25,
+      "total" : 1.61,
+      "totalTax" : 0.36,
+      "transactionType" : "SALE"
+    },
+    "meta" : {
+      "app" : "vertex-ws.war v9.0.24.4.9",
+      "timeElapsed(ms)" : 5,
+      "timeReceived" : "2026-12-21T00:16:59.791Z"
+    }
+  }
+}

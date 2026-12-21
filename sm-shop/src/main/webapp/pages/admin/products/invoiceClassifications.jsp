@@ -73,7 +73,7 @@ CB100,MY,022,C62</pre>
           <button type="button" id="ic-confirm">Approve and save</button>
         </footer>
       </dialog>
-      <script defer src="<c:url value='/resources/js/invoice-classifications.js'/>?v=4"></script>
+      <script defer src="<c:url value='/resources/js/invoice-classifications.js'/>?v=5"></script>
     </c:otherwise>
   </c:choose>
 </section>

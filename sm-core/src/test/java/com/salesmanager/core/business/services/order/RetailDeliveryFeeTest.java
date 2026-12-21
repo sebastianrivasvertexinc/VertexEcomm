@@ -29,6 +29,42 @@ import static org.mockito.Mockito.when;
 
 class RetailDeliveryFeeTest {
     @Test
+    void showsPhiladelphiaBeverageFeePerSkuWithoutChangingTaxOrGrandTotal() throws Exception {
+        var result = quote("1.25", null, """
+                {"data":{"lineItems":[{"product":{"value":"CB100","productClass":"Coca-Cola 16oz"},
+                  "totalTax":0.36,"taxes":[
+                    {"calculatedTax":0.09,"nominalRate":0.06,"taxStructure":"SINGLE_RATE",
+                     "imposition":{"value":"Sales and Use Tax"}},
+                    {"calculatedTax":0.03,"nominalRate":0.02,"taxStructure":"SINGLE_RATE",
+                     "imposition":{"value":"Local Sales and Use Tax"}},
+                    {"calculatedTax":0.24,"nominalRate":0.192,"taxStructure":"QUANTITY",
+                     "imposition":{"value":"Sugar-Sweetened Beverage Tax"},
+                     "jurisdiction":{"jurisdictionType":"CITY","value":"PHILADELPHIA"}}
+                  ]}]}}
+                """);
+        var rows = result.getTotals();
+        assertEquals(List.of("Coca-Cola 16oz(CB100) - TOTAL ITEM TAX", "Sales and Use Tax (6.00%)",
+                        "Local Sales and Use Tax (2.00%)", "Sugar-Sweetened Beverage Fee in the CITY of PHILADELPHIA",
+                        "TAX", "order.total.total"),
+                rows.stream().skip(1).map(OrderTotal::getOrderTotalCode).toList());
+        assertMoney("0.24", rows.get(4).getValue());
+        assertMoney("0.36", rows.get(1).getValue());
+        assertMoney("0.36", result.getTaxTotal());
+        assertMoney("1.61", result.getTotal());
+    }
+
+    @Test
+    void handlesOlderBeverageLabelsAndPreservesGenuinePercentageTaxes() throws Exception {
+        var result = quote("1.00", """
+                {"calculatedTax":0.38,"nominalRate":0.006563,"imposition":{"value":"Sugar Tax"}},
+                {"calculatedTax":0.12,"taxStructure":"QUANTITY","imposition":{"value":"Beverage Tax"}},
+                {"calculatedTax":0.50,"taxStructure":"SINGLE_RATE","nominalRate":0.05,"imposition":{"value":"Beverage Tax"}}
+                """);
+        assertEquals(List.of("Sugar Fee", "Beverage Fee", "Beverage Tax (5.00%)"),
+                result.getTotals().stream().skip(2).limit(3).map(OrderTotal::getOrderTotalCode).toList());
+    }
+
+    @Test
     void combinesColoradoComponentsAfterTaxWithoutChangingTheGrandTotal() throws Exception {
         OrderTotalSummary result = quote("8.31", """
                 {"calculatedTax":8,"imposition":{"value":"Sales Tax on Retail Delivery Fee"}},

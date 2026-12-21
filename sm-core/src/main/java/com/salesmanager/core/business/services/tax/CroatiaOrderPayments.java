@@ -7,18 +7,23 @@ import com.salesmanager.core.model.payments.PaymentType;
 import jakarta.persistence.EntityManager;
 import jakarta.persistence.LockModeType;
 import jakarta.persistence.PersistenceContext;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.PlatformTransactionManager;
 import org.springframework.transaction.TransactionDefinition;
 import org.springframework.transaction.support.TransactionTemplate;
 
 import java.io.IOException;
+import java.time.Instant;
 import java.time.ZoneId;
 import java.time.ZonedDateTime;
 import java.util.UUID;
 
 @Service
 public class CroatiaOrderPayments {
+    private static final Logger LOGGER = LoggerFactory.getLogger(CroatiaOrderPayments.class);
     private final VertexFranceSandbox sandbox;
     private final TransactionTemplate transaction;
 
@@ -46,7 +51,10 @@ public class CroatiaOrderPayments {
     }
 
     private Order locked(long orderId, int storeId, UUID invoiceId) {
-        Order order = em.find(Order.class, orderId, LockModeType.PESSIMISTIC_WRITE);
+        // Use a locking query. Hibernate's identifier lock loader cannot build the delayed
+        // joins for Order's embedded billing and delivery addresses with assertions enabled.
+        Order order = em.createQuery("select o from Order o where o.id = :id", Order.class)
+                .setParameter("id", orderId).setLockMode(LockModeType.PESSIMISTIC_WRITE).getSingleResultOrNull();
         if (order == null || order.getMerchant().getId() != storeId || invoiceId == null
                 || !invoiceId.equals(invoiceId(order))) {
             throw new IllegalArgumentException("Select a Croatian sandbox order belonging to this store.");
@@ -90,8 +98,10 @@ public class CroatiaOrderPayments {
     }
 
     private static boolean failedWithoutReceipt(Order order, CroatiaPaymentReport report) {
-        return canPay(order) && report != null && report.isTerminal() && report.getPaymentMessageId() != null
+        return canPay(order) && report != null && !report.isRetryLimitReached()
+                && report.isTerminal() && report.getPaymentMessageId() != null
                 && VertexFranceSandbox.MessageStatus.ERROR.label().equals(report.getTransportStatus())
+                && VertexFranceSandbox.NO_PAYMENT_RECEIPT.equals(report.getAcknowledgement())
                 && report.getReportingId() == null && report.getRequestId() == null;
     }
 
@@ -118,15 +128,20 @@ public class CroatiaOrderPayments {
         byte[] statement = transaction.execute(tx -> {
             var order = locked(orderId, storeId, invoiceId);
             var report = requireFailed(order, failedId);
-            var now = ZonedDateTime.now(ZoneId.of("Europe/Zagreb"));
-            if (invoice.amount().compareTo(report.getAmount()) != 0 || report.getPaidDate().isBefore(invoice.invoiceDate())
-                    || report.getPaidDate().isAfter(now.toLocalDate())) {
-                throw new IllegalArgumentException("Original payment does not match the fiscalised invoice.");
-            }
-            report.reserveRetry();
-            return invoice.statement(now, invoiceId, order.getPaymentType() == PaymentType.DIRECTBANK, report.getPaidDate());
+            return reserveRetry(order, report, invoice);
         });
         return sendReserved(orderId, storeId, invoiceId, statement);
+    }
+
+    private static byte[] reserveRetry(Order order, CroatiaPaymentReport report, CroatiaSandboxPayment invoice) {
+        var now = ZonedDateTime.now(ZoneId.of("Europe/Zagreb"));
+        if (invoice.amount().compareTo(report.getAmount()) != 0 || report.getPaidDate().isBefore(invoice.invoiceDate())
+                || report.getPaidDate().isAfter(now.toLocalDate())) {
+            throw new IllegalArgumentException("Original payment does not match the fiscalised invoice.");
+        }
+        report.reserveRetry();
+        return invoice.statement(now, report.getInvoiceMessageId(), order.getPaymentType() == PaymentType.DIRECTBANK,
+                report.getPaidDate());
     }
 
     private CroatiaPaymentReport sendReserved(long orderId, int storeId, UUID invoiceId, byte[] statement) throws IOException {
@@ -144,14 +159,47 @@ public class CroatiaOrderPayments {
         if (saved == null || saved.getPaymentMessageId() == null || complete(saved)) return saved;
         var messageId = saved.getPaymentMessageId();
         var status = sandbox.croatiaPaymentStatus(invoiceId, messageId, true);
-        return transaction.execute(tx -> {
-            var report = find(locked(orderId, storeId, invoiceId));
-            if (messageId.equals(report.getPaymentMessageId()) && !complete(report)) {
-                report.record(status.messageStatus(), status.acknowledgement(), status.reportingId(),
-                        status.requestId(), status.terminal());
+        // Do the remote checks outside the lock. A timeout, missing receipt alone, or another 335
+        // validation error never authorizes a second POST.
+        boolean retry = status.terminal() && VertexFranceSandbox.MessageStatus.ERROR.label().equals(status.messageStatus())
+                && VertexFranceSandbox.NO_PAYMENT_RECEIPT.equals(status.acknowledgement())
+                && status.reportingId().isBlank() && status.requestId().isBlank()
+                && saved.getReportingId() == null && saved.getRequestId() == null && !saved.isRetryLimitReached()
+                && sandbox.canRetryCroatiaTimestamp(invoiceId, messageId);
+        var invoice = retry ? sandbox.prepareCroatiaPayment(invoiceId) : null;
+        byte[] statement = transaction.execute(tx -> {
+            var order = locked(orderId, storeId, invoiceId);
+            var report = find(order);
+            if (!messageId.equals(report.getPaymentMessageId()) || complete(report)) return null;
+            report.record(status.messageStatus(), status.acknowledgement(), status.reportingId(),
+                    status.requestId(), status.terminal());
+            if (invoice != null && failedWithoutReceipt(order, report)) {
+                return reserveRetry(order, report, invoice);
             }
-            return report;
+            return null;
         });
+        if (statement != null) return sendReserved(orderId, storeId, invoiceId, statement);
+        return transaction.execute(tx -> find(locked(orderId, storeId, invoiceId)));
+    }
+
+    // The admin tab may close before Vertex finishes processing. Only watch recently submitted
+    // messages. Never sweep historical failures or unconfirmed POSTs.
+    @Scheduled(fixedDelay = 10000, initialDelay = 10000)
+    public void checkPendingPayments() {
+        var pending = em.createQuery("""
+                select p.orderId, o.merchant.id, p.invoiceMessageId
+                from CroatiaPaymentReport p join Order o on o.id = p.orderId
+                where p.monitorUntil > :now and p.terminal = false and p.paymentMessageId is not null
+                order by p.monitorUntil
+                """, Object[].class).setParameter("now", Instant.now()).getResultList();
+        for (var row : pending) {
+            try {
+                refresh((Long) row[0], (Integer) row[1], (UUID) row[2]);
+            } catch (IOException | RuntimeException error) {
+                LOGGER.warn("Croatian sandbox payment status check failed for order {} ({})",
+                        row[0], error.getClass().getSimpleName());
+            }
+        }
     }
 
     private static boolean complete(CroatiaPaymentReport report) {

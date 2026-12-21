@@ -1395,6 +1395,7 @@ public class TaxConfigurationController {
 		for (MerchantStore store : stores) {
 			String code = store.getCode();
 			String label = store.getStorename() + " (" + code + ")";
+			if (store.isBusinessAddress()) label += " · Business";
 			options.put(AddressSource.forStore(code), headquarters.containsKey(code) ? label + " · HQ" : label);
 		}
 		model.addAttribute("routingHeadquarters", headquarters);

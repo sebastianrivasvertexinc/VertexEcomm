@@ -1,6 +1,12 @@
 package com.salesmanager.shop.store.controller.order.facade;
 
 import com.salesmanager.core.business.services.tax.TaxServiceVtx;
+import com.salesmanager.core.business.services.order.HardcodedValueFetcher;
+import com.salesmanager.core.business.services.order.InvoiceClassificationCatalog;
+import com.salesmanager.core.business.services.order.InvoiceClassificationRule;
+import com.salesmanager.core.business.services.order.InvoiceLineCodes;
+import com.salesmanager.core.model.catalog.product.Product;
+import com.salesmanager.core.model.shoppingcart.ShoppingCartItem;
 import com.salesmanager.core.model.common.InvoiceBuyerType;
 import com.salesmanager.core.model.merchant.MerchantStore;
 import com.salesmanager.core.model.reference.country.Country;
@@ -19,6 +25,7 @@ import org.springframework.mock.web.MockHttpServletRequest;
 import org.springframework.web.bind.ServletRequestDataBinder;
 
 import java.util.LinkedHashMap;
+import java.util.List;
 import java.util.Map;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
@@ -200,15 +207,83 @@ class GermanyCheckoutBuyerTest {
         store.getCountry().setIsoCode("MX");
         billing.setCountry("MX");
         configuration.setMexicoCheckoutSandbox(true);
+        billing.setCompany("Mexican buyer");
         billing.setVatNumber(",BUY010101B12");
         billing.setMexicoCfdiRfc("BUY010101B12");
         facade.validateGermanyBuyer(billing, store, errors, messages);
         assertFalse(errors.hasErrors());
         assertEquals("BUY010101B12", billing.getVatNumber());
+        assertEquals(InvoiceBuyerType.BUSINESS, billing.getBuyerType());
+        facade.validateGermanCheckoutVat(order, null, errors, messages);
+        assertFalse(errors.hasErrors());
 
         billing.setMexicoCfdiRfc("invalid");
         facade.validateGermanyBuyer(billing, store, errors, messages);
         assertTrue(errors.hasFieldErrors("customer.billing.mexicoCfdiRfc"));
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"HR", "FR", "MX"})
+    void nonPeppolRoutesKeepBusinessTypeAndRequireLocalIdentifiers(String code) throws Exception {
+        store.getCountry().setIsoCode(code);
+        billing.setCountry(code);
+        configuration.setCroatiaCheckoutPreview(true);
+        configuration.setMexicoCheckoutPreview(true);
+        configuration.setFranceB2bPreview(true);
+        facade.validateGermanyBuyer(billing, store, errors, messages);
+        assertNull(billing.getBuyerType());
+        assertFalse(errors.hasErrors());
+        billing.setCompany("Company UK Ltd");
+        billing.setVatNumber("HR".equals(code) ? "HR65782857021" : "FR12345678901");
+        billing.setMexicoCfdiRfc("BUY010101B12");
+        endpoint("0088", "stale");
+        facade.validateGermanyBuyer(billing, store, errors, messages);
+        assertEquals(InvoiceBuyerType.BUSINESS, billing.getBuyerType());
+        assertNull(billing.getPeppolEndpoint());
+        assertFalse(errors.hasErrors(), messages::toString);
+        billing.setVatNumber("HR".equals(code) ? "HR12345678901" : null);
+        billing.setMexicoCfdiRfc(null);
+        facade.validateGermanyBuyer(billing, store, errors, messages);
+        assertTrue(errors.hasFieldErrors("customer.billing." + ("MX".equals(code) ? "mexicoCfdiRfc" : "vatNumber")));
+    }
+
+    @Test
+    void croatianPickupChecksTheDefaultCatalogBeforePayment() throws Exception {
+        var hq = new MerchantStore(1, "DEFAULT", "Vertex HQ");
+        store.getCountry().setIsoCode("HR");
+        store.setVatNumber("HR82101375789");
+        billing.setCountry("HR");
+        billing.setCompany("Company UK Ltd");
+        billing.setVatNumber("HR65782857021");
+        configuration.setCroatiaCheckoutSandbox(true);
+        configuration.setCroatiaCheckoutKpd("CB100=47.25.20");
+        var product = new Product();
+        product.setSku("CB101");
+        var item = new ShoppingCartItem();
+        item.setProduct(product);
+        order.setShoppingCartItems(List.of(item));
+        order.setShippingModule("storePickUp");
+        var taxes = mock(TaxServiceVtx.class);
+        when(taxes.checkoutInvoiceSeller(hq)).thenReturn(store);
+        when(taxes.getTaxConfiguration(store)).thenReturn(configuration);
+        ReflectionTestUtils.setField(facade, "taxService", taxes);
+        var catalog = mock(InvoiceClassificationCatalog.class);
+        ReflectionTestUtils.setField(facade, "invoiceCodes", catalog);
+        var rule = InvoiceClassificationRule.HR;
+        when(catalog.resolve(hq, store, "HR", InvoiceBuyerType.BUSINESS, configuration,
+                List.of("CB101"), order.getOrderTotalSummary(), "storePickUp"))
+                .thenThrow(new IllegalArgumentException("Missing Croatia KPD for CB101"))
+                .thenReturn(new InvoiceLineCodes(rule, Map.of("CB101", rule.validate("47.25.20", "C62"))));
+        try (var fields = org.mockito.Mockito.mockStatic(HardcodedValueFetcher.class)) {
+            fields.when(() -> HardcodedValueFetcher.sandboxValue("HR", "AccountingCustomerPartyVAT")).thenReturn("65782857021");
+            facade.validateCheckoutInvoice(order, hq, errors, messages);
+            assertEquals("Missing Croatia KPD for CB101", messages.get("invoiceClassification"));
+            assertTrue(errors.hasGlobalErrors());
+            var valid = new BeanPropertyBindingResult(order, "order");
+            facade.validateCheckoutInvoice(order, hq, valid, new LinkedHashMap<>());
+            assertFalse(valid.hasErrors(), valid::toString);
+            assertEquals(InvoiceBuyerType.BUSINESS, billing.getBuyerType());
+        }
     }
 
     @Test
