@@ -1,3 +1,4 @@
+<%@ taglib tagdir="/WEB-INF/tags" prefix="admin" %>
 <%@ taglib uri="jakarta.tags.core" prefix="c" %>
 <%@ taglib uri="jakarta.tags.functions" prefix="fn" %>
 <%@ taglib uri="http://www.springframework.org/tags" prefix="s" %>
@@ -57,36 +58,15 @@
 				            	 
 				            	 
 				            	 <br/><br/>
-				            	 <!-- Listing grid include -->
-								 <c:set value="/admin/tax/taxclass/paging.html" var="pagingUrl" scope="request"/>
-								 <c:set value="/admin/tax/taxclass/remove.html" var="removeUrl" scope="request"/>
-								 <c:set value="/admin/tax/taxclass/list.html" var="refreshUrl" scope="request"/>
-								 <c:set value="/admin/tax/taxclass/edit.html" var="editUrl" scope="request"/>
-								 <c:set var="entityId" value="taxClassId" scope="request"/>
-								 <c:set var="componentTitleKey" value="label.tax.taxclass.title" scope="request"/>
-								 <c:set var="gridHeader" value="/pages/admin/tax/taxClass-gridHeader.jsp" scope="request"/>
-								 <c:set var="canRemoveEntry" value="true" scope="request"/>
 
-				
-				            	 <jsp:include page="/pages/admin/components/list.jsp"></jsp:include> 
-								 <!-- End listing grid include -->
-				     
-	      			     
-      					</div>
-      					
-
-      			     
-      			     
-
-
-      			     
-      			     
-    
-
-
-   					</div>
-
-
-  					</div>
-
-				</div>		      			     
+                <s:message code="label.tax.taxclass.title" text="Tax classes" var="listTitle" />
+                <admin:catalogueList title="${listTitle}" entity="taxClassId"
+                                     endpoint="/admin/tax/taxclass/paging.html"
+                                     edit="/admin/tax/taxclass/edit.html"
+                                     remove="/admin/tax/taxclass/remove.html"
+                                     afterRemove="/admin/tax/taxclass/list.html"
+                                     columns="taxClassId:label.entity.id,code:label.entity.code,name:label.entity.name" />
+            </div>
+        </div>
+    </div>
+</div>

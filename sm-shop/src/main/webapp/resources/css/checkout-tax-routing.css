@@ -15,6 +15,7 @@
 
 .checkout-tax-routing {
     min-width: 0;
+    margin: 12px 0 16px;
     overflow-wrap: anywhere;
     border: 1px solid var(--store-line, #e2d9e5);
     border-radius: 12px;
@@ -60,6 +61,7 @@
 }
 
 .checkout-tax-routing-label,
+#checkout-tax-treatment,
 #checkout-tax-ship-from {
     display: block;
     color: var(--store-muted, #66546b);
@@ -67,7 +69,7 @@
     line-height: 1.4;
 }
 
-#checkout-tax-treatment {
+#checkout-taxpayer {
     display: block;
     font-size: 1rem;
     line-height: 1.35;
@@ -101,7 +103,7 @@
 
 .checkout-tax-routing-body dl {
     display: grid;
-    grid-template-columns: repeat(auto-fit, minmax(min(100%, 125px), 1fr));
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 155px), 1fr));
     gap: 8px 12px;
     margin: 0;
 }

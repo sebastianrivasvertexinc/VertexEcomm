@@ -704,9 +704,10 @@ public class TaxConfigurationController {
 	public ResponseEntity<?> findOseriesTaxpayers(@RequestParam(defaultValue = "") String query,
 												 HttpServletRequest request) throws Exception {
 		MerchantStore store = (MerchantStore) request.getAttribute(Constants.ADMIN_STORE);
-		if (store == null) {
-			return ResponseEntity.status(HttpStatus.FORBIDDEN).body(Map.of("message", "Select a store before finding taxpayers."));
+		if (store == null || (!MerchantStore.DEFAULT_STORE.equals(store.getCode()) && !request.isUserInRole("SUPERADMIN"))) {
+			return ResponseEntity.status(HttpStatus.FORBIDDEN).body(Map.of("message", "Only routing administrators can search taxpayers."));
 		}
+		store = routingHeadquarters(store);
 		query = query.strip();
 		if (query.length() > 128) {
 			return ResponseEntity.badRequest().body(Map.of("message", "Enter a taxpayer code or name of up to 128 characters."));
@@ -735,9 +736,6 @@ public class TaxConfigurationController {
 			
 		}
 		
-		if (taxConfiguration.getShippingPreset() == null) {
-			taxConfiguration.setShippingPreset(TaxConfiguration.ShippingPreset.HQ);
-		}
 		model.addAttribute("taxConfiguration", taxConfiguration);
 		model.addAttribute("savedAddressRouting", taxConfiguration);
 		boolean isDefaultStore = MerchantStore.DEFAULT_STORE.equals(store.getCode());
@@ -745,6 +743,7 @@ public class TaxConfigurationController {
 		boolean routingEditable = isDefaultStore || request.isUserInRole("SUPERADMIN");
 		model.addAttribute("routingEditable", routingEditable);
 		if (routingEditable) {
+			model.addAttribute("oseriesSellerCode", routingHeadquarters(store).getStorename());
 			addRoutingStores(model);
 		}
 		
@@ -771,6 +770,7 @@ public class TaxConfigurationController {
 			throw new ResponseStatusException(HttpStatus.FORBIDDEN, "Only HQ administrators can edit address routing.");
 		}
 		if (routingEditable) {
+			model.addAttribute("oseriesSellerCode", routingHeadquarters(store).getStorename());
 			var stores = addRoutingStores(model);
 			if (saveRouting) {
 				validateAddressRouting(taxConfiguration, stores, result);
@@ -784,13 +784,26 @@ public class TaxConfigurationController {
 		}
 
 		if (saveRouting) {
-			MerchantStore headquarters = sharedConnectionsEditable ? store : merchantStoreService.getByCode(MerchantStore.DEFAULT_STORE);
-			if (headquarters == null) {
-				throw new ResponseStatusException(HttpStatus.NOT_FOUND, "Default headquarters store is unavailable.");
-			}
+			MerchantStore headquarters = routingHeadquarters(store);
 			TaxConfiguration shared = sharedConnectionsEditable ? previous : taxService.getTaxConfiguration(headquarters);
 			if (shared == null) {
 				shared = new TaxConfiguration();
+			}
+			String id = taxConfiguration.getOseriesTaxpayerId();
+			if (StringUtils.hasText(id)) {
+				try {
+					var taxpayer = vertex.resolveTaxpayer(headquarters.getCode(), shared, id);
+					taxConfiguration.setOseriesTaxpayerId(taxpayer.id());
+					taxConfiguration.setOseriesTaxpayerCode(taxpayer.code());
+					taxConfiguration.setOseriesTaxpayerName(taxpayer.name());
+				} catch (ResponseStatusException error) {
+					result.rejectValue("oseriesTaxpayerId", "tax.routing.taxpayer", error.getReason());
+					return com.salesmanager.shop.admin.controller.ControllerConstants.Tiles.Tax.taxConfiguration;
+				}
+			} else {
+				taxConfiguration.setOseriesTaxpayerId(shared.getOseriesTaxpayerId());
+				taxConfiguration.setOseriesTaxpayerCode(shared.getOseriesTaxpayerCode());
+				taxConfiguration.setOseriesTaxpayerName(shared.getOseriesTaxpayerName());
 			}
 			shared.copyAddressRoutingFrom(taxConfiguration);
 			taxService.saveTaxConfiguration(shared, headquarters);
@@ -1360,6 +1373,15 @@ public class TaxConfigurationController {
 		PEPPOL_CHECKOUT_FIELDS.forEach(field -> output.setPropertyValue(field, input.getPropertyValue(field)));
 	}
 
+	private MerchantStore routingHeadquarters(MerchantStore store) throws Exception {
+		if (MerchantStore.DEFAULT_STORE.equals(store.getCode())) return store;
+		var headquarters = merchantStoreService.getByCode(MerchantStore.DEFAULT_STORE);
+		if (headquarters == null) {
+			throw new ResponseStatusException(HttpStatus.NOT_FOUND, "Default headquarters store is unavailable.");
+		}
+		return headquarters;
+	}
+
 	private Map<String, String> addRoutingStores(Model model) throws Exception {
 		var stores = merchantStoreService.findAllStoreNames().stream()
 				.sorted(Comparator.comparing(MerchantStore::getStorename, String.CASE_INSENSITIVE_ORDER)
@@ -1373,6 +1395,7 @@ public class TaxConfigurationController {
 		for (MerchantStore store : stores) {
 			String code = store.getCode();
 			String label = store.getStorename() + " (" + code + ")";
+			if (store.isBusinessAddress()) label += " · Business";
 			options.put(AddressSource.forStore(code), headquarters.containsKey(code) ? label + " · HQ" : label);
 		}
 		model.addAttribute("routingHeadquarters", headquarters);
@@ -1382,16 +1405,11 @@ public class TaxConfigurationController {
 	}
 
 	private void validateAddressRouting(TaxConfiguration configuration, Map<String, String> stores, BindingResult result) {
-		validateSource("administrativeOriginSource", configuration.getAdministrativeOriginSource(), stores, false, result);
-		validateSource("physicalOriginSource", configuration.getPhysicalOriginSource(), stores, false, result);
+		validateSource("administrativeOriginSource", configuration.getAdministrativeOriginSource(), stores, true, result);
+		validateSource("physicalOriginSource", configuration.getPhysicalOriginSource(), stores, true, result);
 		validateSource("administrativeDestinationSource", configuration.getAdministrativeDestinationSource(), stores, true, result);
 		validateSource("destinationSource", configuration.getDestinationSource(), stores, false, result);
-		if (configuration.getShippingPreset() == null && (configuration.getAdministrativeOriginSource() != null
-				|| configuration.getPhysicalOriginSource() != null
-				|| configuration.getAdministrativeDestinationSource() != null
-				|| configuration.getDestinationSource() != null)) {
-			result.rejectValue("shippingPreset", "tax.routing.presetRequired", "Select a shipping preset to save address overrides.");
-		}
+
 	}
 
 	private void validateSource(String field, String source, Map<String, String> stores, boolean optional, BindingResult result) {
@@ -1399,7 +1417,7 @@ public class TaxConfigurationController {
 			return;
 		}
 		switch (source) {
-			case AddressSource.SELLER, AddressSource.HQ, AddressSource.LOCAL, AddressSource.SHIPPING, AddressSource.BILLING -> { }
+			case AddressSource.SELLER, AddressSource.LOCAL, AddressSource.SHIPPING, AddressSource.BILLING -> { }
 			case AddressSource.NONE -> {
 				if (!optional) {
 					result.rejectValue(field, "tax.routing.addressRequired", "Choose an address for this role.");
@@ -1436,10 +1454,6 @@ public class TaxConfigurationController {
 		model.addAttribute("currentMenu", currentMenu);
 		model.addAttribute("activeMenus", activeMenus);
 		model.addAttribute("activeTaxSection", section);
-		MerchantStore store = (MerchantStore) request.getAttribute(Constants.ADMIN_STORE);
-		if (store != null) {
-			model.addAttribute("oseriesSellerCode", store.getStorename());
-		}
 		//
 
 	}

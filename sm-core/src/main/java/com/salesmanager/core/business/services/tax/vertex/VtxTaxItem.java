@@ -1,9 +1,12 @@
 package com.salesmanager.core.business.services.tax.vertex;
 
+import java.math.BigDecimal;
 import java.util.Locale;
 import java.util.regex.Pattern;
 
 public class VtxTaxItem {
+    private static final Pattern BEVERAGE_TAX = Pattern.compile(
+            "(?i)\\b(?:sugar|beverage|sweetened drink)\\s+tax$");
     private static final Pattern RETAIL_DELIVERY_FEE = Pattern.compile(
             "(?:(?:colorado|co|minnesota|mn|general|community access|clean fleet|clean transit|bridge and tunnel|air pollution mitigation) )?retail delivery fees?");
     private static final Pattern MINNESOTA_DELIVERY_FEE = Pattern.compile(
@@ -36,6 +39,19 @@ public class VtxTaxItem {
 
     public double getTaxAmount() {
         return calculatedTax;
+    }
+
+    public String checkoutLabel() {
+        String name = imposition.value == null ? "" : imposition.value.strip();
+        String location = jurisdiction == null ? ""
+                : " in the " + jurisdiction.jurisdictionType + " of " + jurisdiction.value;
+        // For per-unit charges Vertex's nominal rate can be the fee divided by the item price.
+        boolean perUnit = "QUANTITY".equalsIgnoreCase(taxStructure);
+        if ((perUnit || taxStructure == null || taxStructure.isBlank()) && BEVERAGE_TAX.matcher(name).find()) {
+            return name.substring(0, name.length() - "Tax".length()) + "Fee" + location;
+        }
+        if (perUnit) return name + location;
+        return name + location + " (" + BigDecimal.valueOf(nominalRate).multiply(BigDecimal.valueOf(100)) + "%)";
     }
 
     public RetailDeliveryFee chargedRetailDeliveryFee() {

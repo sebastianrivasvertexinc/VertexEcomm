@@ -22,6 +22,10 @@
         <c:param name="v" value="20" />
     </c:url>
     <link href="${vertexAdminCss}" rel="stylesheet">
+    <link href="<c:url value='/resources/css/admin-workspace.css?v=3' />" rel="stylesheet">
+    <script defer src="<c:url value='/resources/js/admin-workspace.js?v=3' />"
+            data-store="<c:out value='${requestScope.ADMIN_STORE.code}' />"
+            data-section="<s:message code='label.storeadministration' text='Store administration' htmlEscape='true' />"></script>
 
 
     <script src="<c:url value="/resources/js/jquery.showLoading.min.js" />"></script>
@@ -36,7 +40,7 @@
     <script SRC="<c:url value="/resources/smart-client/system/modules/ISC_Forms.js" />"></script>
     <script SRC="<c:url value="/resources/smart-client/system/modules/ISC_DataBinding.js" />"></script>
     <script SRC="<c:url value="/resources/smart-client/skins/Graphite/load_skin.js" />"></script>
-    <script src="<c:url value="/resources/js/vertex-admin.js?v=2" />"></script>
+    <script src="<c:url value="/resources/js/vertex-admin.js?v=3" />"></script>
     <c:if test="${not empty requestScope.adminStoreContext}">
         <script src="<c:url value='/resources/js/admin-store-context.js' />"
                 data-store-context="<c:out value='${requestScope.adminStoreContext}' />"

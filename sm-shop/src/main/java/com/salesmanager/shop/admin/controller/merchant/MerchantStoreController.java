@@ -306,6 +306,9 @@ public class MerchantStoreController {
 			if (request.getParameter("weightunitcode") == null) {
 				store.setWeightunitcode(savedStore.getWeightunitcode());
 			}
+			if (request.getParameter("businessAddress") == null && request.getParameter("_businessAddress") == null) {
+				store.setBusinessAddress(savedStore.isBusinessAddress());
+			}
 			if (request.getParameter("seizeunitcode") == null) {
 				store.setSeizeunitcode(savedStore.getSeizeunitcode());
 			}
@@ -434,6 +437,7 @@ public class MerchantStoreController {
 		target.setStorestateprovince(form.getStorestateprovince());
 		target.setStorepostalcode(form.getStorepostalcode());
 		target.setHeadquarters(form.isHeadquarters());
+		target.setBusinessAddress(form.isBusinessAddress());
 		target.setLanguages(form.getLanguages());
 		target.setDefaultLanguage(form.getDefaultLanguage());
 		target.setCurrency(form.getCurrency());

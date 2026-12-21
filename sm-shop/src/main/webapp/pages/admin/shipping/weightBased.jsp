@@ -1,3 +1,4 @@
+<%@ taglib tagdir="/WEB-INF/tags" prefix="admin" %>
 <%@ taglib uri="jakarta.tags.core" prefix="c" %>
 <%@ taglib uri="jakarta.tags.functions" prefix="fn" %>
 <%@ taglib uri="http://www.springframework.org/tags" prefix="s" %>
@@ -53,19 +54,12 @@
 			      				</form:form>	
 			      				
 			      				
-								 <!-- Listing grid include -->
-								 <c:set value="/admin/shipping/weightBased/page.html" var="pagingUrl" scope="request"/>
-								 <c:set value="/admin/shipping/weightBased/removeCountry.html" var="removeUrl" scope="request"/>
-								 <c:set value="/admin/shipping/weightBased/edit.html" var="editUrl" scope="request"/>
-								 <c:set value="/admin/shipping/weightBased.html" var="refreshUrl" scope="request"/>
-								 <c:set var="entityId" value="regionCode" scope="request"/>
-								 <c:set var="groupByEntity" value="region" scope="request"/>
-								 <c:set var="componentTitleKey" value="module.shipping.weightBased" scope="request"/>
-								 <c:set var="gridHeader" value="/pages/admin/shipping/weightBased-gridHeader.jsp" scope="request"/>
-								 <c:set var="canRemoveEntry" value="true" scope="request"/>
-				
-				            	 <jsp:include page="/pages/admin/components/list.jsp"></jsp:include> 
-								 <!-- End listing grid include -->
+								 <s:message code="module.shipping.weightBased" text="weightBased" var="listTitle" />
+								 <admin:catalogueList title="${listTitle}" entity="regionCode"
+								                      endpoint="/admin/shipping/weightBased/page.html"
+								                      groupBy="region"
+								                      remove="/admin/shipping/weightBased/removeCountry.html"
+								                      columns="regionCode:label.generic.country.code,region:label.shipping.region,country:label.generic.country" />
 								 
 								<br/><br/>
 								<c:url var="addPrice" value="/admin/shipping/weightBased/edit.html"/> 

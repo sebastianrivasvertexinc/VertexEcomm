@@ -56,7 +56,7 @@ public class OrderRepositoryImpl implements OrderRepositoryCustom {
 		
 
 		if(!StringUtils.isBlank(criteria.getCustomerName())) {
-			String nameQuery =" and o.billing.firstName like:nm or o.billing.lastName like:nm";
+			String nameQuery =" and (o.billing.firstName like:nm or o.billing.lastName like:nm)";
 			countBuilderWhere.append(nameQuery);
 			objectBuilderWhere.append(nameQuery);
 		}
@@ -122,9 +122,7 @@ public class OrderRepositoryImpl implements OrderRepositoryCustom {
         
         
     	if(max>0) {
-    			int maxCount = first + max;
-
-			objectQ.setMaxResults(Math.min(maxCount, count.intValue()));
+			objectQ.setMaxResults(max);
     	}
 		
     	orderList.setOrders(objectQ.getResultList());

@@ -150,8 +150,11 @@ class TaxamoCheckoutTest {
 
         assertEquals(Boolean.toString(valid), billing.getIsVatValid());
         JsonNode buyer = sent.get().path("customer");
-        assertEquals(valid, buyer.path("customerCode").path("isBusinessIndicator").asBoolean());
+        // A company name defaults to business even when VAT validation fails.
+        // Only a verified VAT number may appear in the registration list.
+        assertTrue(buyer.path("customerCode").path("isBusinessIndicator").asBoolean());
         assertEquals(valid ? 1 : 0, buyer.path("taxRegistrations").size());
+        if (valid) assertEquals("FR12200000008", buyer.at("/taxRegistrations/0/taxRegistrationNumber").asText());
     }
 
     private static void respond(HttpExchange exchange, int status, String body) throws IOException {

@@ -227,7 +227,7 @@ public class CustomerOptionsSetController {
 						entry.put("optionName", description.getName());
 						entry.put("optionValueCode", customerOptionValue.getCode());
 						entry.put("optionValueName", valueDescription.getName());
-						entry.put("order", customerOptionValue.getSortOrder());
+						entry.put("order", optSet.getSortOrder());
 						resp.addDataEntry(entry);
 					
 					}

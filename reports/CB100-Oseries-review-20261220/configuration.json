@@ -1,0 +1,177 @@
+{
+  "diagnostics" : [ ],
+  "configurationHost" : "calcconnect.vertexsmb.com",
+  "calculationHost" : "calcconnect.vertexsmb.com",
+  "quoteDate" : "2026-12-20",
+  "taxpayer" : {
+    "id" : "12512ff9-d3e5-a147-3e8c-92201258af11",
+    "code" : "DavesEcomm HQ",
+    "name" : "Ecomm_test",
+    "adoptParentSetup" : false,
+    "startDate" : "2026-12-20",
+    "partyTypeId" : 1
+  },
+  "registrations" : [ {
+    "startDate" : "2026-12-20",
+    "physicalPresence" : true,
+    "active" : true,
+    "jurisdiction" : {
+      "name" : "PA",
+      "vertexJurisdictionId" : 31152,
+      "type" : "STATE",
+      "level" : "MAIN_DIVISION"
+    }
+  } ],
+  "registrationCount" : 608,
+  "registrationTypes" : {
+    "unknown" : 608
+  },
+  "drivers" : [ {
+    "id" : "db259174-94da-41a6-93c9-ab1ca815fc49",
+    "driverType" : "PRODUCT",
+    "code" : "CB101",
+    "startDate" : "2026-12-20",
+    "active" : true
+  }, {
+    "id" : "febd08fb-02bb-25e3-8a43-8af134f547ac",
+    "driverType" : "PRODUCT_CLASS",
+    "code" : "Red Schooner by Caymus Voyage",
+    "startDate" : "2026-12-20",
+    "active" : true
+  }, {
+    "id" : "b6f34caf-e97b-2141-17b1-1ae3b42d4b42",
+    "driverType" : "PRODUCT_CLASS",
+    "code" : "SHIPPING",
+    "startDate" : "2026-12-20",
+    "active" : true
+  }, {
+    "id" : "fff6f07a-6d08-ddb2-d9ee-1654b75ada72",
+    "driverType" : "PRODUCT",
+    "code" : "sws617052",
+    "startDate" : "2026-12-20",
+    "active" : true
+  }, {
+    "id" : "ebce3537-02ce-9a60-511e-a3bb51b6552b",
+    "driverType" : "PRODUCT",
+    "code" : "TESTCOKE",
+    "startDate" : "2026-12-20",
+    "active" : true
+  } ],
+  "driverCount" : 7,
+  "driverTypes" : {
+    "PRODUCT" : 4,
+    "PRODUCT_CLASS" : 3
+  },
+  "taxpayerMappingCount" : 4,
+  "mappings" : [ {
+    "id" : "4653c89a-5254-4ff0-8c44-ab8a14eab96e",
+    "categoryId" : "df9d02a1-defd-e305-f260-8e3ba561a8b4",
+    "startDate" : "2026-12-20",
+    "active" : true,
+    "scope" : "unspecified",
+    "drivers" : [ {
+      "driverType" : "PRODUCT",
+      "code" : "CB101",
+      "active" : true
+    } ],
+    "category" : {
+      "id" : "df9d02a1-defd-e305-f260-8e3ba561a8b4",
+      "name" : "Carbonated Soft Drinks",
+      "code" : "Carbonated Soft Drinks",
+      "startDate" : "1900-01-01",
+      "userDefined" : false,
+      "active" : true
+    }
+  }, {
+    "id" : "922ca4d5-b446-6e1f-561a-abb49a608aae",
+    "categoryId" : "e32d0266-3715-9151-cb27-290ac9a8ca7e",
+    "startDate" : "2026-12-20",
+    "active" : true,
+    "scope" : "DavesEcomm HQ",
+    "drivers" : [ {
+      "driverType" : "PRODUCT",
+      "code" : "sws617052",
+      "active" : true
+    }, {
+      "driverType" : "PRODUCT_CLASS",
+      "code" : "Red Schooner by Caymus Voyage",
+      "active" : true
+    } ],
+    "category" : {
+      "id" : "e32d0266-3715-9151-cb27-290ac9a8ca7e",
+      "name" : "Wine",
+      "code" : "Wine",
+      "startDate" : "2003-01-01",
+      "userDefined" : false,
+      "active" : true
+    }
+  }, {
+    "id" : "e0f7ebf7-39ff-230f-08d4-175940b4a8ff",
+    "categoryId" : "c637053c-fc45-342b-39ce-1278a8092560",
+    "startDate" : "2026-12-20",
+    "active" : true,
+    "scope" : "unspecified",
+    "drivers" : [ {
+      "driverType" : "PRODUCT_CLASS",
+      "code" : "SHIPPING",
+      "active" : true
+    } ],
+    "category" : {
+      "id" : "c637053c-fc45-342b-39ce-1278a8092560",
+      "name" : "Common Carrier, FOB Destination",
+      "code" : "Common Carrier, FOB Destination",
+      "startDate" : "1900-01-01",
+      "userDefined" : false,
+      "active" : true
+    }
+  }, {
+    "id" : "6966a78a-1677-2c68-8edd-969869e3c2a4",
+    "categoryId" : "df9d02a1-defd-e305-f260-8e3ba561a8b4",
+    "startDate" : "2026-12-20",
+    "active" : true,
+    "scope" : "unspecified",
+    "drivers" : [ {
+      "driverType" : "PRODUCT",
+      "code" : "TESTCOKE",
+      "active" : true
+    } ],
+    "category" : {
+      "id" : "df9d02a1-defd-e305-f260-8e3ba561a8b4",
+      "name" : "Carbonated Soft Drinks",
+      "code" : "Carbonated Soft Drinks",
+      "startDate" : "1900-01-01",
+      "userDefined" : false,
+      "active" : true
+    }
+  }, {
+    "id" : "a956b54e-8f4b-5620-952b-a91ca45ed94e",
+    "categoryId" : "df9d02a1-defd-e305-f260-8e3ba561a8b4",
+    "startDate" : "2026-12-20",
+    "active" : true,
+    "scope" : "DavesEcomm HQ",
+    "drivers" : [ ],
+    "category" : {
+      "id" : "df9d02a1-defd-e305-f260-8e3ba561a8b4",
+      "name" : "Carbonated Soft Drinks",
+      "code" : "Carbonated Soft Drinks",
+      "startDate" : "1900-01-01",
+      "userDefined" : false,
+      "active" : true
+    }
+  }, {
+    "id" : "4b5e9b92-7530-85e1-4cba-b0674bca6aaf",
+    "categoryId" : "e4309f9e-2fbd-3b6b-294a-31b1d4046412",
+    "startDate" : "2026-12-20",
+    "active" : true,
+    "scope" : "DavesEcomm HQ",
+    "drivers" : [ ],
+    "category" : {
+      "id" : "e4309f9e-2fbd-3b6b-294a-31b1d4046412",
+      "name" : "Wholesaler",
+      "code" : "Wholesaler",
+      "startDate" : "1900-01-01",
+      "userDefined" : false,
+      "active" : true
+    }
+  } ]
+}

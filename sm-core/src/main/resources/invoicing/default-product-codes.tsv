@@ -1,0 +1,23 @@
+sku	gtin	product	HR	MX	MY	AE	CPV	RO_CN	DK	mxUnit	unit	review
+040000424314	040000424314	Snickers filled chocolate bar	47.24.02	50161813	022	180631	15842220-0	18063100	50161813	H87	C62	Check the selling unit. This UPC also appears on listings for a 48-count box. Assumes a single bar.
+044387515108	044387515108	Nespresso Lattissima One espresso machine	47.54.00	48101705	022	851671	39711310-5	85167100	48101705	H87	C62	Matched the EN510B capsule espresso machine. Codes cover the appliance, excluding capsules.
+070622931174	070622931174	Cow Tales caramel apple candy	47.24.02	50161814	022	170490	15842300-5	17049075	50161814	XBX	XBX	The catalog specifies a 36-count case. Confirm case versus individual piece and the caramel filling.
+100032213		AI application credits	58.29.36	81112106	022		72268000-1		81162012	E48	E48	Assumes metered access to hosted AI software. Confirm service versus redeemable voucher, including MyInvois 044 if applicable. No goods tariff codes.
+CB100	049000028904	Coca-Cola soft drink	47.25.20	50202306	022	220210	15982000-5	22021000	50202306	H87	C62	Restored one leading zero for lookup. The UPC points to 12 x 12 fl oz, the catalog says 12 oz and the earlier example was 16 oz. Verify the pack and selling unit.
+DFCB		Chocolate bar	47.24.02	50161813	022	180632	15842220-0	18063290	50161813	H87	C62	The product image suggests a plain bar. Confirm no filling, fruit, nuts or cereal. Filled bars use a different tariff code.
+DFGC	044000004637	Honey Maid graham crackers	47.24.01	50181905	022	190531	15821200-1	19053199	50181905	H87	C62	Assumes sweet, uncoated graham biscuits. Verify composition and pack size.
+DFMM	600699661164	Jet-Puffed marshmallows	47.24.02	50161814	022	170490	15842300-5	17049099	50161814	H87	C62	Saved GTIN matches the marshmallow bag. Description number 490108806111 fails the GTIN check digit. Confirm formulation.
+DS001	492451001642	Dextrose glucose tablets	47.27.03	51191900	022	210690	15882000-4	21069098	42231811	H87	C62	Assumes a food supplement for low blood sugar. Confirm ingredients, medical claims and regulatory treatment before using the tariff codes.
+NK019		Vintage chic handbag	47.72.02	53121601	022	420222	18939000-0	42022290	53121601	H87	C62	Assumes a textile exterior with leather trim. Confirm handbag versus general-purpose tote and predominant exterior.
+NK022		Vintage courier bag	47.72.02	53121600	022	420212	18936000-9	42021291	53121600	H87	C62	Assumes a textile satchel for personal transport, not postal equipment. Confirm construction and use.
+NK028		Multi-use handbag	47.72.02	53121601	022	420222	18939000-0	42022290	53121601	H87	C62	French description indicates fabric. Confirm handbag versus general-purpose tote.
+NK033		Vintage shoulder bag with leather bands	47.72.02	53121601	022	420222	18939000-0	42022290	53121601	H87	C62	Assumes a textile shoulder handbag with leather trim. Check whether this is a document satchel.
+NK035		Chic vintage DeVille handbag	47.72.02	53121601	022	420222	18939000-0	42022290	53121601	H87	C62	Catalog photo suggests a textile handbag with leather handles. Confirm predominant exterior.
+NK071		Retro style bag	47.72.02	53121601	022	420222	18939000-0	42022290	53121601	H87	C62	Assumes a textile handbag with leather trim. Verify construction and use.
+NK089		Vintage handbag	47.72.02	53121601	022	420222	18939000-0	42022290	53121601	H87	C62	Assumes a textile handbag with leather trim. Verify predominant exterior.
+NK095		Vintage beach bag	47.72.02	53121600	022	420292	18936000-9	42029298	53121600	H87	C62	Assumes a general-purpose textile beach tote. Verify outer fabric and use.
+NK124		Vintage laptop case	47.72.02	43211619	022	420212	30237270-2	42021291	43211619	H87	C62	Computer carrying case, not a computer. Verify textile exterior and briefcase construction.
+NK125		Vintage exotik carry bag	47.72.02	53121600	022	420292	18936000-9	42029298	53121600	H87	C62	Assumes a textile carryall. Check whether it is designed as a travel bag or handbag.
+sws617052	017224770107	Red Schooner Voyage 12 Malbec	47.25.10	50202203	022	220421	15931000-3	22042196	50202203	H87	C62	Assumes a 750 ml still red varietal wine from outside the EU without protected origin status. Confirm label, ABV and origin.
+TESTDJR03	10040000464089	Snickers Fun Size chocolate bars	47.24.02	50161813	022	180631	15842220-0	18063100	50161813	XBX	XBX	Mars lists this GTIN for a Fun Size multipack case. Confirm case versus individual bar.
+UTQG700AA		Pirelli Scorpion WeatherActive SUV tire	47.82.10	25172504	022	401110	34351100-3	40111000	25172504	H87	C62	4515600 is a part number listed for 225/65R17. The description says 225/55R18. Verify the sidewall, GTIN and passenger versus commercial use.

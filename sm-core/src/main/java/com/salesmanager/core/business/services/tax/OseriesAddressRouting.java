@@ -15,7 +15,6 @@ import com.salesmanager.core.model.reference.country.Country;
 import com.salesmanager.core.model.reference.zone.Zone;
 import com.salesmanager.core.model.tax.TaxConfiguration;
 import com.salesmanager.core.model.tax.TaxConfiguration.AddressSource;
-import com.salesmanager.core.model.tax.TaxConfiguration.ShippingPreset;
 import org.apache.commons.lang3.StringUtils;
 
 import java.util.HashMap;
@@ -30,15 +29,13 @@ final class OseriesAddressRouting {
     private OseriesAddressRouting() {
     }
 
-    record Resolution(CheckoutTaxRouting routing, MerchantStore invoiceSeller) {}
+    record Resolution(CheckoutTaxRouting routing, MerchantStore invoiceSeller, String physicalOriginCountry) {}
 
     // Before a shipping address is available only fixed store sources can be resolved.
     static MerchantStore checkoutSeller(TaxConfiguration config, MerchantStore storefront, MerchantStoreService stores)
             throws ServiceException {
         if (config == null) return storefront;
-        String origin = source(config.getPhysicalOriginSource(),
-                config.getShippingPreset() == ShippingPreset.LOCAL ? AddressSource.LOCAL : AddressSource.HQ);
-        String code = AddressSource.HQ.equals(origin) ? MerchantStore.DEFAULT_STORE : AddressSource.storeCode(origin);
+        String code = AddressSource.storeCode(config.getPhysicalOriginSource());
         if (code == null || code.equals(storefront.getCode())) return storefront;
         MerchantStore seller = stores.getByCode(code);
         if (seller == null) throw new ServiceException("Unavailable physical origin store: " + code);
@@ -46,7 +43,7 @@ final class OseriesAddressRouting {
     }
 
     static Resolution apply(TaxConfiguration config, MerchantStore store, MerchantStoreService stores, Billing billing,
-                      Delivery delivery, boolean storePickup, Seller seller, Customer customer) throws ServiceException {
+                      Delivery delivery, boolean storePickup, Boolean businessChoice, Seller seller, Customer customer) throws ServiceException {
         Destination billTo = address(billing.getCountry(), billing.getZone(), billing.getState(), billing.getCity(),
                 billing.getPostalCode(), billing.getAddress());
         Destination storefront = address(store);
@@ -55,16 +52,11 @@ final class OseriesAddressRouting {
                 ? address(delivery.getCountry(), delivery.getZone(), delivery.getState(), delivery.getCity(),
                         delivery.getPostalCode(), delivery.getAddress()) : billTo;
 
-        boolean shipsLocally = config.getShippingPreset() == ShippingPreset.LOCAL;
-        String presetOrigin = shipsLocally ? AddressSource.LOCAL : AddressSource.HQ;
-        String administrativeOrigin = source(config.getAdministrativeOriginSource(), presetOrigin);
-        String physicalOrigin = source(config.getPhysicalOriginSource(), presetOrigin);
-        String administrativeDestination = source(config.getAdministrativeDestinationSource(), AddressSource.LOCAL);
-        String destination = storePickup ? PICKUP : source(config.getDestinationSource(), AddressSource.SHIPPING);
-        List<String> required = List.of(administrativeOrigin, physicalOrigin, destination);
-        if (required.contains(AddressSource.NONE)) {
-            throw new ServiceException("O Series requires an address source for both origins and the destination.");
-        }
+        String administrativeOrigin = config.getAdministrativeOriginSource();
+        String physicalOrigin = config.getPhysicalOriginSource();
+        String administrativeDestination = config.getAdministrativeDestinationSource();
+        String destination = storePickup ? PICKUP : config.getDestinationSource();
+        var sources = new HashSet<>(List.of(administrativeOrigin, physicalOrigin, administrativeDestination, destination));
 
         Map<String, Destination> addresses = new HashMap<>();
         Map<String, MerchantStore> storeSources = new HashMap<>();
@@ -76,23 +68,13 @@ final class OseriesAddressRouting {
             // A physical origin sourced from Shipping uses the storefront for pickup.
             storeSources.put(AddressSource.SHIPPING, store);
         }
-        if (required.contains(AddressSource.HQ) || AddressSource.HQ.equals(administrativeDestination)) {
-            MerchantStore headquarters = stores.getByCode(MerchantStore.DEFAULT_STORE);
-            if (headquarters == null) {
-                throw new ServiceException("O Series requires the default headquarters store (DEFAULT).");
-            }
-            addresses.put(AddressSource.HQ, address(headquarters));
-            storeSources.put(AddressSource.HQ, headquarters);
-        }
-        if (required.contains(AddressSource.LOCAL) || AddressSource.LOCAL.equals(administrativeDestination)) {
+        if (sources.contains(AddressSource.LOCAL)) {
             MerchantStore local = localStore(stores, store, shipTo.country);
             if (local != null) {
                 addresses.put(AddressSource.LOCAL, address(local));
                 storeSources.put(AddressSource.LOCAL, local);
             }
         }
-        var sources = new HashSet<>(required);
-        sources.add(administrativeDestination);
         for (String source : sources) {
             String code = AddressSource.storeCode(source);
             if (code != null) {
@@ -105,34 +87,85 @@ final class OseriesAddressRouting {
             }
         }
 
-        seller.administrativeOrigin = requiredAddress(addresses, administrativeOrigin, "administrative origin", store, shipTo.country);
-        Destination shipFrom = requiredAddress(addresses, physicalOrigin, "physical origin", store, shipTo.country);
-        if (storePickup) {
-            MerchantStore pickupStore = storeSources.get(physicalOrigin);
-            addresses.put(PICKUP, shipFrom);
-            addresses.put(AddressSource.SHIPPING, shipFrom);
-            storeSources.put(PICKUP, pickupStore);
-            storeSources.put(AddressSource.SHIPPING, pickupStore);
-            if (AddressSource.SHIPPING.equals(administrativeOrigin)) {
-                seller.administrativeOrigin = shipFrom;
-            }
+        // Until a taxpayer is configured, use the shared storefront's original company code.
+        String company = config.getOseriesTaxpayerCode();
+        if (StringUtils.isBlank(company)) {
+            MerchantStore headquarters = MerchantStore.DEFAULT_STORE.equals(store.getCode())
+                    ? store : stores.getByCode(MerchantStore.DEFAULT_STORE);
+            company = headquarters == null ? store.getStorename() : headquarters.getStorename();
         }
-        seller.physicalOrigin = new PhysicalOrigin(shipFrom);
+        seller.company = company;
+        MerchantStore invoiceSeller = storeSources.getOrDefault(physicalOrigin, store);
+        Destination shipFrom = AddressSource.NONE.equals(physicalOrigin) ? null
+                : requiredAddress(addresses, physicalOrigin, "physical origin", store, shipTo.country);
+        if (storePickup) {
+            Destination collection = shipFrom == null ? storefront : shipFrom;
+            addresses.put(PICKUP, collection);
+            addresses.put(AddressSource.SHIPPING, collection);
+            storeSources.put(PICKUP, invoiceSeller);
+            storeSources.put(AddressSource.SHIPPING, invoiceSeller);
+        }
+        seller.administrativeOrigin = AddressSource.NONE.equals(administrativeOrigin) ? null
+                : requiredAddress(addresses, administrativeOrigin, "administrative origin", store, shipTo.country);
+        seller.physicalOrigin = shipFrom == null ? null : new PhysicalOrigin(shipFrom);
         customer.destination = requiredAddress(addresses, destination, "destination", store, shipTo.country);
-        customer.administrativeDestination = config.getAdministrativeDestinationSource() == null
-                || AddressSource.NONE.equals(administrativeDestination)
-                ? addresses.get(administrativeDestination)
+        customer.administrativeDestination = AddressSource.NONE.equals(administrativeDestination) ? null
                 : requiredAddress(addresses, administrativeDestination, "administrative destination", store, shipTo.country);
-        boolean alternative = customer.administrativeDestination != null || !sameAddress(storefront, shipFrom)
-                || !sameAddress(storefront, seller.administrativeOrigin) || !sameAddress(shipTo, customer.destination);
+        // The shopper can buy for personal use even at a business address.
+        customer.customerCode.isBusinessIndicator = businessChoice != null ? businessChoice
+                : customer.customerCode.isBusinessIndicator || businessDestination(destination, storeSources)
+                        || businessDestination(administrativeDestination, storeSources);
+        boolean alternative = customer.administrativeDestination != null
+                || (shipFrom != null && !sameAddress(storefront, shipFrom))
+                || (seller.administrativeOrigin != null && !sameAddress(storefront, seller.administrativeOrigin))
+                || !sameAddress(shipTo, customer.destination);
         String shippingLabel = storePickup ? PICKUP : hasShippingAddress ? AddressSource.SHIPPING : AddressSource.BILLING;
-        var routing = new CheckoutTaxRouting(
+        var routing = new CheckoutTaxRouting(seller.company, config.getOseriesTaxpayerName(),
                 describe(seller.administrativeOrigin, administrativeOrigin, storeSources, shippingLabel),
                 describe(shipFrom, physicalOrigin, storeSources, shippingLabel),
                 describe(customer.administrativeDestination, administrativeDestination, storeSources, shippingLabel),
                 describe(customer.destination, destination, storeSources, shippingLabel),
-                alternative, List.of());
-        return new Resolution(routing, storeSources.getOrDefault(physicalOrigin, store));
+                alternative, List.of(), null);
+        return new Resolution(routing, invoiceSeller,
+                shipFrom == null ? countryCode(invoiceSeller.getCountry()) : shipFrom.country);
+    }
+
+    // The last server quote already resolved store, billing, delivery and pickup addresses.
+    static Resolution fromQuote(CheckoutTaxRouting routing, MerchantStore storefront, MerchantStoreService stores,
+                                Seller seller, Customer customer) throws ServiceException {
+        Location origin = routing.physicalOrigin();
+        String code = origin == null ? null : origin.storeCode();
+        MerchantStore invoiceSeller = code == null || code.equals(storefront.getCode())
+                ? storefront : stores.getByCode(code);
+        if (invoiceSeller == null) throw new ServiceException("Unavailable physical origin store: " + code);
+
+        seller.company = routing.taxpayerCode();
+        seller.administrativeOrigin = address(routing.administrativeOrigin());
+        seller.physicalOrigin = origin == null ? null : new PhysicalOrigin(address(origin));
+        customer.administrativeDestination = address(routing.administrativeDestination());
+        customer.destination = address(routing.destination());
+        if (routing.businessIndicator() != null) {
+            customer.customerCode.isBusinessIndicator = routing.businessIndicator();
+        }
+        return new Resolution(routing, invoiceSeller,
+                origin == null ? countryCode(invoiceSeller.getCountry()) : origin.country());
+    }
+
+    private static boolean businessDestination(String source, Map<String, MerchantStore> stores) {
+        if (PICKUP.equals(source) || AddressSource.SHIPPING.equals(source)) return false;
+        MerchantStore store = stores.get(source);
+        return store != null && store.isBusinessAddress();
+    }
+
+    private static Destination address(Location location) {
+        if (location == null) return null;
+        Destination address = new Destination();
+        address.country = location.country();
+        address.mainDivision = location.region();
+        address.streetAddress1 = location.street();
+        address.city = location.city();
+        address.postalCode = location.postalCode();
+        return address;
     }
 
     private static Location describe(Destination address, String source, Map<String, MerchantStore> stores,
@@ -141,7 +174,6 @@ final class OseriesAddressRouting {
         MerchantStore store = stores.get(source);
         String label = switch (AddressSource.SHIPPING.equals(source) ? shippingLabel : source) {
             case AddressSource.SELLER -> "Selling store";
-            case AddressSource.HQ -> "Headquarters";
             case AddressSource.LOCAL -> "Local country store";
             case AddressSource.BILLING -> "Billing address";
             case AddressSource.SHIPPING -> "Shipping address";
@@ -192,10 +224,6 @@ final class OseriesAddressRouting {
                     "message.checkout.tax.routing.unavailable");
         }
         return address;
-    }
-
-    private static String source(String selected, String preset) {
-        return selected == null ? preset : selected;
     }
 
     private static Destination address(MerchantStore store) {

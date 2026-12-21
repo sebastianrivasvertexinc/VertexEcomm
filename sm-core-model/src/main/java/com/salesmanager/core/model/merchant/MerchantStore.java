@@ -55,6 +55,11 @@ public class MerchantStore extends SalesManagerEntity<Integer, MerchantStore> im
 	  
   }
 
+  public MerchantStore(Integer id, String code, String name, Boolean businessAddress) {
+    this(id, code, name);
+    this.businessAddress = businessAddress;
+  }
+
   public MerchantStore(Integer id, String code, String name, String storeEmailAddress) {
     this.id = id;
     this.code = code;
@@ -100,6 +105,9 @@ public class MerchantStore extends SalesManagerEntity<Integer, MerchantStore> im
 
 	@Column(name = "STORE_ADDRESS")
 	private String storeaddress;
+
+	@Column(name = "IS_BUSINESS_ADDRESS")
+	private Boolean businessAddress;
 
 	@Size(max = 32)
 	@Column(name = "VAT_NUMBER", length = 32)
@@ -244,6 +252,14 @@ public class MerchantStore extends SalesManagerEntity<Integer, MerchantStore> im
 
 	public void setStoreaddress(String storeaddress) {
 		this.storeaddress = storeaddress;
+	}
+
+	public boolean isBusinessAddress() {
+		return Boolean.TRUE.equals(businessAddress);
+	}
+
+	public void setBusinessAddress(boolean businessAddress) {
+		this.businessAddress = businessAddress;
 	}
 
 	public boolean isHeadquarters() {

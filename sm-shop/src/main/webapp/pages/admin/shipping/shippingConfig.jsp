@@ -1,104 +1,45 @@
 <%@ taglib uri="jakarta.tags.core" prefix="c" %>
-<%@ taglib uri="jakarta.tags.functions" prefix="fn" %>
 <%@ taglib uri="http://www.springframework.org/tags" prefix="s" %>
 <%@ taglib uri="http://www.springframework.org/tags/form" prefix="form" %>
+<%@ taglib tagdir="/WEB-INF/tags" prefix="admin" %>
+<%@ page session="false" %>
 
-<%@ page session="false" %>				
-				
-<script>
-	
+<jsp:include page="/common/adminTabs.jsp" />
+<section id="shipping-config" aria-labelledby="shipping-heading">
+    <h3 id="shipping-heading"><s:message code="label.shipping.title" text="Shipping configuration" /></h3>
+    <c:url var="shippingConfigurationSave" value="/admin/shipping/saveShippingConfiguration.html" />
+    <form:form method="POST" modelAttribute="configuration" action="${shippingConfigurationSave}">
+        <form:errors path="*" cssClass="alert alert-danger" element="div" />
+        <c:if test="${success != null}">
+            <div class="alert alert-success" role="status"><s:message code="message.success" text="Saved" /></div>
+        </c:if>
+        <fieldset class="shipping-mode">
+            <legend><s:message code="label.shipping.mode" text="Shipping mode" /></legend>
+            <label><form:radiobutton path="shipType" value="NATIONAL" />
+                <s:message code="label.shipping.national" text="National" /></label>
+            <label><form:radiobutton path="shipType" value="INTERNATIONAL" />
+                <s:message code="label.shipping.international" text="International" /></label>
+            <form:hidden path="shipBaseType" />
+            <form:hidden path="shipOptionPriceType" />
+            <button type="submit" class="btn btn-primary">Save mode</button>
+        </fieldset>
+    </form:form>
+    <p class="form-text">Country changes save automatically.</p>
+</section>
 
-	
-</script>
-
-
-<div class="tabbable">
-
-  					
- 					<jsp:include page="/common/adminTabs.jsp" />
-  					
-  					 <div class="tab-content">
-  					
-  					
-  					<div class="tab-pane active" id="shipping-config">
-
-
-								<div class="sm-ui-component">
-								<h3><s:message code="label.shipping.title" text="Shipping configuration" /></h3>	
-								<br/>
-
-
-								<c:url var="shippingConfigurationSave" value="/admin/shipping/saveShippingConfiguration.html"/>
-
-
-								<form:form method="POST" modelAttribute="configuration" action="${shippingConfigurationSave}">
-
-      							
-      								<form:errors path="*" cssClass="alert alert-error" element="div" />
-									<div id="store.success" class="alert alert-success" style="<c:choose><c:when test="${success!=null}">display:block;</c:when><c:otherwise>display:none;</c:otherwise></c:choose>"><s:message code="message.success" text="Request successfull"/></div>    
-								
-
-
-      			  
-					      			  <div class="control-group">
-					                        <label><s:message code="label.shipping.mode" text="Shipping mode"/></label>
-					                        <div class="controls">
-					                                   
-						                        <div class="controls">
-						                        		 <form:radiobutton id="shipType" path="shipType" value="NATIONAL"/>&nbsp;<s:message code="label.shipping.national" text="National" />			
-														 <form:radiobutton id="shipType" path="shipType" value="INTERNATIONAL"/>&nbsp;<s:message code="label.shipping.international" text="International" />
-						                                 <span class="help-inline"><form:errors path="shipType" cssClass="error" /></span>
-						                        </div>
-					
-					                        </div>
-					                  </div>
-					                  
-					                  <form:hidden path="shipBaseType"/>
-					                  <form:hidden path="shipOptionPriceType"/>
-					                  
-					                  
-					                  <div class="form-actions">
-                  						<div class="pull-right">
-                  							<button type="submit" class="btn btn-success"><s:message code="button.label.submit" text="Submit"/></button>
-                  						</div>
-
-            	 					</div>
-            	 			</form:form>
-								
-							
-							
-							<br/>
-							
-
-							<!-- Listing grid include -->
-				 			<c:set value="/admin/shipping/countries/paging.html" var="pagingUrl" scope="request"/>
-				 			<c:set value="/admin/shipping/countries/update.html" var="updateUrl" scope="request"/>
-				 			<c:set value="/admin/shipping/shippingConfigs.html" var="refreshUrl" scope="request"/>
-				 			<c:set var="entityId" value="code" scope="request"/>
-							<c:set var="componentTitleKey" value="label.shipping.countries" scope="request"/>
-				 			<c:set var="gridHeader" value="/pages/admin/shipping/shipping-countries-gridHeader.jsp" scope="request"/>
-							<c:set var="canRemoveEntry" value="false" scope="request"/>
-
-            	 			<jsp:include page="/pages/admin/components/list.jsp"></jsp:include> 
-				 			<!-- End listing grid include -->
-							
-
-
-      					</div>
-      					
-
-      			     
-      			     
-
-
-      			     
-      			     
-    
-
-
-   					</div>
-
-
-  					</div>
-
-				</div>
+<s:message code="label.shipping.countries" text="Shipping countries" var="listTitle" />
+<admin:catalogueList title="${listTitle}" entity="code"
+                     endpoint="/admin/shipping/countries/paging.html"
+                     localPaging="true"
+                     update="/admin/shipping/countries/update.html"
+                     columns="code:label.entity.code,name:label.entity.name,supported:label.entity.enabled:toggle">
+    <jsp:attribute name="filters">
+        <label>Shipping status
+            <select class="form-select" data-boolean-filter="supported">
+                <option value="">All countries</option>
+                <option value="true">Enabled</option>
+                <option value="false">Disabled</option>
+            </select>
+        </label>
+    </jsp:attribute>
+</admin:catalogueList>

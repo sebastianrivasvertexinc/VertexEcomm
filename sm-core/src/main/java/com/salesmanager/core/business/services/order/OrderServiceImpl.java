@@ -391,17 +391,7 @@ OrderProductDownloadRepository orderProductDownloadRepository) {
         }
 
         // Resolve again from the authoritative order lines before stock, payment and external invoice calls.
-        if (order.getInvoiceLineCodes() == null && order.getBilling() != null && InvoiceClassificationRule.forRoute(
-                EInvoiceRouting.countryCode(order.getBilling().getCountry()), order.getBilling().getBuyerType()) != null) {
-            var seller = taxService.checkoutInvoiceSeller(store);
-            var selection = invoiceCodes.resolve(store, seller, EInvoiceRouting.countryCode(order.getBilling().getCountry()),
-                    order.getBilling().getBuyerType(), taxService.getTaxConfiguration(seller),
-                    order.getOrderProducts().stream().map(OrderProduct::getSku).toList(), summary, order.getShippingModuleCode());
-            if (selection != null) {
-                order.setInvoiceMerchant(seller);
-                order.setInvoiceLineCodes(selection.snapshot());
-            }
-        }
+        resolveInvoiceProducts(order, store, summary);
         ServiceException placementError = orderTransactions.execute(status -> {
             try {
                 productStock.deduct(quantities);
@@ -430,6 +420,35 @@ OrderProductDownloadRepository orderProductDownloadRepository) {
         order.setInvoiceUrl(urlInvoice);
         this.update(order);
         return order;
+    }
+
+    private void resolveInvoiceProducts(Order order, MerchantStore storefront, OrderTotalSummary summary) throws ServiceException {
+        var billing = order.getBilling();
+        if (billing == null || order.getInvoiceLineCodes() != null) return;
+        var country = EInvoiceRouting.countryCode(billing.getCountry());
+        var buyer = billing.getBuyerType();
+        // These two renderers also accept domestic business orders without the storefront buyer-type field.
+        if (buyer == null && EInvoiceRouting.businessNamed(billing)
+                && ("HR".equals(country) || ("MX".equals(country) && MexicoCheckoutInvoice.validRfc(billing.getVatNumber())))) {
+            buyer = InvoiceBuyerType.BUSINESS;
+        }
+        if (InvoiceClassificationRule.forRoute(country, buyer) == null) return;
+        var seller = taxService.checkoutInvoiceSeller(storefront);
+        if (seller == null || !country.equals(EInvoiceRouting.domesticCountry(order, seller, null))) return;
+        var selection = invoiceCodes.resolve(storefront, seller, country, buyer, taxService.getTaxConfiguration(seller),
+                order.getOrderProducts().stream().map(OrderProduct::getSku).toList(), summary, order.getShippingModuleCode());
+        if (selection != null) {
+            billing.setBuyerType(buyer);
+            order.setInvoiceMerchant(seller);
+            order.setInvoiceLineCodes(selection.snapshot());
+            if (selection.rule() == InvoiceClassificationRule.HR && summary != null
+                    && summary.getInvoiceExchangeRate() != null && "EUR".equals(summary.getCurrency())) {
+                if (summary.getTotal() == null || order.getTotal() == null || summary.getTotal().compareTo(order.getTotal()) != 0) {
+                    throw new IllegalArgumentException("The Croatian invoice quote no longer matches the order.");
+                }
+                order.setInvoiceExchangeRate(summary.getInvoiceExchangeRate());
+            }
+        }
     }
 
     private void processElectronicInvoice(Order order, Customer customer, VtxTaxCalc vtxEngineCalculation,
@@ -615,6 +634,7 @@ OrderProductDownloadRepository orderProductDownloadRepository) {
 
         OrderTotalSummary totalSummary = new OrderTotalSummary();
         totalSummary.setTaxDateOverride(summary.getTaxDateOverride());
+        totalSummary.setBusinessCustomer(summary.getBusinessCustomer());
         List<OrderTotal> orderTotals = new ArrayList<OrderTotal>();
         Map<String,OrderTotal> otherPricesTotals = new HashMap<String,OrderTotal>();
 
@@ -754,7 +774,7 @@ OrderProductDownloadRepository orderProductDownloadRepository) {
         ArrayList<LineItem> vtxLineItems=null;
         if (vtxTaxCalc != null && vtxTaxCalc.data != null) {
             vtxLineItems = vtxTaxCalc.data.getlineItems();
-            totalSummary.setTaxRouting(vtxTaxCalc.taxRouting);
+            totalSummary.recordTaxRouting(vtxTaxCalc.taxRouting);
         }
 
         int totalSortOrder = 500;
@@ -797,14 +817,7 @@ OrderProductDownloadRepository orderProductDownloadRepository) {
                             taxLine.setSortOrder(taxCount);
                             taxCount++;
 
-                            String jurisdiction = vtxItemtax.jurisdiction == null
-                                    ? ""
-                                    : " in the " + vtxItemtax.jurisdiction.jurisdictionType + " of " + vtxItemtax.jurisdiction.value;
-                            taxLine.setOrderTotalCode(vtxItemtax.imposition.value + jurisdiction + " ("
-                                    + BigDecimal.valueOf(vtxItemtax.getNominalRate()).multiply(BigDecimal.valueOf(100)) + "%)");
-
-                           // Gson gson = new Gson();
-                         //   taxLine.setOrderTotalCode(gson.toJson(vtxTaxCalc, VtxTaxCalc.class));
+                            taxLine.setOrderTotalCode(vtxItemtax.checkoutLabel());
 
                             taxLine.setValue(amount);
                             orderTotals.add(taxLine);
@@ -886,6 +899,11 @@ OrderProductDownloadRepository orderProductDownloadRepository) {
                 if (currencyDetails != null) {
                     totalSummary.setTotalLocal(currencyDetails.amount);
                     totalSummary.setCurrency(currencyDetails.currency_code);
+                    if ("HR".equals(country) && "EUR".equals(currencyDetails.currency_code)
+                            && EInvoiceRouting.businessNamed(customer.getBilling())
+                            && customer.getBilling().getBuyerType() != InvoiceBuyerType.PUBLIC_AUTHORITY) {
+                        quoteCroatiaInvoice(totalSummary, store, customer, vtxTaxCalc, grandTotal);
+                    }
                 }
             } catch (ServiceException | RuntimeException e) {
                 LOGGER.warn("Unable to calculate the indicative currency total", e);
@@ -914,6 +932,34 @@ OrderProductDownloadRepository orderProductDownloadRepository) {
 
     }
 
+
+    private void quoteCroatiaInvoice(OrderTotalSummary summary, MerchantStore storefront, Customer customer,
+                                      VtxTaxCalc calculation, BigDecimal total) throws ServiceException {
+        if (storefront.getCurrency() == null || "EUR".equals(storefront.getCurrency().getCode())
+                || summary.getTotalLocal() == null || total.signum() <= 0) return;
+        var seller = taxService.checkoutInvoiceSeller(storefront);
+        if (seller == null || seller.getCurrency() == null || !"EUR".equals(seller.getCurrency().getCode())) return;
+        var draft = new Order();
+        draft.setBilling(customer.getBilling());
+        draft.setDelivery(customer.getDelivery());
+        if (!"HR".equals(EInvoiceRouting.domesticCountry(draft, seller, calculation))) return;
+        var settings = taxService.getTaxConfiguration(seller);
+        if (settings == null || !(settings.isCroatiaCheckoutPreview() || settings.isCroatiaCheckoutSandbox())) return;
+
+        var currency = InvoiceCurrency.converted("EUR", summary.getTotalLocal(), total);
+        var source = BigDecimal.ZERO;
+        var payable = BigDecimal.ZERO;
+        for (var line : calculation.data.getlineItems()) {
+            if (line.extendedPrice != null && line.extendedPrice.signum() == 0
+                    && line.product != null && CroatiaCheckoutInvoice.SHIPPING.equals(line.product.productClass)) continue;
+            var amounts = currency.croatianLine(line);
+            source = source.add(amounts.sourceGross());
+            payable = payable.add(amounts.net()).add(amounts.vat());
+        }
+        if (source.compareTo(total) != 0) return;
+        summary.setInvoiceExchangeRate(currency.rate());
+        summary.setTotalLocal(payable);
+    }
 
     @Override
     public OrderTotalSummary caculateOrderTotal(final OrderSummary orderSummary, final Customer customer, final MerchantStore store, final Language language) throws ServiceException {
@@ -1518,9 +1564,8 @@ OrderProductDownloadRepository orderProductDownloadRepository) {
             var mapped = codes == null ? null : codes.line(key);
             String classification = mapped == null ? classifications.get(key) : mapped.code();
             if (classification == null) throw new IllegalArgumentException("A Croatia checkout line is missing a KPD code.");
-            var taxes = CollectionUtils.emptyIfNull(line.getTaxes());
-            if (taxes.size() != 1 || line.quantity == null || line.quantity.value <= 0 || line.extendedPrice.signum() < 0) {
-                throw new IllegalArgumentException("The Croatia checkout sandbox requires positive quantities and a single VAT rate per line.");
+            if (line.quantity == null || line.quantity.value <= 0) {
+                throw new IllegalArgumentException("The Croatia checkout sandbox requires positive quantities.");
             }
             var quantity = BigDecimal.valueOf(line.quantity.value).stripTrailingZeros();
             if (!item.shipping()) {
@@ -1529,22 +1574,13 @@ OrderProductDownloadRepository orderProductDownloadRepository) {
                 }
                 remaining.merge(item.sku(), -quantity.intValue(), Integer::sum);
             }
-            var tax = taxes.iterator().next();
-            var rate = BigDecimal.valueOf(tax.getNominalRate()).movePointRight(2).stripTrailingZeros();
-            if (rate.scale() > 0 || !Set.of(5, 13, 25).contains(rate.intValue())) {
-                throw new IllegalArgumentException("The Croatia checkout sandbox supports 5%, 13% and 25% VAT.");
-            }
-            var net = line.extendedPrice.setScale(2, RoundingMode.HALF_UP);
-            var vat = BigDecimal.valueOf(tax.getTaxAmount()).setScale(2, RoundingMode.HALF_UP);
-            if (net.multiply(rate).movePointLeft(2).setScale(2, RoundingMode.HALF_UP).compareTo(vat) != 0) {
-                throw new IllegalArgumentException("A Croatia checkout line does not reconcile to the committed VAT.");
-            }
-            total = total.add(net).add(vat);
-            var invoiceNet = currency.amount(net);
+            var amounts = currency.croatianLine(line);
+            total = total.add(amounts.sourceGross());
+            var invoiceNet = amounts.net();
             var unitPrice = invoiceNet.divide(quantity, 6, RoundingMode.HALF_UP).stripTrailingZeros();
             lines.add(new CroatiaCheckoutInvoice.Line(item.sku(), item.name(), item.description(), classification, quantity,
                     StringUtils.defaultIfBlank(mapped == null ? null : mapped.unit(),
-                            StringUtils.defaultIfBlank(line.quantity.unitOfMeasure, "C62")), unitPrice, invoiceNet, rate.intValue(), currency.vat(invoiceNet, rate)));
+                            StringUtils.defaultIfBlank(line.quantity.unitOfMeasure, "C62")), unitPrice, invoiceNet, amounts.percent(), amounts.vat()));
         }
         if (lines.isEmpty() || remaining.values().stream().anyMatch(quantity -> quantity != 0)
                 || order.getTotal() == null || total.compareTo(order.getTotal()) != 0) {

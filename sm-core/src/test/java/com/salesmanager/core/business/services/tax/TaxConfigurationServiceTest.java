@@ -27,6 +27,9 @@ class TaxConfigurationServiceTest {
     void standaloneStoreUsesSharedConnectionsAndHeadquartersRouting() throws Exception {
         TaxConfiguration shared = connections("https://auth.example.test/token");
         shared.setPhysicalOriginSource(TaxConfiguration.AddressSource.HQ);
+        shared.setOseriesTaxpayerId("shared-id");
+        shared.setOseriesTaxpayerName("Shared company");
+        shared.setOseriesTaxpayerCode("shared-code");
         stored(headquarters, shared);
         when(stores.getByCode(MerchantStore.DEFAULT_STORE)).thenReturn(headquarters);
 
@@ -41,7 +44,10 @@ class TaxConfigurationServiceTest {
         assertEquals(shared.getTaxEinvURL(), effective.getTaxEinvURL());
         assertEquals(shared.getTaxEinvClientId(), effective.getTaxEinvClientId());
         assertEquals(shared.getTaxEinvClientSecret(), effective.getTaxEinvClientSecret());
-        assertEquals(TaxConfiguration.AddressSource.HQ, effective.getPhysicalOriginSource());
+        assertEquals(TaxConfiguration.AddressSource.NONE, effective.getPhysicalOriginSource());
+        assertEquals("shared-id", effective.getOseriesTaxpayerId());
+        assertEquals("shared-code", effective.getOseriesTaxpayerCode());
+        assertEquals("Shared company", effective.getOseriesTaxpayerName());
     }
 
     @Test
@@ -67,7 +73,7 @@ class TaxConfigurationServiceTest {
         TaxConfiguration effective = service.get(storefront);
         assertEquals(shared.getTaxCalcClientId(), effective.getTaxCalcClientId());
         assertEquals(shared.getTaxamoAuthToken(), effective.getTaxamoAuthToken());
-        assertNull(effective.getPhysicalOriginSource());
+        assertEquals(TaxConfiguration.AddressSource.NONE, effective.getPhysicalOriginSource());
         assertEquals(local.getPeppolCheckoutSender(), effective.getPeppolCheckoutSender());
         assertEquals(shared.getTaxEinvURL(), effective.getTaxEinvURL());
         assertEquals(shared.getTaxEinvClientId(), effective.getTaxEinvClientId());
@@ -77,6 +83,7 @@ class TaxConfigurationServiceTest {
         var storedLocal = mapper.readTree(localRecord.getValue());
         for (String key : new String[] {"taxAuthURL", "taxCalcURL", "taxCalcClientId", "taxCalcClientSecret",
                 "taxamoValidationURL", "taxamoAuthToken", "taxEinvURL", "taxEinvClientId", "taxEinvClientSecret",
+                "oseriesTaxpayerId", "oseriesTaxpayerCode", "oseriesTaxpayerName",
                 "taxEinvCredentialAuthUrl", "shippingPreset", "administrativeOriginSource", "physicalOriginSource",
                 "administrativeDestinationSource", "destinationSource"}) {
             assertFalse(storedLocal.has(key), key);

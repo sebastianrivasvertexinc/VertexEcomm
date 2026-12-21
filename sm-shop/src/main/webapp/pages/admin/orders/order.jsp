@@ -362,7 +362,34 @@ function captureOrder(orderId){
                        </div>       
                   </div>
            </h3>
-		<br/>
+           <c:set var="transactionRouting" value="${order.order.oseriesRouting}" />
+           <c:if test="${not empty order.order.oseriesTaxpayerCode or not empty transactionRouting}">
+               <section class="card card-body mb-3" aria-label="O Series transaction">
+                   <p class="mb-1">O Series taxpayer <strong><c:out value="${order.order.oseriesTaxpayerCode}" /></strong>
+                       <c:if test="${not empty transactionRouting and not empty transactionRouting.taxpayerName()}">
+                           &middot; <c:out value="${transactionRouting.taxpayerName()}" />
+                       </c:if>
+                   </p>
+                   <c:if test="${not empty transactionRouting}">
+                       <c:if test="${transactionRouting.businessIndicator() ne null}">
+                           <p class="mb-1">Business customer &middot; ${transactionRouting.businessIndicator() ? 'Yes' : 'No'}</p>
+                       </c:if>
+                       <details>
+                           <summary>Transaction addresses</summary>
+                           <dl class="row mt-2 mb-0">
+                               <dt class="col-sm-4">Administrative origin</dt>
+                               <dd class="col-sm-8"><c:out value="${empty transactionRouting.administrativeOrigin() ? 'No address sent' : transactionRouting.administrativeOrigin().display()}" /></dd>
+                               <dt class="col-sm-4">Physical origin</dt>
+                               <dd class="col-sm-8"><c:out value="${empty transactionRouting.physicalOrigin() ? 'No address sent' : transactionRouting.physicalOrigin().display()}" /></dd>
+                               <dt class="col-sm-4">Administrative destination</dt>
+                               <dd class="col-sm-8"><c:out value="${empty transactionRouting.administrativeDestination() ? 'No address sent' : transactionRouting.administrativeDestination().display()}" /></dd>
+                               <dt class="col-sm-4">Destination</dt>
+                               <dd class="col-sm-8"><c:out value="${empty transactionRouting.destination() ? 'No address sent' : transactionRouting.destination().display()}" /></dd>
+                           </dl>
+                       </details>
+                   </c:if>
+               </section>
+           </c:if>
 		<br/>
 		    <div class="btn-group" style="z-index:400000;">
                     <button class="btn btn-info dropdown-toggle" data-bs-toggle="dropdown"><s:message code="label.generic.moreoptions" text="More options"/> ... <span class="caret"></span></button>
@@ -410,6 +437,7 @@ function captureOrder(orderId){
                 <c:choose>
                     <c:when test="${not empty hrPayment}">
                         <p><strong>Paid in full</strong> &middot; EUR <c:out value="${hrPayment.amount}"/> &middot; <c:out value="${hrPayment.paidDate}"/></p>
+                        <p>Payment report attempt <c:out value="${hrPayment.attemptCount}"/> of 3</p>
                         <c:forEach items="${hrPayment.timestampFailures}" var="failedId">
                             <p>Previous report rejected for timestamp error 335 &middot; <c:out value="${failedId}"/></p>
                         </c:forEach>
@@ -437,6 +465,9 @@ function captureOrder(orderId){
                                         <dt>Request ID</dt><dd><c:out value="${hrPayment.requestId}"/></dd>
                                     </c:if>
                                 </dl>
+                                <c:if test="${hrPayment.terminal and hrPayment.retryLimitReached and empty hrPayment.reportingId and empty hrPayment.requestId}">
+                                    <p>Attempt limit reached. Check the Vertex TEST outbox before taking further action.</p>
+                                </c:if>
                                 <c:if test="${hrCanRetry}">
                                     <p>Vertex rejected the submission timestamp (335). Retry the report using the original payment date and amount.</p>
                                     <input type="hidden" name="failedPaymentId" value="${hrPayment.paymentMessageId}">
@@ -447,10 +478,11 @@ function captureOrder(orderId){
                                     <script>
                                     (function () {
                                         const form = document.getElementById('hr-order-payment');
-                                        let remaining = 6;
+                                        let remaining = 18;
                                         async function checkPayment() {
                                             const data = new URLSearchParams(new FormData(form));
                                             data.set('action', 'poll');
+                                            data.set('displayedMessageId', '${hrPayment.paymentMessageId}');
                                             try {
                                                 const result = await fetch(form.getAttribute('action'), {method: 'POST', body: data, redirect: 'error'});
                                                 if (result.status === 204) {
@@ -686,7 +718,10 @@ function captureOrder(orderId){
 			            	
 							<tr> 
 								<td colspan="2"> 
-									<c:out value="${orderProduct.productName}" /> - <a href="<c:url value="/admin/products/viewEditProduct.html?sku=${orderProduct.sku}"/>"><c:out value="${orderProduct.sku}" /></a>
+									<c:url var="orderProductUrl" value="/admin/products/viewEditProduct.html">
+										<c:param name="sku" value="${orderProduct.sku}"/>
+									</c:url>
+									<c:out value="${orderProduct.productName}" /> - <a href="<c:out value='${orderProductUrl}'/>"><c:out value="${orderProduct.sku}" /></a>
 									<c:if test="${fn:length(orderProduct.orderAttributes)>0}">
 										<br/>
 											<ul>

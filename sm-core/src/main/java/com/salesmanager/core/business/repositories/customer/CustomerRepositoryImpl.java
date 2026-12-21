@@ -38,13 +38,13 @@ public class CustomerRepositoryImpl implements CustomerRepositoryCustom {
 		objectBuilderWhere.append(whereQuery);
 
 		if(!StringUtils.isBlank(criteria.getName())) {
-			String nameQuery =" and c.billing.firstName like:nm or c.billing.lastName like:nm";
+			String nameQuery =" and (c.billing.firstName like:nm or c.billing.lastName like:nm)";
 			countBuilderWhere.append(nameQuery);
 			objectBuilderWhere.append(nameQuery);
 		}
 		
 		if(!StringUtils.isBlank(criteria.getFirstName())) {
-			String nameQuery =" and c..billing.firstName like:fn";
+			String nameQuery =" and c.billing.firstName like:fn";
 			countBuilderWhere.append(nameQuery);
 			objectBuilderWhere.append(nameQuery);
 		}
@@ -75,7 +75,7 @@ public class CustomerRepositoryImpl implements CustomerRepositoryCustom {
 		
 		//object query
 		Query objectQ = em.createQuery(
-				objectBuilderSelect.toString() + objectBuilderWhere.toString());
+				objectBuilderSelect.toString() + objectBuilderWhere.toString() + " order by c.id");
 
 		countQ.setParameter("mId", store.getId());
 		objectQ.setParameter("mId", store.getId());
@@ -130,9 +130,7 @@ public class CustomerRepositoryImpl implements CustomerRepositoryCustom {
         
         
     	if(max>0) {
-    			int maxCount = first + max;
-
-			objectQ.setMaxResults(Math.min(maxCount, count.intValue()));
+			objectQ.setMaxResults(max);
     	}
 		
 		customerList.setCustomers(objectQ.getResultList());

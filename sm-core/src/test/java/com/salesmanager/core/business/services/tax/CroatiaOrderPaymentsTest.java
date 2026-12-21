@@ -10,6 +10,7 @@ import jakarta.persistence.EntityManager;
 import jakarta.persistence.LockModeType;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.condition.EnabledIfSystemProperty;
 import org.mockito.ArgumentCaptor;
 import org.springframework.test.util.ReflectionTestUtils;
 import org.springframework.transaction.PlatformTransactionManager;
@@ -43,7 +44,12 @@ class CroatiaOrderPaymentsTest {
         order.setEInvoiceId(new SandboxInvoiceReference(SandboxInvoiceReference.Route.CROATIA_B2B, invoice).storedValue());
         order.setPaymentType(PaymentType.MONEYORDER);
         order.setStatus(OrderStatus.ORDERED);
-        when(em.find(Order.class, 7901L, LockModeType.PESSIMISTIC_WRITE)).thenReturn(order);
+        @SuppressWarnings("unchecked")
+        jakarta.persistence.TypedQuery<Order> query = mock(jakarta.persistence.TypedQuery.class);
+        when(em.createQuery(anyString(), eq(Order.class))).thenReturn(query);
+        when(query.setParameter("id", 7901L)).thenReturn(query);
+        when(query.setLockMode(LockModeType.PESSIMISTIC_WRITE)).thenReturn(query);
+        when(query.getSingleResultOrNull()).thenReturn(order);
         when(em.find(CroatiaPaymentReport.class, 7901L)).thenAnswer(i -> record);
         doAnswer(i -> { record = i.getArgument(0); return null; }).when(em).persist(any(CroatiaPaymentReport.class));
         when(sandbox.prepareCroatiaPayment(invoice)).thenReturn(new CroatiaSandboxPayment("123/TEST/1",
@@ -120,6 +126,137 @@ class CroatiaOrderPaymentsTest {
         record = new CroatiaPaymentReport(7901L, invoice, LocalDate.of(2025, 1, 2), new BigDecimal("13.14"));
         record.submitted(message);
         record.record("Processing failed", "No payment e-report acknowledgement returned", "", "", true);
+    }
+
+    private static VertexFranceSandbox.CroatiaPaymentStatus timestampError() {
+        return new VertexFranceSandbox.CroatiaPaymentStatus("Processing failed", "No payment e-report acknowledgement returned",
+                "", "", "Vertex reported error code 335.", true);
+    }
+
+    // Read-only replay: invoice UUID, failed message UUID, accepted message UUID.
+    // The service under test only receives the mock, so an old invoice cannot be paid again.
+    @Test
+    @EnabledIfSystemProperty(named = "croatiaPaymentReplay", matches = ".+")
+    void replaysArchivedTimestampRejectionAndAcceptanceWithoutPosting() throws Exception {
+        var ids = System.getProperty("croatiaPaymentReplay").split(",");
+        var original = UUID.fromString(ids[0]);
+        var failed = UUID.fromString(ids[1]);
+        var accepted = UUID.fromString(ids[2]);
+        var reference = new SandboxInvoiceReference(SandboxInvoiceReference.Route.CROATIA_B2B, original);
+        var reader = new VertexFranceSandbox(new VertexEInvoiceDocuments(),
+                com.salesmanager.core.business.services.common.IntegrationHttpClient.CLIENT,
+                java.nio.file.Path.of("../sm-shop/eInvoicing.cfg"));
+        var payment = CroatiaSandboxPayment.fromInvoice(reader.originalVrbl(reference));
+        var rejection = reader.croatiaPaymentStatus(original, failed, true);
+        var receipt = reader.croatiaPaymentStatus(original, accepted, true);
+        assertTrue(reader.canRetryCroatiaTimestamp(original, failed));
+        assertFalse(reader.canRetryCroatiaTimestamp(original, accepted));
+        assertEquals("Payment e-report accepted by Croatian Tax Administration", receipt.acknowledgement());
+        order.setEInvoiceId(reference.storedValue());
+        record = new CroatiaPaymentReport(order.getId(), original, payment.invoiceDate(), payment.amount());
+        record.submitted(failed);
+        when(sandbox.croatiaPaymentStatus(original, failed, true)).thenReturn(rejection);
+        when(sandbox.canRetryCroatiaTimestamp(original, failed)).thenReturn(true);
+        when(sandbox.prepareCroatiaPayment(original)).thenReturn(payment);
+        when(sandbox.sendCroatiaPayment(any())).thenReturn(new VertexFranceSandbox.Submission(accepted, ""));
+        when(sandbox.croatiaPaymentStatus(original, accepted, true)).thenReturn(receipt);
+        assertEquals(accepted, payments.refresh(order.getId(), 1, original).getPaymentMessageId());
+        assertEquals(receipt.requestId(), payments.refresh(order.getId(), 1, original).getRequestId());
+        assertEquals(2, payments.markPaid(order.getId(), 1, original).getAttemptCount());
+        verify(sandbox).sendCroatiaPayment(any());
+        System.out.printf("CROATIA TEST replay %s -> %s, one simulated retry, receipt=%s%n",
+                failed, accepted, receipt.requestId());
+    }
+
+    @Test
+    void automaticallyRetriesTheSamePaymentAndStopsOnAcceptance() throws Exception {
+        var next = UUID.randomUUID();
+        when(sandbox.sendCroatiaPayment(any())).thenReturn(new VertexFranceSandbox.Submission(message, ""),
+                new VertexFranceSandbox.Submission(next, ""));
+        when(sandbox.croatiaPaymentStatus(invoice, message, true)).thenReturn(timestampError());
+        when(sandbox.canRetryCroatiaTimestamp(invoice, message)).thenReturn(true);
+        when(sandbox.croatiaPaymentStatus(invoice, next, true)).thenReturn(
+                new VertexFranceSandbox.CroatiaPaymentStatus("Transmitted", "Accepted", "report", "request", "", true));
+        var date = payments.markPaid(7901, 1, invoice).getPaidDate();
+        var retry = payments.refresh(7901, 1, invoice);
+        assertEquals(next, retry.getPaymentMessageId());
+        assertFalse(retry.isTerminal());
+        assertEquals(2, retry.getAttemptCount());
+        assertEquals(date, retry.getPaidDate());
+        assertEquals(new BigDecimal("13.14"), retry.getAmount());
+        assertEquals("request", payments.refresh(7901, 1, invoice).getRequestId());
+        assertEquals(next, payments.markPaid(7901, 1, invoice).getPaymentMessageId());
+        assertTrue(payments.refresh(7901, 1, invoice).isTerminal());
+        verify(sandbox, times(2)).sendCroatiaPayment(any());
+        verify(em).persist(any(CroatiaPaymentReport.class));
+    }
+
+    @Test
+    void threeAttemptsIncludesInitialSubmissionAndManualRetries() throws Exception {
+        var second = UUID.randomUUID();
+        var third = UUID.randomUUID();
+        when(sandbox.sendCroatiaPayment(any())).thenReturn(new VertexFranceSandbox.Submission(message, ""),
+                new VertexFranceSandbox.Submission(second, ""), new VertexFranceSandbox.Submission(third, ""));
+        when(sandbox.croatiaPaymentStatus(eq(invoice), any(), eq(true))).thenReturn(timestampError());
+        when(sandbox.canRetryCroatiaTimestamp(eq(invoice), any())).thenReturn(true);
+        payments.markPaid(7901, 1, invoice);
+        for (int i = 0; i < 6; i++) payments.refresh(7901, 1, invoice);
+        assertEquals(java.util.List.of(message, second), record.getTimestampFailures());
+        assertEquals(third, record.getPaymentMessageId());
+        assertTrue(record.isTerminal());
+        assertTrue(record.isRetryLimitReached());
+        assertFalse(payments.canRetry(order, record));
+        assertThrows(IllegalArgumentException.class, () -> payments.retry(7901, 1, invoice, third));
+        assertEquals(third, payments.markPaid(7901, 1, invoice).getPaymentMessageId());
+        verify(sandbox, times(3)).sendCroatiaPayment(any());
+    }
+
+    @Test
+    void neverRetriesAnUnverifiedFailureAnAcknowledgementOrAReportedPayment() throws Exception {
+        for (var failure : java.util.List.of(timestampError(),
+                new VertexFranceSandbox.CroatiaPaymentStatus("Processing failed", "Accepted", "", "", "", true),
+                new VertexFranceSandbox.CroatiaPaymentStatus("Processing failed", "Rejected", "", "req", "", true),
+                new VertexFranceSandbox.CroatiaPaymentStatus("Processing failed", "No payment e-report acknowledgement returned",
+                        "reported", "", "", true))) {
+            record = null;
+            payments.markPaid(7901, 1, invoice);
+            when(sandbox.croatiaPaymentStatus(invoice, message, true)).thenReturn(failure);
+            payments.refresh(7901, 1, invoice);
+            assertEquals(1, record.getAttemptCount());
+            assertTrue(record.isTerminal());
+        }
+        verify(sandbox).canRetryCroatiaTimestamp(invoice, message);
+        verify(sandbox, times(4)).sendCroatiaPayment(any());
+    }
+
+    @Test
+    void automaticRetryWithLostResponseStaysReserved() throws Exception {
+        payments.markPaid(7901, 1, invoice);
+        when(sandbox.croatiaPaymentStatus(invoice, message, true)).thenReturn(timestampError());
+        when(sandbox.canRetryCroatiaTimestamp(invoice, message)).thenReturn(true);
+        when(sandbox.sendCroatiaPayment(any())).thenThrow(new IOException("response lost"));
+        assertThrows(IOException.class, () -> payments.refresh(7901, 1, invoice));
+        assertNull(payments.refresh(7901, 1, invoice).getPaymentMessageId());
+        assertNull(payments.markPaid(7901, 1, invoice).getPaymentMessageId());
+        assertEquals(2, record.getAttemptCount());
+        verify(sandbox, times(2)).sendCroatiaPayment(any());
+    }
+
+    @Test
+    void staleStatusCannotReserveTheSameFailureTwice() throws Exception {
+        var replacement = UUID.randomUUID();
+        payments.markPaid(7901, 1, invoice);
+        when(sandbox.croatiaPaymentStatus(invoice, message, true)).thenReturn(timestampError());
+        when(sandbox.canRetryCroatiaTimestamp(invoice, message)).thenAnswer(call -> {
+            // Another poll finished the retry while the first poll was checking Vertex.
+            record.record("Processing failed", VertexFranceSandbox.NO_PAYMENT_RECEIPT, "", "", true);
+            record.reserveRetry();
+            record.submitted(replacement);
+            return true;
+        });
+        assertEquals(replacement, payments.refresh(7901, 1, invoice).getPaymentMessageId());
+        assertEquals(2, record.getAttemptCount());
+        verify(sandbox).sendCroatiaPayment(any());
     }
 
     @Test

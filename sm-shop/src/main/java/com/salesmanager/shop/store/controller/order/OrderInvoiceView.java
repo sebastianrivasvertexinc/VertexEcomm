@@ -13,6 +13,7 @@ import com.salesmanager.core.model.order.Order;
 import com.salesmanager.core.model.order.orderstatus.OrderStatusHistory;
 import com.salesmanager.core.model.reference.country.Country;
 import org.apache.commons.lang3.StringUtils;
+import org.springframework.context.i18n.LocaleContextHolder;
 import org.springframework.ui.Model;
 
 import java.util.Arrays;
@@ -55,6 +56,18 @@ public final class OrderInvoiceView {
             state = recordedSubmissionState(orders, order);
             if ("draft-saved".equals(state) || "submission-error".equals(state)) {
                 model.addAttribute("sandboxInvoiceRoute", EInvoiceRouting.routeLabel(order));
+            } else if (!hasSubmissionTrace && billing != null && supportsEInvoicing(order.invoiceSeller().getCountry())) {
+                String seller = order.invoiceSeller().getCountry().getIsoCode().trim();
+                String buyer = billing.getCountry() == null ? null : StringUtils.trimToNull(billing.getCountry().getIsoCode());
+                if (buyer != null && !seller.equalsIgnoreCase(buyer) && StringUtils.isNotBlank(billing.getCompany())) {
+                    Locale locale = LocaleContextHolder.getLocale();
+                    model.addAttribute("invoiceCountryMismatch", new String[] {
+                            Locale.of("", seller).getDisplayCountry(locale), Locale.of("", buyer).getDisplayCountry(locale)
+                    });
+                } else if ("HR".equalsIgnoreCase(seller) && seller.equalsIgnoreCase(buyer)
+                        && StringUtils.isBlank(billing.getCompany())) {
+                    model.addAttribute("invoiceMissingBusiness", true);
+                }
             }
         }
         model.addAttribute("invoiceTransmissionState", state);

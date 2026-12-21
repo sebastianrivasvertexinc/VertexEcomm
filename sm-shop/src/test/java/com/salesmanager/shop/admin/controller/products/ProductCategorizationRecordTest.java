@@ -75,13 +75,13 @@ class ProductCategorizationRecordTest {
         var selection = input(12).put("categoryId", CATEGORY_ID).put("includeProductClass", true);
         var review = json.createObjectNode();
         review.putObject("review").put("revision", "fixture-review").putArray("mappings");
-        when(vertex.publish("DEMO", null, CATEGORY_ID, "DS001", "Dextrose Tabs", true, "", ""))
+        when(vertex.publish("DEMO", null, CATEGORY_ID, "DS001", "Dextrose Tabs", true, "", "", false, null))
                 .thenReturn(review);
         assertEquals("fixture-review", controller.reviewMapping(selection, request).at("/review/revision").asText());
         assertFalse(controller.saved(12, request).getBody().has("confirmation"));
         product.getDescriptions().forEach(description -> assertEquals("Previous category", description.getMetatagDescription()));
 
-        when(vertex.publish("DEMO", null, CATEGORY_ID, "DS001", "Dextrose Tabs", true, "", "fixture-review"))
+        when(vertex.publish("DEMO", null, CATEGORY_ID, "DS001", "Dextrose Tabs", true, "", "fixture-review", false, null))
                 .thenReturn(json.createObjectNode().put("category", "Confirmed category").put("mappingId", "fixture-mapping"));
         JsonNode result = controller.publish(selection.put("reviewed", "fixture-review"), request);
         assertEquals("Confirmed category", result.at("/confirmation/category").asText());
@@ -90,6 +90,15 @@ class ProductCategorizationRecordTest {
         saved = controller.saved(12, request).getBody();
         assertEquals("Suggested category", saved.at("/recommendation/category").asText());
         assertEquals("fixture-mapping", saved.at("/confirmation/mappingId").asText());
+
+        var original = product.getSmartCategorizationConfirmation();
+        var confirmation = saved.path("confirmation");
+        var verified = json.createObjectNode().put("action", "unchanged");
+        verified.set("confirmation", confirmation);
+        when(vertex.publish("DEMO", null, CATEGORY_ID, "DS001", "Dextrose Tabs", true, "", "", false, confirmation))
+                .thenReturn(verified);
+        assertEquals(verified, controller.reviewMapping(selection, request));
+        assertEquals(original, product.getSmartCategorizationConfirmation());
     }
 
     @Test

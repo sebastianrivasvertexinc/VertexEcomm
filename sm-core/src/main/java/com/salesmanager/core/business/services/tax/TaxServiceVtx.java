@@ -56,4 +56,8 @@ public interface TaxServiceVtx {
 	Invoice currencyConversion(MerchantStore store, String destCurrency,String zone, BigDecimal grandTotal) throws ServiceException;
 
 	List<String> getRestCalls();
+
+	VtxTaxCalc quotePhiladelphiaProduct(TaxConfiguration settings, String company,
+			com.salesmanager.core.model.catalog.product.Product product, String productClass,
+			BigDecimal amount) throws java.io.IOException;
 }

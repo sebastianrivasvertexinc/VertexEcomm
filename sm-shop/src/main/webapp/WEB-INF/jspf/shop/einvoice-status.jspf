@@ -22,7 +22,7 @@
                     </div>
                 </c:when>
                 <c:otherwise>
-                    <p class="invoice-transmission-badge"><s:message code="label.checkout.einvoice.status.${invoiceTransmissionState}" /></p>
+                    <p class="invoice-transmission-badge"><s:message code="label.checkout.einvoice.status.${not empty invoiceCountryMismatch or invoiceMissingBusiness ? 'skipped' : invoiceTransmissionState}" /></p>
                 </c:otherwise>
             </c:choose>
         </div>
@@ -41,25 +41,40 @@
                 </p>
                 <button class="invoice-transmission-copy" type="button" data-transmission-copy>Copy ID</button>
             </div>
+            <c:set var="transmissionSeller" value="${invoiceTransmissionSeller}" />
+            <c:set var="transmissionRecipient" value="${empty invoiceTransmissionBuyer ? 'Invoice buyer' : invoiceTransmissionBuyer}" />
+            <c:set var="transmissionFinalStep" value="${sandboxInvoiceDocuments ? 'Transmitted' : 'Complete'}" />
+            <%@ include file="/WEB-INF/jspf/einvoice-transmission-route.jspf" %>
+            <details class="order-confirmation-status-history" data-einvoice-history ${empty savedInvoiceUpdates ? 'hidden' : ''}>
+                <summary><s:message code="label.checkout.einvoice.status.history" /></summary>
+                <ol>
+                    <c:forEach items="${savedInvoiceUpdates}" var="update">
+                        <li data-state="<c:out value='${update.state}' />">
+                            <span><c:out value="${update.label}" /></span>
+                            <time datetime="<c:out value='${update.time}' />"><c:out value="${update.time}" /></time>
+                        </li>
+                    </c:forEach>
+                </ol>
+            </details>
         </c:if>
-        <c:set var="transmissionSeller" value="${invoiceTransmissionSeller}" />
-        <c:set var="transmissionRecipient" value="${empty invoiceTransmissionBuyer ? 'Invoice buyer' : invoiceTransmissionBuyer}" />
-        <c:set var="transmissionFinalStep" value="${sandboxInvoiceDocuments ? 'Transmitted' : 'Complete'}" />
-        <%@ include file="/WEB-INF/jspf/einvoice-transmission-route.jspf" %>
-        <details class="order-confirmation-status-history" data-einvoice-history ${empty savedInvoiceUpdates ? 'hidden' : ''}>
-            <summary><s:message code="label.checkout.einvoice.status.history" /></summary>
-            <ol>
-                <c:forEach items="${savedInvoiceUpdates}" var="update">
-                    <li data-state="<c:out value='${update.state}' />">
-                        <span><c:out value="${update.label}" /></span>
-                        <time datetime="<c:out value='${update.time}' />"><c:out value="${update.time}" /></time>
-                    </li>
-                </c:forEach>
-            </ol>
-        </details>
+        <c:if test="${empty invoiceTransmissionId}">
+            <p class="invoice-transmission-notice">
+                <c:choose>
+                    <c:when test="${not empty invoiceCountryMismatch}">
+                        <s:message code="label.checkout.einvoice.reason.country" arguments="${invoiceCountryMismatch}" htmlEscape="true" />
+                    </c:when>
+                    <c:when test="${invoiceMissingBusiness}">
+                        <s:message code="label.checkout.einvoice.reason.business" />
+                    </c:when>
+                    <c:otherwise>
+                        <s:message code="label.checkout.einvoice.reason.${invoiceTransmissionState}" />
+                    </c:otherwise>
+                </c:choose>
+            </p>
+        </c:if>
     </section>
-    <script defer src="<c:url value='/resources/js/einvoice-transmission.js?v=3' />"></script>
     <c:if test="${not empty invoiceTransmissionId}">
+        <script defer src="<c:url value='/resources/js/einvoice-transmission.js?v=3' />"></script>
         <script defer src="<c:url value='/resources/js/order-einvoice-status.js?v=8' />"></script>
     </c:if>
 </c:if>

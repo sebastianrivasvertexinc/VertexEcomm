@@ -321,8 +321,14 @@
                             <form:checkbox id="store-headquarters" path="headquarters" cssClass="form-check-input"
                                            aria-describedby="store-headquarters-help" />
                             <label for="store-headquarters" class="form-check-label">Use this address as headquarters (HQ)</label>
-                            <div id="store-headquarters-help" class="form-text">Designate one headquarters per country. The HQ address source uses the storefront's country when choosing a headquarters.</div>
+                            <div id="store-headquarters-help" class="form-text">Designate one headquarters per country.</div>
                             <form:errors path="headquarters" cssClass="error" htmlEscape="true" />
+                        </div>
+                        <div class="admin-page-wide form-check">
+                            <form:checkbox id="store-business-address" path="businessAddress" cssClass="form-check-input"
+                                           aria-describedby="store-business-address-help" />
+                            <label for="store-business-address" class="form-check-label">Treat this address as a business customer</label>
+                            <div id="store-business-address-help" class="form-text">When this store supplies Destination or Administrative destination, checkout marks the customer as a business in O Series. This does not grant a tax exemption.</div>
                         </div>
                     </div>
                 </section>

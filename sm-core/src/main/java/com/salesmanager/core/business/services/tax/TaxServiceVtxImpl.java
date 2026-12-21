@@ -130,33 +130,18 @@ public class  TaxServiceVtxImpl
 			calcRequest.setSaleMessageType("QUOTATION");
 			calcRequest.setTransactionType("SALE");
 			Seller seller = new Seller();
-			seller.company=store.getStorename();
 
 			calcRequest.setSeller(seller);
 
-			com.salesmanager.core.business.services.tax.vertex.Customer cust = new com.salesmanager.core.business.services.tax.vertex.Customer();
-			CustomerCode custCode=new CustomerCode();
-			custCode.value	=customer.getEmailAddress();
-
-			cust.customerCode=custCode;
-		/*	if (validVAT==Boolean.TRUE)//TODO need to make sure this logic is valid for US
-				cust.isTaxExempt= true;*/
 			Delivery quotedDelivery = shippingSummary == null ? null : shippingSummary.getDeliveryAddress();
 			Delivery shipTo = quotedDelivery != null && quotedDelivery.getCountry() != null
 					? quotedDelivery : customer.getDelivery();
+			// The form can still contain a previous shipping company after switching back to billing.
+			Delivery buyerDelivery = storePickup || orderSummary.isShipToBillingAddress() ? null : shipTo;
+			var cust = vertexBuyer(customer, customer.getBilling(), validVAT, buyerDelivery);
 			var resolution = OseriesAddressRouting.apply(taxConfiguration, store, merchantStoreService,
-					customer.getBilling(), shipTo, storePickup, seller, cust);
+					customer.getBilling(), shipTo, storePickup, orderSummary.getBusinessCustomer(), seller, cust);
 			applyCroatianRegistration(seller, resolution.invoiceSeller(), cust.destination);
-
-			cust.taxRegistrations = new ArrayList<TaxRegistration>();
-			TaxRegistration tr = new TaxRegistration();
-			if (validVAT) {
-				tr.setTaxRegistrationNumber(customer.getBilling().getVatNumber()); //modified to get VAT number from front page
-				tr.setIsoCountryCode(customer.getBilling().getCountry().getIsoCode());
-				cust.customerCode.isBusinessIndicator=true;
-				cust.taxRegistrations.add(tr)		;
-			}
-
 
 			calcRequest.setCustomer(cust);
 
@@ -218,12 +203,8 @@ public class  TaxServiceVtxImpl
 			vtxEngineCalculation=doCalculation(calcRequest, accessToken, taxConfiguration.getTaxCalcURL());
 			if (vtxEngineCalculation != null && vtxEngineCalculation.data != null
 					&& vtxEngineCalculation.data.getlineItems() != null) {
-				var situs = vtxEngineCalculation.data.getlineItems().stream()
-						.filter(Objects::nonNull)
-						.flatMap(line -> CollectionUtils.emptyIfNull(line.getTaxes()).stream())
-						.filter(Objects::nonNull).map(tax -> StringUtils.trimToNull(tax.situs))
-						.filter(Objects::nonNull).distinct().sorted().toList();
-				vtxEngineCalculation.taxRouting = resolution.routing().withSitus(situs);
+				vtxEngineCalculation.taxRouting = resolution.routing().withTaxResult(
+						cust.customerCode.isBusinessIndicator, situs(vtxEngineCalculation));
 			}
 		} catch (IOException e) {
 			throw new RuntimeException(e);
@@ -240,8 +221,36 @@ public class  TaxServiceVtxImpl
 
 
 	}
+	private static com.salesmanager.core.business.services.tax.vertex.Customer vertexBuyer(
+			Customer customer, Billing billing, boolean validVAT, Delivery buyerDelivery) {
+		var buyer = new com.salesmanager.core.business.services.tax.vertex.Customer();
+		buyer.customerCode = new CustomerCode();
+		buyer.customerCode.value = customer.getEmailAddress();
+		String country = billing.getCountry().getIsoCode();
+		// Business status does not grant an exemption or create a VAT registration.
+		buyer.customerCode.isBusinessIndicator = validVAT || StringUtils.isNotBlank(billing.getCompany())
+				|| (buyerDelivery != null && StringUtils.isNotBlank(buyerDelivery.getCompany()));
+		buyer.taxRegistrations = new ArrayList<>();
+		if (validVAT) {
+			var registration = new TaxRegistration();
+			registration.setTaxRegistrationNumber(billing.getVatNumber());
+			registration.setIsoCountryCode(country);
+			buyer.taxRegistrations.add(registration);
+		}
+		return buyer;
+	}
+
+	private static List<String> situs(VtxTaxCalc result) {
+		if (result.data == null || result.data.getlineItems() == null) return List.of();
+		return result.data.getlineItems().stream()
+				.filter(Objects::nonNull)
+				.flatMap(line -> CollectionUtils.emptyIfNull(line.getTaxes()).stream())
+				.filter(Objects::nonNull).map(tax -> StringUtils.trimToNull(tax.situs))
+				.filter(Objects::nonNull).distinct().sorted().toList();
+	}
+
 	private static void applyCroatianRegistration(Seller seller, MerchantStore origin, Destination destination) {
-		if (origin == null || origin.getCountry() == null || !"HR".equals(origin.getCountry().getIsoCode())
+		if (seller.physicalOrigin == null || origin == null || origin.getCountry() == null || !"HR".equals(origin.getCountry().getIsoCode())
 				|| !"HR".equals(seller.physicalOrigin.country) || !"HR".equals(destination.country)) {
 			return;
 		}
@@ -249,7 +258,6 @@ public class  TaxServiceVtxImpl
 		String vat = StringUtils.deleteWhitespace(StringUtils.defaultString(origin.getVatNumber())).toUpperCase(Locale.ROOT);
 		if (!vat.startsWith("HR") || !CroatiaCheckoutInvoice.validOib(vat)) return;
 
-		seller.company = origin.getStorename();
 		TaxRegistration registration = new TaxRegistration();
 		registration.setIsoCountryCode("HR");
 		registration.setTaxRegistrationNumber(vat);
@@ -288,32 +296,20 @@ public class  TaxServiceVtxImpl
 			calcRequest.setSaleMessageType("INVOICE");
 			calcRequest.setTransactionType("SALE");
 			Seller seller = new Seller();
-			seller.company=store.getStorename();
 
 			calcRequest.setSeller(seller);
 
-			com.salesmanager.core.business.services.tax.vertex.Customer cust = new com.salesmanager.core.business.services.tax.vertex.Customer();
-			CustomerCode custCode=new CustomerCode();
-			custCode.value	=customer.getEmailAddress();
-
-
-
-			boolean validVAT = validateBillingVat(billing, taxConfiguration);
-			cust.customerCode=custCode;
 			Delivery orderDelivery = order.getDelivery();
 			Delivery shipTo = orderDelivery != null && orderDelivery.getCountry() != null
 					? orderDelivery : customer.getDelivery();
-			var resolution = OseriesAddressRouting.apply(taxConfiguration, store, merchantStoreService, billing, shipTo, storePickup, seller, cust);
+			var cust = vertexBuyer(customer, billing, validateBillingVat(billing, taxConfiguration),
+					storePickup ? null : shipTo);
+			var quoted = summary.getTaxRouting();
+			var resolution = quoted == null
+					? OseriesAddressRouting.apply(taxConfiguration, store, merchantStoreService, billing, shipTo,
+							storePickup, summary.getBusinessCustomer(), seller, cust)
+					: OseriesAddressRouting.fromQuote(quoted, store, merchantStoreService, seller, cust);
 			applyCroatianRegistration(seller, resolution.invoiceSeller(), cust.destination);
-
-			cust.taxRegistrations = new ArrayList<TaxRegistration>();
-			TaxRegistration tr = new TaxRegistration();
-			if (validVAT) {
-				tr.setTaxRegistrationNumber(billing.getVatNumber());
-				tr.setIsoCountryCode(billing.getCountry().getIsoCode());
-				cust.customerCode.isBusinessIndicator=true;
-				cust.taxRegistrations.add(tr);
-			}
 
 			calcRequest.setCustomer(cust);
 
@@ -364,7 +360,10 @@ public class  TaxServiceVtxImpl
 			vtxEngineCalculation=doCalculation(calcRequest, accessToken, taxConfiguration.getTaxCalcURL());
 			if (vtxEngineCalculation != null) {
 				order.setInvoiceMerchant(resolution.invoiceSeller());
-				vtxEngineCalculation.physicalOriginCountry = seller.physicalOrigin.country;
+				vtxEngineCalculation.taxRouting = resolution.routing().withTaxResult(
+						cust.customerCode.isBusinessIndicator, situs(vtxEngineCalculation));
+				order.recordOseriesRouting(vtxEngineCalculation.taxRouting);
+				vtxEngineCalculation.physicalOriginCountry = resolution.physicalOriginCountry();
 				vtxEngineCalculation.destinationCountry = cust.destination.country;
 			}
 		} catch (IOException e) {
@@ -422,6 +421,42 @@ public class  TaxServiceVtxImpl
 	private String taxamoEndpoint(TaxConfiguration configuration, String path) {
 		String baseUrl = configuration == null ? null : configuration.getTaxamoValidationURL();
 		return StringUtils.trimToEmpty(baseUrl).replaceFirst("/+$", "") + path;
+	}
+
+	@Override
+	public VtxTaxCalc quotePhiladelphiaProduct(TaxConfiguration settings, String company,
+			com.salesmanager.core.model.catalog.product.Product product, String productClass,
+			BigDecimal amount) throws IOException {
+		var request = new VtxTaxCalcReq();
+		request.setSaleMessageType("QUOTATION");
+		request.setTransactionType("SALE");
+		var seller = new Seller();
+		seller.company = company;
+		request.setSeller(seller);
+		var customer = new com.salesmanager.core.business.services.tax.vertex.Customer();
+		customer.destination = new Destination();
+		customer.destination.streetAddress1 = "1400 John F Kennedy Blvd";
+		customer.destination.city = "Philadelphia";
+		customer.destination.mainDivision = "PA";
+		customer.destination.country = "US";
+		customer.destination.postalCode = "19107";
+		request.setCustomer(customer);
+		var line = new LineItem();
+		line.unitPrice = line.extendedPrice = amount;
+		line.quantity = new Quantity();
+		line.quantity.value = 1;
+		line.product = new Product();
+		line.product.value = product == null ? SHIPPING_PRODUCT_CLASS : product.getSku();
+		line.product.productClass = productClass;
+		setProductMeasurement(line, product);
+		request.setLineItems(new ArrayList<>(List.of(line)));
+		try {
+			String token = getAuthentication(settings.getTaxCalcClientId(), settings.getTaxCalcClientSecret(),
+					settings.getTaxAuthURL());
+			return doCalculation(request, token, settings.getTaxCalcURL());
+		} finally {
+			restCalls.remove();
+		}
 	}
 
 	private void setProductMeasurement(LineItem line, com.salesmanager.core.model.catalog.product.Product product) {

@@ -1,7 +1,7 @@
 (function () {
     'use strict';
 
-    var settings = document.getElementById('oseries-configuration-settings');
+    var settings = document.getElementById('oseries-routing-taxpayer');
     if (!settings) return;
 
     var query = settings.querySelector('#oseries-taxpayer-query');
@@ -10,6 +10,7 @@
     var results = settings.querySelector('#oseries-taxpayer-results');
     var choice = settings.querySelector('#oseries-taxpayer-choice');
     var taxpayerId = settings.querySelector('#oseriesTaxpayerId');
+    var selection = settings.querySelector('#taxpayer-selection');
     var status = settings.querySelector('#oseries-taxpayer-status');
 
     find.addEventListener('click', async function () {
@@ -27,16 +28,16 @@
             var result = await response.json();
             if (!response.ok) throw new Error(result.message || 'The taxpayer lookup failed.');
             choice.replaceChildren(new Option('Select a taxpayer', ''));
+            choice.options[0].disabled = true;
             result.taxpayers.forEach(function (taxpayer) {
-                var label = taxpayer.name + (taxpayer.code ? ' (' + taxpayer.code + ')' : '');
-                if (taxpayer.code.toLowerCase() === (settings.dataset.sellerCode || '').toLowerCase()) {
-                    label += ' — matches this store';
-                }
-                choice.add(new Option(label, taxpayer.id));
+                var label = taxpayer.code + (taxpayer.name ? ' · ' + taxpayer.name : '');
+                var option = new Option(label, taxpayer.id);
+                option.disabled = !taxpayer.code;
+                choice.add(option);
             });
             results.hidden = !result.taxpayers.length;
             status.textContent = result.truncated ? 'Enter an exact code or name to narrow the list.'
-                : result.taxpayers.length ? 'Choose a taxpayer, then save the tax configuration.'
+                : result.taxpayers.length ? 'Choose a taxpayer, then save taxpayer and routing.'
                     : 'No active taxpayer matched. Clear the search to browse.';
         } catch (error) {
             status.textContent = error.message;
@@ -53,9 +54,16 @@
         }
     });
 
+    settings.closest('form').addEventListener('reset', function () {
+        results.hidden = true;
+        status.textContent = '';
+    });
+
     choice.addEventListener('change', function () {
         if (!choice.value) return;
         taxpayerId.value = choice.value;
-        status.textContent = 'Taxpayer selected. Save the tax configuration to use it for publishing.';
+        selection.value = choice.selectedOptions[0].text;
+        taxpayerId.dispatchEvent(new Event('change', {bubbles: true}));
+        status.textContent = 'Taxpayer selected. Save taxpayer and routing to apply it.';
     });
 }());

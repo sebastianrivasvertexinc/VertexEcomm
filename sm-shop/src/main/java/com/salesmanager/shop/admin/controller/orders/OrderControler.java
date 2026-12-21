@@ -118,7 +118,10 @@ public class OrderControler {
             } else if ("poll".equals(action) || "refresh".equals(action)) {
                 var report = croatiaPayments.refresh(id, store.getId(), invoiceId);
                 if ("poll".equals(action)) {
-                    response.setStatus(report == null ? 404 : report.isTerminal() ? 204 : 202);
+                    String displayedId = request.getParameter("displayedMessageId");
+                    boolean changed = report != null && displayedId != null
+                            && !displayedId.equals(String.valueOf(report.getPaymentMessageId()));
+                    response.setStatus(report == null ? 404 : report.isTerminal() || changed ? 204 : 202);
                     return null;
                 }
             } else {

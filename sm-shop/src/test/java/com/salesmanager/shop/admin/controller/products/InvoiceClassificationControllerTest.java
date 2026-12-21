@@ -12,6 +12,36 @@ import static org.junit.jupiter.api.Assertions.*;
 
 class InvoiceClassificationControllerTest {
     @Test
+    void usesOnlyGtinRecordsForTheSelectedSkuAndFlagsConflictingMatches() {
+        var product = new Product();
+        product.setSku("NEW");
+        product.setSmartCategorizationRecommendation("""
+                {"sku":"NEW","identifierType":"GTIN","identifier":"044387515108"}
+                """);
+        assertEquals("851671", InvoiceClassificationController.suggest(product).codes().get("AE").code());
+        product.setSku("OTHER");
+        assertTrue(InvoiceClassificationController.suggest(product).codes().isEmpty());
+        product.setSku("CB100");
+        product.setSmartCategorizationRecommendation("""
+                {"sku":"CB100","identifierType":"GTIN","identifier":"044387515108"}
+                """);
+        assertTrue(InvoiceClassificationController.suggest(product).codes().isEmpty());
+    }
+
+    @Test
+    void laptopCasesDoNotMatchTheComputerRule() {
+        var product = new Product();
+        var description = new ProductDescription();
+        description.setName("Vintage laptop case");
+        product.getDescriptions().add(description);
+        assertFalse(InvoiceClassificationController.suggest(product).codes().containsKey("MY"));
+        product.setSku("NK124");
+        var codes = InvoiceClassificationController.suggest(product).codes();
+        assertEquals("022", codes.get("MY").code());
+        assertEquals("420212", codes.get("AE").code());
+    }
+
+    @Test
     void peersOnlySupplyConsistentMappingsAndDoNotOverrideContradictoryProductEvidence() {
         var product = new Product();
         var description = new ProductDescription();

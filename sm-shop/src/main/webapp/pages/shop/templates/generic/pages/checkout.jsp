@@ -23,10 +23,10 @@ response.setDateHeader ("Expires", -1);
 
 <!-- generic checkout script -->
 <c:url value="/resources/js/shop-checkout.js" var="checkoutScriptUrl">
-	<c:param name="v" value="invoice-profiles-13"/>
+	<c:param name="v" value="order-routing-17"/>
 </c:url>
 <script src="${checkoutScriptUrl}"></script>
-<link rel="stylesheet" href="<c:url value='/resources/css/checkout-tax-routing.css' />">
+<link rel="stylesheet" href="<c:url value='/resources/css/checkout-tax-routing.css?v=2' />">
 <c:if test="${not empty checkoutInvoiceCountry}">
 	<link rel="stylesheet" href="<c:url value='/resources/css/checkout-purchase-type.css?v=4' />">
 </c:if>
@@ -649,7 +649,6 @@ function initPayment(paymentSelection) {
 										</div>
 									</c:if>
 									</div>
-									<%@ include file="/WEB-INF/jspf/shop/checkout-tax-routing.jspf" %>
 								</div>
 								<div class="row">
 									<div class="col-md-6">
@@ -670,6 +669,7 @@ function initPayment(paymentSelection) {
 										    <span id="error-customer.billing.lastName" class="error"></span>
 										</div>
 									</div>
+									<%@ include file="/WEB-INF/jspf/shop/checkout-business-customer.jspf" %>
 									<div class="col-md-12" id="checkout-billing-company-field">
 										<div class="checkout-form-list">
 											<label for="customer.billing.company"><s:message code="label.customer.billing.company" text="Billing company"/></label>
@@ -810,7 +810,7 @@ function initPayment(paymentSelection) {
 										</div>
 										<div class="col-md-12">
 											<div class="checkout-form-list">
-												<label><s:message code="label.customer.shipping.company" text="Shipping company"/></label>
+												<label for="customer.delivery.company"><s:message code="label.customer.shipping.company" text="Shipping company"/></label>
 												<form:input id="customer.delivery.company" cssClass="" path="customer.delivery.company"/>
 											</div>
 										</div>
@@ -871,6 +871,7 @@ function initPayment(paymentSelection) {
 							<section class="your-order" aria-labelledby="orderSummaryTitle">
 								<h3 id="orderSummaryTitle"><s:message code="label.order.summary" text="Order summary" /></h3>
 								<%@ include file="/WEB-INF/jspf/shop/checkout-invoice-summary.jspf" %>
+								<%@ include file="/WEB-INF/jspf/shop/checkout-tax-routing.jspf" %>
 								<div class="your-order-table">
 									<table id="summary-table"><!-- requires summary-table -->
 										<thead>

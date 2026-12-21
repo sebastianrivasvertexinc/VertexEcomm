@@ -16,6 +16,7 @@ import org.springframework.web.bind.annotation.RequestMethod;
 import com.salesmanager.core.business.services.reference.country.CountryService;
 import com.salesmanager.core.business.services.user.UserService;
 import com.salesmanager.core.model.merchant.MerchantStore;
+import com.salesmanager.core.model.order.orderstatus.OrderStatus;
 import com.salesmanager.core.model.reference.country.Country;
 import com.salesmanager.core.model.reference.language.Language;
 import com.salesmanager.core.model.user.User;
@@ -58,10 +59,7 @@ public class AdminController {
 		model.addAttribute("store", store);
 		model.addAttribute("country", country);
 		model.addAttribute("user", currentUser);
-		//get last 10 orders
-		//OrderCriteria orderCriteria = new OrderCriteria();
-		//orderCriteria.setMaxCount(10);
-		//orderCriteria.setOrderBy(CriteriaOrderBy.DESC);
+		model.addAttribute("orderStatuses", OrderStatus.values());
 		
 		return ControllerConstants.Tiles.adminDashboard;
 	}

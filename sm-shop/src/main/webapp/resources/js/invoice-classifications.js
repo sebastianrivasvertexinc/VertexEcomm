@@ -3,6 +3,7 @@
   const root = document.getElementById('invoice-codes');
   const el = name => document.getElementById('ic-' + name);
   const sku = el('sku'), filter = el('filter'), save = el('save');
+  const dialog = el('approval'), cancel = el('cancel'), confirmSave = el('confirm');
   const changes = new Map(), approved = new Map();
   const key = (s, r) => r + ':' + s;
   const status = (text, error = false) => {
@@ -25,7 +26,75 @@
     if (!response.ok) throw Error(result.message || 'Unable to process invoice codes.');
     return result;
   }
-  function example(s, r) { return s === 'CB100' ? r.sample : null; }
+  function example(s, r) { return data.examples[s]?.codes?.[r.id]; }
+  let selection = 0;
+  const validate = el('validate'), test = el('test'), quote = el('quote');
+  const money = new Intl.NumberFormat('en-US', {style: 'currency', currency: 'USD'});
+  function driverStatus(state, message) {
+    el('check').dataset.state = state;
+    el('check').textContent = state;
+    el('detail').textContent = message;
+  }
+  async function checkDrivers() {
+    const id = selection;
+    validate.disabled = true;
+    driverStatus('Checking…', 'Looking up ' + sku.value + ' in O Series.');
+    try {
+      const result = await request('drivers.html?sku=' + encodeURIComponent(sku.value));
+      if (selection === id) driverStatus(result.status, result.message);
+    } catch (error) {
+      if (selection === id) driverStatus('Unavailable', error.message);
+    } finally {
+      if (selection === id) validate.disabled = false;
+    }
+  }
+  function selectItem() {
+    selection++;
+    filter.disabled = !sku.value;
+    validate.disabled = !sku.value;
+    el('reset').disabled = !sku.value;
+    el('mode').value = 'both';
+    el('mode').disabled = !sku.value;
+    quote.textContent = '';
+    test.disabled = !sku.value;
+    if (!sku.value) {
+      driverStatus('Select a product', '');
+      el('basis').textContent = '';
+      return;
+    }
+    el('basis').textContent = 'Philadelphia, PA 19107 · ' +
+      (sku.value === 'SHIPPING' ? '$12 shipping sample' : 'One item at the DEFAULT price') +
+      ' · Anonymous quote only. No order or invoice is created.';
+    checkDrivers();
+  }
+  validate.onclick = checkDrivers;
+  el('mode').onchange = () => { quote.textContent = ''; };
+  test.onclick = async () => {
+    const id = selection;
+    el('mode').disabled = test.disabled = true;
+    quote.classList.remove('ic-error');
+    quote.textContent = 'Requesting quotation…';
+    try {
+      const q = await request('test-calculation.html', {sku: sku.value, skuOnly: el('mode').value === 'sku'});
+      if (selection !== id) return;
+      quote.textContent = [q.sku + (q.productClass ? ' · ' + q.productClass : '') + ' · ' +
+          money.format(q.price) + ' + ' + money.format(q.tax) + ' tax = ' + money.format(q.total),
+        ...q.rules.map(r => [r.jurisdiction, r.result, money.format(r.tax), r.rule].filter(Boolean).join(' · ')),
+        'The tax amount alone cannot confirm which mapping Vertex used.'].join('\n');
+    } catch (error) {
+      if (selection !== id) return;
+      quote.textContent = error.message;
+      quote.classList.add('ic-error');
+    } finally {
+      if (selection === id) el('mode').disabled = test.disabled = false;
+    }
+  };
+  function review() {
+    const item = data.examples[sku.value];
+    el('hint').textContent = item?.codes
+      ? [item.product, item.gtin && 'GTIN ' + item.gtin, item.review].filter(Boolean).join(' · ')
+      : 'Review each suggested code before saving.';
+  }
   function valid(row) {
     const r = data.profiles.find(p => p.id === row.rule);
     return (!row.code && !row.unit) || (new RegExp('^(?:' + r.pattern + ')$').test(row.code)
@@ -49,8 +118,12 @@
   function render() {
     const s = sku.value;
     el('lines').replaceChildren();
-    el('examples').disabled = s !== 'CB100';
-    el('suggest').disabled = s === 'SHIPPING';
+    el('examples').disabled = !data.examples[s]?.codes;
+    el('suggest').disabled = !s || s === 'SHIPPING';
+    if (!s) {
+      save.disabled = true;
+      return status('This SKU is no longer in the DEFAULT catalog. Select another product.', true);
+    }
     for (const r of data.profiles) {
       if (s === 'SHIPPING' && r.id === 'AE') continue;
       const k = key(s, r.id), saved = approved.get(k), sample = example(s, r);
@@ -100,27 +173,31 @@
     data = await request('data.html');
     approved.clear();
     for (const row of data.saved) approved.set(key(row.sku, row.rule), row);
-    const selected = sku.value || 'CB100';
+    const params = new URLSearchParams(location.search);
+    const selected = sku.value || params.get('sku');
     sku.replaceChildren(...data.skus.map(s => new Option(s, s)));
-    if (data.skus.includes(selected)) sku.value = selected;
+    // An unknown SKU leaves the picker empty so another product cannot be edited by accident.
+    if (selected) sku.value = selected;
     if (filter.options.length === 2) {
       for (const r of data.profiles) {
         if (r.id.length === 2) filter.add(new Option(r.country, r.id));
       }
-      const country = new URLSearchParams(location.search).get('country');
+      const country = params.get('country');
       if (data.profiles.some(r => r.id === country)) filter.value = country;
     }
+    selectItem();
+    review();
     render();
   }
-  sku.onchange = () => { el('hint').textContent = 'Review each suggested code before saving.'; render(); };
+  sku.onchange = () => { selectItem(); review(); render(); };
   filter.onchange = render;
-  el('reset').onclick = () => { changes.clear(); render(); };
-  el('examples').onclick = () => propose(sku.value, Object.fromEntries(data.profiles.map(r => [r.id, r.sample])));
+  el('reset').onclick = () => { changes.clear(); review(); render(); };
+  el('examples').onclick = () => { review(); propose(sku.value, data.examples[sku.value].codes); };
   el('suggest').onclick = async () => {
     const s = sku.value;
     try {
       const result = await request('suggest.html?sku=' + encodeURIComponent(s));
-      if (sku.value !== s || busy) return;
+      if (sku.value !== s || dialog.open) return;
       el('hint').textContent = result.name + ' — ' + result.reason;
       propose(s, result.codes);
     } catch (e) { status(e.message, true); }
@@ -146,6 +223,7 @@
     try {
       if (file.size > 1000000) throw Error('Use a CSV under 1 MB.');
       const lines = (await file.text()).trimEnd().split(/\r?\n/);
+      if (dialog.open) return status('Import paused. Select the CSV again after review.', true);
       if (lines.shift() !== header || !lines.length || lines.length > 5000) throw Error('Check the CSV header and row count.');
       const seen = new Set();
       const rows = lines.map((line, i) => {
@@ -158,23 +236,57 @@
         return [s, r, code, unit];
       });
       rows.forEach(row => stage(...row));
-      sku.value = rows[0][0]; filter.value = ''; render();
+      sku.value = rows[0][0]; filter.value = ''; selectItem(); render();
       el('hint').textContent = 'Imported for review. Select each SKU to check the staged changes.';
     } catch (err) { status(err.message, true); }
   };
-  save.onclick = async () => {
-    if (busy || !changes.size) return;
+  function showReview(title, message, error = false) {
+    el('title').textContent = title;
+    el('message').textContent = message;
+    el('message').classList.toggle('ic-error', error);
+  }
+  save.onclick = () => {
+    if (save.disabled || dialog.open) return;
     const rows = [...changes.values()];
-    if (!confirm('Approve ' + rows.length + ' changes across ' + new Set(rows.map(r => r.sku)).size + ' SKUs for DEFAULT checkout?')) return;
+    const skus = [...new Set(rows.map(row => row.sku))];
+    const count = rows.length === 1 ? '1 change' : rows.length + ' changes';
+    el('summary').textContent = count + (skus.length === 1 ? ' for ' + skus[0] : ' across ' + skus.length + ' SKUs');
+    const removals = rows.filter(row => !row.code).length;
+    const note = removals === 1 ? ' One override will be removed.'
+      : removals ? ' ' + removals + ' overrides will be removed.' : '';
+    showReview('Approve invoice codes?', 'New orders from DEFAULT will use these changes.' + note);
+    cancel.textContent = 'Cancel';
+    confirmSave.hidden = false;
+    dialog.showModal();
+  };
+  cancel.onclick = () => dialog.close();
+  dialog.oncancel = event => { if (busy) event.preventDefault(); };
+  confirmSave.onclick = async () => {
+    if (!dialog.open || busy || confirmSave.hidden) return;
     busy = true;
-    root.inert = true;
+    cancel.disabled = confirmSave.disabled = true;
+    showReview('Saving invoice codes', 'Saving changes for DEFAULT checkout…');
+    let saved = false;
     try {
-      await request('save.html', rows);
+      await request('save.html', [...changes.values()]);
+      saved = true;
       changes.clear();
+      save.disabled = true;
       await load();
-      el('hint').textContent = 'Saved. New orders will use the updated codes.';
-    } catch (e) { status(e.message, true); }
-    finally { busy = false; root.inert = false; }
+      showReview('Invoice codes saved', 'New orders from DEFAULT will use the updated codes.');
+      cancel.textContent = 'Done';
+    } catch (e) {
+      const message = saved ? 'Changes were saved. Reload this page before editing again.' : e.message;
+      showReview(saved ? 'Unable to refresh codes' : 'Unable to save codes', message, true);
+      status(message, true);
+      cancel.textContent = saved ? 'Reload page' : 'Back to edits';
+      if (saved) dialog.addEventListener('close', () => location.reload(), {once: true});
+    } finally {
+      busy = false;
+      confirmSave.hidden = true;
+      cancel.disabled = confirmSave.disabled = false;
+      cancel.focus();
+    }
   };
   root.inert = true;
   load().then(() => { root.inert = false; }).catch(e => { root.inert = false; status(e.message, true); });

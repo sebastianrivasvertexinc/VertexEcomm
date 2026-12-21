@@ -1,0 +1,245 @@
+/* Shared with Product invoice classifications and Recent orders. */
+.vertex-admin {
+    --panel-navy: #113754;
+    --panel-ink: #20364b;
+    --panel-action: #006895;
+    --panel-border: #d6e2e9;
+    --panel-rule: #dee7ec;
+    --panel-head: #edf4f7;
+    --panel-hover: #f5fafc;
+}
+
+.vertex-admin .admin-auth-card .admin-panel-header,
+.vertex-admin .admin-main .admin-panel-header {
+    min-width: 0;
+    padding: 21px 24px;
+    background: var(--panel-navy);
+    color: white;
+    border-radius: 8px;
+    overflow-wrap: anywhere;
+    font-size: 14px;
+    line-height: 1.5;
+}
+
+.admin-auth-card .admin-panel-header { margin-bottom: 20px; }
+.vertex-admin .admin-auth-card .admin-panel-header h1,
+.vertex-admin .admin-main :is(.admin-panel-title, .admin-panel-header > h2) {
+    margin: 5px 0;
+    color: white;
+    font-size: 24px;
+    line-height: 1.2;
+    font-weight: 600;
+}
+
+.vertex-admin .admin-main h3.admin-panel-header {
+    margin: 0 0 16px;
+}
+.vertex-admin .admin-main .sm-ui-component > h3.admin-panel-header:first-child { margin-top: 16px; }
+.admin-panel-header + br,
+.admin-panel-header + br + br { display: none; }
+.vertex-admin :is(.admin-page, .catalogue-form) > h3.admin-panel-header { margin: 0; }
+.admin-panel-title[data-context]::before,
+.admin-panel-header > small,
+.admin-panel-header > div > small {
+    display: block;
+    color: #a9dfef;
+    font: 700 12px/1.5 var(--admin-font);
+    letter-spacing: 1.6px;
+    text-transform: uppercase;
+}
+.admin-panel-title[data-context]::before {
+    content: attr(data-context);
+    white-space: pre-wrap;
+    margin-bottom: 5px;
+}
+.vertex-admin .admin-panel-header :is(p, .form-text, .lead) { color: white; }
+.vertex-admin .admin-panel-header .control-group { margin: 0; }
+.vertex-admin .admin-panel-header a:not(.btn) { color: white; }
+.vertex-admin .admin-panel-header :focus-visible { outline-color: white; }
+.vertex-admin .admin-main .admin-panel-header .btn {
+    background: white;
+    border: 1px solid white;
+    color: var(--panel-navy);
+    border-radius: 5px;
+    font-size: 14px;
+}
+.vertex-admin .admin-main .admin-panel-header .btn-primary { background: #c8edf7; border-color: #c8edf7; }
+.vertex-admin .admin-main .admin-panel-header .btn:hover { background: #e6f5fa; }
+.vertex-admin .admin-main .tax-admin-banner {
+    grid-template-columns: minmax(0, 1fr) minmax(132px, 180px);
+}
+.vertex-admin .admin-main .tax-admin-banner img { width: 100%; height: auto; }
+@media (max-width: 620px) {
+    .vertex-admin .admin-main .admin-panel-header { padding: 16px; }
+    .vertex-admin .admin-main .tax-admin-banner { grid-template-columns: minmax(0, 1fr); }
+    .vertex-admin .admin-main .tax-admin-banner img { max-width: 180px; }
+}
+
+/* Data tables only. Do not restyle editor content, calendars or SmartClient's internal layout tables. */
+.vertex-admin .admin-main :is(.admin-table-scroll, .catalogue-table-scroll, .ic-scroll, .table-responsive, .admin-grid) {
+    min-width: 0;
+    max-width: 100%;
+    overflow: auto;
+    background: white;
+    border: 1px solid var(--panel-border);
+    border-radius: 7px;
+    color: var(--panel-ink);
+    font-size: 14px;
+    line-height: 1.5;
+}
+
+.vertex-admin .admin-main :is(.admin-table-scroll, .catalogue-table-scroll, .ic-scroll, .table-responsive) > table {
+    --bs-table-color: var(--panel-ink);
+    --bs-table-striped-bg: transparent;
+    --bs-table-hover-bg: var(--panel-hover);
+    --bs-table-hover-color: var(--panel-ink);
+    width: 100%;
+    margin: 0;
+    color: inherit;
+    border-collapse: collapse;
+    text-align: start;
+}
+.vertex-admin .admin-main :is(.admin-table-scroll, .catalogue-table-scroll, .ic-scroll, .table-responsive) > table > * > tr > :is(td, th) {
+    padding: 10px;
+    border: 0;
+    border-bottom: 1px solid var(--panel-rule);
+    vertical-align: middle;
+    text-align: inherit;
+    overflow-wrap: normal;
+}
+.vertex-admin .admin-main :is(.table, .catalogue-table, .ic-scroll table) > thead th,
+.vertex-admin .admin-main .catalogue-table-group {
+    background: var(--panel-head);
+    color: var(--panel-ink);
+    font-weight: 700;
+    white-space: nowrap;
+}
+.vertex-admin .admin-main :is(.table, .catalogue-table, .ic-scroll table) > tbody tr > :first-child { font-weight: 600; }
+.vertex-admin .admin-main :is(.catalogue-table, .ic-scroll table) > tbody tr:hover td { background: var(--panel-hover); }
+.vertex-admin .admin-main .table tbody th[scope=row] { background: white; color: var(--panel-ink); }
+.vertex-admin .admin-main .table-bordered > :not(caption) > * { border-width: 0; }
+.vertex-admin .admin-main .catalogue-table .catalogue-actions-heading { text-align: end; }
+.vertex-admin .admin-main .catalogue-list { background: white; border: 0; padding: 0; gap: 0; }
+.vertex-admin .admin-main .admin-page:has(> .admin-page-card > .admin-grid) {
+    padding: 0;
+    background: white;
+    border: 0;
+}
+.vertex-admin .admin-page > .admin-page-card:has(> .admin-grid:only-child) { padding: 0; border: 0; }
+.vertex-admin .catalogue-list-toolbar {
+    margin: 20px 0;
+    font-size: 14px;
+    color: var(--panel-ink);
+}
+.vertex-admin .catalogue-list-status { color: inherit; font-weight: 600; }
+.vertex-admin .catalogue-list-status[data-error] { color: #a12b26; }
+.vertex-admin .catalogue-pagination { margin-top: 12px; }
+.vertex-admin .admin-main .catalogue-filters :is(.form-control, .form-select, button.btn) {
+    height: 36px;
+    min-height: 36px;
+    border-color: #adbfcc;
+    border-radius: 5px;
+    color: inherit;
+    font-size: 14px;
+}
+.vertex-admin .admin-main .catalogue-filters button.btn {
+    padding: 6px 10px;
+    color: white;
+    background: var(--panel-action);
+    border-color: var(--panel-action);
+}
+.vertex-admin .admin-main .catalogue-filters button.btn:hover { background: #004e71; }
+.vertex-admin .catalogue-row-actions .btn:not(.btn-outline-danger),
+.vertex-admin .catalogue-pagination .btn {
+    color: var(--panel-action);
+    border-color: #adbfcc;
+    background: white;
+    border-radius: 5px;
+}
+.vertex-admin .catalogue-row-actions .btn:not(.btn-outline-danger):hover,
+.vertex-admin .catalogue-pagination .btn:hover { background: #e6f5fa; }
+.vertex-admin .admin-main .shipping-mode {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 12px 24px;
+    padding: 16px;
+    background: var(--panel-head);
+    border: 1px solid var(--panel-border);
+    border-radius: 8px;
+}
+.vertex-admin .admin-main .shipping-mode legend {
+    float: none;
+    width: auto;
+    font-size: 16px;
+    font-weight: 600;
+    margin: 0;
+}
+.vertex-admin .admin-main .shipping-mode label {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    margin: 0;
+}
+.vertex-admin .admin-main .shipping-mode button { margin-inline-start: auto; }
+.vertex-admin .catalogue-table input[type=checkbox] { width: 18px; height: 18px; accent-color: var(--panel-action); }
+.vertex-admin .catalogue-table input[type=number] { width: 6rem; }
+.vertex-admin .catalogue-table summary { color: var(--panel-action); cursor: pointer; }
+.vertex-admin .catalogue-table .catalogue-sort {
+    background: transparent;
+    border: 0;
+    color: inherit;
+    padding: 0;
+    font: inherit;
+}
+.catalogue-sort::after { content: ' ↕'; color: #587587; }
+[aria-sort=ascending] .catalogue-sort::after { content: ' ↑'; }
+[aria-sort=descending] .catalogue-sort::after { content: ' ↓'; }
+.catalogue-sort:hover { text-decoration: underline; }
+.admin-methods td:first-child { width: 8rem; }
+.catalogue-table.admin-methods img { width: auto; height: auto; max-width: 8rem; max-height: 3rem; }
+.vertex-admin .admin-methods a { color: var(--panel-action); font-weight: 600; }
+
+/* SmartClient measures header and row heights itself (AdminListGrid). */
+.vertex-admin .admin-grid :is(.sectionHeaderopened, .sectionHeaderclosed, .sectionHeaderTitleopened, .sectionHeaderTitleclosed) {
+    background: var(--panel-navy);
+    border-color: var(--panel-navy);
+    color: white;
+    font: 600 14px var(--admin-font);
+}
+.vertex-admin .admin-grid :is([class^="headerButton"], [class^="sorterButton"]) {
+    background: var(--panel-head);
+    color: var(--panel-ink);
+    border-color: var(--panel-rule);
+    font: 700 14px var(--admin-font);
+    text-shadow: none;
+}
+.vertex-admin .admin-grid :is(.cell, .cellDark, .cellOver, .cellOverDark, .cellSelected, .cellSelectedDark,
+                              .cellSelectedOver, .cellSelectedOverDark, .emptyMessage, [class^="tallCell"]) {
+    padding-inline: 10px;
+    background: white;
+    color: var(--panel-ink);
+    border: 0;
+    border-bottom: 1px solid var(--panel-rule);
+    font: 14px var(--admin-font);
+}
+.vertex-admin .admin-grid td:is(.cell, [class^="tallCell"]):first-child { font-weight: 600; }
+.vertex-admin .admin-grid :is(.cellOver, .cellOverDark, [class^="tallCellOver"]) { background: var(--panel-hover); }
+.vertex-admin .admin-grid :is([class^="cellSelected"], [class^="tallCellSelected"]) { background: #d7eef8; }
+.vertex-admin .admin-grid [class^="tallCellDisabled"] { color: var(--admin-muted); }
+.vertex-admin .admin-grid .recordEditorCell { background: white; }
+.vertex-admin .admin-grid .recordEditorCell input {
+    border: 1px solid #adbfcc;
+    border-radius: 5px;
+    font: 14px var(--admin-font);
+    color: var(--panel-ink);
+    padding-inline: 8px;
+    box-sizing: border-box;
+}
+.vertex-admin .admin-grid [class^="adminGridAction"] {
+    font: 600 14px var(--admin-font);
+    color: var(--panel-action);
+    text-decoration: underline;
+    cursor: pointer;
+}
+.vertex-admin .admin-grid [class^="adminGridAction"]:is(:hover,:focus-visible) { background: #e6f5fa; }

@@ -608,7 +608,7 @@ public class CustomerController {
 			
 			CustomerCriteria criteria = new CustomerCriteria();
 			criteria.setStartIndex(startRow);
-			criteria.setMaxCount(endRow);
+			criteria.setMaxCount(endRow - startRow);
 			
 			if(!StringUtils.isBlank(email)) {
 				criteria.setEmail(email);
@@ -633,6 +633,8 @@ public class CustomerController {
 
 			CustomerList customerList = customerService.getListByStore(store,criteria);
 			
+			resp.setStartRow(startRow);
+			resp.setEndRow(Math.toIntExact(customerList.getTotalCount()));
 			if(customerList.getCustomers()!=null) {
 			
 				for(Customer customer : customerList.getCustomers()) {
@@ -642,7 +644,7 @@ public class CustomerController {
 					entry.put("firstName", customer.getBilling().getFirstName());
 					entry.put("lastName", customer.getBilling().getLastName());
 					entry.put("email", customer.getEmailAddress());
-					entry.put("country", customer.getBilling().getCountry().getIsoCode());
+					entry.put("country", customer.getBilling().getCountry() == null ? "" : customer.getBilling().getCountry().getIsoCode());
 					resp.addDataEntry(entry);
 					
 				}

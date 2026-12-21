@@ -242,9 +242,10 @@ public class ProductCategorizationController {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "The product class code can have at most 40 characters.");
         }
         TaxConfiguration settings = taxService.getTaxConfiguration(store);
-        ObjectNode publication = vertex.publish(store.getCode(), settings, categoryId,
-                product.getSku(), title, includeProductClass, "", reviewed);
-        if (publication.has("review")) return publication;
+        boolean keepSku = input.path("keepSkuMapping").asBoolean(false) && !reviewed.isBlank();
+        ObjectNode publication = vertex.publish(store.getCode(), settings, categoryId, sku, title, includeProductClass,
+                "", reviewed, keepSku, records.read(product).get("confirmation"));
+        if (publication.has("review") || publication.has("confirmation")) return publication;
         try {
             publication.set("confirmation", records.confirm(product.getId(), store.getId(), sku, categoryId,
                     publication, "", includeProductClass ? title : ""));

@@ -11,6 +11,9 @@
 <%@ attribute name="exclude" %>
 <%@ attribute name="update" %>
 <%@ attribute name="paged" %>
+<%@ attribute name="localPaging" %>
+<%@ attribute name="region" %>
+<%@ attribute name="afterRemove" %>
 <%@ attribute name="groupBy" %>
 <%@ attribute name="groupCode" %>
 <%@ attribute name="asset" %>
@@ -21,7 +24,13 @@
 <%@ taglib prefix="c" uri="jakarta.tags.core" %>
 <%@ taglib prefix="fn" uri="jakarta.tags.functions" %>
 <%@ taglib prefix="s" uri="http://www.springframework.org/tags" %>
+<c:if test="${not requestScope.adminListsLoaded}">
+    <jsp:include page="/common/adminLists.jsp" />
+    <c:set var="adminListsLoaded" value="true" scope="request" />
+</c:if>
+<c:if test="${not empty afterRemove}"><c:url value="${afterRemove}" var="afterRemoveUrl" /></c:if>
 <c:url value="${endpoint}" var="dataUrl">
+    <c:if test="${not empty region}"><c:param name="region" value="${region}" /></c:if>
     <c:if test="${not empty groupCode and empty add}"><c:param name="code" value="${groupCode}" /></c:if>
 </c:url>
 <c:if test="${not empty edit}"><c:url value="${edit}" var="editUrl" /></c:if>
@@ -32,6 +41,7 @@
 </c:if>
 <c:if test="${not empty remove}">
     <c:url value="${remove}" var="removeUrl">
+        <c:if test="${not empty region}"><c:param name="region" value="${region}" /></c:if>
         <c:if test="${not empty groupCode}"><c:param name="code" value="${groupCode}" /></c:if>
     </c:url>
 </c:if>
@@ -43,6 +53,7 @@
          data-add="<c:out value='${addUrl}'/>" data-remove="<c:out value='${removeUrl}'/>"
          data-add-label="<c:out value='${empty addLabel ? "Add to group" : addLabel}'/>" data-exclude="<c:out value='${exclude}'/>"
          data-update="<c:out value='${updateUrl}'/>" data-paged="${paged eq 'true'}"
+         data-local-paging="${localPaging eq 'true'}" data-after-remove="<c:out value='${afterRemoveUrl}'/>"
          data-asset="<c:out value='${asset}'/>" data-pick-image="${pickImage eq 'true'}"
          data-empty-message="<c:out value='${emptyMessage}'/>"
          data-group-by="<c:out value='${groupBy}'/>" data-confirm="<c:out value='${confirmRemoval}'/>">
@@ -56,6 +67,7 @@
                 <c:when test="${paged eq 'true'}"><jsp:invoke fragment="filters" /></c:when>
                 <c:otherwise>
                     <label>Filter results <input type="search" name="filter" class="form-control"></label>
+                    <jsp:invoke fragment="filters" />
                 </c:otherwise>
             </c:choose>
         </form>
@@ -71,7 +83,9 @@
                         <s:message code="${parts[1]}" text="${parts[1]}" />
                     </th>
                 </c:forEach>
-                <th scope="col" class="catalogue-actions-heading">Actions</th>
+                <c:if test="${not empty edit or not empty remove or not empty add or not empty asset}">
+                    <th scope="col" class="catalogue-actions-heading">Actions</th>
+                </c:if>
             </tr></thead>
             <tbody></tbody>
         </table>
