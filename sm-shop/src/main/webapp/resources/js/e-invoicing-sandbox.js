@@ -47,7 +47,7 @@
 
     function update() {
         const matches = latestId && latestRoute === route.value && (!message || latestId === message.value.trim());
-        send.disabled = busy || Boolean(buyerNip && !buyerNip.value.trim()) || Boolean(buyerOib && !buyerOib.value.trim());
+        send.disabled = busy || (route.value === 'POLAND_B2B' && !buyerNip.value.trim()) || (route.value === 'CROATIA_B2B' && !buyerOib.value.trim());
         download.disabled = busy;
         documentsDownload.disabled = busy || !matches;
         if (documentsCheck) documentsCheck.disabled = documentsDownload.disabled;
@@ -56,7 +56,7 @@
         if (sender) sender.readOnly = busy;
         if (buyerNip) buyerNip.readOnly = busy;
         if (buyerOib) buyerOib.readOnly = busy;
-        if (link) link.disabled = busy || !/^[1-9]\d{0,18}$/.test(order.value.trim())
+        if (link) link.disabled = busy || route.value === 'FRANCE_B2G' || !/^[1-9]\d{0,18}$/.test(order.value.trim())
             || !/^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/i.test(message.value.trim())
             || (route.value === 'FRANCE_PEPPOL' && !matches);
         metadata.hidden = !matches || card.dataset.transmissionState === 'sending';
@@ -118,16 +118,92 @@
         }
     }
 
+    // Display examples only. The sandbox profile controls delivery.
+    const exampleCompanies = {
+        FRANCE_PEPPOL: 'Ateliers du Valmont SAS',
+        FRANCE_CHECKOUT: 'Ateliers du Valmont SAS',
+        GERMANY_B2B: 'Lindenhafen Technik GmbH',
+        BELGIUM_B2B: 'Kempenveld Handel BV',
+        SLOVAKIA_B2B: 'Tatranský Dvor s.r.o.',
+        POLAND_B2B: 'Bursztynowy Szlak Sp. z o.o.',
+        CROATIA_B2B: 'Jadranski Most d.o.o.',
+        SPAIN_B2B: 'Suministros Valle Claro S.L.',
+        UAE_B2B: 'Dune Harbour Trading LLC',
+        GREECE_B2B: 'Aegean Grove IKE',
+        JAPAN_B2B: '青葉みなと商事株式会社',
+        MALAYSIA_B2B: 'Meranti Bay Trading Sdn. Bhd.',
+        ROMANIA_B2B: 'Atelierul Valea Verde SRL',
+        SAUDI_ARABIA_B2B: 'Najd Oasis Trading LLC',
+        SERBIA_B2B: 'Dunavska Luka Trgovina d.o.o.',
+        SWEDEN_B2B: 'Lindviken Handel AB',
+        MEXICO_B2B: 'Suministros Valle Norte S.A. de C.V.'
+    };
+
+    const exampleAuthorities = {
+        FRANCE_B2G: 'Ville de Paris',
+        GERMANY_B2G: 'Land Berlin',
+        POLAND_B2G: 'Miasto Stołeczne Warszawa',
+        BELGIUM_B2G: 'Stad Antwerpen',
+        CROATIA_B2G: 'Grad Rijeka',
+        SPAIN_B2G: 'Ayuntamiento de Madrid',
+        SLOVENIA_B2G: 'Mestna občina Ljubljana',
+        DENMARK_B2G: 'Københavns Kommune',
+        ESTONIA_B2G: 'Tartu Linnavalitsus',
+        FINLAND_B2G: 'Helsingin kaupunki',
+        LITHUANIA_B2G: 'Vilniaus miesto savivaldybės administracija',
+        NORWAY_B2G: 'Oslo kommune',
+        UK_B2G: 'Scottish Government',
+        AUSTRALIA_B2G: 'Australian Federal Police',
+        IRELAND_B2G: 'Health Service Executive',
+        UAE_B2G: 'Dubai Department of Economy and Tourism',
+        GREECE_B2G: 'Δήμος Αθηναίων',
+        ICELAND_B2G: 'Reykjavíkurborg',
+        LATVIA_B2G: 'Rīgas valstspilsētas pašvaldība',
+        LUXEMBOURG_B2G: 'Ville de Luxembourg',
+        ITALY_B2G: 'Roma Capitale',
+        JAPAN_B2G: '伊勢崎市',
+        MALAYSIA_B2G: 'Lembaga Tabung Haji',
+        NETHERLANDS_B2G: 'Gemeente Amsterdam',
+        PORTUGAL_B2G: 'Município de Lisboa',
+        ROMANIA_B2G: 'Agenția pentru Monitorizarea și Evaluarea Performanțelor Întreprinderilor Publice',
+        SAUDI_ARABIA_B2G: 'وزارة الصحة',
+        SERBIA_B2G: 'Министарство одбране',
+        SWEDEN_B2G: 'Stockholms stad'
+    };
+
     function selectRoute(resetMessage) {
         inputs.querySelectorAll('[data-sandbox-config-route]').forEach(fieldset => {
             fieldset.hidden = fieldset.dataset.sandboxConfigRoute !== route.value;
         });
         const matches = latestId && latestRoute === route.value;
-        if (resetMessage) documentsResult.hidden = true;
+        if (resetMessage) {
+            documentsResult.hidden = true;
+            downloadResult.hidden = true;
+            const status = country.querySelector('#einvoicing-test-fields-status');
+            if (status) status.textContent = '';
+        }
         routeLabel.textContent = route.selectedOptions[0].textContent.trim();
-        if (recipient && !croatia) {
-            recipient.textContent = route.value === 'POLAND_B2B' ? 'KSeF sandbox'
-                : route.value.endsWith('_B2G') ? 'Synthetic public authority' : 'Synthetic business buyer';
+        const government = ['FRANCE_B2G', 'CROATIA_B2G', 'POLAND_B2G'].includes(route.value);
+        for (const field of [sender, sellerVat, buyerOib, buyerNip]) {
+            if (field) field.closest('.col-md-6').hidden = government;
+        }
+        if (croatia) {
+            country.querySelectorAll('[data-croatia-workflow]').forEach(section => {
+                section.hidden = section.dataset.croatiaWorkflow !== route.value;
+            });
+            croatia.hidden = government;
+            country.querySelector('[data-croatia-payment]').hidden = government;
+        }
+        if (croatia || buyerNip) {
+            panel.querySelectorAll('[data-sandbox-documents] h3, [data-sandbox-documents] p.form-text:not([role]), [data-sandbox-documents-check]')
+                .forEach(field => { field.hidden = government; });
+        }
+        if (link) link.closest('fieldset').hidden = route.value === 'FRANCE_B2G';
+        if (recipient) {
+            const authority = exampleAuthorities[route.value];
+            const company = exampleCompanies[route.value];
+            recipient.previousElementSibling.textContent = authority ? 'Example recipient' : 'Recipient';
+            recipient.textContent = authority || (company ? `${company} (Example)` : 'Test buyer');
         }
         if (message) {
             if (resetMessage) message.value = matches ? latestId : route.value === message.dataset.savedRoute ? message.defaultValue : '';
@@ -191,11 +267,14 @@
         const options = {method: action === 'status' ? 'GET' : 'POST', headers, cache: 'no-store'};
         if (action === 'send' || action === 'download') {
             options.body = new URLSearchParams({
-                route: selected, senderId: sender?.value.trim() || '', sellerVatId: sellerVat?.value.trim() || '',
-                buyerNip: buyerNip?.value.trim() || '', buyerOib: buyerOib?.value.trim() || ''
+                route: selected,
+                senderId: sender?.closest('[hidden]') ? '' : sender?.value.trim() || '',
+                sellerVatId: sellerVat?.closest('[hidden]') ? '' : sellerVat?.value.trim() || '',
+                buyerNip: selected === 'POLAND_B2B' ? buyerNip.value.trim() : '',
+                buyerOib: selected === 'CROATIA_B2B' ? buyerOib.value.trim() : ''
             });
             for (const field of country.querySelectorAll('.einvoicing-inputs input[type="text"][name]')) {
-                options.body.set(field.name, field.value.trim());
+                if (!field.closest('[hidden]')) options.body.set(field.name, field.value.trim());
             }
         } else if (action === 'status') {
             url.searchParams.set('route', selected);
@@ -259,7 +338,7 @@
                     ? 'Vertex has not confirmed delivery. Check this message again or view its details in the ecosio TEST Monitor.'
                     : ['error', 'transient-error', 'reported-not-transmitted'].includes(latestState) ? data.message : '';
                 let workflowState = latestState;
-                if (croatia) {
+                if (selected === 'CROATIA_B2B') {
                     const delivery = data.buyerDelivery;
                     if (delivery === 'AS4 returned a delivery error') {
                         workflowState = 'reported-not-transmitted';

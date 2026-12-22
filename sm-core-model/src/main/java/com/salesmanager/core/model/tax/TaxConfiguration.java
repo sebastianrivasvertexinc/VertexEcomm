@@ -131,6 +131,7 @@ public class TaxConfiguration implements JSONAware {
 	private boolean mexicoCheckoutPreview;
 	private String mexicoCheckoutSat = "";
 	private Map<String, String> einvoicingSandboxInputs = Map.of();
+	private String franceB2gPayeeBic = "";
 	private boolean franceB2bPreview;
 	private String franceB2bSender = "";
 	private String franceB2bSellerVat = "";
@@ -204,6 +205,7 @@ public class TaxConfiguration implements JSONAware {
 		data.put("mexicoCheckoutPreview", mexicoCheckoutPreview);
 		data.put("mexicoCheckoutSat", mexicoCheckoutSat);
 		data.put("einvoicingSandboxInputs", einvoicingSandboxInputs);
+		data.put("franceB2gPayeeBic", franceB2gPayeeBic);
 		data.put("franceB2bPreview", franceB2bPreview);
 		data.put("franceB2bSender", franceB2bSender);
 		data.put("franceB2bSellerVat", franceB2bSellerVat);
@@ -432,6 +434,9 @@ public class TaxConfiguration implements JSONAware {
 	public void setGermanyPayeeIban(String germanyPayeeIban) {
 		this.germanyPayeeIban = germanyPayeeIban;
 	}
+
+	public String getFranceB2gPayeeBic() { return franceB2gPayeeBic; }
+	public void setFranceB2gPayeeBic(String bic) { franceB2gPayeeBic = bic; }
 
 	public boolean isFranceB2bPreview() {
 		return franceB2bPreview;

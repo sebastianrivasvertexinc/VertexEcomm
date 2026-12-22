@@ -31,7 +31,8 @@ public final class CheckoutVrblDraft {
         if (billing == null || billing.getCountry() == null || billing.getCountry().getIsoCode() == null) return null;
         String country = billing.getCountry().getIsoCode();
         Path directory = switch (country) {
-            case "FR" -> Path.of("france-b2b-preview");
+            case "FR" -> billing.getBuyerType() == com.salesmanager.core.model.common.InvoiceBuyerType.PUBLIC_AUTHORITY
+                    ? PeppolCheckoutInvoice.previewDirectory(PeppolCheckoutInvoice.Country.FR) : Path.of("france-b2b-preview");
             case "DE" -> Path.of("germany-invoice-preview");
             case "BE" -> Path.of("belgium-invoice-preview");
             case "SK" -> SlovakiaInvoice.PREVIEW_DIRECTORY;

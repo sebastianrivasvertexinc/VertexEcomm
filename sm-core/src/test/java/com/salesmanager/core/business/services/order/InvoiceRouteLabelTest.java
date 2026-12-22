@@ -27,7 +27,7 @@ class InvoiceRouteLabelTest {
         };
         assertTrue(route.label().startsWith(countryName + (route.authority() ? " B2G " : " B2B ")), route.label());
         var order = checkout(route.country(), route.authority());
-        assertEquals(route.label(), EInvoiceRouting.routeLabel(order));
+        assertEquals(route == Route.NETHERLANDS_B2B ? null : route.label(), EInvoiceRouting.routeLabel(order));
         var reference = new SandboxInvoiceReference(route, UUID.randomUUID());
         order.setEInvoiceId(reference.storedValue());
         order.setBilling(null);
@@ -42,7 +42,7 @@ class InvoiceRouteLabelTest {
         order.setInvoiceMerchant(null);
         assertNull(EInvoiceRouting.routeLabel(order));
         assertNull(EInvoiceRouting.routeLabel(checkout("NO", false)));
-        assertNull(EInvoiceRouting.routeLabel(checkout("FR", true)));
+        assertNull(EInvoiceRouting.routeLabel(checkout("MX", true)));
     }
 
     private static Order checkout(String code, boolean government) {

@@ -7,6 +7,23 @@ const invoiceAllStores = document.getElementById('einvoicing-store');
 const invoiceCountryStores = document.querySelectorAll('select[data-store-country]');
 let refreshingInvoiceStores = false;
 
+const invoiceTaxTabs = document.querySelector('.tax-section-tabs');
+if (invoiceTaxTabs && invoiceCountryTabs) {
+    // The tax links can wrap as the available width changes.
+    const tabsObserver = new ResizeObserver(() => {
+        const height = invoiceTaxTabs.getBoundingClientRect().height;
+        invoiceCountryTabs.style.setProperty('--tax-tabs-height', Math.ceil(height) + 'px');
+
+        const activeTab = invoiceCountryTabs.querySelector('.active');
+        if (activeTab && invoiceCountryTabs.scrollHeight > invoiceCountryTabs.clientHeight) {
+            const center = activeTab.offsetTop + activeTab.offsetHeight / 2;
+            invoiceCountryTabs.scrollTop = center - invoiceCountryTabs.clientHeight / 2;
+        }
+    });
+    tabsObserver.observe(invoiceTaxTabs);
+    tabsObserver.observe(invoiceCountryTabs);
+}
+
 function updateInvoiceStoreOptions(select, stores) {
     const country = select.dataset.storeCountry;
     const selectedId = select.value;
@@ -95,7 +112,7 @@ invoiceFillButton?.addEventListener('click', async () => {
     for (const [id, value] of fields) {
         if (!value) continue;
         const field = document.getElementById(id);
-        if (!field || field.readOnly || field.disabled || field.value.trim()) continue;
+        if (!field || field.readOnly || field.disabled || field.value.trim() || field.closest('[hidden]')) continue;
         if (field instanceof HTMLSelectElement && !Array.from(field.options).some(option => option.value === value)) continue;
         if (field.id === 'croatia-payment-report-id' && savedPaymentInvoice
                 && document.getElementById('croatia-payment-invoice-id')?.value.trim().toLowerCase() !== savedPaymentInvoice.toLowerCase()) continue;

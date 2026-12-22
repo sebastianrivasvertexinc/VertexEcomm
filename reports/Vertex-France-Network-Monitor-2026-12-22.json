@@ -1,0 +1,65 @@
+﻿[
+    {
+        "messageId":  "6eec465f-fe46-11f1-9124-83afb9a3972d",
+        "invoice":  "FR-B2B-17c52cd8-516",
+        "sender":  "Vertex PROD End2End Corporation A Unit 1",
+        "receiver":  "EDOC - France (XML to ecosioPA)",
+        "documentType":  "XML_UBL-EN16931-FR_CIUS_2p1_INVOIC",
+        "previousStatus":  "CONVERTED",
+        "status":  "EXCEPTION",
+        "error":  {
+                      "errorCode":  "333",
+                      "reason":  "MAPPING_FAILED",
+                      "details":  "Converting the document to a different format failed.",
+                      "reference":  "ex_b6ngPkdgww-1797971390101-",
+                      "internalDetails":  "Post mapping reevaluation enabled, but no further mapping found for message 6eec465f-fe46-11f1-9124-83afb9a3972d with sender: Vertex PROD End2End Corporation A Unit 1 (b2771c23-b27e-465b-967d-3894c3b82196) |\n receiver: EDOC - France (XML to ecosioPA) (5eb5f589-54ec-4179-a382-8c405a227802) | document messageType: XML_UBL-EN16931-FR_CIUS_2p1_INVOIC\n"
+                  },
+        "mappingIds":  [
+                           "92933ed3-f0ee-4333-810e-57eb4eb98ddb"
+                       ],
+        "forward":  "true",
+        "priorStep":  "95cd9183-0097-4c9f-afd5-e8af92b3131b"
+    },
+    {
+        "messageId":  "876c885e-fe33-11f1-9124-3d44aa9e8902",
+        "invoice":  "FR-B2B-7e71c609-397",
+        "sender":  "Vertex PROD End2End Corporation A Unit 1",
+        "receiver":  "EDOC - France (XML to ecosioPA)",
+        "documentType":  "XML_UBL-EN16931-FR_CIUS_2p1_INVOIC",
+        "previousStatus":  "CONVERTED",
+        "status":  "EXCEPTION",
+        "error":  {
+                      "errorCode":  "333",
+                      "reason":  "MAPPING_FAILED",
+                      "details":  "Converting the document to a different format failed.",
+                      "reference":  "ex_FxMQqnkMhY-1797963271141-",
+                      "internalDetails":  "Post mapping reevaluation enabled, but no further mapping found for message 876c885e-fe33-11f1-9124-3d44aa9e8902 with sender: Vertex PROD End2End Corporation A Unit 1 (b2771c23-b27e-465b-967d-3894c3b82196) |\n receiver: EDOC - France (XML to ecosioPA) (5eb5f589-54ec-4179-a382-8c405a227802) | document messageType: XML_UBL-EN16931-FR_CIUS_2p1_INVOIC\n"
+                  },
+        "mappingIds":  [
+                           "92933ed3-f0ee-4333-810e-57eb4eb98ddb"
+                       ],
+        "forward":  "true",
+        "priorStep":  "95cd9183-0097-4c9f-afd5-e8af92b3131b"
+    },
+    {
+        "messageId":  "8ef37544-fe29-11f1-bb49-bd195074a04f",
+        "invoice":  "TEST-803b5ec2-7eb2-4",
+        "sender":  "Vertex PROD End2End Corporation A Unit 1",
+        "receiver":  "EDOC - France (XML to ecosioPA)",
+        "documentType":  "XML_UBL-EN16931-FR_CIUS_2p1_INVOIC",
+        "previousStatus":  "CONVERTED",
+        "status":  "EXCEPTION",
+        "error":  {
+                      "errorCode":  "333",
+                      "reason":  "MAPPING_FAILED",
+                      "details":  "Converting the document to a different format failed.",
+                      "reference":  "ex_ds7GSZnT8n-1797958988484-",
+                      "internalDetails":  "Post mapping reevaluation enabled, but no further mapping found for message 8ef37544-fe29-11f1-bb49-bd195074a04f with sender: Vertex PROD End2End Corporation A Unit 1 (b2771c23-b27e-465b-967d-3894c3b82196) |\n receiver: EDOC - France (XML to ecosioPA) (5eb5f589-54ec-4179-a382-8c405a227802) | document messageType: XML_UBL-EN16931-FR_CIUS_2p1_INVOIC\n"
+                  },
+        "mappingIds":  [
+                           "92933ed3-f0ee-4333-810e-57eb4eb98ddb"
+                       ],
+        "forward":  "true",
+        "priorStep":  "95cd9183-0097-4c9f-afd5-e8af92b3131b"
+    }
+]

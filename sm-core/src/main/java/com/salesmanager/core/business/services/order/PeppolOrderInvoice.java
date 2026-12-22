@@ -1,5 +1,6 @@
 package com.salesmanager.core.business.services.order;
 
+import com.salesmanager.core.business.services.tax.SandboxInvoiceReference.Route;
 import com.salesmanager.core.business.services.tax.ecosio.vrbl.oasis.names.specification.ubl.schema.xsd.commonaggregatecomponents_2.*;
 import com.salesmanager.core.business.services.tax.ecosio.vrbl.oasis.names.specification.ubl.schema.xsd.commonbasiccomponents_2.*;
 import com.salesmanager.core.business.services.tax.ecosio.vrbl.oasis.names.specification.ubl.schema.xsd.invoice_2.InvoiceType;
@@ -35,14 +36,15 @@ final class PeppolOrderInvoice {
         var billing = order.getBilling();
         var supplier = invoice.getAccountingSupplierParty().getParty();
         supplier.getPartyName().getFirst().getName().setValue(store.getStorename());
-        supplier.setEndpointID(endpoint(seller.scheme(), seller.endpoint()));
+        boolean facturaE = Route.SPAIN_B2G.receiver().equals(receiver);
+        supplier.setEndpointID(facturaE ? null : endpoint(seller.scheme(), seller.endpoint()));
         supplier.getPartyTaxScheme().getFirst().getCompanyID().setValue(compact(seller.vat()));
         supplier.getPartyLegalEntity().getFirst().setCompanyID(null);
         supplier.getPostalAddress().setCountrySubentity(null);
         supplier.getContact().setTelefax(null);
 
         var buyer = invoice.getAccountingCustomerParty().getParty();
-        buyer.setEndpointID(endpoint(billing.getPeppolScheme(), billing.getPeppolEndpoint()));
+        buyer.setEndpointID(facturaE ? null : endpoint(billing.getPeppolScheme(), billing.getPeppolEndpoint()));
         buyer.getPartyName().getFirst().getName().setValue(billing.getCompany().trim());
         buyer.getPartyLegalEntity().getFirst().getRegistrationName().setValue(billing.getCompany().trim());
         buyer.getPartyLegalEntity().getFirst().setCompanyID(null);
@@ -55,7 +57,7 @@ final class PeppolOrderInvoice {
         }
         invoice.getAccountingCustomerParty().setSupplierAssignedAccountID(null);
         buyer.getPartyTaxScheme().clear();
-        if (EInvoiceRouting.verifiedBusiness(billing)) {
+        if (facturaE || EInvoiceRouting.verifiedBusiness(billing)) {
             buyer.getPartyTaxScheme().add(vatScheme(billing.getVatNumber()));
         }
         invoice.getBuyerReference().setValue(buyerReference);

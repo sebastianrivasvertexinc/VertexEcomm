@@ -1555,7 +1555,7 @@ public class OrderFacadeImpl implements OrderFacade {
 		if (result.hasErrors() || buyer.getBuyerType() == null) return;
 
 		String country = buyer.getCountry();
-		if ("HR".equals(country)) {
+		if ("HR".equals(country) && buyer.getBuyerType() == InvoiceBuyerType.BUSINESS) {
 			String registered = HardcodedValueFetcher.sandboxValue(country, "AccountingCustomerPartyVAT");
 			if (!CroatiaCheckoutInvoice.sameOib(buyer.getVatNumber(), registered)) {
 				rejectGermanyBuyerField(result, messages, "vatNumber", "Use the Croatia buyer registered in the End2End sandbox profile.");
@@ -1652,7 +1652,7 @@ public class OrderFacadeImpl implements OrderFacade {
 		if (!hasCompany) {
 			rejectGermanyBuyerField(result, messages, "company", "Enter the business or public authority name.");
 		}
-		if (mexico || "HR".equals(billing.getCountry()) || "FR".equals(billing.getCountry())) {
+		if (mexico || (!authority && PeppolCheckoutInvoice.hasSeparateBusinessRoute(billing.getCountry()))) {
 			billing.setPeppolScheme(null);
 			billing.setPeppolEndpoint(null);
 			if (mexico) {
@@ -1663,6 +1663,8 @@ public class OrderFacadeImpl implements OrderFacade {
 				if (!hasVat || !CroatiaCheckoutInvoice.validOib(vat)) {
 					rejectGermanyBuyerField(result, messages, "vatNumber", "Enter the Croatian buyer's valid 11-digit OIB.");
 				}
+			} else if ("FR".equals(billing.getCountry()) && !PeppolCheckoutInvoice.validVat("FR", vat)) {
+				rejectGermanyBuyerField(result, messages, "vatNumber", "Enter a French VAT number with the FR prefix and nine-digit SIREN.");
 			} else if (!hasVat) {
 				rejectGermanyBuyerField(result, messages, "vatNumber", "Enter the VAT number for the business.");
 			}
@@ -1673,7 +1675,17 @@ public class OrderFacadeImpl implements OrderFacade {
 					profile ? "Enter the buyer’s tax ID." : uae ? "Enter the business's 15-digit Tax Registration Number." : "Enter the VAT number for the business.");
 		}
 		if (profile) {
-			if (!CountryProfileInvoice.hasEndpoints(billing.getCountry())) {
+			if ("NL".equals(billing.getCountry())) {
+				if (hasVat && !CountryProfileInvoice.dutchVat(vat)) {
+					rejectGermanyBuyerField(result, messages, "vatNumber", "Enter a Dutch VAT number such as NL123456789B01.");
+				} else if (hasVat) {
+					try {
+						CountryProfileInvoice.validateDutchBuyer(billing.getPeppolScheme(), billing.getPeppolEndpoint(), vat);
+					} catch (IllegalArgumentException e) {
+						rejectGermanyBuyerField(result, messages, "peppolEndpoint", e.getMessage());
+					}
+				}
+			} else if (!CountryProfileInvoice.hasEndpoints(billing.getCountry())) {
 				billing.setPeppolScheme(null);
 				billing.setPeppolEndpoint(null);
 			} else if (!CountryProfileInvoice.validEndpoint(billing.getCountry(), billing.getPeppolScheme(), billing.getPeppolEndpoint())) {
@@ -1684,14 +1696,27 @@ public class OrderFacadeImpl implements OrderFacade {
 			}
 			return;
 		}
+		if (spain && authority) {
+			billing.setPeppolScheme(null);
+			billing.setPeppolEndpoint(null);
+			if (!hasVat || !PeppolCheckoutInvoice.validVat("ES", vat)) {
+				rejectGermanyBuyerField(result, messages, "vatNumber", "Enter the Spanish authority tax ID starting with ES for FacturaE.");
+			}
+			if (billing.getBuyerReference() == null) {
+				rejectGermanyBuyerField(result, messages, "buyerReference", "Enter the buyer reference supplied by the public authority.");
+			}
+			return;
+		}
 		boolean validEndpoint = switch (billing.getCountry()) {
 			case "BE" -> BelgiumInvoice.validEndpoint(billing.getPeppolScheme(), billing.getPeppolEndpoint());
 			case "DE" -> GermanyInvoice.validEndpoint(billing.getPeppolScheme(), billing.getPeppolEndpoint());
-			default -> PeppolCheckoutInvoice.validEndpoint(peppolCountry, billing.getPeppolScheme(), billing.getPeppolEndpoint());
+			default -> PeppolCheckoutInvoice.validBuyerEndpoint(peppolCountry, billing.getPeppolScheme(), billing.getPeppolEndpoint());
 		};
 		if ((authority || (hasCompany && hasVat)) && !validEndpoint) {
 			String message = switch (billing.getCountry()) {
+				case "FR" -> "Enter scheme 0225 and the authority address in SIREN_SIRET format.";
 				case "AE" -> "Enter scheme 0235 and the buyer's 10-digit Peppol endpoint.";
+				case "IS" -> "Use the registered Iceland TEST buyer or enter the legal registration number with scheme 0196.";
 				case "NO" -> "Enter scheme 0192 and the buyer's 9-digit organization number.";
 				default -> "Enter a four-digit Peppol scheme and the buyer endpoint ID.";
 			};
@@ -1707,6 +1732,9 @@ public class OrderFacadeImpl implements OrderFacade {
 			return;
 		}
 		if (peppolCountry != null) {
+			if (authority && "FR".equals(billing.getCountry()) && StringUtils.length(billing.getBuyerReference()) > 50) {
+				rejectGermanyBuyerField(result, messages, "buyerReference", "Enter a purchase order of at most 50 characters.");
+			}
 			if (authority && billing.getBuyerReference() == null) {
 				rejectGermanyBuyerField(result, messages, "buyerReference", "Enter the buyer reference supplied by the public authority.");
 			}

@@ -16,7 +16,18 @@
     margin-block: 16px 24px;
 }
 
-.vertex-admin .einvoicing-country-tabs { margin: 0; gap: 8px; }
+.vertex-admin .einvoicing-country-tabs {
+    position: sticky;
+    inset-block-start: var(--tax-tabs-height, auto);
+    z-index: 19; /* Just below the tax section tabs. */
+    align-self: start;
+    max-block-size: 35dvh;
+    overflow-y: auto;
+    margin: 0;
+    padding: 12px 4px;
+    gap: 8px;
+    background: var(--admin-surface);
+}
 .einvoicing-country-tabs .nav-link {
     display: inline-flex;
     align-items: center;
@@ -116,6 +127,14 @@
     background: linear-gradient(to right, transparent 27.78%, #002f6c 27.78% 44.44%, transparent 44.44%),
         linear-gradient(transparent 36.36%, #002f6c 36.36% 63.64%, transparent 63.64%), #fff;
 }
+.einvoicing-flag-is {
+    background: linear-gradient(to right, transparent 32%, #dc1e35 32% 40%, transparent 40%),
+        linear-gradient(transparent 44%, #dc1e35 44% 56%, transparent 56%),
+        linear-gradient(to right, transparent 28%, white 28% 44%, transparent 44%),
+        linear-gradient(transparent 39%, white 39% 61%, transparent 61%), #02529c;
+}
+.einvoicing-flag-lv { background: linear-gradient(#9e3039 40%, white 40% 60%, #9e3039 60%); }
+.einvoicing-flag-lu { background: linear-gradient(#ed2939 33.33%, white 33.33% 66.67%, #00a1de 66.67%); }
 .einvoicing-flag-lt { background: linear-gradient(#fdb913 33.33%, #006a44 33.33% 66.67%, #c1272d 66.67%); }
 .einvoicing-flag-mx {
     position: relative;
@@ -276,6 +295,32 @@
 .einvoicing-page .form-text { color: #485a70; }
 .einvoicing-page .form-label { font-weight: 600; }
 .einvoicing-card, .einvoicing-country { scroll-margin-top: 16px; }
+
+.einvoicing-croatia-route {
+    clear: both;
+    border-bottom: 1px solid var(--admin-line);
+    margin-bottom: 1rem;
+}
+#einvoicing-croatia [data-croatia-workflow] > h3 {
+    font-size: 1.125rem;
+    font-weight: 700;
+}
+#einvoicing-croatia [data-croatia-workflow] > p.form-text {
+    margin-block: .25rem .75rem;
+}
+#einvoicing-croatia .einvoicing-inputs > .d-flex > div {
+    margin-block: 0 !important;
+}
+#einvoicing-croatia [data-croatia-workflow="CROATIA_B2G"] .row > div {
+    flex: 0 0 50%;
+    width: 50%;
+}
+@media (max-width: 767px) {
+    #einvoicing-croatia [data-croatia-workflow="CROATIA_B2G"] .row > div {
+        flex-basis: 100%;
+        width: 100%;
+    }
+}
 
 .einvoicing-input-group {
     margin-top: 1rem;

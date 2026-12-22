@@ -168,6 +168,7 @@ class InvoiceXmlTest {
         server.start();
         try (var countryConfig = mockStatic(HardcodedValueFetcher.class, invocation -> switch (
                 invocation.<String>getArgument(1)) {
+            case "Sender" -> "LEGACY_PRIVATE_TEST_SENDER";
             case "AccountingCustomerPartyVAT" -> "FR_FALLBACK";
             case "DecimalScale", "DecimalScalePercent" -> "2";
             default -> "";
@@ -232,6 +233,7 @@ class InvoiceXmlTest {
             assertEquals("access=test", pdfQuery.get());
             var invoice = DocumentBuilderFactory.newDefaultNSInstance().newDocumentBuilder()
                     .parse(invoiceDirectory.resolve("eInvXMLfile_6250_FR.xml").toFile());
+            assertEquals("FR-B2C-000000-4tm", invoice.getElementsByTagNameNS("*", "ID").item(0).getTextContent());
             assertEquals(pdfForbidden ? 0 : 1, invoice.getElementsByTagNameNS("*", "Attachment").getLength());
             Element customerParty = (Element) invoice.getElementsByTagNameNS("*", "AccountingCustomerParty").item(0);
             var companyIds = customerParty.getElementsByTagNameNS("*", "CompanyID");
@@ -301,7 +303,7 @@ class InvoiceXmlTest {
 
             TaxConfiguration configuration = new TaxConfiguration();
             configuration.setFranceB2bPreview(true);
-            configuration.setFranceB2bSender("TEST-SENDER");
+            configuration.setFranceB2bLatePaymentNote("TEST interest & fees");
             TaxServiceVtx taxService = mock(TaxServiceVtx.class);
             when(taxService.getTaxConfiguration(store)).thenReturn(configuration);
             OrderServiceImpl service = new OrderServiceImpl(mock(OrderRepository.class), mock(OrderProductDownloadRepository.class));
@@ -315,6 +317,8 @@ class InvoiceXmlTest {
             VtxTaxItem vat = new VtxTaxItem();
             vat.nominalRate = 0.055;
             vat.taxable = 10;
+            vat.calculatedTax = 0.55;
+            order.setTotal(new BigDecimal("10.55"));
             goods.setTaxes(new ArrayList<>(List.of(vat)));
             tax.data.getlineItems().add(goods);
 
@@ -322,27 +326,25 @@ class InvoiceXmlTest {
             verifyNoInteractions(electronicInvoices);
             var invoice = DocumentBuilderFactory.newDefaultNSInstance().newDocumentBuilder()
                     .parse(invoiceDirectory.resolve("eInvXMLfile_FR-FR_TEST-6250_FR.xml").toFile());
+            assertEquals("FR-B2B-000000-4tm", invoice.getElementsByTagNameNS("*", "ID").item(0).getTextContent());
             assertEquals("VERTEX_PROD_END2END_COR_A_UNIT1", invoice.getElementsByTagNameNS("*", "Sender").item(0).getTextContent());
-            assertEquals("GENERIC_PEPPOL_UBL_FR_1p0p0", invoice.getElementsByTagNameNS("*", "Receiver").item(0).getTextContent());
-            assertEquals("9957:VERTEX_PROD_SALES_COR_A_UNIT1", invoice.getElementsByTagNameNS("*", "ReceiverDetails").item(0).getTextContent());
-            assertEquals(0, invoice.getElementsByTagNameNS("*", "InvoiceSubtypeCode").getLength());
+            assertEquals("GENERIC_PPF_B2B_COMPLIANCE_FR_1p0", invoice.getElementsByTagNameNS("*", "Receiver").item(0).getTextContent());
+            assertFranceGoods(invoice);
+            assertEquals("TEST interest & fees", invoice.getElementsByTagNameNS("urn:vertexinc:vrbl:ExtensionComponent:1", "Note").item(1).getTextContent());
             assertEquals("5.50", invoice.getElementsByTagNameNS("*", "Percent").item(0).getTextContent());
             Element buyer = (Element) invoice.getElementsByTagNameNS("*", "AccountingCustomerParty").item(0);
             Element buyerEndpoint = (Element) buyer.getElementsByTagNameNS("*", "EndpointID").item(0);
-            assertEquals("VERTEX_PROD_SALES_COR_A_UNIT1", buyerEndpoint.getTextContent());
-            assertEquals("9957", buyerEndpoint.getAttribute("schemeID"));
-            assertEquals("FR37 200 000 008", buyer.getElementsByTagNameNS("*", "CompanyID").item(0).getTextContent());
+            assertEquals("200000008", buyerEndpoint.getTextContent());
+            assertEquals("0225", buyerEndpoint.getAttribute("schemeID"));
+            assertEquals("FR37200000008", buyer.getElementsByTagNameNS("*", "CompanyID").item(0).getTextContent());
             assertEquals("Test Buyer", buyer.getElementsByTagNameNS("*", "RegistrationName").item(0).getTextContent());
             Element supplier = (Element) invoice.getElementsByTagNameNS("*", "AccountingSupplierParty").item(0);
             assertEquals("FR88100000009", supplier.getElementsByTagNameNS("*", "CompanyID").item(0).getTextContent());
             Element supplierEndpoint = (Element) supplier.getElementsByTagNameNS("*", "EndpointID").item(0);
-            assertEquals("VERTEX_PROD_END2END_COR_A_UNIT1", supplierEndpoint.getTextContent());
-            assertEquals("9957", supplierEndpoint.getAttribute("schemeID"));
+            assertEquals("100000009", supplierEndpoint.getTextContent());
+            assertEquals("0225", supplierEndpoint.getAttribute("schemeID"));
             assertEquals("invoice@example.test", buyer.getElementsByTagNameNS("*", "ElectronicMail").item(0).getTextContent());
             assertEquals("10", invoice.getElementsByTagNameNS("*", "PaymentMeansCode").item(0).getTextContent());
-            assertEquals("VRBL:FR:TP01", invoice.getElementsByTagNameNS("*", "PaymentTermsCode").item(0).getTextContent());
-            Element paymentTerms = (Element) invoice.getElementsByTagNameNS("*", "PaymentTerms").item(0);
-            assertEquals("Due on Delivery", paymentTerms.getElementsByTagNameNS("*", "Note").item(0).getTextContent());
 
             configuration.setFranceB2bPreview(false);
             assertNull(service.createElectronicInvoice(order, customer, tax, store, null, invoiceDirectory));
@@ -353,6 +355,36 @@ class InvoiceXmlTest {
             order.getBilling().setIsVatValid("true");
             configuration.setFranceB2bPreview(false);
             assertSpecializedCheckoutSubmission(Route.FRANCE_CHECKOUT, service, taxService, configuration, order, customer, store, tax);
+        }
+    }
+
+    private static void assertFranceGoods(org.w3c.dom.Document doc) {
+        assertEquals("urn:vertexinc:vrbl:billing:1#Invoice#VRBL-Invoice-FR-CIUS-1p0",
+                doc.getElementsByTagNameNS("*", "CustomizationID").item(0).getTextContent());
+        assertEquals("urn:vertexinc:vrbl:billing:1", doc.getElementsByTagNameNS("*", "ProfileID").item(0).getTextContent());
+        assertEquals("380", doc.getElementsByTagNameNS("*", "InvoiceTypeCode").item(0).getTextContent());
+        assertEquals("VRBL:FR:B1", doc.getElementsByTagNameNS("*", "InvoiceSubtypeCode").item(0).getTextContent());
+        for (String field : List.of("ReceiverDetails", "SdIReceiverCode", "TransmissionFormatCode", "PaymentTermsCode", "TaxLevelCode")) {
+            assertEquals(0, doc.getElementsByTagNameNS("*", field).getLength(), field);
+        }
+        var notes = doc.getElementsByTagNameNS("urn:vertexinc:vrbl:ExtensionComponent:1", "Note");
+        for (var code : List.of("PMT", "PMD", "AAB")) {
+            int count = 0;
+            for (int i = 0; i < notes.getLength(); i++) {
+                var note = (Element) notes.item(i);
+                if (code.equals(note.getAttribute("code"))) {
+                    assertFalse(note.getTextContent().isBlank());
+                    count++;
+                }
+            }
+            assertEquals(1, count, code);
+        }
+        var registrations = doc.getElementsByTagNameNS("*", "PartyLegalEntity");
+        assertEquals(2, registrations.getLength());
+        for (int i = 0; i < 2; i++) {
+            var company = (Element) ((Element) registrations.item(i)).getElementsByTagNameNS("*", "CompanyID").item(0);
+            assertEquals("0002", company.getAttribute("schemeID"));
+            assertEquals(i == 0 ? "100000009" : "200000008", company.getTextContent());
         }
     }
 
@@ -493,11 +525,17 @@ class InvoiceXmlTest {
     @ParameterizedTest
     @CsvSource({
             "AU, AUD, PUBLIC_AUTHORITY, 91888222000, , 0.10, 45.12, GENERIC_PEPPOL_UBL_AU_1p0p0, PO-42",
+            "ES, EUR, PUBLIC_AUTHORITY, ESB12345678, ES9121000418450200051332, 0.21, 49.63, FACE-FACTURA-E, PO-42",
             "ES, EUR, BUSINESS, ESB12345678, ES9121000418450200051332, 0.21, 49.63, GENERIC_PEPPOL_UBL_ES_1p0p0, 765",
             "SI, EUR, PUBLIC_AUTHORITY, SI12345678, SI73263000012039086, 0.22, 50.04, GENERIC_PEPPOL_UBL_SI_1p0p0, PO-42",
             "DK, DKK, PUBLIC_AUTHORITY, DK30698894, DK5000400440116243, 0.25, 51.28, GENERIC_PEPPOL_UBL_DK_1p0p0, PO-42",
             "EE, EUR, PUBLIC_AUTHORITY, EE102349693, EE382200221020145685, 0.24, 50.86, GENERIC_PEPPOL_UBL_EE_1p0p0, PO-42",
             "FI, EUR, PUBLIC_AUTHORITY, FI23292720, FI2112345600000785, 0.255, 51.48, GENERIC_PEPPOL_UBL_FI_1p0p0, PO-42",
+            "FR, EUR, PUBLIC_AUTHORITY, FR88100000009, FR1420041010050500013M02606, 0.20, 49.22, GENERIC_PPF_B2G_COMPLIANCE_FR_1p0, PO-42",
+            "HR, EUR, PUBLIC_AUTHORITY, HR32586971314, HR1210010051863000160, 0.25, 51.28, GENERIC_PEPPOL_UBL_HR_1p0p0, PO-42",
+            "IS, ISK, PUBLIC_AUTHORITY, IS123456, IS140159260076545510730339, 0.24, 50.86, GENERIC_PEPPOL_UBL_IS_1p0, PO-42",
+            "LV, EUR, PUBLIC_AUTHORITY, LV00000000000, LV80BANK0000435195001, 0.21, 49.63, GENERIC_PEPPOL_UBL_LV_1p0p0, PO-42",
+            "LU, EUR, PUBLIC_AUTHORITY, LU87654321, LU280019400644750000, 0.17, 47.99, GENERIC_PEPPOL_UBL_LU_1p0, PO-42",
             "LT, EUR, PUBLIC_AUTHORITY, LT123456789, LT437044060012345678, 0.21, 49.63, GENERIC_PEPPOL_UBL_LT_1p0p0, PO-42",
             "NO, NOK, PUBLIC_AUTHORITY, NO974760673MVA, NO9386011117947, 0.25, 51.28, GENERIC_PEPPOL_UBL_NO_1p0p0, PO-42",
             "GB, GBP, PUBLIC_AUTHORITY, GB123456789, GB29NWBK60161331926819, 0.20, 49.22, GENERIC_PEPPOL_UBL_GB_1p0p0, PO-42",
@@ -528,6 +566,8 @@ class InvoiceXmlTest {
         buyer.setBuyerType(buyerType);
         if ("AE".equals(code)) buyer.setState("Abu Dhabi");
         String scheme = switch (code) {
+            case "FR" -> "0225";
+            case "IS" -> "0196";
             case "AU" -> "0151";
             case "NO" -> "0192";
             case "AE" -> "0235";
@@ -535,6 +575,7 @@ class InvoiceXmlTest {
         };
         buyer.setPeppolScheme(scheme);
         buyer.setPeppolEndpoint(switch (code) {
+            case "FR" -> "200000008_20000000800017";
             case "AU" -> "47555222000";
             case "NO" -> "974760673";
             case "AE" -> "1234567890";
@@ -545,6 +586,11 @@ class InvoiceXmlTest {
             buyer.setIsVatValid("AE".equals(code) ? null : "true");
         } else {
             buyer.setBuyerReference(reference);
+            if ("ES".equals(code)) {
+                buyer.setVatNumber("ESA28198752");
+                buyer.setPeppolScheme(null);
+                buyer.setPeppolEndpoint(null);
+            }
         }
         var currency = new Currency();
         currency.setCurrency(java.util.Currency.getInstance(currencyCode));
@@ -623,11 +669,13 @@ class InvoiceXmlTest {
         config.setPeppolCheckoutSender("test-sender");
         config.setPeppolCheckoutSellerScheme(scheme);
         config.setPeppolCheckoutSellerEndpoint(switch (code) {
+            case "FR" -> "100000009_10000000900017";
             case "AU" -> sellerVat;
             case "NO" -> "974760673";
             case "AE" -> "1000000000";
             default -> "1234567890135";
         });
+        if ("FR".equals(code)) config.setFranceB2gPayeeBic("PSSTFRPP");
         config.setPeppolCheckoutPayeeIban(iban);
         var taxService = mock(TaxServiceVtx.class);
         when(taxService.getTaxConfiguration(store)).thenReturn(config);
@@ -670,7 +718,48 @@ class InvoiceXmlTest {
 
         var doc = DocumentBuilderFactory.newDefaultNSInstance().newDocumentBuilder().parse(path.toFile());
         assertEquals(receiver, doc.getElementsByTagNameNS("*", "Receiver").item(0).getTextContent());
+        assertEquals(code + (buyerType == InvoiceBuyerType.PUBLIC_AUTHORITY ? "-B2G-" : "-B2B-") + "000000-0l9",
+                doc.getElementsByTagNameNS("*", "ID").item(0).getTextContent());
         assertEquals(reference, doc.getElementsByTagNameNS("*", "BuyerReference").item(0).getTextContent());
+        if ("FR".equals(code)) {
+            assertFranceGoods(doc);
+            var bank = (Element) doc.getElementsByTagNameNS("*", "FinancialInstitutionBranch").item(0);
+            assertEquals("PSSTFRPP", bank.getElementsByTagNameNS("*", "ID").item(0).getTextContent());
+            var po = (Element) doc.getElementsByTagNameNS("*", "OrderReference").item(0);
+            assertEquals(reference, po.getElementsByTagNameNS("*", "ID").item(0).getTextContent());
+            var parties = doc.getElementsByTagNameNS("*", "PartyIdentification");
+            assertEquals(2, parties.getLength());
+            for (int i = 0; i < 2; i++) {
+                var id = (Element) ((Element) parties.item(i)).getElementsByTagNameNS("*", "ID").item(0);
+                assertEquals("0009", id.getAttribute("schemeID"));
+                assertEquals(i == 0 ? "10000000900017" : "20000000800017", id.getTextContent());
+            }
+        }
+        if ("ES".equals(code)) {
+            boolean government = buyerType == InvoiceBuyerType.PUBLIC_AUTHORITY;
+            assertEquals(government ? 0 : 2, doc.getElementsByTagNameNS("*", "EndpointID").getLength());
+            assertEquals(government ? "VRBL:ES-B2G:04" : "58", doc.getElementsByTagNameNS("*", "PaymentMeansCode").item(0).getTextContent());
+            var quantity = (Element) doc.getElementsByTagNameNS("*", "InvoicedQuantity").item(0);
+            assertEquals(government ? "VRBL:ES-B2G:01" : "C62", quantity.getAttribute("unitCode"));
+            if (government) {
+                assertEquals("es", doc.getElementsByTagNameNS("*", "LanguageID").item(0).getTextContent());
+                var category = (Element) doc.getElementsByTagNameNS("*", "TaxCategory").item(0);
+                var schemeElement = (Element) category.getElementsByTagNameNS("*", "TaxScheme").item(0);
+                assertEquals("VRBL:ES-B2G:01", schemeElement.getElementsByTagNameNS("*", "ID").item(0).getTextContent());
+            }
+        }
+        if ("IS".equals(code)) {
+            var parties = doc.getElementsByTagNameNS("*", "PartyLegalEntity");
+            for (int i = 0; i < 2; i++) {
+                var id = (Element) ((Element) parties.item(i)).getElementsByTagNameNS("*", "CompanyID").item(0);
+                assertEquals("0196", id.getAttribute("schemeID"));
+                assertEquals(i == 0 ? "1234567890135" : "1234567890128", id.getTextContent());
+            }
+        }
+        if ("IS".equals(code) || "LU".equals(code)) {
+            assertEquals("urn:vertexinc:vrbl:billing:1#Invoice#VRBL-Invoice-" + code + "-PeppolBIS-3p0",
+                    doc.getElementsByTagNameNS("*", "CustomizationID").item(0).getTextContent());
+        }
         if (uae) {
             var classifications = doc.getElementsByTagNameNS("*", "ItemClassificationCode");
             assertEquals(order.getOrderProducts().size(), classifications.getLength());
@@ -746,8 +835,13 @@ class InvoiceXmlTest {
                 .createInvoice(order, customer, tax.data.getlineItems(), store, null);
         var sandbox = mock(VertexFranceSandbox.class);
         var messageId = UUID.randomUUID();
-        var route = "AE".equals(code) && buyerType == InvoiceBuyerType.PUBLIC_AUTHORITY
-                ? SandboxInvoiceReference.Route.UAE_B2G : countryProfile.sandboxRoute;
+        var route = switch (code) {
+            case "ES" -> buyerType == InvoiceBuyerType.PUBLIC_AUTHORITY
+                    ? SandboxInvoiceReference.Route.SPAIN_B2G : SandboxInvoiceReference.Route.SPAIN_B2B;
+            case "AE" -> buyerType == InvoiceBuyerType.PUBLIC_AUTHORITY
+                    ? SandboxInvoiceReference.Route.UAE_B2G : SandboxInvoiceReference.Route.UAE_B2B;
+            default -> countryProfile.sandboxRoute;
+        };
         var sandboxReference = new SandboxInvoiceReference(route, messageId);
         if (route.profileReceiverRequired()) {
             when(sandbox.checkoutReceiver(route, config)).thenReturn("REGISTERED_TEST_RECEIVER");
@@ -774,7 +868,7 @@ class InvoiceXmlTest {
         configureCheckoutPayment(checkout);
         ReflectionTestUtils.setField(checkout, "franceSandbox", sandbox);
 
-        tax.destinationCountry = "FR";
+        tax.destinationCountry = "FR".equals(code) ? "BE" : "FR";
         checkout.processOrder(order, customer, cartItems, summary, new Payment(), store);
         assertNull(order.getEInvoiceId());
         verifyNoInteractions(sandbox);

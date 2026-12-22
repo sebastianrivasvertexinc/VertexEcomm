@@ -1,0 +1,147 @@
+<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+<ubl:Invoice xmlns:cbc="urn:oasis:names:specification:ubl:schema:xsd:CommonBasicComponents-2" xmlns:cec="urn:oasis:names:specification:ubl:schema:xsd:CommonExtensionComponents-2" xmlns:cac="urn:oasis:names:specification:ubl:schema:xsd:CommonAggregateComponents-2" xmlns:vrbl="urn:vertexinc:vrbl:ExtensionComponent:1" xmlns:ubl="urn:oasis:names:specification:ubl:schema:xsd:Invoice-2">
+    <cec:UBLExtensions>
+        <cec:UBLExtension>
+            <cec:ExtensionContent>
+                <vrbl:InvoiceExtension>
+                    <vrbl:RoutingDetails>
+                        <vrbl:Sender>TEST-SENDER</vrbl:Sender>
+                        <vrbl:Receiver>GENERIC_PEPPOL_UBL_NL_1p0p0</vrbl:Receiver>
+                    </vrbl:RoutingDetails>
+                </vrbl:InvoiceExtension>
+            </cec:ExtensionContent>
+        </cec:UBLExtension>
+    </cec:UBLExtensions>
+    <cbc:CustomizationID>urn:vertexinc:vrbl:billing:1</cbc:CustomizationID>
+    <cbc:ProfileID>urn:vertexinc:vrbl:billing:1</cbc:ProfileID>
+    <cbc:ID>NL-B2G-pvh0f7-l2v</cbc:ID>
+    <cbc:UUID>c7062350-5271-3f6c-8b02-f55903e08d7b</cbc:UUID>
+    <cbc:IssueDate>2026-12-22</cbc:IssueDate>
+    <cbc:IssueTime>15:57:03Z</cbc:IssueTime>
+    <cbc:DueDate>2026-12-22</cbc:DueDate>
+    <cbc:InvoiceTypeCode>380</cbc:InvoiceTypeCode>
+    <cbc:DocumentCurrencyCode>EUR</cbc:DocumentCurrencyCode>
+    <cbc:BuyerReference>TEST-NL-PO-001</cbc:BuyerReference>
+    <cac:OrderReference>
+        <cbc:ID>72994067621239</cbc:ID>
+    </cac:OrderReference>
+    <cac:AccountingSupplierParty>
+        <cac:Party>
+            <cbc:EndpointID schemeID="9944">NL856611190B01</cbc:EndpointID>
+            <cac:PartyName>
+                <cbc:Name>Voorbeeldwinkel B.V.</cbc:Name>
+            </cac:PartyName>
+            <cac:PostalAddress>
+                <cbc:StreetName>Voorbeeldstraat 1</cbc:StreetName>
+                <cbc:CityName>Amsterdam</cbc:CityName>
+                <cbc:PostalZone>1011 AB</cbc:PostalZone>
+                <cac:Country>
+                    <cbc:IdentificationCode>NL</cbc:IdentificationCode>
+                </cac:Country>
+            </cac:PostalAddress>
+            <cac:PartyTaxScheme>
+                <cbc:RegistrationName>Voorbeeldwinkel B.V.</cbc:RegistrationName>
+                <cbc:CompanyID>NL856611190B01</cbc:CompanyID>
+                <cac:TaxScheme>
+                    <cbc:ID>VAT</cbc:ID>
+                </cac:TaxScheme>
+            </cac:PartyTaxScheme>
+            <cac:PartyLegalEntity>
+                <cbc:RegistrationName>Voorbeeldwinkel B.V.</cbc:RegistrationName>
+                <cbc:CompanyID schemeID="0106">12345678</cbc:CompanyID>
+            </cac:PartyLegalEntity>
+            <cac:Contact>
+                <cbc:ID>NL_TEST</cbc:ID>
+                <cbc:Name>Voorbeeldwinkel B.V.</cbc:Name>
+            </cac:Contact>
+        </cac:Party>
+    </cac:AccountingSupplierParty>
+    <cac:AccountingCustomerParty>
+        <cac:Party>
+            <cbc:EndpointID schemeID="9944">NL001474273B01</cbc:EndpointID>
+            <cac:PartyName>
+                <cbc:Name>Example public authority</cbc:Name>
+            </cac:PartyName>
+            <cac:PostalAddress>
+                <cbc:StreetName>2 Example Street</cbc:StreetName>
+                <cbc:CityName>Amsterdam</cbc:CityName>
+                <cbc:PostalZone>1011 AB</cbc:PostalZone>
+                <cac:Country>
+                    <cbc:IdentificationCode>NL</cbc:IdentificationCode>
+                </cac:Country>
+            </cac:PostalAddress>
+            <cac:PartyTaxScheme>
+                <cbc:CompanyID>NL001474273B01</cbc:CompanyID>
+                <cac:TaxScheme>
+                    <cbc:ID>VAT</cbc:ID>
+                </cac:TaxScheme>
+            </cac:PartyTaxScheme>
+            <cac:PartyLegalEntity>
+                <cbc:RegistrationName>Example public authority</cbc:RegistrationName>
+                <cbc:CompanyID schemeID="0190">00000001876543210000</cbc:CompanyID>
+            </cac:PartyLegalEntity>
+            <cac:Contact>
+                <cbc:Name>Example public authority</cbc:Name>
+                <cbc:ElectronicMail>buyer@example.test</cbc:ElectronicMail>
+            </cac:Contact>
+        </cac:Party>
+    </cac:AccountingCustomerParty>
+    <cac:Delivery>
+        <cbc:ActualDeliveryDate>2026-12-22</cbc:ActualDeliveryDate>
+        <cac:DeliveryLocation>
+            <cac:Address>
+                <cbc:StreetName>2 Example Street</cbc:StreetName>
+                <cbc:CityName>Amsterdam</cbc:CityName>
+                <cbc:PostalZone>1011 AB</cbc:PostalZone>
+                <cac:Country>
+                    <cbc:IdentificationCode>NL</cbc:IdentificationCode>
+                </cac:Country>
+            </cac:Address>
+        </cac:DeliveryLocation>
+    </cac:Delivery>
+    <cac:PaymentMeans>
+        <cbc:PaymentMeansCode>57</cbc:PaymentMeansCode>
+    </cac:PaymentMeans>
+    <cac:TaxTotal>
+        <cbc:TaxAmount currencyID="EUR">21.00</cbc:TaxAmount>
+        <cac:TaxSubtotal>
+            <cbc:TaxableAmount currencyID="EUR">100.00</cbc:TaxableAmount>
+            <cbc:TaxAmount currencyID="EUR">21.00</cbc:TaxAmount>
+            <cac:TaxCategory>
+                <cbc:ID>S</cbc:ID>
+                <cbc:Percent>21</cbc:Percent>
+                <cac:TaxScheme>
+                    <cbc:ID>VAT</cbc:ID>
+                </cac:TaxScheme>
+            </cac:TaxCategory>
+        </cac:TaxSubtotal>
+    </cac:TaxTotal>
+    <cac:LegalMonetaryTotal>
+        <cbc:LineExtensionAmount currencyID="EUR">100.00</cbc:LineExtensionAmount>
+        <cbc:TaxExclusiveAmount currencyID="EUR">100.00</cbc:TaxExclusiveAmount>
+        <cbc:TaxInclusiveAmount currencyID="EUR">121.00</cbc:TaxInclusiveAmount>
+        <cbc:PayableAmount currencyID="EUR">121.00</cbc:PayableAmount>
+    </cac:LegalMonetaryTotal>
+    <cac:InvoiceLine>
+        <cbc:ID>0</cbc:ID>
+        <cbc:InvoicedQuantity unitCode="C62">1.00</cbc:InvoicedQuantity>
+        <cbc:LineExtensionAmount currencyID="EUR">100.00</cbc:LineExtensionAmount>
+        <cac:Item>
+            <cbc:Description>Synthetic test item</cbc:Description>
+            <cbc:Name>Example order item</cbc:Name>
+            <cac:SellersItemIdentification>
+                <cbc:ID>EXAMPLE-ITEM</cbc:ID>
+            </cac:SellersItemIdentification>
+            <cac:ClassifiedTaxCategory>
+                <cbc:ID>S</cbc:ID>
+                <cbc:Percent>21</cbc:Percent>
+                <cac:TaxScheme>
+                    <cbc:ID>VAT</cbc:ID>
+                </cac:TaxScheme>
+            </cac:ClassifiedTaxCategory>
+        </cac:Item>
+        <cac:Price>
+            <cbc:PriceAmount currencyID="EUR">100.000000</cbc:PriceAmount>
+        </cac:Price>
+    </cac:InvoiceLine>
+</ubl:Invoice>

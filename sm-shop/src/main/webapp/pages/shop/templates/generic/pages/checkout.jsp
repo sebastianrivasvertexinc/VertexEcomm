@@ -23,7 +23,7 @@ response.setDateHeader ("Expires", -1);
 
 <!-- generic checkout script -->
 <c:url value="/resources/js/shop-checkout.js" var="checkoutScriptUrl">
-	<c:param name="v" value="order-routing-17"/>
+	<c:param name="v" value="order-routing-19"/>
 </c:url>
 <script src="${checkoutScriptUrl}"></script>
 <link rel="stylesheet" href="<c:url value='/resources/css/checkout-tax-routing.css?v=2' />">

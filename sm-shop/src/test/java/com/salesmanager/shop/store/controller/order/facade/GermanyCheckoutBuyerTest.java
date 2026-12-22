@@ -70,6 +70,29 @@ class GermanyCheckoutBuyerTest {
     private final BeanPropertyBindingResult errors = new BeanPropertyBindingResult(order, "order");
     private final Map<String, String> messages = new LinkedHashMap<>();
 
+    @Test
+    void dutchCheckoutRequiresAnAuthorityWithAValidEndpoint() throws Exception {
+        store.getCountry().setIsoCode("NL");
+        billing.setCountry("NL");
+        configuration.setPeppolCheckoutPreview(true);
+        configuration.setEinvoicingSandboxInputs(Map.of("country", "NL"));
+        billing.setCompany("Gemeente");
+        billing.setVatNumber("NL001474273B01");
+        billing.setBuyerType(InvoiceBuyerType.BUSINESS);
+        facade.validateGermanyBuyer(billing, store, errors, messages);
+        assertNull(billing.getBuyerType());
+        billing.setBuyerType(InvoiceBuyerType.PUBLIC_AUTHORITY);
+        billing.setBuyerReference("NL-PO-21");
+        endpoint("0190", "00000001876543210000");
+        facade.validateGermanyBuyer(billing, store, errors, messages);
+        assertFalse(errors.hasErrors());
+        endpoint("9944", "VERTEX_TEST");
+        billing.setBuyerReference(" ");
+        facade.validateGermanyBuyer(billing, store, errors, messages);
+        assertTrue(errors.hasFieldErrors("customer.billing.peppolEndpoint"));
+        assertTrue(errors.hasFieldErrors("customer.billing.buyerReference"));
+    }
+
     @BeforeEach
     void setUp() throws Exception {
         Country germany = new Country();
@@ -133,7 +156,7 @@ class GermanyCheckoutBuyerTest {
     }
 
     @ParameterizedTest
-    @ValueSource(strings = {"HR", "MX", "FR", "SK", "ES"})
+    @ValueSource(strings = {"MX", "SK"})
     void businessOnlySellerRejectsGovernmentSelection(String country) throws Exception {
         store.getCountry().setIsoCode(country);
         billing.setCountry(country);
@@ -184,8 +207,9 @@ class GermanyCheckoutBuyerTest {
         configuration.setPeppolCheckoutSandbox(true);
         configuration.setEinvoicingSandboxInputs(Map.of("country", code));
         billing.setCompany("Test buyer");
-        billing.setVatNumber("TEST123");
-        endpoint("0088", "1234567890128");
+        billing.setVatNumber("NL".equals(code) ? "NL001474273B01" : "TEST123");
+        if ("NL".equals(code)) endpoint("9944", billing.getVatNumber());
+        else endpoint("0088", "1234567890128");
         bindSummaryCheckbox(true);
         facade.validateGermanyBuyer(billing, store, errors, messages);
         assertTrue(errors.hasFieldErrors("customer.billing.buyerReference"));
@@ -198,7 +222,7 @@ class GermanyCheckoutBuyerTest {
         facade.validateGermanyBuyer(billing, store, valid, new LinkedHashMap<>());
         assertFalse(valid.hasErrors());
         assertNull(billing.getBuyerReference());
-        if (code.equals("IT") || code.equals("PT")) assertNull(billing.getBuyerType());
+        if (List.of("IT", "NL", "PT").contains(code)) assertNull(billing.getBuyerType());
         else assertEquals(InvoiceBuyerType.BUSINESS, billing.getBuyerType());
     }
 
@@ -385,15 +409,35 @@ class GermanyCheckoutBuyerTest {
         assertEquals("true", billing.getIsVatValid());
     }
 
+    @Test
+    void spanishAuthorityUsesTaxIdAndReferenceWithoutPeppol() throws Exception {
+        store.getCountry().setIsoCode("ES");
+        billing.setCountry("ES");
+        configuration.setPeppolCheckoutSandbox(true);
+        billing.setBuyerType(InvoiceBuyerType.PUBLIC_AUTHORITY);
+        billing.setCompany("Test Authority");
+        facade.validateGermanyBuyer(billing, store, errors, messages);
+        assertTrue(errors.hasFieldErrors("customer.billing.buyerReference"));
+        assertTrue(errors.hasFieldErrors("customer.billing.vatNumber"));
+        billing.setBuyerReference("ES-PO-42");
+        billing.setVatNumber("ESA28198752");
+        var valid = new BeanPropertyBindingResult(order, "order");
+        facade.validateGermanyBuyer(billing, store, valid, new LinkedHashMap<>());
+        assertFalse(valid.hasErrors());
+    }
+
     @ParameterizedTest
-    @ValueSource(strings = {"SI", "AU", "DK", "EE", "FI", "LT", "NO", "GB", "IE", "AE"})
+    @ValueSource(strings = {"FR", "HR", "SI", "AU", "DK", "EE", "IS", "LV", "LU", "FI", "LT", "NO", "GB", "IE", "AE"})
     void peppolAuthorityRequiresBuyerReferenceAndCanOmitVat(String country) throws Exception {
         store.getCountry().setIsoCode(country);
         billing.setCountry(country);
         configuration.setPeppolCheckoutSandbox(true);
+        configuration.setPeppolCheckoutSender("TEST_SENDER");
         billing.setBuyerType(InvoiceBuyerType.PUBLIC_AUTHORITY);
         billing.setCompany("Test Authority");
         switch (country) {
+            case "FR" -> endpoint("0225", "200000008_20000000800017");
+            case "IS" -> endpoint("0196", "1234567890");
             case "AU" -> endpoint("0151", "47555222000");
             case "NO" -> endpoint("0192", "974760673");
             case "AE" -> endpoint("0235", "1234567890");
@@ -411,6 +455,23 @@ class GermanyCheckoutBuyerTest {
         assertNull(billing.getVatNumber());
         assertNull(billing.getLeitwegId());
         assertEquals(InvoiceBuyerType.PUBLIC_AUTHORITY, billing.getBuyerType());
+    }
+
+    @Test
+    void icelandRequiresTheRegisteredPartyOrAnExplicitLegalRegistrationEndpoint() throws Exception {
+        store.getCountry().setIsoCode("IS");
+        billing.setCountry("IS");
+        configuration.setPeppolCheckoutSandbox(true);
+        billing.setBuyerType(InvoiceBuyerType.PUBLIC_AUTHORITY);
+        billing.setCompany("Test Authority");
+        billing.setBuyerReference("PO-42");
+        endpoint("0188", "OTHER_BUYER");
+        facade.validateGermanyBuyer(billing, store, errors, messages);
+        assertTrue(errors.hasFieldErrors("customer.billing.peppolEndpoint"));
+        endpoint("0188", "VERTEX_PROD_SALES_COR_A_UNIT1");
+        var valid = new BeanPropertyBindingResult(order, "order");
+        facade.validateGermanyBuyer(billing, store, valid, new LinkedHashMap<>());
+        assertFalse(valid.hasErrors());
     }
 
     private void endpoint(String scheme, String id) {

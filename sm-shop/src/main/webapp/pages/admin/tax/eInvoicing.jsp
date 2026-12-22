@@ -9,7 +9,7 @@
 <c:url var="selectEinvoicingStore" value="/admin/tax/e-invoicing/edit.html" />
 <c:url var="einvoicingStoreList" value="/admin/tax/e-invoicing/stores.html" />
 <c:url var="taxAuthentication" value="/admin/tax/taxconfiguration/edit.html#taxAuthURL" />
-<c:url var="einvoicingStyle" value="/resources/css/e-invoicing.css"><c:param name="v" value="17" /></c:url>
+<c:url var="einvoicingStyle" value="/resources/css/e-invoicing.css"><c:param name="v" value="20" /></c:url>
 <c:url var="einvoicingGlobe" value="/resources/img/e-invoicing-globe.jpg" />
 <link rel="stylesheet" href="${einvoicingStyle}">
 <link rel="stylesheet" href="<c:url value='/resources/css/einvoice-transmission.css?v=2' />">
@@ -162,7 +162,7 @@
                     <%@ include file="/WEB-INF/jspf/admin/einvoicing-store-tax-id.jspf" %>
                 </c:forEach>
                 <fieldset class="tax-configuration-card einvoicing-card einvoicing-inputs">
-                    <legend>France domestic B2B inputs</legend>
+                    <legend>France domestic checkout inputs</legend>
                     <c:if test="${not frenchStore}">
                         <p class="form-text">Select a French merchant store to enable B2B previews.</p>
                     </c:if>
@@ -170,8 +170,21 @@
                     <c:set var="checkoutDraftPath" value="franceB2bPreview" />
                     <c:set var="checkoutDraftId" value="france-b2b-preview" />
                     <%@ include file="/WEB-INF/jspf/admin/einvoicing-checkout-draft-option.jspf" %>
-                    <p class="form-text">The France checkout route covers domestic goods orders with a business name and a validated VAT number.</p>
+                    <p class="form-text">Flux 2 covers domestic goods invoices. B2B requires a business name and verified French VAT number. For B2G, use scheme 0225 and SIREN_SIRET for each endpoint (9 digits, underscore, 14 digits). Enter the authority purchase order as the buyer reference.</p>
                     <%@ include file="/WEB-INF/jspf/admin/einvoicing-checkout-test-option.jspf" %>
+                    <details>
+                        <summary>B2B and B2G payment notes</summary>
+                        <p class="form-text">Blank fields use illustrative TEST terms. Review them before using a draft.</p>
+                        <label for="franceB2bLatePaymentNote">Late interest (PMD)</label>
+                        <form:input path="franceB2bLatePaymentNote" cssClass="form-control" maxlength="1024" />
+                        <label for="franceB2bRecoveryFeeNote">Recovery fee (PMT)</label>
+                        <form:input path="franceB2bRecoveryFeeNote" cssClass="form-control" maxlength="1024" />
+                        <label for="franceB2bDiscountNote">Early payment discount (AAB)</label>
+                        <form:input path="franceB2bDiscountNote" cssClass="form-control" maxlength="1024" />
+                    </details>
+                    <%@ include file="/WEB-INF/jspf/admin/einvoicing-peppol-seller.jspf" %>
+                    <label for="franceB2gPayeeBic">B2G payee bank BIC</label>
+                    <form:input path="franceB2gPayeeBic" cssClass="form-control" maxlength="11" />
                     <%@ include file="/WEB-INF/jspf/admin/einvoicing-sandbox-inputs.jspf" %>
                     <%@ include file="/WEB-INF/jspf/admin/einvoicing-test-fields.jspf" %>
                     </c:if>
@@ -213,8 +226,8 @@
         </div>
     </form:form>
 </section>
-<c:url var="storeSandboxScript" value="/resources/js/e-invoicing-sandbox.js?v=15" />
-<c:url var="einvoicingTabsScript" value="/resources/js/e-invoicing-tabs.js"><c:param name="v" value="8" /></c:url>
+<c:url var="storeSandboxScript" value="/resources/js/e-invoicing-sandbox.js?v=20" />
+<c:url var="einvoicingTabsScript" value="/resources/js/e-invoicing-tabs.js"><c:param name="v" value="10" /></c:url>
 <script defer src="<c:url value='/resources/js/einvoice-transmission.js?v=4' />"></script>
 <script defer src="<c:url value='/resources/js/e-invoicing-checkout-status.js?v=1' />"></script>
 <script defer src="${storeSandboxScript}"></script>

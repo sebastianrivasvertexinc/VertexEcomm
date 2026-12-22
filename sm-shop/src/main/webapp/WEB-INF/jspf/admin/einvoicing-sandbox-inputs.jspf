@@ -4,11 +4,11 @@
     <c:if test="${empty selectedSandboxRoute}">
         <c:set var="selectedSandboxRoute" value="${einvoicingTestFields['einvoicing-sandbox-route']}" />
     </c:if>
-    <fieldset class="einvoicing-input-group" data-sandbox-inputs>
-        <legend>Sandbox invoice inputs</legend>
+    <fieldset class="${croatianStore ? 'einvoicing-croatia-route' : 'einvoicing-input-group'}" data-sandbox-inputs>
+        <c:if test="${not croatianStore}"><legend>Sandbox invoice inputs</legend></c:if>
         <div class="row g-3 mb-3">
             <div class="col-md-6">
-                <label for="einvoicing-sandbox-route" class="form-label">Test invoice route</label>
+                <label for="einvoicing-sandbox-route" class="form-label">${croatianStore ? 'Invoice workflow' : 'Test invoice route'}</label>
                 <select id="einvoicing-sandbox-route" name="einvoicing-sandbox-route" class="form-select" data-sandbox-route>
                     <c:forEach var="sandboxRoute" items="${storeSandboxRoutes}">
                         <option value="${sandboxRoute.name()}" ${selectedSandboxRoute eq sandboxRoute.name() ? 'selected' : ''}>
@@ -16,6 +16,9 @@
                         </option>
                     </c:forEach>
                 </select>
+                <c:if test="${croatianStore}">
+                    <p class="form-text mb-0">Select a workflow to edit its settings and test an invoice. Both workflows can be enabled at checkout.</p>
+                </c:if>
             </div>
             <c:if test="${not storeSandboxUsesRegisteredSeller}">
             <div class="col-md-6">

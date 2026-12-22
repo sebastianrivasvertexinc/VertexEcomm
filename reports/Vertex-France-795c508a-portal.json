@@ -1,0 +1,86 @@
+﻿{
+    "messageId":  "795c508a-fe39-11f1-9124-9bf1cc5c09e1",
+    "documentReference":  "FR-B2B-2bf3ab31-ff3",
+    "senderName":  "Vertex PROD End2End Corporation A Unit 1",
+    "receiverName":  "EDOC - France (XML to ecosioPA)",
+    "documentTypeId":  "XML_UBL-EN16931-FR_CIUS_2p1_INVOIC",
+    "lastStatusClassification":  "TRANSIENT_ERROR",
+    "lastError":  {
+                      "errorCode":  "333",
+                      "errorCodeTextLong":  "An error occurred during the conversion of the document. For details, see the logs below.",
+                      "errorCodeTextShort":  "Error during conversion.",
+                      "reason":  "MAPPING_FAILED",
+                      "details":  "Converting the document to a different format failed."
+                  },
+    "statusHistory":  {
+                          "value":  [
+                                        {
+                                            "statusId":  0,
+                                            "messageStatus":  "REQUEST_RECEIVED",
+                                            "timestamp":  "2026-12-22T18:57:02.872Z",
+                                            "messageSize":  8210
+                                        },
+                                        {
+                                            "statusId":  1,
+                                            "messageStatus":  "RECEIVED",
+                                            "timestamp":  "2026-12-22T18:57:03.009Z",
+                                            "messageSize":  6147
+                                        },
+                                        {
+                                            "statusId":  2,
+                                            "messageStatus":  "APPLIED_SCRIPT",
+                                            "timestamp":  "2026-12-22T18:57:03.087Z",
+                                            "messageSize":  6147
+                                        },
+                                        {
+                                            "statusId":  3,
+                                            "messageStatus":  "VALIDATED",
+                                            "timestamp":  "2026-12-22T18:57:03.197Z",
+                                            "messageSize":  6147
+                                        },
+                                        {
+                                            "statusId":  4,
+                                            "messageStatus":  "CONVERTED",
+                                            "timestamp":  "2026-12-22T18:57:03.369Z",
+                                            "messageSize":  6147
+                                        },
+                                        {
+                                            "statusId":  5,
+                                            "messageStatus":  "VALIDATED",
+                                            "timestamp":  "2026-12-22T18:57:03.452Z",
+                                            "messageSize":  6147
+                                        },
+                                        {
+                                            "statusId":  6,
+                                            "messageStatus":  "CONVERTED",
+                                            "timestamp":  "2026-12-22T18:57:03.619Z",
+                                            "messageSize":  4854
+                                        },
+                                        {
+                                            "statusId":  7,
+                                            "messageStatus":  "APPLIED_SCRIPT",
+                                            "timestamp":  "2026-12-22T18:57:03.663Z",
+                                            "messageSize":  4854
+                                        },
+                                        {
+                                            "statusId":  8,
+                                            "messageStatus":  "CONVERTED",
+                                            "timestamp":  "2026-12-22T18:57:03.876Z",
+                                            "messageSize":  4854
+                                        },
+                                        {
+                                            "statusId":  9,
+                                            "messageStatus":  "CONVERTED",
+                                            "timestamp":  "2026-12-22T18:57:04.074Z",
+                                            "messageSize":  4854
+                                        },
+                                        {
+                                            "statusId":  10,
+                                            "messageStatus":  "EXCEPTION",
+                                            "timestamp":  "2026-12-22T18:57:04.167Z",
+                                            "messageSize":  4854
+                                        }
+                                    ],
+                          "Count":  11
+                      }
+}

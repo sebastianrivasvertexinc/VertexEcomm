@@ -18,6 +18,9 @@ public record CheckoutInvoiceOptions(boolean business, boolean government) {
             case "SK" -> config.isSlovakiaInvoicePreview() || config.isPeppolCheckoutSandbox();
             default -> PeppolCheckoutInvoice.enabled(country, config) || CountryProfileInvoice.enabled(country, config);
         };
+        if (PeppolCheckoutInvoice.hasSeparateBusinessRoute(country)) {
+            return new CheckoutInvoiceOptions(enabled, PeppolCheckoutInvoice.enabled(country, config));
+        }
         if (!enabled) return NONE;
         boolean business = false;
         boolean government = false;

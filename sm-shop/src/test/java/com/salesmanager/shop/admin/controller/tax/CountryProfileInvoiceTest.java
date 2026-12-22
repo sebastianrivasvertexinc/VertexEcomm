@@ -56,7 +56,7 @@ class CountryProfileInvoiceTest {
         seller.setStoreaddress("1 Example Street");
         seller.setStorecity("MY".equals(route.country()) ? "Kuala Lumpur" : "Example City");
         seller.setStorepostalcode("12345");
-        seller.setVatNumber("TEST-42");
+        seller.setVatNumber(route == Route.NETHERLANDS_B2G ? "NL856611190B01" : "TEST-42");
         var currency = new Currency();
         currency.setCurrency(java.util.Currency.getInstance(new java.util.Locale.Builder().setRegion(route.country()).build()));
         seller.setCurrency(currency);
@@ -73,13 +73,77 @@ class CountryProfileInvoiceTest {
         assertEquals(route.receiver(), doc.getElementsByTagNameNS("*", "Receiver").item(0).getTextContent());
         assertEquals("TEST-SENDER", doc.getElementsByTagNameNS("*", "Sender").item(0).getTextContent());
         assertEquals(currency.getCode(), doc.getElementsByTagNameNS("*", "DocumentCurrencyCode").item(0).getTextContent());
-        assertTrue(doc.getElementsByTagNameNS("*", "AccountingSupplierParty").item(0).getTextContent().contains("TEST-42"));
+        assertTrue(doc.getElementsByTagNameNS("*", "AccountingSupplierParty").item(0).getTextContent().contains(seller.getVatNumber()));
         assertTrue(doc.getElementsByTagNameNS("*", "AccountingCustomerParty").item(0).getTextContent()
                 .contains(route.authority() ? "Example public authority" : "Example business"));
+        if (route == Route.NETHERLANDS_B2G) {
+            verifyDutch(doc);
+            seller.setStorepostalcode(" ");
+            assertThrows(IllegalArgumentException.class, () -> service.renderCountryProfileExample(seller, config, route));
+            seller.setStorepostalcode("1234 AB");
+            config.setPeppolCheckoutSellerScheme("0106");
+            config.setPeppolCheckoutSellerEndpoint("87654321");
+            var kvkXml = service.renderCountryProfileExample(seller, config, route);
+            var kvk = DocumentBuilderFactory.newDefaultNSInstance().newDocumentBuilder().parse(new ByteArrayInputStream(kvkXml));
+            assertEquals("87654321", kvk.getElementsByTagNameNS("*", "EndpointID").item(0).getTextContent());
+            assertEquals("87654321", ((org.w3c.dom.Element) kvk.getElementsByTagNameNS("*", "PartyLegalEntity").item(0))
+                    .getElementsByTagNameNS("*", "CompanyID").item(0).getTextContent());
+            config.setPeppolCheckoutSellerScheme(null);
+            config.setPeppolCheckoutSellerEndpoint(null);
+            assertEquals("121.00", doc.getElementsByTagNameNS("*", "PayableAmount").item(0).getTextContent());
+        }
         var ref = new SandboxInvoiceReference(route, UUID.randomUUID());
         assertEquals(ref, SandboxInvoiceReference.parse(ref.storedValue()));
 
         verifyCheckout(service, seller, config, ref);
+    }
+
+    private void verifyDutch(org.w3c.dom.Document doc) {
+        assertEquals(Boolean.TRUE, ReflectionTestUtils.invokeMethod(VertexFranceSandbox.class, "dutchInvoice", doc.getDocumentElement()));
+        for (String id : List.of("CustomizationID", "ProfileID")) {
+            assertEquals("urn:vertexinc:vrbl:billing:1", doc.getElementsByTagNameNS("*", id).item(0).getTextContent());
+        }
+        assertEquals("GENERIC_PEPPOL_UBL_NL_1p0p0", doc.getElementsByTagNameNS("*", "Receiver").item(0).getTextContent());
+        assertEquals("380", doc.getElementsByTagNameNS("*", "InvoiceTypeCode").item(0).getTextContent());
+        assertEquals("57", doc.getElementsByTagNameNS("*", "PaymentMeansCode").item(0).getTextContent());
+        for (String absent : List.of("SdIReceiverCode", "TransmissionFormatCode", "TaxLevelCode", "PaymentTermsCode",
+                "CountrySubentity", "PayeeFinancialAccount", "PriceExtension", "ItemPriceExtension")) {
+            assertEquals(0, doc.getElementsByTagNameNS("*", absent).getLength(), absent);
+        }
+        assertEquals(1, doc.getElementsByTagNameNS("*", "TaxTotal").getLength());
+        assertEquals(1, doc.getElementsByTagNameNS("*", "ClassifiedTaxCategory").getLength());
+        assertEquals(1, doc.getElementsByTagNameNS("*", "TaxInclusiveAmount").getLength());
+        for (int i = 0; i < 2; i++) {
+            var endpoint = (org.w3c.dom.Element) doc.getElementsByTagNameNS("*", "EndpointID").item(i);
+            assertEquals("9944", endpoint.getAttribute("schemeID"));
+            assertEquals(i == 0 ? "NL856611190B01" : "NL001474273B01", endpoint.getTextContent());
+            var legal = (org.w3c.dom.Element) doc.getElementsByTagNameNS("*", "PartyLegalEntity").item(i);
+            var id = (org.w3c.dom.Element) legal.getElementsByTagNameNS("*", "CompanyID").item(0);
+            assertEquals(i == 0 ? "0106" : "0190", id.getAttribute("schemeID"));
+            assertEquals(i == 0 ? "12345678" : "00000001876543210000", id.getTextContent());
+            for (String field : List.of("StreetName", "CityName", "PostalZone", "RegistrationName")) {
+                assertFalse(doc.getElementsByTagNameNS("*", field).item(i).getTextContent().isBlank(), field);
+            }
+        }
+    }
+
+    @org.junit.jupiter.api.Test
+    void dutchBusinessIsHistoricalOnly() {
+        assertNull(CountryProfileInvoice.route("NL", false));
+        assertEquals(Route.NETHERLANDS_B2G, CountryProfileInvoice.route("NL", true));
+        String stored = "NL_B2B_PROFILE_SANDBOX:" + UUID.randomUUID();
+        var ref = SandboxInvoiceReference.parse(stored);
+        assertEquals(Route.NETHERLANDS_B2B, ref.route());
+        assertEquals(stored, ref.storedValue());
+        assertThrows(IllegalArgumentException.class, () -> new VertexFranceSandbox(null).submitCountryProfile(
+                ref.route(), new byte[0], 42));
+        assertTrue(CountryProfileInvoice.validEndpoint("NL", "0106", "12345678"));
+        assertTrue(CountryProfileInvoice.validEndpoint("NL", "0190", "00000001876543210000"));
+        assertFalse(CountryProfileInvoice.validEndpoint("NL", "0106", "NL856611190B01"));
+        assertFalse(CountryProfileInvoice.validEndpoint("NL", "9944", "VERTEX_TEST"));
+        assertFalse(CountryProfileInvoice.validEndpoint("NL", "9999", "12345678"));
+        assertThrows(IllegalArgumentException.class, () -> CountryProfileInvoice.validateDutchBuyer(
+                "9944", "NL001474273B01", "NL123456789B01"));
     }
 
     private void verifyCheckout(OrderServiceImpl service, MerchantStore seller, TaxConfiguration config,
@@ -99,6 +163,12 @@ class CountryProfileInvoiceTest {
         billing.setBuyerType(route.authority() ? InvoiceBuyerType.PUBLIC_AUTHORITY : InvoiceBuyerType.BUSINESS);
         billing.setBuyerReference(route.authority() ? "AUTH-421" : null);
         billing.setVatNumber("TEST-123");
+        if (route == Route.NETHERLANDS_B2G) {
+            billing.setVatNumber("NL001474273B01");
+            billing.setAddress("Voorbeeldstraat 1");
+            billing.setCity("Amsterdam");
+            billing.setPostalCode("1011 AB");
+        }
         billing.setIsVatValid("true");
         billing.setPeppolScheme(HardcodedValueFetcher.sandboxValue(route.country(), "ReceiverEndpointIDSchemeID"));
         billing.setPeppolEndpoint(HardcodedValueFetcher.sandboxValue(route.country(), "ReceiverEndpointID"));
@@ -172,6 +242,7 @@ class CountryProfileInvoiceTest {
         verify(sandbox).submitCountryProfile(eq(route), payload.capture(), eq(seller.getId()));
         var doc = DocumentBuilderFactory.newDefaultNSInstance().newDocumentBuilder()
                 .parse(new ByteArrayInputStream(payload.getValue()));
+        if (route == Route.NETHERLANDS_B2G) verifyDutch(doc);
         assertEquals(conversion.currency_code, doc.getElementsByTagNameNS("*", "DocumentCurrencyCode").item(0).getTextContent());
         assertEquals("24.00", doc.getElementsByTagNameNS("*", "PayableAmount").item(0).getTextContent());
         if (rule != null && rule.required) {
