@@ -570,6 +570,7 @@ function setupInvoiceSummary() {
 	const link = document.getElementById('checkout-invoice-details-link');
 	const fill = document.getElementById('fill-peppol-test-buyer');
 	const defaults = document.getElementById('checkout-test-buyers')?.content;
+	const fillWarning = document.getElementById('dutch-test-buyer-warning');
 	const filled = new Map();
 	let activeBuyer;
 	function buyerFields() {
@@ -577,9 +578,20 @@ function setupInvoiceSummary() {
 	}
 	fill?.addEventListener('click', () => {
 		if (fill.hidden || !activeBuyer) return;
-		for (const {dataset} of buyerFields()) {
+		const fields = buyerFields();
+		if (seller === 'NL') {
+			// Don't mix a TEST alias with a different authority or scheme.
+			const identifiers = ['invoice-peppol-scheme', 'invoice-peppol-endpoint', 'customerBillingVatNumber'];
+			const conflict = Array.from(fields).some(({dataset}) => {
+				const current = document.getElementById(dataset.field)?.value.trim();
+				return identifiers.includes(dataset.field) && current && current !== dataset.value;
+			});
+			if (fillWarning) fillWarning.hidden = !conflict;
+			if (conflict) return;
+		}
+		for (const {dataset} of fields) {
 			const field = document.getElementById(dataset.field);
-			if (!field || field.readOnly || field.value.trim() || !dataset.value) continue;
+			if (!field || field.readOnly || (seller === 'NL' && field.disabled) || field.value.trim() || !dataset.value) continue;
 			if (field instanceof HTMLSelectElement && !Array.from(field.options).some(option => option.value === dataset.value)) continue;
 			field.value = dataset.value;
 			filled.set(field, field.value);
@@ -593,6 +605,7 @@ function setupInvoiceSummary() {
 		const selectedBuyer = domestic ? (authority ? 'B2G' : 'B2B') : null;
 		if (fill && activeBuyer !== selectedBuyer) {
 			activeBuyer = selectedBuyer;
+			if (fillWarning) fillWarning.hidden = true;
 			fill.hidden = !activeBuyer || !buyerFields().length;
 			// Clear only values inserted by this button when the route changes.
 			for (const [field, previous] of filled) {

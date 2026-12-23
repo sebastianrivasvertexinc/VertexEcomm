@@ -1247,7 +1247,7 @@ public class TaxConfigurationController {
 		if (CountryProfileInvoice.supports(country)) {
 			fields.put("peppolCheckoutSender", sender);
 			if (CountryProfileInvoice.hasEndpoints(country)) {
-				if ("NL".equals(country) && !CountryProfileInvoice.validEndpoint(country, sellerScheme, sellerEndpoint)) {
+				if ("NL".equals(country) && !CountryProfileInvoice.dutchRegistration(sellerScheme, sellerEndpoint)) {
 					sellerScheme = HardcodedValueFetcher.sandboxValue(country, "SenderEndpointIDSchemeID");
 					sellerEndpoint = HardcodedValueFetcher.sandboxValue(country, "SenderEndpointID");
 				}
@@ -1337,6 +1337,9 @@ public class TaxConfigurationController {
 			case "HR" -> Map.of("croatia-checkout-kpd", "croatiaCheckoutKpd",
 					"peppolCheckoutSender", "peppolCheckoutSender", "peppolCheckoutSellerScheme", "peppolCheckoutSellerScheme",
 					"peppolCheckoutSellerEndpoint", "peppolCheckoutSellerEndpoint", "peppolCheckoutPayeeIban", "peppolCheckoutPayeeIban");
+			// Dutch endpoint pairs come from the confirmed route or TEST profile. The form
+			// still displays the merchant's saved inputs until they choose to clear them.
+			case "NL" -> Map.of("peppolCheckoutSender", "peppolCheckoutSender", "peppolCheckoutPayeeIban", "peppolCheckoutPayeeIban");
 			case "MX" -> Map.of("mexico-checkout-sat", "mexicoCheckoutSat");
 			default -> PeppolCheckoutInvoice.supports(country) || CountryProfileInvoice.supports(country) ? Map.of("peppolCheckoutSender", "peppolCheckoutSender",
 					"peppolCheckoutSellerScheme", "peppolCheckoutSellerScheme", "peppolCheckoutSellerEndpoint", "peppolCheckoutSellerEndpoint",

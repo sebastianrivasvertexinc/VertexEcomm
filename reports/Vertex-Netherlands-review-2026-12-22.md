@@ -2,6 +2,20 @@
 
 This follow-up supersedes the Dutch routing finding in the [receiver audit](Vertex-receiver-audit-2026-12-22.md) for the updated implementation. The earlier workflow exports describe the pre-fix options.
 
+## Follow-up on TEST delivery
+
+Both checkout payment cases reached TRANSMITTED after correcting the End2End sender and buyer routing aliases. See the [portal diagnosis, corrected messages and receipts](Vertex-NL-TEST-alias-2026-12-22/README.md). The earlier local examples below predate the TEST alias change.
+
+## Reusing the transmitted TEST values
+
+The End2End profile saves the fields shared by the two returned original invoices under `SUCCESSFUL_TEST_FIELDS.NL.NETHERLANDS_B2G`. The synthetic billing address and name are in `CHECKOUT_TEST_DEFAULTS.NL`. Checkout uses the authority reference `AUTH-DEPT-123` independently of any purchase order.
+
+1. Open the Netherlands merchant's e-invoicing settings. **Fill in blanks** loads the TEST sender and seller endpoint. For a different saved endpoint, clear both the scheme and ID before filling. Review and save the settings. The seller's VAT ID remains in Store Details.
+2. With Vertex TEST enabled for checkout and Dutch billing and delivery, select **Government purchase** and **Fill blank test buyer fields**. The button preserves populated fields. If identifiers conflict, clear the buyer VAT, endpoint scheme and endpoint ID first.
+3. Select the payment at checkout. No previous order number, card details or transfer account are copied from the receipts. The sample UBL, payment and optional PO controls remain separate.
+
+The offline regression run passed 511 tests across 12 suites, including checkout XML for six payment methods and sample XML for both UBL versions. The 40 core XML tests also passed on rerun with the End2End profile loaded from the project root. Local JavaScript checks used simulated forms. This follow-up involved no new submission or deployment.
+
 ## Routing
 
 - **B2G** uses `GENERIC_PEPPOL_UBL_NL_1p0p0` for the domestic public authority option. See the [Vertex receiver table](https://developer.vertexinc.com/einvoicing/docs/netherlands-receiver).
@@ -49,4 +63,4 @@ The [six checkout XML examples](Vertex-Netherlands-checkout-payments.zip) were g
 
 [Generated XML](Vertex-Netherlands-B2G-example.xml) uses a synthetic merchant, test sender and illustrative legal registrations. The configured account sender remains separate from the VAT endpoint. Confirm the onboarded TEST sender, endpoints, registrations and payment arrangement before use. The sandbox submission guard still matches sender, receiver, VAT IDs and endpoints against the selected TEST account.
 
-Local regression tests parsed the example and intercepted checkout XML. They checked routing, buyer eligibility, legal IDs, addresses, payment, totals and historical references. All [12 generated examples](Vertex-Netherlands-UBL-examples.zip) passed the matching OASIS UBL 2.1 or 2.4 invoice XSD using a local Java validator. The regression tests mock the Vertex client and status results. No response from Vertex was used as evidence of acceptance. Those checks do not certify Vertex extension rules, Peppol Schematron or network registration. No invoice was sent to Vertex.
+Local regression tests parsed the example and intercepted checkout XML. They checked routing, buyer eligibility, legal IDs, addresses, payment, totals and historical references. All [12 generated examples](Vertex-Netherlands-UBL-examples.zip) passed the matching OASIS UBL 2.1 or 2.4 invoice XSD using a local Java validator. The regression tests mock the Vertex client and status results. No response from Vertex was used as evidence of acceptance. Those checks do not certify Vertex extension rules, Peppol Schematron or network registration. That initial local verification did not submit invoices. The subsequent sandbox runs are recorded above.

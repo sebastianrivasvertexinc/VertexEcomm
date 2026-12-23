@@ -59,13 +59,28 @@ public final class CountryProfileInvoice {
 
     public static boolean validEndpoint(String country, String scheme, String endpoint) {
         if ("NL".equals(country)) {
-            return dutchRegistration(scheme, endpoint) || ("9944".equals(scheme) && dutchVat(endpoint));
+            return dutchRegistration(scheme, endpoint) || ("9944".equals(scheme) && dutchVat(endpoint))
+                    || dutchTestEndpoint(true, scheme, endpoint) || dutchTestEndpoint(false, scheme, endpoint);
         }
         return !hasEndpoints(country) || (StringUtils.isNotBlank(scheme) && scheme.matches("[0-9]{4}")
                 && StringUtils.isNotBlank(endpoint) && endpoint.length() <= 100);
     }
 
-    private static boolean dutchRegistration(String scheme, String id) {
+    // The End2End hub resolves registered routing aliases separately from Dutch VAT and KVK/OIN.
+    private static boolean dutchTestEndpoint(boolean seller, String scheme, String endpoint) {
+        String prefix = seller ? "Sender" : "Receiver";
+        return "9930".equals(scheme) && StringUtils.isNotBlank(endpoint)
+                && scheme.equals(HardcodedValueFetcher.sandboxValue("NL", prefix + "EndpointIDSchemeID"))
+                && endpoint.equals(HardcodedValueFetcher.sandboxValue("NL", prefix + "EndpointID"));
+    }
+
+    private static boolean oldDutchDefault(boolean seller, String scheme, String endpoint) {
+        String vatField = seller ? "AccountingSupplierPartyVAT" : "AccountingCustomerPartyVAT";
+        return "9944".equals(scheme) && dutchVat(endpoint)
+                && endpoint.equals(HardcodedValueFetcher.sandboxValue("NL", vatField));
+    }
+
+    public static boolean dutchRegistration(String scheme, String id) {
         return id != null && (("0106".equals(scheme) && id.matches("[0-9]{8}"))
                 || ("0190".equals(scheme) && id.matches("[0-9]{20}")));
     }
@@ -81,13 +96,14 @@ public final class CountryProfileInvoice {
         if (!dutchVat(vat)) throw new IllegalArgumentException("Enter a Dutch VAT ID such as NL123456789B01.");
         if (dutchRegistration(scheme, endpoint)) return new Registration(scheme, endpoint);
         String prefix = seller ? "Seller" : "Buyer";
-        if ("9944".equals(scheme) && vat.equals(endpoint) && vat.equals(HardcodedValueFetcher.sandboxValue("NL",
+        if ((dutchTestEndpoint(seller, scheme, endpoint) || ("9944".equals(scheme) && vat.equals(endpoint)))
+                && vat.equals(HardcodedValueFetcher.sandboxValue("NL",
                 seller ? "AccountingSupplierPartyVAT" : "AccountingCustomerPartyVAT"))) {
             String legalScheme = HardcodedValueFetcher.sandboxValue("NL", prefix + "LegalRegistrationScheme");
             String id = HardcodedValueFetcher.sandboxValue("NL", prefix + "LegalRegistrationID");
             if (dutchRegistration(legalScheme, id)) return new Registration(legalScheme, id);
         }
-        throw new IllegalArgumentException(prefix + " needs a KVK (0106), OIN (0190) or configured TEST VAT endpoint (9944).");
+        throw new IllegalArgumentException(prefix + " needs a KVK (0106), OIN (0190) or the configured TEST endpoint.");
     }
 
     public static void validateDutchBuyer(String scheme, String endpoint, String vat) {
@@ -159,6 +175,13 @@ public final class CountryProfileInvoice {
         String country = route.country();
         String fallback = HardcodedValueFetcher.sandboxValue(country, field);
         if (route == Route.NETHERLANDS_B2G) {
+            // Old End2End VAT defaults caused hub error 260. Resolve only those exact pairs
+            // to the registered aliases for both the sample and checkout renderers.
+            if (field.startsWith("SenderEndpointID") && oldDutchDefault(true,
+                    settings.getPeppolCheckoutSellerScheme(), settings.getPeppolCheckoutSellerEndpoint())) return fallback;
+            if (field.startsWith("ReceiverEndpointID") && oldDutchDefault(false,
+                    buyer.getPeppolScheme(), buyer.getPeppolEndpoint())) return fallback;
+
             // Ignore stale legacy settings in deployed account files.
             switch (field) {
                 case "SdIReceiverCode", "TransmissionFormatCode", "PaymentTermsCode", "TaxLevelCode",

@@ -1,0 +1,8 @@
+2026-12-23T02:36:48.561259Z GET https://e-invoicing-message-test.vertexcloud.com/api/v1/messages/84808955-fe79-11f1-a0b6-e9b67f559792?view=details HTTP 200 MONEYORDER-details.json
+2026-12-23T02:36:48.723325700Z GET https://e-invoicing-message-test.vertexcloud.com/api/v1/messages/84808955-fe79-11f1-a0b6-e9b67f559792?view=status HTTP 200 MONEYORDER-status.json
+2026-12-23T02:36:50.014565300Z GET https://e-invoicing-message-test.vertexcloud.com/api/v1/messages/84808955-fe79-11f1-a0b6-e9b67f559792/documents HTTP 200 MONEYORDER-documents.zip
+2026-12-23T02:46:08.843506400Z GET https://e-invoicing-message-test.vertexcloud.com/api/v1/messages/d3aa8910-fe7a-11f1-bb49-bfafe1475b7e?view=details HTTP 200 CREDITCARD-details.json
+2026-12-23T02:46:08.969729700Z GET https://e-invoicing-message-test.vertexcloud.com/api/v1/messages/d3aa8910-fe7a-11f1-bb49-bfafe1475b7e?view=status HTTP 200 CREDITCARD-status.json
+2026-12-23T02:46:10.275120600Z GET https://e-invoicing-message-test.vertexcloud.com/api/v1/messages/d3aa8910-fe7a-11f1-bb49-bfafe1475b7e/documents HTTP 200 CREDITCARD-documents.zip
+2026-12-23T02:46:43.051796500Z GET https://e-invoicing-message-test.vertexcloud.com/api/v1/messages/d3aa8910-fe7a-11f1-bb49-bfafe1475b7e?view=details HTTP 200 CREDITCARD-details.json
+2026-12-23T02:46:43.193722800Z GET https://e-invoicing-message-test.vertexcloud.com/api/v1/messages/d3aa8910-fe7a-11f1-bb49-bfafe1475b7e?view=status HTTP 200 CREDITCARD-status.json

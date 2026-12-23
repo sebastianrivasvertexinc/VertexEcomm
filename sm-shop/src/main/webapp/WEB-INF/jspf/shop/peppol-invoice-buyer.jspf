@@ -9,6 +9,9 @@
             </c:forEach>
         </template>
         <button type="button" id="fill-peppol-test-buyer" class="btn btn-outline-secondary" hidden>Fill blank test buyer fields</button>
+        <c:if test="${peppolInvoiceCountry eq 'NL'}">
+            <span id="dutch-test-buyer-warning" role="status" hidden>Existing buyer IDs differ from the TEST buyer. Clear the tax ID, scheme and endpoint to load the TEST values.</span>
+        </c:if>
     </div>
 </c:if>
 <c:if test="${not empty peppolInvoiceCountry}">
@@ -24,7 +27,9 @@
                 <p id="peppol-purchase-status" class="checkout-purchase-status" role="status">Personal purchase</p>
                 <div class="row" id="peppol-endpoint-fields" hidden>
                     <c:if test="${peppolInvoiceCountry eq 'NL'}">
-                        <p>Use the authority's KVK (0106, 8 digits), OIN (0190, 20 digits) or the configured TEST VAT ID (9944).</p>
+                        <c:if test="${not empty checkoutTestBuyers.B2G}">
+                            <p>Use Fill blank test buyer fields for the TEST authority's billing details, VAT ID, buyer reference and registered endpoint.</p>
+                        </c:if>
                         <p>For money order, cash on delivery, PayPal or invoice, the test app generates a separate purchase order number starting with TEST-NL-PO-.</p>
                     </c:if>
                     <div class="col-md-6 checkout-form-list" ${peppolInvoiceCountry eq 'SK' ? 'hidden' : ''}>

@@ -2,8 +2,8 @@ package com.salesmanager.shop.store.controller.order;
 
 import com.fasterxml.jackson.databind.JsonNode;
 import com.salesmanager.core.business.services.order.CheckoutInvoiceOptions;
-import com.salesmanager.core.business.services.reference.zone.MalaysiaState;
 import com.salesmanager.core.business.services.order.CountryProfileInvoice;
+import com.salesmanager.core.business.services.reference.zone.MalaysiaState;
 import com.salesmanager.core.business.services.order.GermanyInvoice;
 import com.salesmanager.core.business.services.order.HardcodedValueFetcher;
 import com.salesmanager.core.business.services.order.PeppolCheckoutInvoice;
@@ -66,9 +66,15 @@ final class CheckoutTestBuyerFields {
                 || (!PeppolCheckoutInvoice.hasSeparateBusinessRoute(country) && !"MX".equals(country)))) {
             String scheme = saved.path("ReceiverEndpointIDSchemeID").asText(HardcodedValueFetcher.sandboxValue(country, "ReceiverEndpointIDSchemeID"));
             String endpoint = saved.path("ReceiverEndpointID").asText(HardcodedValueFetcher.sandboxValue(country, "ReceiverEndpointID"));
-            if (route == Route.NETHERLANDS_B2G && !CountryProfileInvoice.validEndpoint(country, scheme, endpoint)) {
+            if (route == Route.NETHERLANDS_B2G && !CountryProfileInvoice.dutchRegistration(scheme, endpoint)) {
+                // Use the complete registered TEST party. Never reuse a customer's name or address.
                 scheme = HardcodedValueFetcher.sandboxValue(country, "ReceiverEndpointIDSchemeID");
                 endpoint = HardcodedValueFetcher.sandboxValue(country, "ReceiverEndpointID");
+                result.put("customerBillingVatNumber", HardcodedValueFetcher.sandboxValue(country, "AccountingCustomerPartyVAT"));
+                result.put("customer.billing.company", HardcodedValueFetcher.checkoutTestValue(country, "BuyerLegalName"));
+                result.put("customer.billing.address", HardcodedValueFetcher.checkoutTestValue(country, "BuyerStreet"));
+                result.put("customer.billing.city", HardcodedValueFetcher.checkoutTestValue(country, "BuyerCity"));
+                result.put("billingPostalCode", HardcodedValueFetcher.checkoutTestValue(country, "BuyerPostalCode"));
             }
             if (profile == null || PeppolCheckoutInvoice.validBuyerEndpoint(profile, scheme, endpoint)) {
                 if (!"SK".equals(country)) result.put("invoice-peppol-scheme", scheme);
