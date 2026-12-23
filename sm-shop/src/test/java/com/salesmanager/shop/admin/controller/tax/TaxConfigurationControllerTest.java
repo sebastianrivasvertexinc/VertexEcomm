@@ -65,6 +65,29 @@ class TaxConfigurationControllerTest {
     private final TaxConfiguration submitted = configuration();
 
     @Test
+    void dutchFillUsesTransmittedSellerWithoutCopyingBuyerOrSampleOptions() throws Exception {
+        store.setId(505);
+        var country = new Country();
+        country.setIsoCode("NL");
+        store.setCountry(country);
+        var saved = taxService.getTaxConfiguration(store);
+        saved.setPeppolCheckoutSellerScheme("9944");
+        saved.setPeppolCheckoutSellerEndpoint("NL856611190B01");
+        var request = saveRequest();
+        var model = new ExtendedModelMap();
+        controller.displayEinvoicingConfiguration(model, request);
+        var defaults = (Map<?, ?>) model.getAttribute("einvoicingTestFields");
+        assertEquals("9930", defaults.get("peppolCheckoutSellerScheme"));
+        assertEquals("VERTEX_PROD_END2END_COR_A_UNIT1", defaults.get("peppolCheckoutSellerEndpoint"));
+        assertEquals("9944", saved.getPeppolCheckoutSellerScheme());
+        assertEquals(Map.of("peppolCheckoutSender", "VERTEX_PROD_END2END_COR_A_UNIT1",
+                "peppolCheckoutSellerScheme", "9930",
+                "peppolCheckoutSellerEndpoint", "VERTEX_PROD_END2END_COR_A_UNIT1",
+                "einvoicing-sandbox-route", "NETHERLANDS_B2G"),
+                controller.confirmedTestFields(SandboxInvoiceReference.Route.NETHERLANDS_B2G, request).getBody());
+    }
+
+    @Test
     void fillButtonHasSeparateConfirmedValuesForEachMerchantRoute() throws Exception {
         store.setId(505);
         var country = new Country();

@@ -23,6 +23,49 @@ import static org.mockito.Mockito.when;
 
 class CheckoutInvoiceSummaryTest {
     @Test
+    void dutchTestBuyerIsAvailableOnlyForGovernmentSandboxCheckout() {
+        var config = new TaxConfiguration();
+        var options = new CheckoutInvoiceOptions(false, true);
+        assertEquals(Map.of(), CheckoutTestBuyerFields.forSeller("NL", 505, config, options));
+        config.setPeppolCheckoutSandbox(true);
+        assertEquals(Map.of(), CheckoutTestBuyerFields.forSeller("NL", 505, config, new CheckoutInvoiceOptions(true, false)));
+        assertEquals(Map.of("B2G", Map.of(
+                "customer.billing.company", "Example public authority",
+                "customer.billing.address", "Teststraat 2",
+                "customer.billing.city", "Amsterdam",
+                "billingPostalCode", "1011 AB",
+                "customerBillingVatNumber", "NL001474273B01",
+                "invoice-peppol-scheme", "9930",
+                "invoice-peppol-endpoint", "VERTEX_PROD_SALES_COR_A_UNIT1",
+                "invoice-buyer-reference", "AUTH-DEPT-123")),
+                CheckoutTestBuyerFields.forSeller("NL", 505, config, options));
+    }
+
+    @Test
+    void dutchStoreRegistrationStaysTogetherWithItsOwnTaxIdAndReference() throws Exception {
+        var saved = new ObjectMapper().readTree("""
+                {"ReceiverEndpointIDSchemeID":"0190","ReceiverEndpointID":"00000001876543210000",
+                 "BuyerTaxId":"NL123456789B01","BuyerReference":"STORE-42"}
+                """);
+        assertEquals(Map.of("invoice-peppol-scheme", "0190", "invoice-peppol-endpoint", "00000001876543210000",
+                "customerBillingVatNumber", "NL123456789B01", "invoice-buyer-reference", "STORE-42"),
+                CheckoutTestBuyerFields.fields(
+                        com.salesmanager.core.business.services.tax.SandboxInvoiceReference.Route.NETHERLANDS_B2G, saved));
+    }
+
+    @Test
+    void dutchBuyerFillUsesRegisteredAliasEvenWhenPreviousFieldsContainVatEndpoint() throws Exception {
+        var stale = new ObjectMapper().readTree("""
+                {"ReceiverEndpointIDSchemeID":"9944","ReceiverEndpointID":"NL001474273B01"}
+                """);
+        var fields = CheckoutTestBuyerFields.fields(
+                com.salesmanager.core.business.services.tax.SandboxInvoiceReference.Route.NETHERLANDS_B2G, stale);
+        assertEquals("9930", fields.get("invoice-peppol-scheme"));
+        assertEquals("VERTEX_PROD_SALES_COR_A_UNIT1", fields.get("invoice-peppol-endpoint"));
+        assertEquals("NL001474273B01", fields.get("customerBillingVatNumber"));
+    }
+
+    @Test
     void checkoutExposesOnlyBuyerFieldsFromTheSelectedStoreAndRoute() throws Exception {
         var routes = new ObjectMapper().readTree("""
                 {"MALAYSIA_B2B":{"BuyerTaxId":"business","BuyerState":"VRBL:MY:14","SellerTaxId":"private","PayeeIban":"private"},

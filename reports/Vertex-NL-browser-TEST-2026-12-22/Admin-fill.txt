@@ -1,0 +1,5 @@
+﻿          uid=53_135 checkbox "Submit eligible checkout invoices to Vertex TEST" checked
+          uid=53_139 textbox "Vertex sender ID" value="VERTEX_PROD_END2END_COR_A_UNIT1"
+          uid=53_141 textbox "Seller endpoint scheme" value="9930"
+          uid=53_143 textbox "Seller endpoint ID" value="VERTEX_PROD_END2END_COR_A_UNIT1"
+            uid=54_0 "Blank fields filled. Review and save the settings."

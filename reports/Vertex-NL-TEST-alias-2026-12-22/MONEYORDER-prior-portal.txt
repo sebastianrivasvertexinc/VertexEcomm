@@ -1,0 +1,93 @@
+45a78ffe-fe64-11f1-bb49-71a08f4d1fd9
+Message details
+INVOIC
+NL-B2G-50l7n7-ibu
+< MESSAGE OVERVIEW
+For all user documentation related to the Message Details page, CLICK HERE.
+Message information
+
+Company name
+
+LAST STATUS CHANGE
+12/22/2026 7:03 PM
+SENDER
+Vertex PROD End2End Corporation A Unit 1
+
+Voorbeeldwinkel B.V.
+
+RECEIVER
+GENERIC_PEPPOL_UBL_NL_1p0p0
+
+Example public authority
+
+State details
+Exception (provider)
+Unknown sender (Error code: 260)
+
+The sender of this message could not be identified based on the provided sender ID. Our support team is in charge of this issue.
+
+Further details:
+
+Alias '9944:NL856611190B01' not configured for sender.
+
+Latest Validation Details0 E | 1 W
+Exception (provider)
+-
+12/22/2026
+7:03 PM
+Message content 0 D | 0 E
++
+History
+-
+Technical states
+Business states
+Tax authority states
+12/22/2026 7:03 PM
+01
+Request received
+APP_TYPE_MESSAGING_VERTEX_API
+12/22/2026 7:03 PM
+01
+Received
+XML_VERTEX_UBL_2p0_INVOIC
+HUB
+12/22/2026 7:03 PM
+01
+Validated
+XML_VERTEX_UBL_2p0_INVOIC
+Validation
+12/22/2026 7:03 PM
+01
+Converted
+XML_VERTEX_UBL_2p0_INVOIC
+APP_TYPE_MAPPINGS_PDF
+12/22/2026 7:03 PM
+01
+Validated
+XML_VERTEX_UBL_2p0_INVOIC
+Validation
+12/22/2026 7:03 PM
+01
+Converted
+XML_UBL_BIS3_3p0_INVOIC
+MAPPING
+12/22/2026 7:03 PM
+01
+Validated
+XML_UBL_BIS3_3p0_INVOIC
+Validation
+12/22/2026 7:03 PM
+01
+Delivered
+XML_UBL_BIS3_3p0_INVOIC
+HUB
+12/22/2026 7:03 PM
+01
+Forward queue
+XML_UBL_BIS3_3p0_INVOIC
+HUB
+12/22/2026 7:03 PM
+01
+Exception (provider)
+XML_UBL_BIS3_3p0_INVOIC
+HUB

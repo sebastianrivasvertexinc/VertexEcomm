@@ -109,7 +109,14 @@ invoiceFillButton?.addEventListener('click', async () => {
     for (const [id, value] of Object.entries(confirmed)) {
         if (value) fields.set(id, value);
     }
+    // Fill the Dutch scheme and endpoint as a matching pair.
+    const sellerPair = ['peppolCheckoutSellerScheme', 'peppolCheckoutSellerEndpoint'];
+    const keepSellerPair = selectedRoute === 'NETHERLANDS_B2G' && sellerPair.some(id => {
+        const current = document.getElementById(id)?.value.trim();
+        return current && current !== fields.get(id);
+    });
     for (const [id, value] of fields) {
+        if (keepSellerPair && sellerPair.includes(id)) continue;
         if (!value) continue;
         const field = document.getElementById(id);
         if (!field || field.readOnly || field.disabled || field.value.trim() || field.closest('[hidden]')) continue;
@@ -122,6 +129,7 @@ invoiceFillButton?.addEventListener('click', async () => {
         count++;
     }
     invoiceFillStatus.textContent = count ? 'Blank fields filled. Review and save the settings.' : 'No blank fields have a saved or test value.';
+    if (keepSellerPair) invoiceFillStatus.textContent += ' Clear both seller endpoint fields to load the TEST pair.';
 });
 updateInvoiceFillButton();
 
