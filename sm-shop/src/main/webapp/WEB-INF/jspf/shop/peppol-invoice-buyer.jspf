@@ -25,6 +25,7 @@
                 <div class="row" id="peppol-endpoint-fields" hidden>
                     <c:if test="${peppolInvoiceCountry eq 'NL'}">
                         <p>Use the authority's KVK (0106, 8 digits), OIN (0190, 20 digits) or the configured TEST VAT ID (9944).</p>
+                        <p>For money order, cash on delivery, PayPal or invoice, the test app generates a separate purchase order number starting with TEST-NL-PO-.</p>
                     </c:if>
                     <div class="col-md-6 checkout-form-list" ${peppolInvoiceCountry eq 'SK' ? 'hidden' : ''}>
                         <label for="invoice-peppol-scheme">${peppolInvoiceCountry eq 'FR' ? 'Endpoint scheme (0225)' : 'Peppol endpoint scheme'}</label>

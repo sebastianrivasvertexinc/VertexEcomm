@@ -872,7 +872,28 @@ class TaxConfigurationControllerTest {
             var reference = new SandboxInvoiceReference(route, UUID.randomUUID());
             var receipt = new VertexFranceSandbox.Submission(reference.messageId(), "fixture");
             var sample = new VertexFranceSandbox.StoreSubmission(receipt, "TEST-1", "test-sender");
-            if (route.countryProfile()) {
+            if (route == SandboxInvoiceReference.Route.NETHERLANDS_B2G) {
+                request.setParameter("nlUblVersion", "2.4");
+                request.setParameter("nlPaymentMeans", "10");
+                assertEquals(400, controller.submitStoreSandbox(route, null, null, null, null, token, request).getStatusCode().value());
+                request.setParameter("nlPaymentMeans", "48");
+                request.setParameter("nlUblVersion", "3.0");
+                assertEquals(400, controller.downloadSandboxVrbl(route, null, null, null, null, token, request).getStatusCode().value());
+                request.setParameter("nlUblVersion", "2.4");
+                request.setParameter("nlPurchaseOrder", "PO-42");
+                byte[] xml = new byte[]{4, 8};
+                when(orders.renderCountryProfileExample(org.mockito.ArgumentMatchers.eq(selectedStore),
+                        org.mockito.ArgumentMatchers.any(TaxConfiguration.class), org.mockito.ArgumentMatchers.eq(route)))
+                        .thenAnswer(call -> {
+                            var options = call.getArgument(1, TaxConfiguration.class).getEinvoicingSandboxInputs();
+                            assertEquals("2.4", options.get("nlUblVersion"));
+                            assertEquals("48", options.get("nlPaymentMeans"));
+                            assertEquals("PO-42", options.get("nlPurchaseOrder"));
+                            return xml;
+                        });
+                when(sandbox.submitProfileExample(route, xml, selectedStore.getId())).thenReturn(sample);
+                assertEquals(xml, controller.downloadSandboxVrbl(route, null, null, null, null, token, request).getBody());
+            } else if (route.countryProfile()) {
                 byte[] xml = new byte[]{1, 2, 3};
                 when(orders.renderCountryProfileExample(selectedStore, null, route)).thenReturn(xml);
                 when(sandbox.submitProfileExample(route, xml, selectedStore.getId())).thenReturn(sample);

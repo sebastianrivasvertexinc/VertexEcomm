@@ -15,10 +15,38 @@ The [country rules](https://developer.vertexinc.com/einvoicing/docs/netherlands-
 
 The implementation supports KVK (`0106`, eight digits) and OIN (`0190`, twenty digits) as endpoints that identify the legal registration directly. For Dutch VAT endpoints (`9944`), the profile pairs each VAT ID with a separate configured KVK or OIN. This follows the [seller](https://developer.vertexinc.com/einvoicing/docs/netherlands-sellers-legal-entity) and [buyer](https://developer.vertexinc.com/einvoicing/docs/netherlands-buyers-legal-entity) rules even where example values resemble VAT numbers. These are the schemes supported by this checkout. Peppol lists additional schemes.
 
-The example and TEST checkout assume [payment code 57](https://developer.vertexinc.com/einvoicing/docs/netherlands-payment-means) for a standing agreement. There is no transfer account. The synthetic example uses EUR 100.00 plus EUR 21.00 VAT. Checkout uses its actual calculated amounts. The Dutch XML omits Italian routing fields, placeholder banking details and the unrelated regional code.
+### Sandbox version and payment choices
+
+The Netherlands sandbox inputs choose the VRBL document's `cbc:UBLVersionID` for both Download and Send. UBL 2.1 is the default. UBL 2.4 exercises the same XML content with the 2.4 declaration. Neither selection changes the receiver, CustomizationID or ProfileID. [Vertex describes UBL 2.4 mapping](https://developer.vertexinc.com/einvoicing/docs/vrbl-formats) and the [Dutch Peppol destination uses BIS Billing 3.0 based on UBL 2.1](https://developer.vertexinc.com/einvoicing/docs/netherlands-overview). Vertex controls the final transformation. Its documentation does not promise a destination version override.
+
+| [Dutch payment method](https://developer.vertexinc.com/einvoicing/docs/netherlands-payment-means) | XML in the test invoice |
+| --- | --- |
+| Standing agreement (57) | Payment terms already agreed by both parties |
+| Credit or debit card (48) | Synthetic card ending and network |
+| Credit transfer (30) or SEPA credit transfer (58) | Synthetic payee IBAN |
+| Direct debit (49) or SEPA direct debit (59) | Synthetic mandate, payer IBAN and creditor identifier |
+| Cash (10) | Unavailable under the Dutch rules. The server rejects it. |
+
+A [standing agreement](https://docs.peppol.eu/poac/eu/pint-eu/trn-invoice/codelist/UNCL4461/) describes an existing payment arrangement. The optional PO number goes in `cac:OrderReference/cbc:ID` independently of the method. The authority buyer reference is still required. The test fields do not override checkout orders.
+
+The default sandbox example uses payment code 57 and UBL 2.1. The synthetic example uses EUR 100.00 plus EUR 21.00 VAT. Checkout uses its actual calculated amounts. The Dutch XML omits Italian routing fields, placeholder banking details and the unrelated regional code.
+
+### Checkout payment mapping
+
+Checkout reads the order's payment type. It does not use the sample version, payment or PO fields. The Dutch invoice uses UBL 2.1 and retains the public authority's buyer reference. The order retains its actual payment method.
+
+| Customer selection | Invoice payment code | Checkout details |
+| --- | --- | --- |
+| Credit card | 48 | No card number, CVC or synthetic card data is copied into the XML. |
+| Direct bank transfer | 30 | The seller's checkout IBAN must pass a format and checksum check. No example bank account is substituted. |
+| Money order, cash on delivery, invoice or PayPal | 57 | This test app assumes an existing PO arrangement. It generates `TEST-NL-PO-<order ID>` as the order reference, stable across retries. |
+
+The code 57 mapping is a test convention for this app. Vertex does not list cash, money order or PayPal as Dutch payment means. The generated PO is synthetic and does not identify a real purchase order from an authority. Missing and unsupported payment types fail Dutch government invoice validation. This mapping only applies to payment methods offered by the store and does not add new payment providers.
+
+The [six checkout XML examples](Vertex-Netherlands-checkout-payments.zip) were generated locally using the checkout renderer with synthetic orders and a test IBAN. Each passed the OASIS UBL 2.1 invoice schema. During this check, the separate sandbox settings were UBL 2.4, payment code 59 and PO `EXAMPLE-ONLY`. None of these values overrode the checkout selection.
 
 ## Verification and limits
 
 [Generated XML](Vertex-Netherlands-B2G-example.xml) uses a synthetic merchant, test sender and illustrative legal registrations. The configured account sender remains separate from the VAT endpoint. Confirm the onboarded TEST sender, endpoints, registrations and payment arrangement before use. The sandbox submission guard still matches sender, receiver, VAT IDs and endpoints against the selected TEST account.
 
-Local regression tests parsed the example and intercepted checkout XML. They checked routing, buyer eligibility, legal IDs, addresses, payment, totals and historical references. The saved example passed local UBL 2.1 and 2.4 invoice schema checks. Those checks do not certify Vertex extension rules, Peppol Schematron or network registration. No invoice was sent to Vertex.
+Local regression tests parsed the example and intercepted checkout XML. They checked routing, buyer eligibility, legal IDs, addresses, payment, totals and historical references. All [12 generated examples](Vertex-Netherlands-UBL-examples.zip) passed the matching OASIS UBL 2.1 or 2.4 invoice XSD using a local Java validator. The regression tests mock the Vertex client and status results. No response from Vertex was used as evidence of acceptance. Those checks do not certify Vertex extension rules, Peppol Schematron or network registration. No invoice was sent to Vertex.

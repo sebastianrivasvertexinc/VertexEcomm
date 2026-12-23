@@ -162,9 +162,8 @@ public final class CountryProfileInvoice {
             // Ignore stale legacy settings in deployed account files.
             switch (field) {
                 case "SdIReceiverCode", "TransmissionFormatCode", "PaymentTermsCode", "TaxLevelCode",
-                        "CompanyIDSchemeID", "CountrySubentity" -> { return ""; }
+                        "CompanyIDSchemeID", "CountrySubentity", "PaymentMeansValue" -> { return ""; }
                 case "InvoiceTypeCode" -> { return "380"; }
-                case "PaymentMeansValue" -> { return "57"; }
             }
         }
         return switch (field) {

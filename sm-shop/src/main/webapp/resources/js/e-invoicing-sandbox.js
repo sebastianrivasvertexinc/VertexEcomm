@@ -49,6 +49,7 @@
         const matches = latestId && latestRoute === route.value && (!message || latestId === message.value.trim());
         send.disabled = busy || (route.value === 'POLAND_B2B' && !buyerNip.value.trim()) || (route.value === 'CROATIA_B2B' && !buyerOib.value.trim());
         download.disabled = busy;
+        inputs.querySelectorAll("[data-nl-sample]").forEach(field => { field.disabled = busy; });
         documentsDownload.disabled = busy || !matches;
         if (documentsCheck) documentsCheck.disabled = documentsDownload.disabled;
         if (sellerVat) sellerVat.readOnly = busy;
@@ -163,7 +164,7 @@
         ITALY_B2G: 'Roma Capitale',
         JAPAN_B2G: '伊勢崎市',
         MALAYSIA_B2G: 'Lembaga Tabung Haji',
-        NETHERLANDS_B2G: 'Gemeente Amsterdam',
+        NETHERLANDS_B2G: 'Example public authority',
         PORTUGAL_B2G: 'Município de Lisboa',
         ROMANIA_B2G: 'Agenția pentru Monitorizarea și Evaluarea Performanțelor Întreprinderilor Publice',
         SAUDI_ARABIA_B2G: 'وزارة الصحة',
@@ -273,7 +274,12 @@
                 buyerNip: selected === 'POLAND_B2B' ? buyerNip.value.trim() : '',
                 buyerOib: selected === 'CROATIA_B2B' ? buyerOib.value.trim() : ''
             });
-            for (const field of country.querySelectorAll('.einvoicing-inputs input[type="text"][name]')) {
+            if (selected === 'NETHERLANDS_B2G') {
+                for (const field of inputs.querySelectorAll('[data-nl-sample]')) {
+                    options.body.set(field.name, field.value.trim());
+                }
+            }
+            for (const field of country.querySelectorAll('.einvoicing-inputs input[type="text"][name]:not([data-nl-sample])')) {
                 if (!field.closest('[hidden]')) options.body.set(field.name, field.value.trim());
             }
         } else if (action === 'status') {
@@ -308,7 +314,10 @@
                     const data = await response.json().catch(() => ({}));
                     throw new Error(data.message || 'The VRBL example could not be downloaded.');
                 }
-                await saveDownload(response, selected.toLowerCase().replaceAll('_', '-') + '-vrbl-example.xml');
+                const name = selected === 'NETHERLANDS_B2G'
+                    ? 'netherlands-b2g-ubl-' + options.body.get('nlUblVersion') + '-payment-' + options.body.get('nlPaymentMeans')
+                    : selected.toLowerCase().replaceAll('_', '-');
+                await saveDownload(response, name + '-vrbl-example.xml');
                 return;
             }
             const data = await response.json();
@@ -316,6 +325,12 @@
                 paymentStatus = undefined;
                 latestId = data.messageId;
                 latestRoute = selected;
+                if (selected === 'NETHERLANDS_B2G') {
+                    const submitted = panel.querySelector('[data-nl-submitted]');
+                    submitted.textContent = 'Submitted UBL ' + options.body.get('nlUblVersion') + ' with '
+                        + inputs.querySelector('#nlPaymentMeans').selectedOptions[0].textContent;
+                    submitted.hidden = false;
+                }
                 buyerReference = data.buyerReference;
                 submittedSellerEndpoint = data.sellerPeppolEndpoint;
                 submittedBuyerEndpoint = data.buyerPeppolEndpoint;

@@ -9,6 +9,8 @@ import com.salesmanager.core.business.services.order.BelgiumInvoice;
 import com.salesmanager.core.business.services.order.SlovakiaInvoice;
 import com.salesmanager.core.business.services.order.PeppolCheckoutInvoice;
 import com.salesmanager.core.business.services.order.CountryProfileInvoice;
+import com.salesmanager.core.business.services.order.DutchSandboxOptions;
+import com.salesmanager.core.business.services.order.DutchCheckoutPayment;
 import com.salesmanager.core.business.services.tax.MexicoCheckoutInvoice;
 import com.salesmanager.core.business.services.tax.CroatiaCheckoutInvoice;
 import com.salesmanager.core.business.services.tax.TaxService;
@@ -288,8 +290,19 @@ public class TaxConfigurationController {
 					? PEPPOL_CHECKOUT_FIELDS : List.<String>of();
 		};
 		var inputs = fields.stream().filter(field -> request.getParameter(field) != null).toList();
-		if (inputs.isEmpty()) return saved;
+		boolean dutchSample = route == Route.NETHERLANDS_B2G;
+		if (inputs.isEmpty() && !(dutchSample && DutchSandboxOptions.FIELDS.keySet().stream()
+				.anyMatch(key -> request.getParameter(key) != null))) return saved;
 		var configuration = new TaxConfiguration();
+		if (dutchSample) {
+			var options = savedSandboxInputs("NL", saved, false);
+			for (String key : DutchSandboxOptions.FIELDS.keySet()) {
+				String value = request.getParameter(key);
+				if (value != null) options.put(key, value.strip());
+			}
+			DutchSandboxOptions.from(options);
+			configuration.setEinvoicingSandboxInputs(options);
+		}
 		var output = PropertyAccessorFactory.forBeanPropertyAccess(configuration);
 		var stored = saved == null ? null : PropertyAccessorFactory.forBeanPropertyAccess(saved);
 		for (String field : fields) {
@@ -939,6 +952,11 @@ public class TaxConfigurationController {
 		boolean profileStore = CountryProfileInvoice.supports(storeCountry);
 		if (profileStore) {
 			sandboxInputs.put("country", storeCountry);
+			if ("NL".equals(storeCountry) && StringUtils.hasText(submitted.getPeppolCheckoutPayeeIban())) {
+				String iban = StringUtils.trimAllWhitespace(submitted.getPeppolCheckoutPayeeIban()).toUpperCase(Locale.ROOT);
+				if (DutchCheckoutPayment.validAccount(iban)) submitted.setPeppolCheckoutPayeeIban(iban);
+				else result.rejectValue("peppolCheckoutPayeeIban", "tax.nl.iban", "Enter a valid payee IBAN or leave it blank.");
+			}
 			if (submitted.isPeppolCheckoutPreview() || submitted.isPeppolCheckoutSandbox()) {
 				try {
 					CountryProfileInvoice.validateSeller(syntheticRoutes(storeCountry).getFirst(), store, submitted);
@@ -1135,6 +1153,7 @@ public class TaxConfigurationController {
 		var routes = syntheticRoutes(country);
 		if (routes.isEmpty()) return fields;
 		fields.put(SANDBOX_ROUTE_INPUT, 40);
+		if ("NL".equals(country)) fields.putAll(DutchSandboxOptions.FIELDS);
 		if (!routes.stream().allMatch(Route::usesRegisteredSeller)) fields.put(SANDBOX_SELLER_INPUT, 32);
 		if ("FR".equals(country) || "PL".equals(country) || "HR".equals(country)) fields.put(SANDBOX_SENDER_INPUT, 100);
 		if ("HR".equals(country)) {
@@ -1178,6 +1197,13 @@ public class TaxConfigurationController {
 				result.reject("tax.einvoicing.sandbox.route", "Select a sandbox route for this store’s country.");
 			} else {
 				inputs.put(field.getKey(), value);
+			}
+		}
+		if ("NL".equals(country)) {
+			try {
+				DutchSandboxOptions.from(inputs);
+			} catch (IllegalArgumentException e) {
+				result.reject("tax.einvoicing.dutch.example", e.getMessage());
 			}
 		}
 		if (!inputs.isEmpty()) inputs.put("country", country);

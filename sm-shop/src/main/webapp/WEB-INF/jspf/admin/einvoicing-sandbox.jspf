@@ -54,6 +54,9 @@
             </div>
             <p class="invoice-transmission-notice" role="status" aria-atomic="true" data-sandbox-result hidden></p>
             <div class="invoice-transmission-meta" data-sandbox-message-meta hidden>
+                <c:if test="${einvoicingStore.country.isoCode eq 'NL'}">
+                    <p data-nl-submitted hidden></p>
+                </c:if>
                 <p>Message ID <code data-transmission-message></code></p>
                 <button class="invoice-transmission-copy" type="button" data-transmission-copy>Copy message ID</button>
                 <p data-sandbox-reference hidden>${croatianStore or polishStore ? 'Invoice or buyer reference' : (countryStoreCode eq 'MX' ? 'Test invoice number' : 'Buyer reference')} <code></code></p>

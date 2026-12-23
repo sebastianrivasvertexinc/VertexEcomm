@@ -93,6 +93,35 @@ class GermanyCheckoutBuyerTest {
         assertTrue(errors.hasFieldErrors("customer.billing.buyerReference"));
     }
 
+    @ParameterizedTest
+    @ValueSource(strings = {"CREDITCARD", "MONEYORDER", "COD", "PAYPAL", "INVOICE", "DIRECTBANK", "FREE", "UNKNOWN"})
+    void validatesDutchPaymentBeforeOrderPlacement(String method) throws Exception {
+        store.getCountry().setIsoCode("NL");
+        billing.setCountry("NL");
+        configuration.setPeppolCheckoutPreview(true);
+        configuration.setEinvoicingSandboxInputs(Map.of("country", "NL", "nlPaymentMeans", "48"));
+        billing.setCompany("Gemeente");
+        billing.setVatNumber("NL001474273B01");
+        billing.setBuyerType(InvoiceBuyerType.PUBLIC_AUTHORITY);
+        billing.setBuyerReference("AUTH-21");
+        endpoint("0190", "00000001876543210000");
+        var taxes = mock(TaxServiceVtx.class);
+        when(taxes.checkoutInvoiceSeller(store)).thenReturn(store);
+        when(taxes.getTaxConfiguration(store)).thenReturn(configuration);
+        ReflectionTestUtils.setField(facade, "taxService", taxes);
+        order.setPaymentMethodType(method);
+        facade.validateCheckoutInvoice(order, store, errors, messages);
+        boolean rejected = List.of("FREE", "UNKNOWN", "DIRECTBANK").contains(method);
+        assertEquals(rejected, errors.hasErrors(), errors::toString);
+        assertEquals(rejected, messages.containsKey("invoicePayment"));
+        if (method.equals("DIRECTBANK")) {
+            configuration.setPeppolCheckoutPayeeIban("NL91ABNA0417164300");
+            var valid = new BeanPropertyBindingResult(order, "order");
+            facade.validateCheckoutInvoice(order, store, valid, new LinkedHashMap<>());
+            assertFalse(valid.hasErrors(), valid::toString);
+        }
+    }
+
     @BeforeEach
     void setUp() throws Exception {
         Country germany = new Country();

@@ -12,18 +12,19 @@
             </cec:ExtensionContent>
         </cec:UBLExtension>
     </cec:UBLExtensions>
+    <cbc:UBLVersionID>2.1</cbc:UBLVersionID>
     <cbc:CustomizationID>urn:vertexinc:vrbl:billing:1</cbc:CustomizationID>
     <cbc:ProfileID>urn:vertexinc:vrbl:billing:1</cbc:ProfileID>
-    <cbc:ID>NL-B2G-pvh0f7-l2v</cbc:ID>
-    <cbc:UUID>c7062350-5271-3f6c-8b02-f55903e08d7b</cbc:UUID>
+    <cbc:ID>NL-B2G-bj1ieg-rxc</cbc:ID>
+    <cbc:UUID>795a7e42-464d-3065-ab96-6fc584b5738e</cbc:UUID>
     <cbc:IssueDate>2026-12-22</cbc:IssueDate>
-    <cbc:IssueTime>15:57:03Z</cbc:IssueTime>
+    <cbc:IssueTime>16:33:34Z</cbc:IssueTime>
     <cbc:DueDate>2026-12-22</cbc:DueDate>
     <cbc:InvoiceTypeCode>380</cbc:InvoiceTypeCode>
     <cbc:DocumentCurrencyCode>EUR</cbc:DocumentCurrencyCode>
     <cbc:BuyerReference>TEST-NL-PO-001</cbc:BuyerReference>
     <cac:OrderReference>
-        <cbc:ID>72994067621239</cbc:ID>
+        <cbc:ID>PO-TEST-001</cbc:ID>
     </cac:OrderReference>
     <cac:AccountingSupplierParty>
         <cac:Party>

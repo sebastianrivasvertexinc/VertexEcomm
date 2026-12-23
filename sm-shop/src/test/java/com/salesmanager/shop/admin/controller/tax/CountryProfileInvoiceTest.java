@@ -16,6 +16,7 @@ import com.salesmanager.core.model.common.Billing;
 import com.salesmanager.core.model.common.InvoiceBuyerType;
 import com.salesmanager.core.model.customer.Customer;
 import com.salesmanager.core.model.order.Order;
+import com.salesmanager.core.model.payments.PaymentType;
 import org.mockito.ArgumentCaptor;
 import org.springframework.test.util.ReflectionTestUtils;
 import com.salesmanager.core.business.services.order.OrderServiceImpl;
@@ -27,6 +28,7 @@ import com.salesmanager.core.model.reference.currency.Currency;
 import com.salesmanager.core.model.tax.TaxConfiguration;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.MethodSource;
+import org.junit.jupiter.params.provider.ValueSource;
 
 import javax.xml.parsers.DocumentBuilderFactory;
 import java.io.ByteArrayInputStream;
@@ -77,7 +79,7 @@ class CountryProfileInvoiceTest {
         assertTrue(doc.getElementsByTagNameNS("*", "AccountingCustomerParty").item(0).getTextContent()
                 .contains(route.authority() ? "Example public authority" : "Example business"));
         if (route == Route.NETHERLANDS_B2G) {
-            verifyDutch(doc);
+            verifyDutch(doc, "57", true);
             seller.setStorepostalcode(" ");
             assertThrows(IllegalArgumentException.class, () -> service.renderCountryProfileExample(seller, config, route));
             seller.setStorepostalcode("1234 AB");
@@ -95,19 +97,70 @@ class CountryProfileInvoiceTest {
         var ref = new SandboxInvoiceReference(route, UUID.randomUUID());
         assertEquals(ref, SandboxInvoiceReference.parse(ref.storedValue()));
 
-        verifyCheckout(service, seller, config, ref);
+        if (route == Route.NETHERLANDS_B2G) {
+            config.setEinvoicingSandboxInputs(Map.of("country", "NL", "nlUblVersion", "2.4",
+                    "nlPaymentMeans", "59", "nlPurchaseOrder", "SAMPLE-ONLY"));
+            config.setPeppolCheckoutPayeeIban("nl91 abna 0417 1643 00");
+            for (var type : List.of(PaymentType.CREDITCARD, PaymentType.DIRECTBANK, PaymentType.MONEYORDER,
+                    PaymentType.COD, PaymentType.PAYPAL, PaymentType.INVOICE)) {
+                verifyCheckout(service, seller, config, ref, type);
+            }
+        } else {
+            verifyCheckout(service, seller, config, ref, null);
+        }
     }
 
-    private void verifyDutch(org.w3c.dom.Document doc) {
-        assertEquals(Boolean.TRUE, ReflectionTestUtils.invokeMethod(VertexFranceSandbox.class, "dutchInvoice", doc.getDocumentElement()));
+    @ParameterizedTest
+    @ValueSource(strings = {"2.1", "2.4"})
+    void dutchSampleTransmitsTheDeclaredVersionAndPaymentDetails(String version) throws Exception {
+        var country = new Country();
+        country.setIsoCode("NL");
+        var seller = new MerchantStore(42, "NL_TEST", "Example merchant");
+        seller.setCountry(country);
+        seller.setStoreaddress("Teststraat 1");
+        seller.setStorecity("Amsterdam");
+        seller.setStorepostalcode("1011 AB");
+        seller.setVatNumber("NL856611190B01");
+        var currency = new Currency();
+        currency.setCurrency(java.util.Currency.getInstance("EUR"));
+        seller.setCurrency(currency);
+        var service = new OrderServiceImpl(mock(OrderRepository.class), null);
+        var config = new TaxConfiguration();
+        for (String code : List.of("30", "48", "49", "57", "58", "59")) {
+            config.setEinvoicingSandboxInputs(Map.of("country", "NL", "nlUblVersion", version,
+                    "nlPaymentMeans", code, "nlPurchaseOrder", "PO-42 & 43"));
+            var xml = service.renderCountryProfileExample(seller, config, Route.NETHERLANDS_B2G);
+            var doc = DocumentBuilderFactory.newDefaultNSInstance().newDocumentBuilder().parse(new ByteArrayInputStream(xml));
+            assertEquals(Boolean.TRUE, ReflectionTestUtils.invokeMethod(VertexFranceSandbox.class,
+                    "dutchInvoice", doc.getDocumentElement(), true));
+            assertEquals(version, doc.getElementsByTagNameNS("*", "UBLVersionID").item(0).getTextContent());
+            assertEquals(code, doc.getElementsByTagNameNS("*", "PaymentMeansCode").item(0).getTextContent());
+            assertEquals("PO-42 & 43", doc.getElementsByTagNameNS("*", "OrderReference").item(0).getTextContent().strip());
+            assertEquals("TEST-NL-PO-001", doc.getElementsByTagNameNS("*", "BuyerReference").item(0).getTextContent());
+            assertEquals("48".equals(code) ? 1 : 0, doc.getElementsByTagNameNS("*", "CardAccount").getLength());
+            if ("48".equals(code)) {
+                assertEquals("4242", doc.getElementsByTagNameNS("*", "PrimaryAccountNumberID").item(0).getTextContent());
+            }
+            assertEquals(List.of("30", "58").contains(code) ? 1 : 0,
+                    doc.getElementsByTagNameNS("*", "PayeeFinancialAccount").getLength());
+            assertEquals(List.of("49", "59").contains(code) ? 1 : 0,
+                    doc.getElementsByTagNameNS("*", "PaymentMandate").getLength());
+            doc.getElementsByTagNameNS("*", "PaymentMeansCode").item(0).setTextContent("10");
+            assertEquals(Boolean.FALSE, ReflectionTestUtils.invokeMethod(VertexFranceSandbox.class,
+                    "dutchInvoice", doc.getDocumentElement(), true));
+        }
+    }
+
+    private void verifyDutch(org.w3c.dom.Document doc, String expectedCode, boolean sample) {
+        assertEquals(Boolean.TRUE, ReflectionTestUtils.invokeMethod(VertexFranceSandbox.class, "dutchInvoice", doc.getDocumentElement(), sample));
         for (String id : List.of("CustomizationID", "ProfileID")) {
             assertEquals("urn:vertexinc:vrbl:billing:1", doc.getElementsByTagNameNS("*", id).item(0).getTextContent());
         }
         assertEquals("GENERIC_PEPPOL_UBL_NL_1p0p0", doc.getElementsByTagNameNS("*", "Receiver").item(0).getTextContent());
         assertEquals("380", doc.getElementsByTagNameNS("*", "InvoiceTypeCode").item(0).getTextContent());
-        assertEquals("57", doc.getElementsByTagNameNS("*", "PaymentMeansCode").item(0).getTextContent());
+        assertEquals(expectedCode, doc.getElementsByTagNameNS("*", "PaymentMeansCode").item(0).getTextContent());
         for (String absent : List.of("SdIReceiverCode", "TransmissionFormatCode", "TaxLevelCode", "PaymentTermsCode",
-                "CountrySubentity", "PayeeFinancialAccount", "PriceExtension", "ItemPriceExtension")) {
+                "CountrySubentity", "PaymentMandate", "CardAccount", "PriceExtension", "ItemPriceExtension")) {
             assertEquals(0, doc.getElementsByTagNameNS("*", absent).getLength(), absent);
         }
         assertEquals(1, doc.getElementsByTagNameNS("*", "TaxTotal").getLength());
@@ -147,7 +200,7 @@ class CountryProfileInvoiceTest {
     }
 
     private void verifyCheckout(OrderServiceImpl service, MerchantStore seller, TaxConfiguration config,
-                                SandboxInvoiceReference ref) throws Exception {
+                                SandboxInvoiceReference ref, PaymentType type) throws Exception {
         var route = ref.route();
         config.setPeppolCheckoutPreview(false);
         config.setPeppolCheckoutSandbox(true);
@@ -181,6 +234,7 @@ class CountryProfileInvoiceTest {
         var order = new Order();
         order.setMerchant(storefront);
         order.setInvoiceMerchant(seller);
+        order.setPaymentType(type);
         order.setBilling(billing);
         var rule = com.salesmanager.core.business.services.order.InvoiceClassificationRule.forRoute(
                 seller.getCountry().getIsoCode(), billing.getBuyerType());
@@ -199,7 +253,7 @@ class CountryProfileInvoiceTest {
             delivery.setZone(zone);
             order.setDelivery(delivery);
         }
-        order.setId(2001L);
+        order.setId(type == PaymentType.COD ? 2002L : 2001L);
         order.setDatePurchased(new Date());
         order.setCurrency(usd);
         order.setTotal(new BigDecimal("12.00"));
@@ -242,7 +296,24 @@ class CountryProfileInvoiceTest {
         verify(sandbox).submitCountryProfile(eq(route), payload.capture(), eq(seller.getId()));
         var doc = DocumentBuilderFactory.newDefaultNSInstance().newDocumentBuilder()
                 .parse(new ByteArrayInputStream(payload.getValue()));
-        if (route == Route.NETHERLANDS_B2G) verifyDutch(doc);
+        if (route == Route.NETHERLANDS_B2G) {
+            String expected = type == PaymentType.CREDITCARD ? "48" : type == PaymentType.DIRECTBANK ? "30" : "57";
+            verifyDutch(doc, expected, false);
+            assertSame(type, order.getPaymentType());
+            assertEquals("2.1", doc.getElementsByTagNameNS("*", "UBLVersionID").item(0).getTextContent());
+            var accounts = doc.getElementsByTagNameNS("*", "PayeeFinancialAccount");
+            assertEquals(type == PaymentType.DIRECTBANK ? 1 : 0, accounts.getLength());
+            if (type == PaymentType.DIRECTBANK) assertEquals("NL91ABNA0417164300", accounts.item(0).getTextContent().strip());
+            var references = doc.getElementsByTagNameNS("*", "OrderReference");
+            if ("57".equals(expected)) {
+                assertEquals(type == PaymentType.COD ? "TEST-NL-PO-2002" : "TEST-NL-PO-2001",
+                        references.item(0).getTextContent().strip());
+                references.item(0).getParentNode().removeChild(references.item(0));
+                assertEquals(Boolean.FALSE, ReflectionTestUtils.invokeMethod(VertexFranceSandbox.class,
+                        "dutchInvoice", doc.getDocumentElement(), false));
+            } else assertEquals(0, references.getLength());
+            assertFalse(doc.getDocumentElement().getTextContent().contains("SAMPLE-ONLY"));
+        }
         assertEquals(conversion.currency_code, doc.getElementsByTagNameNS("*", "DocumentCurrencyCode").item(0).getTextContent());
         assertEquals("24.00", doc.getElementsByTagNameNS("*", "PayableAmount").item(0).getTextContent());
         if (rule != null && rule.required) {

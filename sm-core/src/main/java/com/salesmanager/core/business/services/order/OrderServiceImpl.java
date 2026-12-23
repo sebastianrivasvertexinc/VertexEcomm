@@ -1683,7 +1683,7 @@ OrderProductDownloadRepository orderProductDownloadRepository) {
         if (!CountryProfileInvoice.enabled(country, settings) || order.getBilling().getBuyerType() == null) return null;
         var route = CountryProfileInvoice.route(country, order.getBilling().getBuyerType() == InvoiceBuyerType.PUBLIC_AUTHORITY);
         if (route == null) return null;
-        var xml = renderProfileInvoice(order, customer, tax, seller, settings, route, new HashMap<>());
+        var xml = renderProfileInvoice(order, customer, tax, seller, settings, route, new HashMap<>(), null);
         if (settings.isPeppolCheckoutPreview()) saveVrblDraft(order, xml);
         if (!settings.isPeppolCheckoutSandbox()) return null;
         var receipt = franceSandbox.submitCountryProfile(route, xml, seller.getId());
@@ -1692,7 +1692,8 @@ OrderProductDownloadRepository orderProductDownloadRepository) {
     }
 
     private byte[] renderProfileInvoice(Order order, Customer customer, VtxTaxCalc tax, MerchantStore seller,
-                                        TaxConfiguration settings, Route route, Map<String, String> descriptions) {
+                                        TaxConfiguration settings, Route route, Map<String, String> descriptions,
+                                        DutchSandboxOptions dutchSample) {
         CountryProfileInvoice.validateSeller(route, seller, settings);
         CountryProfileInvoice.validateBuyer(route, order.getBilling());
         var invoice = buildElectronicInvoice(order, customer, tax, seller, null, settings, false,
@@ -1721,6 +1722,20 @@ OrderProductDownloadRepository orderProductDownloadRepository) {
                 destination.setCountrySubentityCode(new CountrySubentityCodeType());
                 destination.getCountrySubentityCode().setValue(CountryProfileInvoice.malaysiaDeliveryState(shipTo));
                 invoice.getDelivery().getFirst().getDeliveryLocation().setAddress(destination);
+            }
+        }
+        if (route == Route.NETHERLANDS_B2G) {
+            if (dutchSample != null) {
+                dutchSample.apply(invoice);
+            } else {
+                var payment = DutchCheckoutPayment.resolve(order.getPaymentType(), settings);
+                payment.apply(invoice.getPaymentMeans().getFirst(), settings);
+                String po = payment.purchaseOrder(order.getId());
+                if (po == null) invoice.setOrderReference(null);
+                else {
+                    invoice.getOrderReference().getID().setValue(po);
+                    invoice.getOrderReference().setSalesOrderID(null);
+                }
             }
         }
         return marshalExample(invoice);
@@ -1833,7 +1848,8 @@ OrderProductDownloadRepository orderProductDownloadRepository) {
 
         var descriptions = new HashMap<>(Map.of(product.getSku(),
                 order.getInvoiceLineCodes() == null ? "Synthetic test item" : "Example retail soft drink"));
-        if (profileRoute != null) return renderProfileInvoice(order, customer, calculation, seller, example, profileRoute, descriptions);
+        if (profileRoute != null) return renderProfileInvoice(order, customer, calculation, seller, example, profileRoute, descriptions,
+                dutchExample ? DutchSandboxOptions.from(example.getEinvoicingSandboxInputs()) : null);
         return marshalExample(buildElectronicInvoice(order, customer, calculation, seller, null, example, false,
                 Route.ESTONIA_B2G.receiver(), descriptions, null));
     }
@@ -2437,6 +2453,8 @@ OrderProductDownloadRepository orderProductDownloadRepository) {
             }
         }
         if (profileRoute == Route.NETHERLANDS_B2G) {
+            eInv.setUBLVersionID(new UBLVersionIDType());
+            eInv.getUBLVersionID().setValue("2.1");
             CountryProfileInvoice.applyDutchParty(eInv.getAccountingSupplierParty().getParty(), true);
             CountryProfileInvoice.applyDutchParty(eInv.getAccountingCustomerParty().getParty(), false);
             invoiceExtension.getRoutingDetails().setReceiverDetails(null);

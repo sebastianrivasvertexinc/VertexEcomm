@@ -226,7 +226,7 @@
         </div>
     </form:form>
 </section>
-<c:url var="storeSandboxScript" value="/resources/js/e-invoicing-sandbox.js?v=20" />
+<c:url var="storeSandboxScript" value="/resources/js/e-invoicing-sandbox.js?v=21" />
 <c:url var="einvoicingTabsScript" value="/resources/js/e-invoicing-tabs.js"><c:param name="v" value="10" /></c:url>
 <script defer src="<c:url value='/resources/js/einvoice-transmission.js?v=4' />"></script>
 <script defer src="<c:url value='/resources/js/e-invoicing-checkout-status.js?v=1' />"></script>

@@ -27,6 +27,7 @@ import com.salesmanager.core.business.services.order.SlovakiaInvoice;
 import com.salesmanager.core.business.services.order.PeppolCheckoutInvoice;
 import com.salesmanager.core.business.services.order.CheckoutInvoiceOptions;
 import com.salesmanager.core.business.services.order.CountryProfileInvoice;
+import com.salesmanager.core.business.services.order.DutchCheckoutPayment;
 import com.salesmanager.core.business.services.reference.zone.MalaysiaState;
 import com.salesmanager.core.business.services.tax.MexicoCheckoutInvoice;
 import com.salesmanager.core.business.services.tax.CroatiaCheckoutInvoice;
@@ -1555,6 +1556,16 @@ public class OrderFacadeImpl implements OrderFacade {
 		if (result.hasErrors() || buyer.getBuyerType() == null) return;
 
 		String country = buyer.getCountry();
+		if ("NL".equals(country) && buyer.getBuyerType() == InvoiceBuyerType.PUBLIC_AUTHORITY) {
+			try {
+				DutchCheckoutPayment.resolve(PaymentType.fromString(order.getPaymentMethodType()),
+						taxService.getTaxConfiguration(seller));
+			} catch (IllegalArgumentException ex) {
+				result.reject("checkout.netherlands.payment", ex.getMessage());
+				messages.put("invoicePayment", ex.getMessage());
+			}
+			return;
+		}
 		if ("HR".equals(country) && buyer.getBuyerType() == InvoiceBuyerType.BUSINESS) {
 			String registered = HardcodedValueFetcher.sandboxValue(country, "AccountingCustomerPartyVAT");
 			if (!CroatiaCheckoutInvoice.sameOib(buyer.getVatNumber(), registered)) {

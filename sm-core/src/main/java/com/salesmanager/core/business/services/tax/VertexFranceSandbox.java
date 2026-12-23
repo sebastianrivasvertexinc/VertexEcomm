@@ -11,6 +11,8 @@ import com.salesmanager.core.business.services.order.SlovakiaInvoice;
 import com.salesmanager.core.business.services.tax.SandboxInvoiceReference.Route;
 import com.salesmanager.core.model.common.Billing;
 import com.salesmanager.core.model.merchant.MerchantStore;
+import com.salesmanager.core.business.services.order.DutchCheckoutPayment;
+import com.salesmanager.core.business.services.order.DutchSandboxOptions;
 import com.salesmanager.core.model.payments.PaymentType;
 import com.salesmanager.core.model.tax.TaxConfiguration;
 import org.apache.commons.lang3.StringUtils;
@@ -343,7 +345,7 @@ public class VertexFranceSandbox {
         var settings = account.path(route.country());
         var invoice = InvoiceRestCall.parseDocument(xml);
         if (!UBL_INVOICE.equals(invoice.getNamespaceURI()) || !"Invoice".equals(invoice.getLocalName())
-                || (route == Route.NETHERLANDS_B2G && !dutchInvoice(invoice))
+                || (route == Route.NETHERLANDS_B2G && !dutchInvoice(invoice, sample))
                 || !route.receiver().equals(settings.path("Receiver").asText())
                 || !route.receiver().equals(elementText(invoice, VRBL, "Receiver"))
                 || !matchesSandboxSetting(settings, "Sender", elementText(invoice, VRBL, "Sender"))
@@ -357,14 +359,34 @@ public class VertexFranceSandbox {
     }
 
     // The Dutch profile accepts checkout invoices only. Credit notes use code 381.
-    private static boolean dutchInvoice(Element invoice) {
+    private static boolean dutchInvoice(Element invoice, boolean sample) {
+        String version = elementText(invoice, UBL_BASIC, "UBLVersionID");
+        String payment = elementText(invoice, UBL_BASIC, "PaymentMeansCode");
         String billing = "urn:vertexinc:vrbl:billing:1";
         return billing.equals(invoiceField(invoice, "CustomizationID"))
                 && billing.equals(invoiceField(invoice, "ProfileID"))
                 && "380".equals(invoiceField(invoice, "InvoiceTypeCode"))
-                && "57".equals(elementText(invoice, UBL_BASIC, "PaymentMeansCode"))
+                && (sample ? DutchSandboxOptions.VERSIONS.contains(version) && DutchSandboxOptions.PAYMENTS.contains(payment)
+                           : "2.1".equals(version) && dutchCheckoutPayment(invoice, payment))
                 && invoice.getElementsByTagNameNS(VRBL, "SdIReceiverCode").getLength() == 0
                 && invoice.getElementsByTagNameNS(VRBL, "TransmissionFormatCode").getLength() == 0;
+    }
+
+    private static boolean dutchCheckoutPayment(Element invoice, String code) {
+        var accounts = invoice.getElementsByTagNameNS(UBL_AGGREGATE, "PayeeFinancialAccount");
+        if (invoice.getElementsByTagNameNS(UBL_AGGREGATE, "CardAccount").getLength() != 0
+                || invoice.getElementsByTagNameNS(UBL_AGGREGATE, "PaymentMandate").getLength() != 0) return false;
+        return switch (code) {
+            case "48" -> accounts.getLength() == 0;
+            case "57" -> {
+                var references = invoice.getElementsByTagNameNS(UBL_AGGREGATE, "OrderReference");
+                yield accounts.getLength() == 0 && references.getLength() == 1
+                        && elementText((Element) references.item(0), UBL_BASIC, "ID").matches("TEST-NL-PO-[1-9][0-9]*");
+            }
+            case "30" -> accounts.getLength() == 1 && DutchCheckoutPayment.validAccount(
+                    elementText((Element) accounts.item(0), UBL_BASIC, "ID"));
+            default -> false;
+        };
     }
 
     private static boolean matchesProfileParty(Element invoice, JsonNode settings, String partyName, String prefix) {
