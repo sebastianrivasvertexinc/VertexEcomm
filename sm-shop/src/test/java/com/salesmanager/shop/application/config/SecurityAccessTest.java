@@ -1150,7 +1150,7 @@ class SecurityAccessTest {
     }
 
     @ParameterizedTest
-    @ValueSource(strings = {"AE", "AU", "BE", "DE", "DK", "EE", "ES", "FI", "FR", "GB", "HR", "IE", "LT", "MX", "NO", "PL", "SI", "SK", "US"})
+    @ValueSource(strings = {"AE", "AU", "BE", "DE", "DK", "EE", "ES", "FI", "FR", "GB", "HR", "IE", "IS", "LT", "LU", "LV", "MX", "NO", "PL", "SI", "SK", "US"})
     void einvoicingCountryFieldsSurviveSaveAndCanFillBlanks(String country) throws Exception {
         var admin = http.withBasicAuth(ADMIN_USER, ADMIN_PASSWORD).withRedirects(HttpRedirects.DONT_FOLLOW);
         var baseline = merchantStores.getByCode(MerchantStore.DEFAULT_STORE);
@@ -1160,6 +1160,16 @@ class SecurityAccessTest {
             var page = Jsoup.parse(admin.getForObject(pageUrl, String.class));
             var form = page.selectFirst("form.einvoicing-form");
             assertThat(form).isNotNull();
+            if (java.util.Set.of("FR", "HR", "IS", "LU", "LV", "ES").contains(country)) {
+                if ("HR".equals(country)) {
+                    assertThat(form.select("[data-croatia-workflow=CROATIA_B2G] #peppolCheckoutSellerEndpoint")).hasSize(1);
+                    assertThat(form.select("[data-croatia-workflow=CROATIA_B2B] #croatia-checkout-kpd")).hasSize(1);
+                    assertThat(form.select("[data-croatia-workflow=CROATIA_B2G]").text()).contains("HR32586971314");
+                    assertThat(form.select("[data-sandbox-vrbl]")).hasSize(1);
+                }
+                assertThat(form.select("#peppolCheckoutSender")).hasSize(1);
+                assertThat(form.select("#einvoicing-sandbox-route option[value$=_B2G]")).hasSize(1);
+            }
             var data = new LinkedMultiValueMap<String, String>();
             data.add("storeId", store.getId().toString());
             data.add("countryTab", country);

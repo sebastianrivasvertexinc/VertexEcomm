@@ -26,7 +26,7 @@ public final class EInvoiceRouting {
         String country = domesticCountry(order, seller, null);
         boolean government = buyer.getBuyerType() == InvoiceBuyerType.PUBLIC_AUTHORITY;
         for (var route : SandboxInvoiceReference.Route.values()) {
-            if (route != SandboxInvoiceReference.Route.FRANCE_PEPPOL && route.country().equals(country)
+            if (!route.historicalOnly() && route != SandboxInvoiceReference.Route.FRANCE_PEPPOL && route.country().equals(country)
                     && route.authority() == government) {
                 return route.label();
             }
@@ -44,7 +44,8 @@ public final class EInvoiceRouting {
     }
 
     static boolean domesticFranceBusiness(Order order, String invoiceCountry) {
-        return "FR".equals(invoiceCountry) && verifiedBusiness(order.getBilling());
+        return "FR".equals(invoiceCountry) && verifiedBusiness(order.getBilling())
+                && order.getBilling().getBuyerType() != InvoiceBuyerType.PUBLIC_AUTHORITY;
     }
 
     static boolean franceB2bPreview(Order order, String invoiceCountry, TaxConfiguration configuration) {

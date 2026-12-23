@@ -13,7 +13,7 @@
                     </c:if>
                 </c:forEach>
                 <fieldset class="tax-configuration-card einvoicing-card einvoicing-inputs">
-                    <legend>${peppolTab.label()} ${countryStoreCode eq 'AE' ? 'B2B and B2G Peppol PINT AE' : (countryStoreCode eq 'ES' ? 'B2B Peppol' : 'B2G Peppol')} inputs</legend>
+                    <legend>${peppolTab.label()} ${countryStoreCode eq 'AE' ? 'B2B and B2G Peppol PINT AE' : (countryStoreCode eq 'ES' ? 'B2B Peppol and B2G FacturaE' : 'B2G Peppol')} inputs</legend>
                     <c:choose>
                         <c:when test="${peppolStore}">
                             <c:set var="checkoutDraftPath" value="peppolCheckoutPreview" />
@@ -32,26 +32,10 @@
                             <c:if test="${peppolTab.peppolSandbox()}">
                                 <%@ include file="/WEB-INF/jspf/admin/einvoicing-checkout-test-option.jspf" %>
                             </c:if>
-                            <div class="row g-3">
-                                <div class="col-md-6 col-xl-3">
-                                    <label class="form-label" for="peppolCheckoutSender">Vertex sender ID</label>
-                                    <form:input path="peppolCheckoutSender" id="peppolCheckoutSender" cssClass="form-control" maxlength="100" spellcheck="false" />
-                                </div>
-                                <div class="col-md-6 col-xl-3">
-                                    <label class="form-label" for="peppolCheckoutSellerScheme">Seller Peppol scheme</label>
-                                    <form:input path="peppolCheckoutSellerScheme" id="peppolCheckoutSellerScheme" cssClass="form-control" maxlength="4" inputmode="numeric" />
-                                </div>
-                                <div class="col-md-6 col-xl-3">
-                                    <label class="form-label" for="peppolCheckoutSellerEndpoint">Seller Peppol endpoint ID</label>
-                                    <form:input path="peppolCheckoutSellerEndpoint" id="peppolCheckoutSellerEndpoint" cssClass="form-control" maxlength="100" spellcheck="false" />
-                                </div>
-                                <c:if test="${countryStoreCode ne 'AU'}">
-                                    <div class="col-md-6 col-xl-3">
-                                        <label class="form-label" for="peppolCheckoutPayeeIban">Payee IBAN</label>
-                                        <form:input path="peppolCheckoutPayeeIban" id="peppolCheckoutPayeeIban" cssClass="form-control" maxlength="34" spellcheck="false" />
-                                    </div>
-                                </c:if>
-                            </div>
+                            <c:if test="${countryStoreCode eq 'ES'}">
+                                <p class="form-text">Peppol endpoints apply to B2B. B2G uses FacturaE via FACe with the authority tax ID from the Vertex TEST profile.</p>
+                            </c:if>
+                            <%@ include file="/WEB-INF/jspf/admin/einvoicing-peppol-seller.jspf" %>
                             <%@ include file="/WEB-INF/jspf/admin/einvoicing-sandbox-inputs.jspf" %>
                             <%@ include file="/WEB-INF/jspf/admin/einvoicing-test-fields.jspf" %>
                         </c:when>

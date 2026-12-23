@@ -3,6 +3,7 @@ package com.salesmanager.shop.store.controller.order;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.salesmanager.core.business.services.order.CheckoutInvoiceOptions;
 import com.salesmanager.core.business.services.reference.zone.MalaysiaState;
+import com.salesmanager.core.business.services.order.CountryProfileInvoice;
 import com.salesmanager.core.business.services.order.GermanyInvoice;
 import com.salesmanager.core.business.services.order.HardcodedValueFetcher;
 import com.salesmanager.core.business.services.order.PeppolCheckoutInvoice;
@@ -21,7 +22,7 @@ final class CheckoutTestBuyerFields {
     static Map<String, Map<String, String>> forSeller(String country, Integer storeId,
                                                      TaxConfiguration config, CheckoutInvoiceOptions options) {
         boolean enabled = switch (country) {
-            case "HR" -> config.isCroatiaCheckoutSandbox();
+            case "HR" -> config.isCroatiaCheckoutSandbox() || config.isPeppolCheckoutSandbox();
             case "MX" -> config.isMexicoCheckoutSandbox();
             default -> config.isPeppolCheckoutSandbox();
         };
@@ -30,6 +31,7 @@ final class CheckoutTestBuyerFields {
         var buyers = new LinkedHashMap<String, Map<String, String>>();
         for (var route : Route.values()) {
             if (!route.country().equals(country) || !route.customerRevisit()) continue;
+            if ("HR".equals(country) && !(route.authority() ? config.isPeppolCheckoutSandbox() : config.isCroatiaCheckoutSandbox())) continue;
             if (route.authority() ? !options.government() : !options.business()) continue;
             var fields = fields(route, saved.path(route.name()));
             if (!fields.isEmpty()) buyers.put(route.authority() ? "B2G" : "B2B", fields);
@@ -50,19 +52,25 @@ final class CheckoutTestBuyerFields {
             result.put("customer.billing.company", HardcodedValueFetcher.sandboxValue(country, "BuyerLegalName"));
             result.put("billingPostalCode", HardcodedValueFetcher.sandboxValue(country, "BuyerFiscalPostalCode"));
             result.put("mexico-cfdi-rfc", vat);
-        } else if (profile == null || PeppolCheckoutInvoice.validVat(country, vat)) {
+        } else if (profile == null || PeppolCheckoutInvoice.hasSeparateBusinessRoute(country) || PeppolCheckoutInvoice.validVat(country, vat)) {
             result.put("customerBillingVatNumber", vat);
         }
         if (route.authority()) {
-            String reference = saved.path("BuyerReference").asText(HardcodedValueFetcher.sandboxValue(country, "BuyerReference"));
-            reference = StringUtils.defaultIfBlank(reference, HardcodedValueFetcher.checkoutTestValue(country, "BuyerReference"));
+            String reference = StringUtils.firstNonBlank(saved.path("BuyerReference").asText(""),
+                    HardcodedValueFetcher.checkoutTestValue(country, "BuyerReference"),
+                    HardcodedValueFetcher.sandboxValue(country, "BuyerReference"));
             if (route != Route.GERMANY_B2G) result.put("invoice-buyer-reference", reference);
             else if (GermanyInvoice.validLeitwegId(reference)) result.put("invoice-leitweg-id", reference);
         }
-        if (!"FR".equals(country) && !"HR".equals(country) && !"MX".equals(country)) {
+        if (route != Route.SPAIN_B2G && (route.authority()
+                || (!PeppolCheckoutInvoice.hasSeparateBusinessRoute(country) && !"MX".equals(country)))) {
             String scheme = saved.path("ReceiverEndpointIDSchemeID").asText(HardcodedValueFetcher.sandboxValue(country, "ReceiverEndpointIDSchemeID"));
             String endpoint = saved.path("ReceiverEndpointID").asText(HardcodedValueFetcher.sandboxValue(country, "ReceiverEndpointID"));
-            if (profile == null || PeppolCheckoutInvoice.validEndpoint(profile, scheme, endpoint)) {
+            if (route == Route.NETHERLANDS_B2G && !CountryProfileInvoice.validEndpoint(country, scheme, endpoint)) {
+                scheme = HardcodedValueFetcher.sandboxValue(country, "ReceiverEndpointIDSchemeID");
+                endpoint = HardcodedValueFetcher.sandboxValue(country, "ReceiverEndpointID");
+            }
+            if (profile == null || PeppolCheckoutInvoice.validBuyerEndpoint(profile, scheme, endpoint)) {
                 if (!"SK".equals(country)) result.put("invoice-peppol-scheme", scheme);
                 result.put("invoice-peppol-endpoint", endpoint);
             }

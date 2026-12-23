@@ -255,7 +255,7 @@ class CheckoutPersistenceTest {
         var history = List.copyOf(saved.getOrderHistory());
         assertEquals(List.of("LINKED", "PROCESSING", "TRANSIENT_ERROR", "PROCESSING", "TRANSMITTED"),
                 history.stream().map(OrderStatusHistory::getEinvoiceEvent).toList());
-        assertTrue(history.get(0).getComments().contains("Receiver GENERIC_PEPPOL_UBL_FR_1p0p0 (9957)"));
+        assertTrue(history.get(0).getComments().contains("Receiver GENERIC_PPF_B2B_COMPLIANCE_FR_1p0"));
         assertTrue(history.get(0).getComments().contains("Order total 12"));
         assertTrue(history.get(0).getComments().contains(store.getCurrency().getCode()));
         assertTrue(history.stream().allMatch(event -> event.getComments().contains(messageId.toString())

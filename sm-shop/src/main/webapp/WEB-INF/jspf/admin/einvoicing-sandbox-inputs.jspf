@@ -4,11 +4,11 @@
     <c:if test="${empty selectedSandboxRoute}">
         <c:set var="selectedSandboxRoute" value="${einvoicingTestFields['einvoicing-sandbox-route']}" />
     </c:if>
-    <fieldset class="einvoicing-input-group" data-sandbox-inputs>
-        <legend>Sandbox invoice inputs</legend>
+    <fieldset class="${croatianStore ? 'einvoicing-croatia-route' : 'einvoicing-input-group'}" data-sandbox-inputs>
+        <c:if test="${not croatianStore}"><legend>Sandbox invoice inputs</legend></c:if>
         <div class="row g-3 mb-3">
             <div class="col-md-6">
-                <label for="einvoicing-sandbox-route" class="form-label">Test invoice route</label>
+                <label for="einvoicing-sandbox-route" class="form-label">${croatianStore ? 'Invoice workflow' : 'Test invoice route'}</label>
                 <select id="einvoicing-sandbox-route" name="einvoicing-sandbox-route" class="form-select" data-sandbox-route>
                     <c:forEach var="sandboxRoute" items="${storeSandboxRoutes}">
                         <option value="${sandboxRoute.name()}" ${selectedSandboxRoute eq sandboxRoute.name() ? 'selected' : ''}>
@@ -16,7 +16,39 @@
                         </option>
                     </c:forEach>
                 </select>
+                <c:if test="${croatianStore}">
+                    <p class="form-text mb-0">Select a workflow to edit its settings and test an invoice. Both workflows can be enabled at checkout.</p>
+                </c:if>
             </div>
+            <c:if test="${einvoicingStore.country.isoCode eq 'NL'}">
+                <div class="col-md-6">
+                    <label for="nlUblVersion" class="form-label">Test invoice UBL version</label>
+                    <select id="nlUblVersion" name="nlUblVersion" class="form-select" data-nl-sample>
+                        <option value="2.1" ${sandboxFormInputs.nlUblVersion ne '2.4' ? 'selected' : ''}>UBL 2.1 (Dutch Peppol)</option>
+                        <option value="2.4" ${sandboxFormInputs.nlUblVersion eq '2.4' ? 'selected' : ''}>UBL 2.4 (VRBL compatibility test)</option>
+                    </select>
+                    <p class="form-text mb-0">Download and Send use this version in the VRBL XML. Vertex handles conversion to Dutch Peppol BIS Billing 3.0.</p>
+                </div>
+                <div class="col-md-6">
+                    <label for="nlPaymentMeans" class="form-label">Test payment method</label>
+                    <select id="nlPaymentMeans" name="nlPaymentMeans" class="form-select" data-nl-sample>
+                        <option value="57" ${empty sandboxFormInputs.nlPaymentMeans or sandboxFormInputs.nlPaymentMeans eq '57' ? 'selected' : ''}>Standing agreement (57)</option>
+                        <option value="48" ${sandboxFormInputs.nlPaymentMeans eq '48' ? 'selected' : ''}>Credit or debit card (48)</option>
+                        <option value="30" ${sandboxFormInputs.nlPaymentMeans eq '30' ? 'selected' : ''}>Credit transfer (30)</option>
+                        <option value="58" ${sandboxFormInputs.nlPaymentMeans eq '58' ? 'selected' : ''}>SEPA credit transfer (58)</option>
+                        <option value="49" ${sandboxFormInputs.nlPaymentMeans eq '49' ? 'selected' : ''}>Direct debit (49)</option>
+                        <option value="59" ${sandboxFormInputs.nlPaymentMeans eq '59' ? 'selected' : ''}>SEPA direct debit (59)</option>
+                        <option value="10" disabled>Cash (10) unavailable for Dutch Peppol</option>
+                    </select>
+                    <p class="form-text mb-0">Standing agreement means the parties already agreed how to pay. Card and bank examples use synthetic details.</p>
+                </div>
+                <div class="col-md-6">
+                    <label for="nlPurchaseOrder" class="form-label">Purchase order number (optional)</label>
+                    <input id="nlPurchaseOrder" name="nlPurchaseOrder" type="text" class="form-control" maxlength="50"
+                           value="<c:out value='${sandboxFormInputs.nlPurchaseOrder}' />" placeholder="PO-12345" data-nl-sample>
+                    <p class="form-text mb-0">The PO is a separate order reference. You can enter it for any payment method.</p>
+                </div>
+            </c:if>
             <c:if test="${not storeSandboxUsesRegisteredSeller}">
             <div class="col-md-6">
                 <label for="einvoicing-sandbox-seller-vat" class="form-label">${polishStore ? 'Seller NIP override (optional)' : 'Seller VAT ID override (optional)'}</label>

@@ -1,0 +1,46 @@
+<c:if test="${countryStoreCode eq 'FR' or countryStoreCode eq 'HR'}">
+    <h3 class="h6 mt-3">Government purchases (B2G ${countryStoreCode eq 'FR' ? 'Flux 2' : 'Peppol'})</h3>
+    <c:if test="${countryStoreCode eq 'HR' and not empty croatiaPeppolSellerVat}">
+        <p class="form-text">Vertex TEST seller VAT ID <strong><c:out value="${croatiaPeppolSellerVat}" /></strong>
+            <c:if test="${einvoicingStore.vatNumber ne croatiaPeppolSellerVat}"> &middot; Check the VAT ID in Store Details before sending.</c:if>
+        </p>
+    </c:if>
+    <p class="form-text">Use the registered seller endpoint. The public authority supplies its endpoint and buyer reference.</p>
+    <div class="form-check mb-2">
+        <form:checkbox path="peppolCheckoutPreview" id="peppol-checkout-preview" cssClass="form-check-input" />
+        <label for="peppol-checkout-preview" class="form-check-label">Generate local B2G VRBL drafts</label>
+        <form:errors path="peppolCheckoutPreview" cssClass="error" />
+    </div>
+    <c:choose>
+        <c:when test="${countryStoreCode eq 'HR'}">
+            <div class="form-check mb-2">
+                <form:checkbox path="peppolCheckoutSandbox" id="peppol-checkout-sandbox" cssClass="form-check-input" />
+                <label for="peppol-checkout-sandbox" class="form-check-label">Submit B2G Peppol orders to Vertex TEST</label>
+                <form:errors path="peppolCheckoutSandbox" cssClass="error" />
+            </div>
+        </c:when>
+        <c:otherwise>
+            <p class="form-text">The Vertex TEST switch above also covers government orders when a Vertex sender is configured.</p>
+        </c:otherwise>
+    </c:choose>
+</c:if>
+<div class="row g-3">
+    <div class="col-md-6 col-xl-3">
+        <label class="form-label" for="peppolCheckoutSender">Vertex sender ID</label>
+        <form:input path="peppolCheckoutSender" id="peppolCheckoutSender" cssClass="form-control" maxlength="100" spellcheck="false" />
+    </div>
+    <div class="col-md-6 col-xl-3">
+        <label class="form-label" for="peppolCheckoutSellerScheme">Seller Peppol scheme</label>
+        <form:input path="peppolCheckoutSellerScheme" id="peppolCheckoutSellerScheme" cssClass="form-control" maxlength="4" inputmode="numeric" />
+    </div>
+    <div class="col-md-6 col-xl-3">
+        <label class="form-label" for="peppolCheckoutSellerEndpoint">Seller Peppol endpoint ID</label>
+        <form:input path="peppolCheckoutSellerEndpoint" id="peppolCheckoutSellerEndpoint" cssClass="form-control" maxlength="100" spellcheck="false" />
+    </div>
+    <c:if test="${countryStoreCode ne 'AU'}">
+        <div class="col-md-6 col-xl-3">
+            <label class="form-label" for="peppolCheckoutPayeeIban">Payee IBAN</label>
+            <form:input path="peppolCheckoutPayeeIban" id="peppolCheckoutPayeeIban" cssClass="form-control" maxlength="34" spellcheck="false" />
+        </div>
+    </c:if>
+</div>

@@ -2,6 +2,7 @@ package com.salesmanager.core.business.services.tax;
 
 import com.fasterxml.jackson.databind.JsonNode;
 import com.salesmanager.core.model.common.Billing;
+import com.salesmanager.core.model.common.InvoiceBuyerType;
 import com.salesmanager.core.model.merchant.MerchantStore;
 import org.w3c.dom.Document;
 import org.w3c.dom.Element;
@@ -75,6 +76,12 @@ public final class MexicoCheckoutInvoice {
 
     public static byte[] build(JsonNode profile, MerchantStore store, Billing buyer, long orderId,
                                Instant issued, List<Line> lines, BigDecimal orderTotal) throws IOException {
+        String number = InvoiceMessageReference.checkout("MX", InvoiceBuyerType.BUSINESS, orderId);
+        return build(profile, store, buyer, number, issued, lines, orderTotal);
+    }
+
+    static byte[] build(JsonNode profile, MerchantStore store, Billing buyer, String invoiceNumber,
+                        Instant issued, List<Line> lines, BigDecimal orderTotal) throws IOException {
         String sender = profile.path("Sender").asText();
         String sellerRfc = normalize(profile.path("AccountingSupplierPartyVAT").asText());
         String buyerRfc = normalize(profile.path("AccountingCustomerPartyVAT").asText());
@@ -133,7 +140,7 @@ public final class MexicoCheckoutInvoice {
             add(route, "vrbl:Receiver", RECEIVER);
             add(invoice, "cbc:CustomizationID", PROFILE + "#Invoice#VRBL-Invoice-MX-1p0");
             add(invoice, "cbc:ProfileID", PROFILE);
-            add(invoice, "cbc:ID", Long.toString(orderId));
+            add(invoice, "cbc:ID", invoiceNumber);
             add(invoice, "cbc:IssueDate", issueTime.toLocalDate().toString());
             add(invoice, "cbc:IssueTime", issueTime.format(DateTimeFormatter.ofPattern("HH:mm:ss", Locale.ROOT)));
             add(invoice, "cbc:InvoiceTypeCode", "380");

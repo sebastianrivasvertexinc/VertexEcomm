@@ -9,11 +9,8 @@
                     </vrbl:ProcessDetails>
                     <vrbl:RoutingDetails>
                         <vrbl:Sender>{{SANDBOX_SENDER}}</vrbl:Sender>
-                        <vrbl:Receiver>{{PEPPOL_RECEIVER}}</vrbl:Receiver>
-                        <vrbl:ReceiverDetails>9957:VERTEX_PROD_SALES_COR_A_UNIT1</vrbl:ReceiverDetails>
+                        <vrbl:Receiver>{{RECEIVER}}</vrbl:Receiver>
                     </vrbl:RoutingDetails>
-                    <vrbl:SdIReceiverCode>O92KTP</vrbl:SdIReceiverCode>
-                    <vrbl:TransmissionFormatCode>VRBL:PT:FPA12</vrbl:TransmissionFormatCode>
                 </vrbl:InvoiceExtension>
             </cec:ExtensionContent>
         </cec:UBLExtension>
@@ -33,7 +30,7 @@
     </cac:OrderReference>
     <cac:AccountingSupplierParty>
         <cac:Party>
-            <cbc:EndpointID schemeID="9957">{{SANDBOX_SENDER}}</cbc:EndpointID>
+            <cbc:EndpointID schemeID="0225">100000009</cbc:EndpointID>
             <cac:PartyName>
                 <cbc:Name>Test Seller</cbc:Name>
             </cac:PartyName>
@@ -64,7 +61,7 @@
     </cac:AccountingSupplierParty>
     <cac:AccountingCustomerParty>
         <cac:Party>
-            <cbc:EndpointID schemeID="9957">VERTEX_PROD_SALES_COR_A_UNIT1</cbc:EndpointID>
+            <cbc:EndpointID schemeID="0225">200000008</cbc:EndpointID>
             <cac:PartyName>
                 <cbc:Name>Test Buyer</cbc:Name>
             </cac:PartyName>
@@ -96,15 +93,6 @@
         <cbc:PaymentMeansCode>10</cbc:PaymentMeansCode>
     </cac:PaymentMeans>
     <cac:PaymentTerms>
-        <cec:UBLExtensions>
-            <cec:UBLExtension>
-                <cec:ExtensionContent>
-                    <vrbl:PaymentTermsExtension>
-                        <vrbl:PaymentTermsCode>VRBL:FR:TP01</vrbl:PaymentTermsCode>
-                    </vrbl:PaymentTermsExtension>
-                </cec:ExtensionContent>
-            </cec:UBLExtension>
-        </cec:UBLExtensions>
         <cbc:Note>Due on Delivery</cbc:Note>
     </cac:PaymentTerms>
     <cac:TaxTotal>

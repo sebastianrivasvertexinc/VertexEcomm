@@ -1,6 +1,7 @@
 package com.salesmanager.core.business.services.order;
 
 import com.salesmanager.core.business.services.tax.SandboxInvoiceReference.Route;
+import com.salesmanager.core.business.services.tax.ecosio.vrbl.oasis.names.specification.ubl.schema.xsd.commonaggregatecomponents_2.PartyType;
 import com.salesmanager.core.business.services.reference.zone.MalaysiaState;
 import com.salesmanager.core.model.common.Billing;
 import com.salesmanager.core.model.common.Delivery;
@@ -57,8 +58,54 @@ public final class CountryProfileInvoice {
     }
 
     public static boolean validEndpoint(String country, String scheme, String endpoint) {
+        if ("NL".equals(country)) {
+            return dutchRegistration(scheme, endpoint) || ("9944".equals(scheme) && dutchVat(endpoint));
+        }
         return !hasEndpoints(country) || (StringUtils.isNotBlank(scheme) && scheme.matches("[0-9]{4}")
                 && StringUtils.isNotBlank(endpoint) && endpoint.length() <= 100);
+    }
+
+    private static boolean dutchRegistration(String scheme, String id) {
+        return id != null && (("0106".equals(scheme) && id.matches("[0-9]{8}"))
+                || ("0190".equals(scheme) && id.matches("[0-9]{20}")));
+    }
+
+    public static boolean dutchVat(String id) {
+        return id != null && id.matches("NL[0-9]{9}B[0-9]{2}");
+    }
+
+    // VRBL-NL-1p0p0-2/4. A VAT endpoint cannot supply the legal registration.
+    private record Registration(String scheme, String id) {}
+
+    private static Registration registration(boolean seller, String scheme, String endpoint, String vat) {
+        if (!dutchVat(vat)) throw new IllegalArgumentException("Enter a Dutch VAT ID such as NL123456789B01.");
+        if (dutchRegistration(scheme, endpoint)) return new Registration(scheme, endpoint);
+        String prefix = seller ? "Seller" : "Buyer";
+        if ("9944".equals(scheme) && vat.equals(endpoint) && vat.equals(HardcodedValueFetcher.sandboxValue("NL",
+                seller ? "AccountingSupplierPartyVAT" : "AccountingCustomerPartyVAT"))) {
+            String legalScheme = HardcodedValueFetcher.sandboxValue("NL", prefix + "LegalRegistrationScheme");
+            String id = HardcodedValueFetcher.sandboxValue("NL", prefix + "LegalRegistrationID");
+            if (dutchRegistration(legalScheme, id)) return new Registration(legalScheme, id);
+        }
+        throw new IllegalArgumentException(prefix + " needs a KVK (0106), OIN (0190) or configured TEST VAT endpoint (9944).");
+    }
+
+    public static void validateDutchBuyer(String scheme, String endpoint, String vat) {
+        registration(false, scheme, endpoint, vat);
+    }
+
+    static void applyDutchParty(PartyType party, boolean seller) {
+        var endpoint = party.getEndpointID();
+        var tax = party.getPartyTaxScheme().getFirst();
+        var registered = registration(seller, endpoint.getSchemeID(), endpoint.getValue(), tax.getCompanyID().getValue());
+        var company = party.getPartyLegalEntity().getFirst().getCompanyID();
+        company.setSchemeID(registered.scheme());
+        company.setValue(registered.id());
+        party.getPostalAddress().setCountrySubentity(null);
+        var contact = party.getContact();
+        contact.setTelefax(null);
+        if (StringUtils.isBlank(contact.getTelephone().getValue())) contact.setTelephone(null);
+        if (StringUtils.isBlank(contact.getElectronicMail().getValue())) contact.setElectronicMail(null);
     }
 
     public static String sender(String country, TaxConfiguration settings) {
@@ -80,6 +127,11 @@ public final class CountryProfileInvoice {
                 store.getStorecity(), store.getVatNumber())) {
             throw new IllegalArgumentException("Complete the merchant name, address, city, tax ID and currency in Store Details.");
         }
+        if (route == Route.NETHERLANDS_B2G) {
+            if (StringUtils.isBlank(store.getStorepostalcode())) throw new IllegalArgumentException("Enter the seller postal code.");
+            registration(true, value(route, settings, null, "SenderEndpointIDSchemeID"),
+                    value(route, settings, null, "SenderEndpointID"), store.getVatNumber().trim());
+        }
         if (StringUtils.isNotBlank(settings.getPeppolCheckoutSellerScheme())
                 || StringUtils.isNotBlank(settings.getPeppolCheckoutSellerEndpoint())) {
             if (!validEndpoint(country, settings.getPeppolCheckoutSellerScheme(), settings.getPeppolCheckoutSellerEndpoint())) {
@@ -89,6 +141,12 @@ public final class CountryProfileInvoice {
     }
 
     static void validateBuyer(Route route, Billing buyer) {
+        if (route == Route.NETHERLANDS_B2G) {
+            if (StringUtils.isAnyBlank(buyer.getAddress(), buyer.getCity(), buyer.getPostalCode())) {
+                throw new IllegalArgumentException("Enter the authority street, city and postal code.");
+            }
+            validateDutchBuyer(buyer.getPeppolScheme(), buyer.getPeppolEndpoint(), buyer.getVatNumber());
+        }
         boolean government = buyer.getBuyerType() == InvoiceBuyerType.PUBLIC_AUTHORITY;
         if (buyer.getBuyerType() == null || route.authority() != government || !EInvoiceRouting.businessNamed(buyer)
                 || StringUtils.isBlank(buyer.getVatNumber()) || (government && StringUtils.isBlank(buyer.getBuyerReference()))
@@ -100,6 +158,14 @@ public final class CountryProfileInvoice {
     static String value(Route route, TaxConfiguration settings, Billing buyer, String field) {
         String country = route.country();
         String fallback = HardcodedValueFetcher.sandboxValue(country, field);
+        if (route == Route.NETHERLANDS_B2G) {
+            // Ignore stale legacy settings in deployed account files.
+            switch (field) {
+                case "SdIReceiverCode", "TransmissionFormatCode", "PaymentTermsCode", "TaxLevelCode",
+                        "CompanyIDSchemeID", "CountrySubentity", "PaymentMeansValue" -> { return ""; }
+                case "InvoiceTypeCode" -> { return "380"; }
+            }
+        }
         return switch (field) {
             case "Sender" -> sender(country, settings);
             case "Receiver" -> route.receiver();

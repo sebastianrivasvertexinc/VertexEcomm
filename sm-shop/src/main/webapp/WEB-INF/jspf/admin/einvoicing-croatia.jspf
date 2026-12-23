@@ -10,25 +10,36 @@
             <c:set var="storeTaxIdField" value="einvoicing-hr-store-tax-id" />
             <%@ include file="/WEB-INF/jspf/admin/einvoicing-store-tax-id.jspf" %>
             <fieldset class="tax-configuration-card einvoicing-card einvoicing-inputs">
-                <legend>Croatia domestic B2B checkout inputs</legend>
-                <c:set var="checkoutDraftPath" value="croatiaCheckoutPreview" />
-                <c:set var="checkoutDraftId" value="croatia-checkout-preview" />
-                <%@ include file="/WEB-INF/jspf/admin/einvoicing-checkout-draft-option.jspf" %>
-                <%@ include file="/WEB-INF/jspf/admin/einvoicing-checkout-test-option.jspf" %>
-                <label class="form-label" for="croatia-checkout-kpd">KPD codes by SKU</label>
-                <form:textarea path="croatiaCheckoutKpd" id="croatia-checkout-kpd" cssClass="form-control" rows="4"
-                               spellcheck="false" aria-describedby="croatia-checkout-kpd-help" />
-                <p class="form-text mb-0" id="croatia-checkout-kpd-help">Optional seller fallback. Enter one SKU=KPD code per line. Use SHIPPING for a charged delivery line.</p>
+                <legend>Croatia e-invoicing</legend>
                 <%@ include file="/WEB-INF/jspf/admin/einvoicing-sandbox-inputs.jspf" %>
-                <%@ include file="/WEB-INF/jspf/admin/einvoicing-croatia-payment-inputs.jspf" %>
-                <%@ include file="/WEB-INF/jspf/admin/einvoicing-test-fields.jspf" %>
+                <div data-croatia-workflow="CROATIA_B2B">
+                    <h3 class="h6">Business purchases (B2B fiscalisation)</h3>
+                    <%@ include file="/WEB-INF/jspf/admin/einvoicing-checkout-test-option.jspf" %>
+                    <div class="form-check mb-3">
+                        <form:checkbox path="croatiaCheckoutPreview" id="croatia-checkout-preview" cssClass="form-check-input" />
+                        <label for="croatia-checkout-preview" class="form-check-label">Generate local B2B VRBL drafts</label>
+                        <form:errors path="croatiaCheckoutPreview" cssClass="error" />
+                    </div>
+                    <label class="form-label" for="croatia-checkout-kpd">KPD codes by SKU</label>
+                    <form:textarea path="croatiaCheckoutKpd" id="croatia-checkout-kpd" cssClass="form-control" rows="4"
+                                   spellcheck="false" aria-describedby="croatia-checkout-kpd-help" />
+                    <p class="form-text mb-0" id="croatia-checkout-kpd-help">Optional seller fallback. Enter one SKU=KPD code per line. Use SHIPPING for a charged delivery line.</p>
+                    <%@ include file="/WEB-INF/jspf/admin/einvoicing-croatia-payment-inputs.jspf" %>
+                </div>
+                <div data-croatia-workflow="CROATIA_B2G">
+                    <%@ include file="/WEB-INF/jspf/admin/einvoicing-peppol-seller.jspf" %>
+                </div>
+                <div class="d-flex flex-wrap align-items-center justify-content-between gap-2 mt-3">
+                    <%@ include file="/WEB-INF/jspf/admin/einvoicing-vrbl-example.jspf" %>
+                    <%@ include file="/WEB-INF/jspf/admin/einvoicing-test-fields.jspf" %>
+                </div>
             </fieldset>
             <%@ include file="/WEB-INF/jspf/admin/einvoicing-checkout-transmission.jspf" %>
             <%@ include file="/WEB-INF/jspf/admin/einvoicing-sandbox.jspf" %>
         </c:if>
         <c:if test="${not croatianStore}">
             <fieldset class="tax-configuration-card einvoicing-card">
-                <legend>Croatia domestic B2B</legend>
+                <legend>Croatia e-invoicing</legend>
                 <c:choose>
                     <c:when test="${empty countryStoreChoices}">
                         <p class="mb-0">Add a Croatian merchant store to run a sandbox test.</p>

@@ -10,8 +10,8 @@
                 <c:set var="storeTaxIdField" value="einvoicing-pl-store-tax-id" />
                 <%@ include file="/WEB-INF/jspf/admin/einvoicing-store-tax-id.jspf" %>
                 <fieldset class="tax-configuration-card einvoicing-card einvoicing-inputs">
-                    <legend>Poland domestic B2B inputs</legend>
-                    <p class="form-text">This store supports synthetic FA(3) tests in the KSeF sandbox. Checkout invoicing is unavailable for this route.</p>
+                    <legend>Poland B2B and B2G inputs</legend>
+                    <p class="form-text">Choose KSeF FA(3) for B2B or Peppol for B2G. B2G uses the store NIP and the Vertex TEST endpoints. Both workflows are sandbox only.</p>
                     <%@ include file="/WEB-INF/jspf/admin/einvoicing-vrbl-example.jspf" %>
                     <%@ include file="/WEB-INF/jspf/admin/einvoicing-sandbox-inputs.jspf" %>
                     <%@ include file="/WEB-INF/jspf/admin/einvoicing-test-fields.jspf" %>
@@ -22,13 +22,13 @@
                 <div class="tax-configuration-card einvoicing-card">
                     <c:choose>
                         <c:when test="${empty countryStoreChoices}">
-                            <p class="mb-0">Add a Polish merchant store to run a KSeF sandbox test.</p>
+                            <p class="mb-0">Add a Polish merchant store to run a sandbox test.</p>
                             <sec:authorize access="hasRole('SUPERADMIN') and hasRole('STORE')">
                                 <c:url var="createPolishStore" value="/admin/store/storeCreate.html" />
                                 <a class="btn btn-outline-secondary mt-2" href="${createPolishStore}">Add Store</a>
                             </sec:authorize>
                         </c:when>
-                        <c:otherwise><p class="mb-0">Open a Polish merchant store to run a KSeF sandbox test.</p></c:otherwise>
+                        <c:otherwise><p class="mb-0">Open a Polish merchant store to run a sandbox test.</p></c:otherwise>
                     </c:choose>
                 </div>
             </c:otherwise>

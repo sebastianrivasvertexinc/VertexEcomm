@@ -40,12 +40,49 @@ class CheckoutInvoiceSummaryTest {
         }
     }
 
+    @Test
+    void separateBusinessSettingsDoNotEnableGovernmentPurchases() {
+        var config = new TaxConfiguration();
+        config.setCroatiaCheckoutSandbox(true);
+        config.setFranceB2bPreview(true);
+        var business = new CheckoutInvoiceOptions(true, false);
+        assertEquals(business, CheckoutInvoiceOptions.forSeller("HR", config));
+        assertEquals(business, CheckoutInvoiceOptions.forSeller("FR", config));
+        config.setPeppolCheckoutSandbox(true);
+        assertEquals(business, CheckoutInvoiceOptions.forSeller("FR", config));
+        config.setCroatiaCheckoutSandbox(false);
+        assertEquals(new CheckoutInvoiceOptions(false, true), CheckoutInvoiceOptions.forSeller("HR", config));
+    }
+
+    @Test
+    void spanishAuthorityUsesCheckoutReferenceUnlessTheStoreHasASuccessfulOne() {
+        var route = com.salesmanager.core.business.services.tax.SandboxInvoiceReference.Route.SPAIN_B2G;
+        var saved = new ObjectMapper().createObjectNode();
+        assertEquals("TEST-ES-PO-42", CheckoutTestBuyerFields.fields(route, saved).get("invoice-buyer-reference"));
+        org.junit.jupiter.api.Assertions.assertFalse(CheckoutTestBuyerFields.fields(route, saved).containsKey("invoice-peppol-endpoint"));
+        saved.put("BuyerReference", "PO-STORE-21");
+        assertEquals("PO-STORE-21", CheckoutTestBuyerFields.fields(route, saved).get("invoice-buyer-reference"));
+    }
+
+    @ParameterizedTest
+    @org.junit.jupiter.params.provider.ValueSource(strings = {"IS", "LU", "LV"})
+    void governmentPeppolProfilesUseRegisteredTestEndpoints(String code) {
+        var config = new TaxConfiguration();
+        config.setPeppolCheckoutSandbox(true);
+        var options = CheckoutInvoiceOptions.forSeller(code, config);
+        assertEquals(new CheckoutInvoiceOptions(false, true), options);
+        var fields = CheckoutTestBuyerFields.forSeller(code, null, config, options).get("B2G");
+        assertEquals("TEST-" + code + "-PO-42", fields.get("invoice-buyer-reference"));
+        assertEquals(4, fields.get("invoice-peppol-scheme").length());
+        org.junit.jupiter.api.Assertions.assertFalse(fields.get("invoice-peppol-endpoint").isBlank());
+    }
+
     @ParameterizedTest
     @CsvSource({
         "DE,true,true", "BE,true,true", "AE,true,true",
-        "GR,true,true", "IT,false,true", "JP,true,true", "MY,true,true", "NL,true,true",
+        "GR,true,true", "IT,false,true", "IS,false,true", "LU,false,true", "LV,false,true", "JP,true,true", "MY,true,true", "NL,false,true",
         "PT,false,true", "RO,true,true", "SA,true,true", "RS,true,true", "SE,true,true",
-        "HR,true,false", "MX,true,false", "SK,true,false", "ES,true,false", "FR,true,false",
+        "HR,true,true", "MX,true,false", "SK,true,false", "ES,true,true", "FR,true,true",
         "AU,false,true", "DK,false,true", "EE,false,true", "FI,false,true", "GB,false,true",
         "IE,false,true", "LT,false,true", "NO,false,true", "SI,false,true"
     })
@@ -61,6 +98,7 @@ class CheckoutInvoiceSummaryTest {
         var config = new TaxConfiguration();
         config.setPeppolCheckoutSandbox(true);
         config.setEinvoicingSandboxInputs(java.util.Map.of("country", code));
+        config.setPeppolCheckoutSender("TEST_SENDER");
         config.setCroatiaCheckoutSandbox(true);
         config.setMexicoCheckoutSandbox(true);
         var taxes = mock(TaxServiceVtx.class);

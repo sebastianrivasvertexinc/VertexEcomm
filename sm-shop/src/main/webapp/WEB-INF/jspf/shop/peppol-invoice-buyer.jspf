@@ -23,15 +23,19 @@
                 <div id="peppol-billing-fields" class="row"></div>
                 <p id="peppol-purchase-status" class="checkout-purchase-status" role="status">Personal purchase</p>
                 <div class="row" id="peppol-endpoint-fields" hidden>
+                    <c:if test="${peppolInvoiceCountry eq 'NL'}">
+                        <p>Use the authority's KVK (0106, 8 digits), OIN (0190, 20 digits) or the configured TEST VAT ID (9944).</p>
+                        <p>For money order, cash on delivery, PayPal or invoice, the test app generates a separate purchase order number starting with TEST-NL-PO-.</p>
+                    </c:if>
                     <div class="col-md-6 checkout-form-list" ${peppolInvoiceCountry eq 'SK' ? 'hidden' : ''}>
-                        <label for="invoice-peppol-scheme">Peppol endpoint scheme</label>
+                        <label for="invoice-peppol-scheme">${peppolInvoiceCountry eq 'FR' ? 'Endpoint scheme (0225)' : 'Peppol endpoint scheme'}</label>
                         <form:input id="invoice-peppol-scheme" path="customer.billing.peppolScheme"
                                     maxlength="4" inputmode="numeric" placeholder="Four-digit scheme code" />
                         <form:errors path="customer.billing.peppolScheme" cssClass="error" />
                         <span id="error-customer.billing.peppolScheme" class="error"></span>
                     </div>
                     <div class="col-md-6 checkout-form-list">
-                        <label for="invoice-peppol-endpoint">${peppolInvoiceCountry eq 'SK' ? 'Tax identification number (DIČ)' : 'Peppol endpoint ID'}</label>
+                        <label for="invoice-peppol-endpoint">${peppolInvoiceCountry eq 'SK' ? 'Tax identification number (DIČ)' : (peppolInvoiceCountry eq 'FR' ? 'Authority address (SIREN_SIRET)' : 'Peppol endpoint ID')}</label>
                         <form:input id="invoice-peppol-endpoint" path="customer.billing.peppolEndpoint"
                                     maxlength="${peppolInvoiceCountry eq 'SK' ? 10 : 100}" />
                         <form:errors path="customer.billing.peppolEndpoint" cssClass="error" />
@@ -40,9 +44,9 @@
                 </div>
                 <div id="peppol-buyer-reference-field" class="checkout-form-list" hidden>
                     <label for="invoice-buyer-reference">Buyer reference</label>
-                    <form:input id="invoice-buyer-reference" path="customer.billing.buyerReference" maxlength="100"
+                    <form:input id="invoice-buyer-reference" path="customer.billing.buyerReference" maxlength="${peppolInvoiceCountry eq 'FR' ? 50 : 100}"
                                 aria-describedby="invoice-buyer-reference-help" />
-                    <small id="invoice-buyer-reference-help">Use the reference supplied by the public authority.</small>
+                    <small id="invoice-buyer-reference-help">${peppolInvoiceCountry eq 'FR' ? 'Enter the purchase order number supplied by the authority.' : 'Use the reference supplied by the public authority.'}</small>
                     <form:errors path="customer.billing.buyerReference" cssClass="error" />
                     <span id="error-customer.billing.buyerReference" class="error"></span>
                 </div>

@@ -50,6 +50,15 @@
                                     </div>
                                 </c:if>
                             </div>
+                            <c:if test="${countryStoreCode eq 'NL'}">
+                                <p class="form-text">The Dutch Vertex route supports public authorities only. Use a KVK (0106, 8 digits),
+                                    OIN (0190, 20 digits) or the configured TEST VAT ID (9944) with its separate legal registration.
+                                    Checkout uses UBL 2.1 with card (48), bank transfer (30) or the PO arrangement (57) for invoice, money order, cash on delivery and PayPal. Each PO uses TEST-NL-PO- followed by the order ID. The sample choices below do not affect checkout.</p>
+                                <label for="peppolCheckoutPayeeIban" class="form-label">Checkout payee IBAN (bank transfers only)</label>
+                                <form:input path="peppolCheckoutPayeeIban" id="peppolCheckoutPayeeIban"
+                                            cssClass="form-control" maxlength="42" autocomplete="off" spellcheck="false" />
+                                <form:errors path="peppolCheckoutPayeeIban" cssClass="text-danger" />
+                            </c:if>
                             <p class="form-text">Blank fields use the country profile. Choose a route below for the sample invoice. Checkout uses the buyer type selected in Order summary.</p>
                             <%@ include file="/WEB-INF/jspf/admin/einvoicing-sandbox-inputs.jspf" %>
                             <%@ include file="/WEB-INF/jspf/admin/einvoicing-test-fields.jspf" %>

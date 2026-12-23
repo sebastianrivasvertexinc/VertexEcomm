@@ -31,6 +31,8 @@ import org.springframework.ui.ExtendedModelMap;
 import org.springframework.validation.BeanPropertyBindingResult;
 import org.springframework.web.servlet.mvc.support.RedirectAttributesModelMap;
 
+import java.nio.file.Files;
+import java.nio.file.Path;
 import java.util.Locale;
 import java.util.Arrays;
 import java.util.List;
@@ -599,7 +601,12 @@ class TaxConfigurationControllerTest {
     }
 
     @ParameterizedTest
-    @CsvSource({"ES, ESX1234567T, ES9121000418450200051332", "SI, SI40014312, SI73263000012039086"})
+    @CsvSource({"ES, ESX1234567T, ES9121000418450200051332", "SI, SI40014312, SI73263000012039086",
+            "FR, FR88100000009, FR1420041010050500013M02606",
+            "HR, HR32586971314, HR1210010051863000160",
+            "IS, IS123456, IS140159260076545510730339",
+            "LV, LV00000000000, LV80BANK0000435195001",
+            "LU, LU87654321, LU280019400644750000"})
     void savesPeppolSandboxOptInIndependentlyOfDrafts(String code, String vat, String iban) throws Exception {
         var country = new Country();
         country.setIsoCode(code);
@@ -613,14 +620,29 @@ class TaxConfigurationControllerTest {
         store.setVatNumber(vat);
         submitted.setPeppolCheckoutSandbox(true);
         submitted.setPeppolCheckoutSender("TEST_SENDER");
-        submitted.setPeppolCheckoutSellerScheme("0088");
-        submitted.setPeppolCheckoutSellerEndpoint("TEST_SELLER");
+        submitted.setPeppolCheckoutSellerScheme("FR".equals(code) ? "0225" : "IS".equals(code) ? "0196" : "0088");
+        if ("FR".equals(code)) submitted.setFranceB2gPayeeBic("PSSTFRPP");
+        submitted.setPeppolCheckoutSellerEndpoint("FR".equals(code) ? "100000009_10000000900017" : "TEST_SELLER");
         submitted.setPeppolCheckoutPayeeIban(iban);
 
         var saved = saveEinvoicing();
         assertTrue(saved.isPeppolCheckoutSandbox());
         assertFalse(saved.isPeppolCheckoutPreview());
         assertEquals(iban, saved.getPeppolCheckoutPayeeIban());
+    }
+
+    @Test
+    void everyEinvoicingCountryTabHasAFlag() throws Exception {
+        var model = new ExtendedModelMap();
+        controller.displayEinvoicingConfiguration(model, saveRequest());
+
+        var css = Files.readString(Path.of("src/main/webapp/resources/css/e-invoicing.css"));
+        var tabs = (List<?>) model.getAttribute("einvoicingCountryTabs");
+        for (var item : tabs) {
+            var tab = (TaxConfigurationController.EinvoicingCountryTab) item;
+            assertTrue(css.contains(".einvoicing-flag-" + tab.flagCode() + " {"),
+                    () -> "Missing e-invoicing flag for " + tab.label());
+        }
     }
 
     @Test
@@ -631,7 +653,7 @@ class TaxConfigurationControllerTest {
 
         var tabs = (List<?>) model.getAttribute("einvoicingCountryTabs");
         assertEquals(List.of("United States", "Australia", "Belgium", "Croatia", "Denmark", "Estonia", "Finland", "France", "Germany",
-                        "Greece", "Ireland", "Italy", "Japan", "Lithuania", "Malaysia", "Mexico", "Netherlands", "Norway",
+                        "Greece", "Iceland", "Ireland", "Italy", "Japan", "Latvia", "Lithuania", "Luxembourg", "Malaysia", "Mexico", "Netherlands", "Norway",
                         "Poland", "Portugal", "Romania", "Saudi Arabia", "Serbia", "Slovakia", "Slovenia", "Spain", "Sweden",
                         "United Arab Emirates", "United Kingdom"),
                 tabs.stream().map(TaxConfigurationController.EinvoicingCountryTab.class::cast)
@@ -653,7 +675,7 @@ class TaxConfigurationControllerTest {
     }
 
     @ParameterizedTest
-    @ValueSource(strings = {"FR", "HR", "US", "GR", "IT", "JP", "MY", "NL", "PT", "RO", "SA", "RS", "SE"})
+    @ValueSource(strings = {"FR", "HR", "US", "GR", "IS", "IT", "JP", "LV", "LU", "MY", "NL", "PT", "RO", "SA", "RS", "SE"})
     void keepsTheSelectedTabAfterSaving(String country) throws Exception {
         var request = saveRequest();
         request.setParameter("countryTab", country);
@@ -820,7 +842,7 @@ class TaxConfigurationControllerTest {
     @ParameterizedTest
     @ValueSource(strings = {"AU", "DE", "FR", "BE", "HR", "SK", "PL", "SI", "ES", "IE",
             "DK", "EE", "FI", "LT", "MX", "NO", "AE", "GB", "US",
-            "GR", "IT", "JP", "MY", "NL", "PT", "RO", "SA", "RS", "SE"})
+            "GR", "IS", "IT", "JP", "LV", "LU", "MY", "NL", "PT", "RO", "SA", "RS", "SE"})
     void opensTheMatchingStoreAndItsSandboxRoutesFromEachCountryTab(String code) throws Exception {
         store.setId(1);
         store.setStorename("Default Store");
@@ -842,7 +864,7 @@ class TaxConfigurationControllerTest {
         assertEquals(selectedStore, model.getAttribute("einvoicingStore"));
         assertEquals(List.of(selectedStore), ((Map<?, ?>) model.getAttribute("einvoicingCountryStores")).get(code));
         var routes = Arrays.stream(SandboxInvoiceReference.Route.values())
-                .filter(route -> route != SandboxInvoiceReference.Route.FRANCE_CHECKOUT && route.country().equals(code)).toList();
+                .filter(route -> !route.historicalOnly() && route != SandboxInvoiceReference.Route.FRANCE_CHECKOUT && route.country().equals(code)).toList();
         assertEquals(routes, model.getAttribute("storeSandboxRoutes"));
         String token = (String) model.getAttribute("storeSandboxToken");
         for (var route : routes) {
@@ -850,7 +872,28 @@ class TaxConfigurationControllerTest {
             var reference = new SandboxInvoiceReference(route, UUID.randomUUID());
             var receipt = new VertexFranceSandbox.Submission(reference.messageId(), "fixture");
             var sample = new VertexFranceSandbox.StoreSubmission(receipt, "TEST-1", "test-sender");
-            if (route.countryProfile()) {
+            if (route == SandboxInvoiceReference.Route.NETHERLANDS_B2G) {
+                request.setParameter("nlUblVersion", "2.4");
+                request.setParameter("nlPaymentMeans", "10");
+                assertEquals(400, controller.submitStoreSandbox(route, null, null, null, null, token, request).getStatusCode().value());
+                request.setParameter("nlPaymentMeans", "48");
+                request.setParameter("nlUblVersion", "3.0");
+                assertEquals(400, controller.downloadSandboxVrbl(route, null, null, null, null, token, request).getStatusCode().value());
+                request.setParameter("nlUblVersion", "2.4");
+                request.setParameter("nlPurchaseOrder", "PO-42");
+                byte[] xml = new byte[]{4, 8};
+                when(orders.renderCountryProfileExample(org.mockito.ArgumentMatchers.eq(selectedStore),
+                        org.mockito.ArgumentMatchers.any(TaxConfiguration.class), org.mockito.ArgumentMatchers.eq(route)))
+                        .thenAnswer(call -> {
+                            var options = call.getArgument(1, TaxConfiguration.class).getEinvoicingSandboxInputs();
+                            assertEquals("2.4", options.get("nlUblVersion"));
+                            assertEquals("48", options.get("nlPaymentMeans"));
+                            assertEquals("PO-42", options.get("nlPurchaseOrder"));
+                            return xml;
+                        });
+                when(sandbox.submitProfileExample(route, xml, selectedStore.getId())).thenReturn(sample);
+                assertEquals(xml, controller.downloadSandboxVrbl(route, null, null, null, null, token, request).getBody());
+            } else if (route.countryProfile()) {
                 byte[] xml = new byte[]{1, 2, 3};
                 when(orders.renderCountryProfileExample(selectedStore, null, route)).thenReturn(xml);
                 when(sandbox.submitProfileExample(route, xml, selectedStore.getId())).thenReturn(sample);
@@ -888,7 +931,7 @@ class TaxConfigurationControllerTest {
         assertEquals(true, model.getAttribute("einvoicingProfileStore"));
         assertEquals(List.of(selected), ((Map<?, ?>) model.getAttribute("einvoicingCountryStores")).get(code));
         var routes = (List<?>) model.getAttribute("storeSandboxRoutes");
-        assertEquals(code.equals("IT") || code.equals("PT") ? 1 : 2, routes.size());
+        assertEquals(List.of("IT", "NL", "PT").contains(code) ? 1 : 2, routes.size());
         assertTrue(routes.stream().map(SandboxInvoiceReference.Route.class::cast)
                 .allMatch(route -> route.countryProfile() && code.equals(route.country())));
     }
@@ -903,7 +946,8 @@ class TaxConfigurationControllerTest {
         store.setStorename("Local merchant");
         store.setStoreaddress("Test street");
         store.setStorecity("Test city");
-        store.setVatNumber("TEST-42");
+        store.setStorepostalcode("1234 AB");
+        store.setVatNumber("NL".equals(code) ? "NL856611190B01" : "TEST-42");
         var currency = new com.salesmanager.core.model.reference.currency.Currency();
         currency.setCurrency(java.util.Currency.getInstance("EUR"));
         store.setCurrency(currency);
@@ -935,7 +979,7 @@ class TaxConfigurationControllerTest {
     }
 
     @ParameterizedTest
-    @ValueSource(strings = {"AU", "DE", "FR", "BE", "HR", "SK", "SI", "ES", "IE", "DK", "EE", "FI", "LT", "MX", "NO", "AE", "GB"})
+    @ValueSource(strings = {"AU", "DE", "FR", "BE", "HR", "SK", "SI", "ES", "IE", "DK", "EE", "FI", "IS", "LT", "LV", "LU", "MX", "NO", "AE", "GB"})
     void switchesBetweenStoresWithIndependentCheckoutTestSettings(String code) throws Exception {
         var country = new Country();
         country.setIsoCode(code);
@@ -1172,7 +1216,7 @@ class TaxConfigurationControllerTest {
                 VertexFranceSandbox.MessageStatus.TRANSMITTED, "Buyer access point acknowledged receipt (AS4)",
                 "Accepted by Croatian Tax Administration", "Awaiting payment", "", true));
 
-        assertEquals(List.of(route), model.getAttribute("storeSandboxRoutes"));
+        assertEquals(List.of(route, SandboxInvoiceReference.Route.CROATIA_B2G), model.getAttribute("storeSandboxRoutes"));
         assertEquals(messageId.toString(), controller.submitStoreSandbox(route, null, null, null, "65782857021", token, request)
                 .getBody().get("messageId"));
         var statuses = controller.storeSandboxStatus(route, messageId, token, request).getBody();
@@ -1182,7 +1226,7 @@ class TaxConfigurationControllerTest {
     }
 
     @ParameterizedTest
-    @EnumSource(value = SandboxInvoiceReference.Route.class, names = {"CROATIA_B2B", "POLAND_B2B", "MEXICO_B2B"})
+    @EnumSource(value = SandboxInvoiceReference.Route.class, names = {"CROATIA_B2B", "POLAND_B2B", "POLAND_B2G", "MEXICO_B2B"})
     void downloadsTheCountryVrblExampleWithoutSubmittingATestInvoice(SandboxInvoiceReference.Route route) throws Exception {
         store.setId(1);
         var country = new Country();

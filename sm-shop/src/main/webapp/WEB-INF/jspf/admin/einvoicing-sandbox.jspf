@@ -30,7 +30,7 @@
               data-buyer-reference="<c:out value='${storeSandboxBuyerReference}' />"
               data-submitted-seller="<c:out value='${storeSandboxSlovakEndpoints.seller()}' />"
               data-submitted-buyer="<c:out value='${storeSandboxSlovakEndpoints.buyer()}' />">
-        <h2 id="einvoicing-sandbox-title">${croatianStore ? 'Croatia domestic B2B sandbox' : (polishStore ? 'Poland domestic B2B sandbox' : 'Vertex sandbox test')}</h2>
+        <h2 id="einvoicing-sandbox-title">${croatianStore ? 'Croatia domestic sandbox' : (polishStore ? 'Poland invoice sandbox' : 'Vertex sandbox test')}</h2>
         <p class="form-text">
             Uses seller details from <strong><c:out value="${einvoicingStore.storename}" /></strong>.
             Sends a test item to <strong><c:out value="${storeSandboxProfile}" /></strong>.
@@ -40,7 +40,8 @@
             </c:choose>
         </p>
         <c:if test="${croatianStore}">
-            <p class="form-text">Sends a CIUS-HR invoice in EUR. Use an OIB registered for the buyer in the Croatia test directory.</p>
+            <p class="form-text" data-croatia-workflow="CROATIA_B2B">CIUS-HR requires a registered buyer OIB and sends the invoice in EUR.</p>
+            <p class="form-text" data-croatia-workflow="CROATIA_B2G">The Peppol sample uses the registered seller VAT ID and public authority endpoint.</p>
         </c:if>
         <div class="d-flex flex-wrap gap-2">
             <button type="button" class="btn btn-primary" data-sandbox-send>Send synthetic test invoice</button>
@@ -53,16 +54,19 @@
             </div>
             <p class="invoice-transmission-notice" role="status" aria-atomic="true" data-sandbox-result hidden></p>
             <div class="invoice-transmission-meta" data-sandbox-message-meta hidden>
+                <c:if test="${einvoicingStore.country.isoCode eq 'NL'}">
+                    <p data-nl-submitted hidden></p>
+                </c:if>
                 <p>Message ID <code data-transmission-message></code></p>
                 <button class="invoice-transmission-copy" type="button" data-transmission-copy>Copy message ID</button>
-                <p data-sandbox-reference hidden>${polishStore or croatianStore or countryStoreCode eq 'MX' ? 'Test invoice number' : 'Buyer reference'} <code></code></p>
+                <p data-sandbox-reference hidden>${croatianStore or polishStore ? 'Invoice or buyer reference' : (countryStoreCode eq 'MX' ? 'Test invoice number' : 'Buyer reference')} <code></code></p>
                 <c:if test="${slovakStore}">
                     <p data-sandbox-submitted-seller hidden>Submitted seller <code></code></p>
                     <p data-sandbox-submitted-buyer hidden>Submitted buyer <code></code></p>
                 </c:if>
             </div>
             <c:set var="transmissionSeller" value="${einvoicingStore.storename}" />
-            <c:set var="transmissionRecipient" value="${croatianStore ? 'Buyer access point' : (polishStore ? 'KSeF sandbox' : 'Synthetic buyer')}" />
+            <c:set var="transmissionRecipient" value="${croatianStore ? 'Buyer access point' : 'Test buyer'}" />
             <c:set var="transmissionFinalStep" value="${croatianStore ? 'Sent to buyer access point' : 'Transmitted'}" />
             <%@ include file="/WEB-INF/jspf/einvoice-transmission-route.jspf" %>
             <c:if test="${croatianStore}">

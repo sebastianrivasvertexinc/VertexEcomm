@@ -1,0 +1,82 @@
+﻿{
+    "messageId":  "6eec465f-fe46-11f1-9124-83afb9a3972d",
+    "documentReference":  "FR-B2B-17c52cd8-516",
+    "senderName":  "Vertex PROD End2End Corporation A Unit 1",
+    "receiverName":  "EDOC - France (XML to ecosioPA)",
+    "documentTypeId":  "XML_UBL-EN16931-FR_CIUS_2p1_INVOIC",
+    "lastError":  {
+                      "errorCode":  "333",
+                      "errorCodeTextLong":  "An error occurred during the conversion of the document. For details, see the logs below.",
+                      "errorCodeTextShort":  "Error during conversion.",
+                      "reason":  "MAPPING_FAILED",
+                      "details":  "Converting the document to a different format failed."
+                  },
+    "statusHistory":  [
+                          {
+                              "statusId":  0,
+                              "messageStatus":  "REQUEST_RECEIVED",
+                              "timestamp":  "2026-12-22T20:29:48.805Z",
+                              "messageSize":  8570
+                          },
+                          {
+                              "statusId":  1,
+                              "messageStatus":  "RECEIVED",
+                              "timestamp":  "2026-12-22T20:29:48.956Z",
+                              "messageSize":  6415
+                          },
+                          {
+                              "statusId":  2,
+                              "messageStatus":  "APPLIED_SCRIPT",
+                              "timestamp":  "2026-12-22T20:29:49.038Z",
+                              "messageSize":  6415
+                          },
+                          {
+                              "statusId":  3,
+                              "messageStatus":  "VALIDATED",
+                              "timestamp":  "2026-12-22T20:29:49.109Z",
+                              "messageSize":  6415
+                          },
+                          {
+                              "statusId":  4,
+                              "messageStatus":  "CONVERTED",
+                              "timestamp":  "2026-12-22T20:29:49.308Z",
+                              "messageSize":  6415
+                          },
+                          {
+                              "statusId":  5,
+                              "messageStatus":  "VALIDATED",
+                              "timestamp":  "2026-12-22T20:29:49.4Z",
+                              "messageSize":  6415
+                          },
+                          {
+                              "statusId":  6,
+                              "messageStatus":  "CONVERTED",
+                              "timestamp":  "2026-12-22T20:29:49.585Z",
+                              "messageSize":  5140
+                          },
+                          {
+                              "statusId":  7,
+                              "messageStatus":  "APPLIED_SCRIPT",
+                              "timestamp":  "2026-12-22T20:29:49.624Z",
+                              "messageSize":  5140
+                          },
+                          {
+                              "statusId":  8,
+                              "messageStatus":  "CONVERTED",
+                              "timestamp":  "2026-12-22T20:29:49.805Z",
+                              "messageSize":  5140
+                          },
+                          {
+                              "statusId":  9,
+                              "messageStatus":  "CONVERTED",
+                              "timestamp":  "2026-12-22T20:29:50Z",
+                              "messageSize":  5140
+                          },
+                          {
+                              "statusId":  10,
+                              "messageStatus":  "EXCEPTION",
+                              "timestamp":  "2026-12-22T20:29:50.104Z",
+                              "messageSize":  5140
+                          }
+                      ]
+}

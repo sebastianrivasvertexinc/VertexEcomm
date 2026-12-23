@@ -68,6 +68,9 @@ public class HardcodedValueFetcher {
         if (StringUtils.isBlank(country)) {
             return null;
         }
+        if ("FR".equalsIgnoreCase(country)) return StringUtils.trimToNull(sandboxValue("FR", "AccountingSupplierPartyVAT"));
+        // The legacy Croatian document ID is not a valid OIB for a new merchant.
+        if ("HR".equalsIgnoreCase(country)) return StringUtils.trimToNull(sandboxValue("HR", "AccountingSupplierPartyVAT"));
         return StringUtils.trimToNull(getHardcodedValue(country.toUpperCase(Locale.ROOT), "AccountingSupplierPartyVAT"));
     }
 

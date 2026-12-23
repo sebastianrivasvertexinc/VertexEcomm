@@ -1300,7 +1300,7 @@ public class ShoppingOrderController extends AbstractController {
 		model.addAttribute("checkoutBusinessAllowed", options.business());
 		model.addAttribute("mexicoCfdiCheckout", "MX".equals(country));
 		model.addAttribute("checkoutTestBuyers", CheckoutTestBuyerFields.forSeller(country, store.getId(), config, options));
-		if (List.of("MX", "HR", "FR").contains(country)) return;
+		if ("MX".equals(country) || (!options.government() && List.of("HR", "FR").contains(country))) return;
 		model.addAttribute("peppolInvoiceCountry", country);
 		if (CountryProfileInvoice.supports(country)) {
 			model.addAttribute("checkoutCountryProfile", true);
