@@ -10,6 +10,9 @@
             </c:forEach>
         </template>
         <span id="einvoicing-test-fields-status" class="form-text me-auto" role="status"></span>
+        <c:if test="${not empty storeSandboxRoutes}">
+            <button type="button" id="einvoicing-apply-profiles" class="btn btn-outline-secondary">Load selected TEST parties</button>
+        </c:if>
         <button type="button" id="einvoicing-fill-test-fields" class="btn btn-outline-secondary" hidden>Fill in blanks</button>
     </div>
 </c:if>

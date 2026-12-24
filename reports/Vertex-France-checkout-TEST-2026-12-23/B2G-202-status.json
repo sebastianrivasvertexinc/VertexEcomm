@@ -1,0 +1,42 @@
+{
+    "checkedAt":  "2026-12-24T02:49:38.8414119Z",
+    "environment":  "Vertex TEST",
+    "originalMessageId":  "f2ead802-fef7-11f1-bbd3-c72d2a632268",
+    "messageInfo":  {
+                        "messageId":  "f73811d9-fef7-11f1-96f7-fff57b2da080",
+                        "senderUuid":  "5eb5f589-54ec-4179-a382-8c405a227802",
+                        "senderName":  "EDOC - France (XML to ecosioPA)",
+                        "receiverUuid":  "7cc9d2b0-8572-4984-9a18-0b28b0109f02",
+                        "receiverName":  "Vertex PROD Sales Corporation A Unit 1",
+                        "receivedAt":  "2026-12-23T17:40:41.045Z",
+                        "status":  "PROCESSING",
+                        "messageSize":  3858,
+                        "documentTypeId":  "XML_VERTEX_UBL_1p0_APPLICATIONRESPONSE",
+                        "mimeType":  "XML",
+                        "charset":  "UTF-8",
+                        "fileName":  "f73811d9-fef7-11f1-96f7-fff57b2da080.xml",
+                        "lastChanged":  "2026-12-23T17:40:41.045Z",
+                        "reference":  "CPRO_DEMO_202_FR-B2G-000f34-eug_20261223174037"
+                    },
+    "externalReferences":  {
+                               "PEPPOL_DOCUMENT_ID":  "urn:un:unece:uncefact:data:standard:CrossDomainAcknowledgementAndResponse:100::CrossDomainAcknowledgementAndResponse##urn:peppol:france:billing:cdv:1.0::D22B"
+                           },
+    "history":  [
+                    {
+                        "timestamp":  "2026-12-23T17:40:38.470Z",
+                        "status":  "PROCESSING",
+                        "message":  "PA CDAR received with code: 202"
+                    }
+                ],
+    "error":  null,
+    "matchedMessageMetadata":  [
+                                   {
+                                       "messageId":  "f73811d9-fef7-11f1-96f7-fff57b2da080",
+                                       "reference":  "CPRO_DEMO_202_FR-B2G-000f34-eug_20261223174037",
+                                       "status":  "PROCESSING",
+                                       "receivedAt":  "2026-12-23T17:40:41.045Z"
+                                   }
+                               ],
+    "metadataRowsChecked":  674,
+    "metadataRowsAvailable":  674
+}

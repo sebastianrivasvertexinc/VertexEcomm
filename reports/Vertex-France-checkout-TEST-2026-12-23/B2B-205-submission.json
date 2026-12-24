@@ -1,0 +1,12 @@
+{
+    "environment":  "Vertex TEST",
+    "profile":  "END2END",
+    "invoice":  "FR-B2B-000f34-euf",
+    "purchaseMessageId":  "ed9a5e2f-fef7-11f1-9cbe-97e174898fd0",
+    "approvalId":  "FR-B2B-000f34-euf_205_20261224030633#380_20261223",
+    "checkedSales":  674,
+    "checkedEnd2End":  609,
+    "startedAt":  "2026-12-24T03:11:15.4683718Z",
+    "httpStatus":  200,
+    "messageId":  "aea02e7d-ff47-11f1-89a9-153d4486e290"
+}

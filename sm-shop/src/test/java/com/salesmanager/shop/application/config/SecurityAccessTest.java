@@ -1179,6 +1179,7 @@ class SecurityAccessTest {
                 String name = field.attr("name");
                 String value = switch (name) {
                     case "einvoicing-sandbox-route" -> field.select("option").last().val();
+                    case "einvoicing-seller-profile", "einvoicing-buyer-profile" -> field.selectFirst("option[selected]").val();
                     case "einvoicing-sandbox-buyer-oib" -> "65782857021";
                     case "einvoicing-sandbox-buyer-nip" -> "5250007558";
                     case "einvoicing-sandbox-order-id" -> "4711";

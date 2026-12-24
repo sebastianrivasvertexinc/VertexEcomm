@@ -126,7 +126,7 @@ public final class CountryProfileInvoice {
 
     public static String sender(String country, TaxConfiguration settings) {
         return StringUtils.defaultIfBlank(settings.getPeppolCheckoutSender(),
-                HardcodedValueFetcher.sandboxValue(country, "Sender")).trim();
+                HardcodedValueFetcher.sandboxValue(country, "Sender", settings)).trim();
     }
 
     public static void validateSeller(Route route, MerchantStore store, TaxConfiguration settings) {
@@ -135,7 +135,7 @@ public final class CountryProfileInvoice {
             throw new IllegalArgumentException("Select a matching country invoice route.");
         }
         String country = route.country();
-        if (!route.receiver().equals(HardcodedValueFetcher.sandboxValue(country, "Receiver"))
+        if (!route.receiver().equals(HardcodedValueFetcher.sandboxValue(country, "Receiver", settings))
                 || StringUtils.isBlank(sender(country, settings))) {
             throw new IllegalArgumentException("Check the Vertex TEST sender and receiver for " + country + ".");
         }
@@ -173,7 +173,7 @@ public final class CountryProfileInvoice {
 
     static String value(Route route, TaxConfiguration settings, Billing buyer, String field) {
         String country = route.country();
-        String fallback = HardcodedValueFetcher.sandboxValue(country, field);
+        String fallback = HardcodedValueFetcher.sandboxValue(country, field, settings);
         if (route == Route.NETHERLANDS_B2G) {
             // Old End2End VAT defaults caused hub error 260. Resolve only those exact pairs
             // to the registered aliases for both the sample and checkout renderers.

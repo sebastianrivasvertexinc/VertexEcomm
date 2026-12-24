@@ -308,7 +308,7 @@ class CountryProfileInvoiceTest {
         when(taxes.currencyConversion(eq(storefront), eq(route.country()), any(), eq(order.getTotal()))).thenReturn(conversion);
         var sandbox = mock(VertexFranceSandbox.class);
         var receipt = new VertexFranceSandbox.Submission(ref.messageId(), "test receipt");
-        when(sandbox.submitCountryProfile(eq(route), any(byte[].class), eq(seller.getId()))).thenReturn(receipt);
+        when(sandbox.submitCountryProfile(eq(route), any(byte[].class), eq(seller.getId()), eq(config))).thenReturn(receipt);
         ReflectionTestUtils.setField(service, "taxService", taxes);
         ReflectionTestUtils.setField(service, "franceSandbox", sandbox);
         for (int attempt = 0; attempt < 2; attempt++) {
@@ -318,7 +318,7 @@ class CountryProfileInvoiceTest {
         assertEquals("test receipt", order.getEInvoiceRestCall());
         assertSame(usd, order.getCurrency());
         var payload = ArgumentCaptor.forClass(byte[].class);
-        verify(sandbox).submitCountryProfile(eq(route), payload.capture(), eq(seller.getId()));
+        verify(sandbox).submitCountryProfile(eq(route), payload.capture(), eq(seller.getId()), eq(config));
         var doc = DocumentBuilderFactory.newDefaultNSInstance().newDocumentBuilder()
                 .parse(new ByteArrayInputStream(payload.getValue()));
         if (route == Route.NETHERLANDS_B2G) {

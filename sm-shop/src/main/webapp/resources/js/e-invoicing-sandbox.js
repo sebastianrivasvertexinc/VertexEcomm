@@ -4,6 +4,13 @@
     const country = panel.closest('.einvoicing-country');
     const inputs = country.querySelector('[data-sandbox-inputs]');
     const route = inputs.querySelector('[data-sandbox-route]');
+    const profiles = inputs.querySelectorAll('[data-sandbox-profile]');
+    const flow = panel.querySelector('[data-profile-flow]');
+    function showFlow() {
+        if (flow) flow.textContent = Array.from(profiles, field => field.selectedOptions[0].textContent.trim()).join(' \u2192 ');
+    }
+    profiles.forEach(field => field.addEventListener('change', showFlow));
+    showFlow();
     const sender = inputs.querySelector('[data-sandbox-sender]');
     const sellerVat = inputs.querySelector('[data-sandbox-seller-vat]');
     const buyerNip = inputs.querySelector('[data-sandbox-buyer-nip]');
@@ -274,6 +281,7 @@
                 buyerNip: selected === 'POLAND_B2B' ? buyerNip.value.trim() : '',
                 buyerOib: selected === 'CROATIA_B2B' ? buyerOib.value.trim() : ''
             });
+            for (const field of profiles) options.body.set(field.name, field.value);
             if (selected === 'NETHERLANDS_B2G') {
                 for (const field of inputs.querySelectorAll('[data-nl-sample]')) {
                     options.body.set(field.name, field.value.trim());

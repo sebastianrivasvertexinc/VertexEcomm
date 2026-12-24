@@ -187,12 +187,20 @@ OrderProductDownloadRepository orderProductDownloadRepository) {
     @Override
     @org.springframework.transaction.annotation.Transactional
     public boolean linkFranceSandboxInvoice(Long orderId, MerchantStore store, UUID messageId, String restCall) {
+        return linkFranceSandboxInvoice(orderId, store, new SandboxInvoiceReference(Route.FRANCE_PEPPOL, messageId), restCall);
+    }
+
+    @Override
+    @org.springframework.transaction.annotation.Transactional
+    public boolean linkFranceSandboxInvoice(Long orderId, MerchantStore store, SandboxInvoiceReference sample, String restCall) {
+        if (sample.route() != Route.FRANCE_PEPPOL) return false;
+        UUID messageId = sample.messageId();
         Order order = orderRepository.lockByIdAndStore(orderId, store.getId());
         if (order == null
                 || !EInvoiceRouting.domesticFranceBusiness(order, EInvoiceRouting.domesticCountry(order, store, null))) {
             return false;
         }
-        String reference = VertexFranceSandbox.orderReference(messageId);
+        String reference = sample.storedValue();
         if (reference.equals(order.getEInvoiceId())) {
             return true;
         }
@@ -202,7 +210,7 @@ OrderProductDownloadRepository orderProductDownloadRepository) {
         order.setEInvoiceId(reference);
         order.setEInvoiceRestCall(restCall);
         String details = "Sandbox sample linked to order #%d for store %s. Profile %s. Receiver %s."
-                .formatted(orderId, store.getCode(), VertexFranceSandbox.DEFAULT_PROFILE, Route.FRANCE_PEPPOL.receiver());
+                .formatted(orderId, store.getCode(), sample.profileName(), Route.FRANCE_PEPPOL.receiver());
         if (order.getTotal() != null && order.getCurrency() != null) {
             details += " Order total " + order.getTotal().toPlainString() + " " + order.getCurrency().getCode() + ".";
         }
@@ -1686,9 +1694,9 @@ OrderProductDownloadRepository orderProductDownloadRepository) {
         var xml = renderProfileInvoice(order, customer, tax, seller, settings, route, new HashMap<>(), null);
         if (settings.isPeppolCheckoutPreview()) saveVrblDraft(order, xml);
         if (!settings.isPeppolCheckoutSandbox()) return null;
-        var receipt = franceSandbox.submitCountryProfile(route, xml, seller.getId());
+        var receipt = franceSandbox.submitCountryProfile(route, xml, seller.getId(), settings);
         order.setEInvoiceRestCall(receipt.restCall());
-        return new SandboxInvoiceReference(route, receipt.messageId()).storedValue();
+        return receipt.reference(route).storedValue();
     }
 
     private byte[] renderProfileInvoice(Order order, Customer customer, VtxTaxCalc tax, MerchantStore seller,
@@ -1760,11 +1768,11 @@ OrderProductDownloadRepository orderProductDownloadRepository) {
         buyer.setPostalCode(store.getStorepostalcode());
         buyer.setTelephone(store.getStorephone());
         buyer.setBuyerType(route.authority() ? InvoiceBuyerType.PUBLIC_AUTHORITY : InvoiceBuyerType.BUSINESS);
-        buyer.setBuyerReference(StringUtils.defaultIfBlank(HardcodedValueFetcher.sandboxValue(country, "BuyerReference"),
+        buyer.setBuyerReference(StringUtils.defaultIfBlank(HardcodedValueFetcher.sandboxValue(country, "BuyerReference", settings),
                 "TEST-" + UUID.randomUUID().toString().substring(0, 8)));
-        buyer.setVatNumber(HardcodedValueFetcher.sandboxValue(country, "AccountingCustomerPartyVAT"));
-        buyer.setPeppolScheme(HardcodedValueFetcher.sandboxValue(country, "ReceiverEndpointIDSchemeID"));
-        buyer.setPeppolEndpoint(HardcodedValueFetcher.sandboxValue(country, "ReceiverEndpointID"));
+        buyer.setVatNumber(HardcodedValueFetcher.sandboxValue(country, "AccountingCustomerPartyVAT", settings));
+        buyer.setPeppolScheme(HardcodedValueFetcher.sandboxValue(country, "ReceiverEndpointIDSchemeID", settings));
+        buyer.setPeppolEndpoint(HardcodedValueFetcher.sandboxValue(country, "ReceiverEndpointID", settings));
         return renderExample(store, config, buyer, route);
     }
 
@@ -2473,9 +2481,9 @@ OrderProductDownloadRepository orderProductDownloadRepository) {
             paymentMean.getPaymentID().clear();
             paymentMean.setPayeeFinancialAccount(null);
         } else if (franceB2b) {
-            invoiceExtension.getRoutingDetails().setSender(HardcodedValueFetcher.sandboxValue("FR", "Sender"));
-            setFranceCheckoutParty(eInv.getAccountingSupplierParty().getParty(), store.getStorename(), "Sender");
-            setFranceCheckoutParty(eInv.getAccountingCustomerParty().getParty(), order.getBilling().getCompany(), "Receiver");
+            invoiceExtension.getRoutingDetails().setSender(HardcodedValueFetcher.sandboxValue("FR", "Sender", configuration));
+            setFranceCheckoutParty(eInv.getAccountingSupplierParty().getParty(), store.getStorename(), "Sender", configuration);
+            setFranceCheckoutParty(eInv.getAccountingCustomerParty().getParty(), order.getBilling().getCompany(), "Receiver", configuration);
             eInv.getAccountingCustomerParty().setSupplierAssignedAccountID(null);
             eInv.setBuyerReference(null);
             eInv.getNote().clear();
@@ -2536,7 +2544,7 @@ OrderProductDownloadRepository orderProductDownloadRepository) {
                 if (localVrblEnabled(sandboxRoute, configuration)) saveVrblDraft(order, xml);
                 var receipt = franceSandbox.submitPeppolCheckout(sandboxRoute, xml, configuration, store.getId());
                 order.setEInvoiceRestCall(receipt.restCall());
-                return new SandboxInvoiceReference(sandboxRoute, receipt.messageId()).storedValue();
+                return receipt.reference(sandboxRoute).storedValue();
             }
             if (preview) {
                 Files.createDirectories(outputDirectory);
@@ -2607,12 +2615,12 @@ OrderProductDownloadRepository orderProductDownloadRepository) {
         };
     }
 
-    private static void setFranceCheckoutParty(PartyType party, String company, String prefix) {
+    private static void setFranceCheckoutParty(PartyType party, String company, String prefix, TaxConfiguration configuration) {
         var vat = party.getPartyTaxScheme().getFirst().getCompanyID();
         vat.setValue(PeppolOrderInvoice.compact(vat.getValue()));
         String siren = FranceFlux.siren(vat.getValue());
-        String registered = HardcodedValueFetcher.sandboxValue("FR", prefix + "EndpointID");
-        String scheme = HardcodedValueFetcher.sandboxValue("FR", prefix + "EndpointIDSchemeID");
+        String registered = HardcodedValueFetcher.sandboxValue("FR", prefix + "EndpointID", configuration);
+        String scheme = HardcodedValueFetcher.sandboxValue("FR", prefix + "EndpointIDSchemeID", configuration);
         party.setEndpointID(new EndpointIDType());
         party.getEndpointID().setSchemeID("0225");
         party.getEndpointID().setValue(FranceFlux.endpoint(scheme, registered, false) && registered.startsWith(siren)

@@ -1,0 +1,33 @@
+{
+    "checkedAt":  "2026-12-24T03:12:03.9973541Z",
+    "environment":  "Vertex TEST",
+    "invoice":  "FR-B2B-000f34-euf",
+    "messageInfo":  {
+                        "messageId":  "aea02e7d-ff47-11f1-89a9-153d4486e290",
+                        "senderUuid":  "b2771c23-b27e-465b-967d-3894c3b82196",
+                        "senderName":  "Vertex PROD End2End Corporation A Unit 1",
+                        "receiverUuid":  "5eb5f589-54ec-4179-a382-8c405a227802",
+                        "receiverName":  "EDOC - France (XML to ecosioPA)",
+                        "receivedAt":  "2026-12-24T03:11:18.888Z",
+                        "status":  "TRANSMITTED",
+                        "messageSize":  3522,
+                        "documentTypeId":  "XML_FRANCE_1p0_CDAR-APPLICATIONRESPONSE",
+                        "mimeType":  "MULTIPART",
+                        "charset":  "UTF-8",
+                        "fileName":  "aea02e7d-ff47-11f1-89a9-153d4486e290.xml",
+                        "lastChanged":  "2026-12-24T03:11:18.888Z",
+                        "reference":  "FR-B2B-000f34-euf_205_20261224030633#380_20261223"
+                    },
+    "history":  [
+                    {
+                        "timestamp":  "2026-12-24T03:11:18.806Z",
+                        "status":  "TRANSMITTED",
+                        "message":  "CDAR sent to other PA. Positive ACK in response."
+                    }
+                ],
+    "error":  null,
+    "externalReferences":  {
+                               "PEPPOL_DOCUMENT_ID":  "urn:un:unece:uncefact:data:standard:CrossDomainAcknowledgementAndResponse:100::CrossDomainAcknowledgementAndResponse##urn:peppol:france:billing:cdv:1.0::D22B"
+                           },
+    "draftIdenticalToSubmitted":  true
+}

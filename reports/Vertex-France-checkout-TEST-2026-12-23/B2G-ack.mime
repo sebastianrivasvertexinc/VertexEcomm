@@ -1,0 +1,66 @@
+Date: Wed, 23 Dec 2026 18:46:34 +0100 (CET)
+
+------=_Part_23412_2080001654.1798047994768
+Date: Wed, 23 Dec 2026 18:46:34 +0100 (CET)
+Message-ID: <1388825663.23411.1798047994768@erika20211228.pnft4frfnt4e1gpnxzkhrpfvda.fx.internal.cloudapp.net>
+MIME-Version: 1.0
+Content-Type: multipart/report; report-type=disposition-notification; 
+	boundary="----=_Part_23409_1446146357.1798047994768"
+
+------=_Part_23409_1446146357.1798047994768
+Content-Type: text/plain
+Content-Transfer-Encoding: 7bit
+
+The AS2 message has been received. Thank you for exchanging AS2 messages with mendelson opensource AS2.
+Please download your free copy of mendelson opensource AS2 today at http://opensource.mendelson-e-c.com
+
+
+------=_Part_23409_1446146357.1798047994768
+Content-Type: message/disposition-notification
+Content-Transfer-Encoding: 7bit
+
+Reporting-UA: mendelson opensource AS2
+Original-Recipient: rfc822; as2_a_testfirma
+Final-Recipient: rfc822; as2_a_testfirma
+Original-Message-ID: <f3e82347-fef7-11f1-9cbe-11246d6f66fa_gNUL8@ecosio>
+Disposition: automatic-action/MDN-sent-automatically; processed
+Received-Content-MIC: Sr03VLQmKOLdufm6qOYXfRvl+26WKdL5dXpWBfqOz3CC7Mm4Rtp4TlnuKhe4apeb186Us9HqZZ5/8QyvuVjvCg==, sha-512
+
+------=_Part_23409_1446146357.1798047994768--
+
+------=_Part_23412_2080001654.1798047994768
+Content-Type: application/pkcs7-signature; name=smime.p7s; smime-type=signed-data
+Content-Transfer-Encoding: base64
+Content-Disposition: attachment; filename="smime.p7s"
+Content-Description: S/MIME Cryptographic Signature
+
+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
+BklJAAAAAAAA
+------=_Part_23412_2080001654.1798047994768--

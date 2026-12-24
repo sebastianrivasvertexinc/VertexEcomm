@@ -1,0 +1,53 @@
+{
+    "checkedAt":  "2026-12-24T03:05:27.7023886Z",
+    "environment":  "Vertex TEST",
+    "profile":  "END2END",
+    "salesInvoiceMessageId":  "ec12fa99-fef7-11f1-89a9-d193f8f4fd6f",
+    "messageInfo":  {
+                        "messageId":  "ed9a5e2f-fef7-11f1-9cbe-97e174898fd0",
+                        "senderUuid":  "5eb5f589-54ec-4179-a382-8c405a227802",
+                        "senderName":  "EDOC - France (XML to ecosioPA)",
+                        "receiverUuid":  "b2771c23-b27e-465b-967d-3894c3b82196",
+                        "receiverName":  "Vertex PROD End2End Corporation A Unit 1",
+                        "receivedAt":  "2026-12-23T18:00:42.288Z",
+                        "status":  "TRANSMITTED",
+                        "messageSize":  6112,
+                        "documentTypeId":  "XML_VERTEX_UBL_2p0_INVOIC",
+                        "mimeType":  "XML",
+                        "charset":  "UTF-8",
+                        "fileName":  "ed9a5e2f-fef7-11f1-9cbe-97e174898fd0.xml",
+                        "lastChanged":  "2026-12-23T18:00:42.288Z",
+                        "reference":  "FR-B2B-000f34-euf"
+                    },
+    "history":  null,
+    "error":  null,
+    "metadataRowsChecked":  609,
+    "metadataRowsAvailable":  609,
+    "matchedMessageMetadata":  [
+                                   {
+                                       "messageId":  "ed9a5e2f-fef7-11f1-9cbe-97e174898fd0",
+                                       "reference":  "FR-B2B-000f34-euf",
+                                       "status":  "TRANSMITTED",
+                                       "receivedAt":  "2026-12-23T18:00:42.288Z",
+                                       "documentTypeId":  "XML_VERTEX_UBL_2p0_INVOIC",
+                                       "senderName":  "EDOC - France (XML to ecosioPA)",
+                                       "receiverName":  "Vertex PROD End2End Corporation A Unit 1"
+                                   }
+                               ],
+    "matchedSalesLifecycleFields":  [
+                                        {
+                                            "code":  "202",
+                                            "ExchangedDocument":  "FR-B2B-000f34-euf--202",
+                                            "IssuerAssignedID":  "FR-B2B-000f34-euf",
+                                            "ProcessConditionCode":  "202",
+                                            "ProcessCondition":  "Reçue de la plateforme"
+                                        },
+                                        {
+                                            "code":  "203",
+                                            "ExchangedDocument":  "FR-B2B-000f34-euf--203",
+                                            "IssuerAssignedID":  "FR-B2B-000f34-euf",
+                                            "ProcessConditionCode":  "203",
+                                            "ProcessCondition":  "Mise à disposition"
+                                        }
+                                    ]
+}

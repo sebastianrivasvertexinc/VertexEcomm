@@ -273,10 +273,11 @@ class InvoiceXmlTest {
         try (var countryConfig = mockStatic(HardcodedValueFetcher.class, invocation -> switch (
                 invocation.<String>getArgument(1)) {
             case "DecimalScale", "DecimalScalePercent" -> "2";
-            case "Sender", "SenderEndpointID" -> "VERTEX_PROD_END2END_COR_A_UNIT1";
+            case "SenderEndpointID" -> "111111155";
+            case "Sender" -> "VERTEX_PROD_SALES_COR_A_UNIT1";
             case "Receiver" -> "GENERIC_PEPPOL_UBL_FR_1p0p0";
-            case "ReceiverEndpointID" -> "VERTEX_PROD_SALES_COR_A_UNIT1";
-            case "SenderEndpointIDSchemeID", "ReceiverEndpointIDSchemeID" -> "9957";
+            case "ReceiverEndpointID" -> "111111151";
+            case "SenderEndpointIDSchemeID", "ReceiverEndpointIDSchemeID" -> "0225";
             case "PaymentMeansValue" -> "10";
             case "PaymentTermsCode" -> "VRBL:FR:TP01";
             case "PaymentTermsNote" -> "Due on Delivery";
@@ -287,11 +288,11 @@ class InvoiceXmlTest {
             MerchantStore store = new MerchantStore();
             store.setCode("FR_TEST");
             store.setStorename("Test Seller");
-            store.setVatNumber("FR88100000009");
+            store.setVatNumber("FR58111111155");
             store.setStoreaddress("1 Rue Test");
             store.setStorecity("Paris");
             store.setStorepostalcode("75001");
-            Order order = frenchOrder(store, "FR37 200 000 008");
+            Order order = frenchOrder(store, "FR46 111 111 151");
             store.setCountry(order.getBilling().getCountry());
             order.getBilling().setCompany("Test Buyer");
             order.getBilling().setIsVatValid("true");
@@ -327,21 +328,21 @@ class InvoiceXmlTest {
             var invoice = DocumentBuilderFactory.newDefaultNSInstance().newDocumentBuilder()
                     .parse(invoiceDirectory.resolve("eInvXMLfile_FR-FR_TEST-6250_FR.xml").toFile());
             assertEquals("FR-B2B-000000-4tm", invoice.getElementsByTagNameNS("*", "ID").item(0).getTextContent());
-            assertEquals("VERTEX_PROD_END2END_COR_A_UNIT1", invoice.getElementsByTagNameNS("*", "Sender").item(0).getTextContent());
+            assertEquals("VERTEX_PROD_SALES_COR_A_UNIT1", invoice.getElementsByTagNameNS("*", "Sender").item(0).getTextContent());
             assertEquals("GENERIC_PPF_B2B_COMPLIANCE_FR_1p0", invoice.getElementsByTagNameNS("*", "Receiver").item(0).getTextContent());
             assertFranceGoods(invoice);
             assertEquals("TEST interest & fees", invoice.getElementsByTagNameNS("urn:vertexinc:vrbl:ExtensionComponent:1", "Note").item(1).getTextContent());
             assertEquals("5.50", invoice.getElementsByTagNameNS("*", "Percent").item(0).getTextContent());
             Element buyer = (Element) invoice.getElementsByTagNameNS("*", "AccountingCustomerParty").item(0);
             Element buyerEndpoint = (Element) buyer.getElementsByTagNameNS("*", "EndpointID").item(0);
-            assertEquals("200000008", buyerEndpoint.getTextContent());
+            assertEquals("111111151", buyerEndpoint.getTextContent());
             assertEquals("0225", buyerEndpoint.getAttribute("schemeID"));
-            assertEquals("FR37200000008", buyer.getElementsByTagNameNS("*", "CompanyID").item(0).getTextContent());
+            assertEquals("FR46111111151", buyer.getElementsByTagNameNS("*", "CompanyID").item(0).getTextContent());
             assertEquals("Test Buyer", buyer.getElementsByTagNameNS("*", "RegistrationName").item(0).getTextContent());
             Element supplier = (Element) invoice.getElementsByTagNameNS("*", "AccountingSupplierParty").item(0);
-            assertEquals("FR88100000009", supplier.getElementsByTagNameNS("*", "CompanyID").item(0).getTextContent());
+            assertEquals("FR58111111155", supplier.getElementsByTagNameNS("*", "CompanyID").item(0).getTextContent());
             Element supplierEndpoint = (Element) supplier.getElementsByTagNameNS("*", "EndpointID").item(0);
-            assertEquals("100000009", supplierEndpoint.getTextContent());
+            assertEquals("111111155", supplierEndpoint.getTextContent());
             assertEquals("0225", supplierEndpoint.getAttribute("schemeID"));
             assertEquals("invoice@example.test", buyer.getElementsByTagNameNS("*", "ElectronicMail").item(0).getTextContent());
             assertEquals("10", invoice.getElementsByTagNameNS("*", "PaymentMeansCode").item(0).getTextContent());
@@ -384,7 +385,7 @@ class InvoiceXmlTest {
         for (int i = 0; i < 2; i++) {
             var company = (Element) ((Element) registrations.item(i)).getElementsByTagNameNS("*", "CompanyID").item(0);
             assertEquals("0002", company.getAttribute("schemeID"));
-            assertEquals(i == 0 ? "100000009" : "200000008", company.getTextContent());
+            assertEquals(i == 0 ? "111111155" : "111111151", company.getTextContent());
         }
     }
 
@@ -531,7 +532,7 @@ class InvoiceXmlTest {
             "DK, DKK, PUBLIC_AUTHORITY, DK30698894, DK5000400440116243, 0.25, 51.28, GENERIC_PEPPOL_UBL_DK_1p0p0, PO-42",
             "EE, EUR, PUBLIC_AUTHORITY, EE102349693, EE382200221020145685, 0.24, 50.86, GENERIC_PEPPOL_UBL_EE_1p0p0, PO-42",
             "FI, EUR, PUBLIC_AUTHORITY, FI23292720, FI2112345600000785, 0.255, 51.48, GENERIC_PEPPOL_UBL_FI_1p0p0, PO-42",
-            "FR, EUR, PUBLIC_AUTHORITY, FR88100000009, FR1420041010050500013M02606, 0.20, 49.22, GENERIC_PPF_B2G_COMPLIANCE_FR_1p0, PO-42",
+            "FR, EUR, PUBLIC_AUTHORITY, FR58111111155, FR1420041010050500013M02606, 0.20, 49.22, GENERIC_PPF_B2G_COMPLIANCE_FR_1p0, PO-42",
             "HR, EUR, PUBLIC_AUTHORITY, HR32586971314, HR1210010051863000160, 0.25, 51.28, GENERIC_PEPPOL_UBL_HR_1p0p0, PO-42",
             "IS, ISK, PUBLIC_AUTHORITY, IS123456, IS140159260076545510730339, 0.24, 50.86, GENERIC_PEPPOL_UBL_IS_1p0, PO-42",
             "LV, EUR, PUBLIC_AUTHORITY, LV00000000000, LV80BANK0000435195001, 0.21, 49.63, GENERIC_PEPPOL_UBL_LV_1p0p0, PO-42",
@@ -575,7 +576,7 @@ class InvoiceXmlTest {
         };
         buyer.setPeppolScheme(scheme);
         buyer.setPeppolEndpoint(switch (code) {
-            case "FR" -> "200000008_20000000800017";
+            case "FR" -> "111111151_11111115100010";
             case "AU" -> "47555222000";
             case "NO" -> "974760673";
             case "AE" -> "1234567890";
@@ -666,10 +667,10 @@ class InvoiceXmlTest {
         }
         var config = new TaxConfiguration();
         config.setPeppolCheckoutPreview(true);
-        config.setPeppolCheckoutSender("test-sender");
+        config.setPeppolCheckoutSender("FR".equals(code) ? "VERTEX_PROD_SALES_COR_A_UNIT1" : "test-sender");
         config.setPeppolCheckoutSellerScheme(scheme);
         config.setPeppolCheckoutSellerEndpoint(switch (code) {
-            case "FR" -> "100000009_10000000900017";
+            case "FR" -> "111111155";
             case "AU" -> sellerVat;
             case "NO" -> "974760673";
             case "AE" -> "1000000000";
@@ -723,6 +724,10 @@ class InvoiceXmlTest {
         assertEquals(reference, doc.getElementsByTagNameNS("*", "BuyerReference").item(0).getTextContent());
         if ("FR".equals(code)) {
             assertFranceGoods(doc);
+            assertEquals("VERTEX_PROD_SALES_COR_A_UNIT1", doc.getElementsByTagNameNS("*", "Sender").item(0).getTextContent());
+            assertEquals("111111155", doc.getElementsByTagNameNS("*", "EndpointID").item(0).getTextContent());
+            assertEquals("111111151_11111115100010", doc.getElementsByTagNameNS("*", "EndpointID").item(1).getTextContent());
+            assertEquals("58", doc.getElementsByTagNameNS("*", "PaymentMeansCode").item(0).getTextContent());
             var bank = (Element) doc.getElementsByTagNameNS("*", "FinancialInstitutionBranch").item(0);
             assertEquals("PSSTFRPP", bank.getElementsByTagNameNS("*", "ID").item(0).getTextContent());
             var po = (Element) doc.getElementsByTagNameNS("*", "OrderReference").item(0);
@@ -732,7 +737,7 @@ class InvoiceXmlTest {
             for (int i = 0; i < 2; i++) {
                 var id = (Element) ((Element) parties.item(i)).getElementsByTagNameNS("*", "ID").item(0);
                 assertEquals("0009", id.getAttribute("schemeID"));
-                assertEquals(i == 0 ? "10000000900017" : "20000000800017", id.getTextContent());
+                assertEquals(i == 0 ? "11111115500011" : "11111115100010", id.getTextContent());
             }
         }
         if ("ES".equals(code)) {

@@ -1,0 +1,42 @@
+<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+<SignalMessage xmlns:ns6="http://www.w3.org/2003/05/soap-envelope" xmlns:ns5="http://schemas.xmlsoap.org/soap/envelope/" xmlns:ns7="http://docs.oasis-open.org/ebxml-msg/ebms/v3.0/ns/core/200704/" xmlns:ns2="http://docs.oasis-open.org/ebxml-bp/ebbp-signals-2.0" xmlns:ns4="http://www.w3.org/1999/xlink" xmlns:ns3="http://www.w3.org/2000/09/xmldsig#">
+    <ns7:MessageInfo>
+        <ns7:Timestamp>2026-12-23T13:15:15.29Z</ns7:Timestamp>
+        <ns7:MessageId>34d0c5ac-e25b-44e2-87ad-5d029b5f020f@phase4</ns7:MessageId>
+        <ns7:RefToMessageId>3b48ace2-6509-4666-932d-c016732c5504@phase4</ns7:RefToMessageId>
+    </ns7:MessageInfo>
+    <ns7:Receipt>
+        <ns2:NonRepudiationInformation>
+            <ns2:MessagePartNRInformation>
+                <ns3:Reference URI="#phase4-msg-8b1c01cc-4391-4fd3-bf98-9d730d49d4b9">
+                    <ns3:Transforms>
+                        <ns3:Transform Algorithm="http://www.w3.org/2001/10/xml-exc-c14n#">
+                            <ec:InclusiveNamespaces PrefixList="S12" xmlns:ebbp="http://docs.oasis-open.org/ebxml-bp/ebbp-signals-2.0" xmlns:S12="http://www.w3.org/2003/05/soap-envelope" xmlns:wsu="http://docs.oasis-open.org/wss/2004/01/oasis-200401-wss-wssecurity-utility-1.0.xsd" xmlns:wsse="http://docs.oasis-open.org/wss/2004/01/oasis-200401-wss-wssecurity-secext-1.0.xsd" xmlns:eb="http://docs.oasis-open.org/ebxml-msg/ebms/v3.0/ns/core/200704/" xmlns:ec="http://www.w3.org/2001/10/xml-exc-c14n#" xmlns:ds="http://www.w3.org/2000/09/xmldsig#" xmlns:xlink="http://www.w3.org/1999/xlink"/>
+                        </ns3:Transform>
+                    </ns3:Transforms>
+                    <ns3:DigestMethod Algorithm="http://www.w3.org/2001/04/xmlenc#sha256"/>
+                    <ns3:DigestValue>NbzOMFtkkOA1roh955lqOHxX6xJwn5LLaCIQL6SHANA=</ns3:DigestValue>
+                </ns3:Reference>
+            </ns2:MessagePartNRInformation>
+            <ns2:MessagePartNRInformation>
+                <ns3:Reference URI="#id-37e99d6a-7890-465c-a077-5a6e60705d7b">
+                    <ns3:Transforms>
+                        <ns3:Transform Algorithm="http://www.w3.org/2001/10/xml-exc-c14n#"/>
+                    </ns3:Transforms>
+                    <ns3:DigestMethod Algorithm="http://www.w3.org/2001/04/xmlenc#sha256"/>
+                    <ns3:DigestValue>S9WKk/GvZdqIsIhRqNS/08xUHCltZFORDfVGp6oRCKg=</ns3:DigestValue>
+                </ns3:Reference>
+            </ns2:MessagePartNRInformation>
+            <ns2:MessagePartNRInformation>
+                <ns3:Reference URI="cid:phase4-att-fead70c2-d899-40ce-a919-0727673d4b76@cid">
+                    <ns3:Transforms>
+                        <ns3:Transform Algorithm="http://docs.oasis-open.org/wss/oasis-wss-SwAProfile-1.1#Attachment-Content-Signature-Transform"/>
+                    </ns3:Transforms>
+                    <ns3:DigestMethod Algorithm="http://www.w3.org/2001/04/xmlenc#sha256"/>
+                    <ns3:DigestValue>19Ep7yOuO84xXzgLJdWiliHMBZG0yOD5ipj555Bp/fs=</ns3:DigestValue>
+                </ns3:Reference>
+            </ns2:MessagePartNRInformation>
+        </ns2:NonRepudiationInformation>
+        <phase4 timestamp="2026-11-27T19:47:01Z" version="4.9.3" xmlns="urn:fdc:com.helger.phase4:ns:info" xmlns:ebbp="http://docs.oasis-open.org/ebxml-bp/ebbp-signals-2.0" xmlns:S12="http://www.w3.org/2003/05/soap-envelope" xmlns:wsu="http://docs.oasis-open.org/wss/2004/01/oasis-200401-wss-wssecurity-utility-1.0.xsd" xmlns:eb="http://docs.oasis-open.org/ebxml-msg/ebms/v3.0/ns/core/200704/" xmlns:ds="http://www.w3.org/2000/09/xmldsig#" xmlns:xlink="http://www.w3.org/1999/xlink"/>
+    </ns7:Receipt>
+</SignalMessage>

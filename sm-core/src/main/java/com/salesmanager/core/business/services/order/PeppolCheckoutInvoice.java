@@ -139,7 +139,7 @@ public final class PeppolCheckoutInvoice {
                 && (country == Country.AE ? emirate(store.getZone(), store.getStorestateprovince()) != null
                         : StringUtils.isNotBlank(store.getStorepostalcode()))
                 && validVat(country.name(), store.getVatNumber())
-                && validEndpoint(country, configuration.getPeppolCheckoutSellerScheme(), configuration.getPeppolCheckoutSellerEndpoint())
+                && validSellerEndpoint(country, configuration.getPeppolCheckoutSellerScheme(), configuration.getPeppolCheckoutSellerEndpoint())
                 && (country != Country.FR || (!FranceFlux.bic(configuration).isEmpty()
                         && configuration.getPeppolCheckoutSellerEndpoint().trim().startsWith(FranceFlux.siren(store.getVatNumber()))))
                 && (country != Country.IS || !icelandRegistrationId(true, configuration.getPeppolCheckoutSellerScheme(),
@@ -163,6 +163,10 @@ public final class PeppolCheckoutInvoice {
                     case AE -> "AE[0-9]{21}";
                 })
                 && GermanyInvoice.validIbanChecksum(iban)));
+    }
+
+    public static boolean validSellerEndpoint(Country country, String scheme, String id) {
+        return country == Country.FR ? FranceFlux.sellerEndpoint(scheme, id) : validEndpoint(country, scheme, id);
     }
 
     public static boolean validEndpoint(Country country, String scheme, String endpoint) {

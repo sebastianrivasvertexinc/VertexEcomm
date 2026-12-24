@@ -1,0 +1,25 @@
+﻿{
+    "checkedAt":  "2026-12-23 13:28:38 UTC",
+    "profile":  "Vertex - Sales",
+    "environment":  "TEST",
+    "messageInfo":  {
+                        "messageId":  "b762e6c1-fed4-11f1-847d-fb18dfb8391d",
+                        "reference":  "FR-B2G-2aa01fd7-d1a",
+                        "status":  "ERROR",
+                        "receivedAt":  "2026-12-23T13:28:19.792Z",
+                        "lastChanged":  "2026-12-23T13:28:19.792Z",
+                        "documentTypeId":  "XML_VERTEX_UBL_2p0_INVOIC",
+                        "receiverName":  "EDOC - France (XML to ecosioPA)",
+                        "senderName":  "Vertex PROD Sales Corporation A Unit 1"
+                    },
+    "history":  [
+
+                ],
+    "error":  {
+                  "code":  "335",
+                  "message":  "[VRBL-INV-FR-CIUS-1p0-B2G-57]-For B2G, if the Buyer Party ID Scheme ID is 0009, the Buyer Electronic Address must be of the form SIREN_SIRET or SIREN_SIRET_SERVICECODE.\nThe value found in the file was: 111111151; ",
+                  "target":  "message"
+              },
+    "externalReferences":  null,
+    "acknowledgementPresent":  false
+}

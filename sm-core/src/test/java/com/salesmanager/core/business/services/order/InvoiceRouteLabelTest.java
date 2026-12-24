@@ -17,6 +17,18 @@ import java.util.UUID;
 import static org.junit.jupiter.api.Assertions.*;
 
 class InvoiceRouteLabelTest {
+    @Test
+    void frenchPublicOrdersUseTheChorusProLabelAndKeepTheVertexB2gReceiver() {
+        assertEquals("France B2B Flux 2", EInvoiceRouting.routeLabel(checkout("FR", false)));
+        var order = checkout("FR", true);
+        assertEquals("France B2G Chorus Pro", EInvoiceRouting.routeLabel(order));
+        var receipt = new SandboxInvoiceReference(Route.FRANCE_B2G, UUID.randomUUID(), true);
+        order.setEInvoiceId(receipt.storedValue());
+        order.setBilling(null);
+        assertEquals("France B2G Chorus Pro", EInvoiceRouting.routeLabel(order));
+        assertEquals("GENERIC_PPF_B2G_COMPLIANCE_FR_1p0", Route.FRANCE_B2G.receiver());
+    }
+
     @ParameterizedTest
     @EnumSource(Route.class)
     void labelsBothPreSubmissionAndRecordedRoutes(Route route) {

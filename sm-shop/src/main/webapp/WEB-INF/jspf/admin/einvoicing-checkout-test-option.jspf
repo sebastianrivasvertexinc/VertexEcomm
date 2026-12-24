@@ -7,7 +7,7 @@
     <c:if test="${not empty checkoutSandboxVerification and countryStoreCode eq einvoicingStore.country.isoCode}">
         <p class="alert alert-warning mt-2 mb-1"><strong>Verify sandbox details</strong> &middot; <c:out value="${checkoutSandboxVerification}"/></p>
     </c:if>
-    <div class="form-text">Applies to this store. Use the seller and buyer registered in the Vertex Inc - End2End test profile. Order Complete shows the message status.</div>
+    <div class="form-text">Applies to this store. Use the seller and buyer registered in the selected TEST profiles. Order Complete shows the message status.</div>
     <c:choose>
         <c:when test="${countryStoreCode eq 'HR'}">
             <div class="form-text">Use the test buyer's VAT ID and a Croatian business billing address. Checkout sends invoices in EUR.</div>
@@ -17,6 +17,6 @@
         </c:when>
     </c:choose>
     <c:if test="${countryStoreCode eq 'IE' or countryStoreCode eq 'AE'}">
-        <div class="form-text">Set up the country's registered Vertex TEST receiver and parties in the End2End profile before enabling submission.</div>
+        <div class="form-text">Set up the country's registered Vertex TEST receiver and parties in the selected profiles before enabling submission.</div>
     </c:if>
 </div>

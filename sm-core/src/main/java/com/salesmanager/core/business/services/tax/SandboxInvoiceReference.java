@@ -6,7 +6,7 @@ import com.salesmanager.core.business.services.order.SlovakiaInvoice;
 import java.util.UUID;
 
 /** Stored with the order so a message ID cannot be mistaken for a legacy document ID. */
-public record SandboxInvoiceReference(Route route, UUID messageId, boolean salesSlovakia) {
+public record SandboxInvoiceReference(Route route, UUID messageId, boolean salesAccount) {
     private static final String SLOVAKIA_SALES_PREFIX = "SLOVAKIA_PEPPOL_SALES_SANDBOX:";
 
     public SandboxInvoiceReference(Route route, UUID messageId) {
@@ -16,7 +16,7 @@ public record SandboxInvoiceReference(Route route, UUID messageId, boolean sales
     public enum Route {
         FRANCE_PEPPOL("FR", false, "FRANCE_PEPPOL_SANDBOX:", FranceFlux.BUSINESS, "France B2B Flux 2", "UBL EXT-CTC-FR"),
         FRANCE_CHECKOUT("FR", false, "FRANCE_CHECKOUT_SANDBOX:", FranceFlux.BUSINESS, "France B2B Flux 2", "UBL EXT-CTC-FR"),
-        FRANCE_B2G("FR", true, "FRANCE_PEPPOL_B2G_SANDBOX:", FranceFlux.GOVERNMENT, "France B2G Flux 2", "UBL EXT-CTC-FR"),
+        FRANCE_B2G("FR", true, "FRANCE_PEPPOL_B2G_SANDBOX:", FranceFlux.GOVERNMENT, "France B2G Chorus Pro", "UBL EXT-CTC-FR"),
         GERMANY_B2B("DE", false, "GERMANY_PEPPOL_SANDBOX:", GermanyInvoice.B2B_RECEIVER, "Germany B2B Peppol", "Peppol UBL"),
         GERMANY_B2G("DE", true, "GERMANY_XRECHNUNG_SANDBOX:", GermanyInvoice.B2G_RECEIVER, "Germany B2G XRechnung", "XRechnung UBL"),
         BELGIUM_B2B("BE", false, "BELGIUM_PEPPOL_B2B_SANDBOX:", BelgiumInvoice.RECEIVER, "Belgium B2B Peppol", "Peppol UBL"),
@@ -115,11 +115,12 @@ public record SandboxInvoiceReference(Route route, UUID messageId, boolean sales
     }
 
     public String profileName() {
-        return salesSlovakia ? VertexFranceSandbox.SALES_PROFILE : VertexFranceSandbox.DEFAULT_PROFILE;
+        return salesAccount ? VertexFranceSandbox.SALES_PROFILE : VertexFranceSandbox.DEFAULT_PROFILE;
     }
 
     public String storedValue() {
-        return (salesSlovakia ? SLOVAKIA_SALES_PREFIX : route.prefix) + messageId;
+        if (salesAccount && route == Route.SLOVAKIA_B2B) return SLOVAKIA_SALES_PREFIX + messageId;
+        return (salesAccount ? "SALES_" : "") + route.prefix + messageId;
     }
 
     public static SandboxInvoiceReference parse(String value) {
@@ -134,10 +135,12 @@ public record SandboxInvoiceReference(Route route, UUID messageId, boolean sales
             UUID id = VertexEInvoiceDocuments.documentId(value.substring(SLOVAKIA_SALES_PREFIX.length()));
             return id == null ? null : new SandboxInvoiceReference(Route.SLOVAKIA_B2B, id, true);
         }
+        boolean sales = value.startsWith("SALES_");
+        if (sales) value = value.substring("SALES_".length());
         for (Route route : Route.values()) {
             if (value.startsWith(route.prefix)) {
                 UUID id = VertexEInvoiceDocuments.documentId(value.substring(route.prefix.length()));
-                return id == null ? null : new SandboxInvoiceReference(route, id);
+                return id == null ? null : new SandboxInvoiceReference(route, id, sales);
             }
         }
         return null;

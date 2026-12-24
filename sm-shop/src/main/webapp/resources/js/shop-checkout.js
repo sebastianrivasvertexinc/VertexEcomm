@@ -631,7 +631,7 @@ function setupInvoiceSummary() {
 			title = 'B2G · Government purchase';
 			help = profile ? 'Enter the authority’s tax ID, buyer reference' + (needsEndpoint ? ' and endpoint.' : ' and name.')
 				: seller === 'ES' ? 'Enter the authority’s Spanish tax ID and buyer reference for FacturaE.'
-				: seller === 'FR' ? 'Enter scheme 0225, the authority address (SIREN_SIRET) and the purchase order number.'
+				: seller === 'FR' ? 'For Chorus Pro, enter scheme 0225, the authority address (SIREN_SIRET) and the purchase order number.'
 				: seller === 'DE' ? 'Enter a Peppol endpoint and Leitweg-ID for XRechnung.'
 				: 'Enter the authority’s Peppol endpoint and buyer reference.';
 		} else if (organization) {
@@ -726,7 +726,7 @@ function setupPeppolPurchaseType() {
 			message = 'B2B: use the registered business name and tax ID.';
 		} else if (publicAuthority) {
 			message = germanAuthority ? 'B2G: XRechnung requires a Leitweg-ID. VAT number is optional.'
-				: country.value === 'FR' ? 'Use scheme 0225 and SIREN_SIRET for Flux 2. VAT is optional.'
+				: country.value === 'FR' ? 'For Chorus Pro, use scheme 0225 and the authority address (SIREN_SIRET). VAT is optional.'
 				: 'B2G: enter the public authority’s Peppol endpoint and buyer reference. VAT number is optional.';
 		} else if (slovakia && showEndpoint) {
 			message = hasVat && vat.closest('.vat-check').dataset.state !== 'valid'

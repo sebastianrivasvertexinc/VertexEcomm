@@ -9,6 +9,7 @@ import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.api.Test;
 import com.salesmanager.core.business.services.order.CheckoutInvoiceOptions;
 import com.salesmanager.core.business.services.tax.SuccessfulSandboxFields;
+import com.salesmanager.core.business.services.tax.SandboxProfiles;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import java.util.Map;
 import static org.mockito.Mockito.mockStatic;
@@ -22,6 +23,23 @@ import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
 
 class CheckoutInvoiceSummaryTest {
+    @Test
+    void franceUsesTheRegisteredSalesPairForBothCheckoutRoutes() {
+        var config = new TaxConfiguration();
+        config.setPeppolCheckoutSandbox(true);
+        config.setPeppolCheckoutSender("VERTEX_PROD_SALES_COR_A_UNIT1");
+        var options = CheckoutInvoiceOptions.forSeller("FR", config);
+        var buyers = CheckoutTestBuyerFields.forSeller("FR", 505, config, options);
+        assertEquals(Map.of("customerBillingVatNumber", "FR46111111151"), buyers.get("B2B"));
+        assertEquals(Map.of("invoice-peppol-scheme", "0225", "invoice-peppol-endpoint", "111111151_11111115100010",
+                "invoice-buyer-reference", "TEST-FR-PO-42"), buyers.get("B2G"));
+
+        config.setEinvoicingSandboxInputs(Map.of("country", "FR", SandboxProfiles.BUYER, "SALES"));
+        var changed = CheckoutTestBuyerFields.forSeller("FR", 505, config, options);
+        assertEquals("FR37200000008", changed.get("B2B").get("customerBillingVatNumber"));
+        assertEquals("200000008_20000000800017", changed.get("B2G").get("invoice-peppol-endpoint"));
+    }
+
     @Test
     void dutchTestBuyerIsAvailableOnlyForGovernmentSandboxCheckout() {
         var config = new TaxConfiguration();
@@ -74,7 +92,7 @@ class CheckoutInvoiceSummaryTest {
         var config = new TaxConfiguration();
         var options = new CheckoutInvoiceOptions(true, true);
         try (var fields = mockStatic(SuccessfulSandboxFields.class)) {
-            fields.when(() -> SuccessfulSandboxFields.read("MY", 505)).thenReturn(routes);
+            fields.when(() -> SuccessfulSandboxFields.read("MY", 505, new SandboxProfiles(false, true))).thenReturn(routes);
             assertEquals(Map.of(), CheckoutTestBuyerFields.forSeller("MY", 505, config, options));
             config.setPeppolCheckoutSandbox(true);
             var buyers = CheckoutTestBuyerFields.forSeller("MY", 505, config, options);

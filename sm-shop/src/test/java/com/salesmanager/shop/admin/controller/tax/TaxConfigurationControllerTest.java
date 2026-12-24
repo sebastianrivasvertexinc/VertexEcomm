@@ -655,6 +655,36 @@ class TaxConfigurationControllerTest {
     }
 
     @Test
+    void selectedProfilesAreCountryScopedAndNeverAcceptArbitraryAccounts() throws Exception {
+        store.setId(501);
+        var country = new Country();
+        country.setIsoCode("FR");
+        store.setCountry(country);
+        var request = saveRequest();
+        request.setParameter("einvoicing-seller-profile", "SALES");
+        request.setParameter("einvoicing-buyer-profile", "END2END");
+        var route = SandboxInvoiceReference.Route.FRANCE_B2G;
+        var fields = controller.confirmedTestFields(route, request).getBody();
+        assertEquals("VERTEX_PROD_SALES_COR_A_UNIT1", fields.get("peppolCheckoutSender"));
+        assertEquals("111111155", fields.get("peppolCheckoutSellerEndpoint"));
+        assertEquals("0225", fields.get("peppolCheckoutSellerScheme"));
+        assertEquals("PSSTFRPP", fields.get("franceB2gPayeeBic"));
+        assertFalse(fields.containsKey("taxEinvClientSecret"));
+        var errors = new BeanPropertyBindingResult(submitted, "einvoicingConfiguration");
+        controller.saveEinvoicingConfiguration(submitted, errors, new ExtendedModelMap(), request, new RedirectAttributesModelMap());
+        assertFalse(errors.hasErrors());
+        var saved = taxService.getTaxConfiguration(store);
+        assertEquals("SALES", saved.getEinvoicingSandboxInputs().get("einvoicing-seller-profile"));
+        assertEquals("END2END", saved.getEinvoicingSandboxInputs().get("einvoicing-buyer-profile"));
+        assertEquals("VERTEX_PROD_END2END_COR_A_UNIT1", HardcodedValueFetcher.sandboxValue("DE", "Sender", saved));
+        request.setParameter("einvoicing-seller-profile", "OTHER");
+        assertEquals(400, controller.confirmedTestFields(route, request).getStatusCode().value());
+        controller.saveEinvoicingConfiguration(submitted, errors, new ExtendedModelMap(), request, new RedirectAttributesModelMap());
+        assertTrue(errors.hasErrors());
+        assertEquals("SALES", saved.getEinvoicingSandboxInputs().get("einvoicing-seller-profile"));
+    }
+
+    @Test
     void everyEinvoicingCountryTabHasAFlag() throws Exception {
         var model = new ExtendedModelMap();
         controller.displayEinvoicingConfiguration(model, saveRequest());
@@ -842,7 +872,7 @@ class TaxConfigurationControllerTest {
         country.setIsoCode("SK");
         store.setCountry(country);
 
-        try (var profile = mockStatic(HardcodedValueFetcher.class, invocation -> "");
+        try (var profile = mockStatic(HardcodedValueFetcher.class, invocation -> invocation.getMethod().getReturnType() == boolean.class ? false : "");
              var successful = mockStatic(SuccessfulSandboxFields.class, CALLS_REAL_METHODS)) {
             successful.when(() -> SuccessfulSandboxFields.read("SK", 401)).thenReturn(MissingNode.getInstance());
             profile.when(() -> HardcodedValueFetcher.sandboxValue("SK", "AccountingCustomerPartyVAT"))
@@ -914,12 +944,13 @@ class TaxConfigurationControllerTest {
                             assertEquals("PO-42", options.get("nlPurchaseOrder"));
                             return xml;
                         });
-                when(sandbox.submitProfileExample(route, xml, selectedStore.getId())).thenReturn(sample);
+                when(sandbox.submitProfileExample(org.mockito.ArgumentMatchers.eq(route), org.mockito.ArgumentMatchers.eq(xml),
+                        org.mockito.ArgumentMatchers.eq(selectedStore.getId()), org.mockito.ArgumentMatchers.any(TaxConfiguration.class))).thenReturn(sample);
                 assertEquals(xml, controller.downloadSandboxVrbl(route, null, null, null, null, token, request).getBody());
             } else if (route.countryProfile()) {
                 byte[] xml = new byte[]{1, 2, 3};
                 when(orders.renderCountryProfileExample(selectedStore, null, route)).thenReturn(xml);
-                when(sandbox.submitProfileExample(route, xml, selectedStore.getId())).thenReturn(sample);
+                when(sandbox.submitProfileExample(route, xml, selectedStore.getId(), null)).thenReturn(sample);
                 assertEquals(xml, controller.downloadSandboxVrbl(route, null, null, null, null, token, request).getBody());
             } else {
                 when(sandbox.submitStoreSample(route, selectedStore, null, null, null)).thenReturn(sample);
@@ -1103,9 +1134,10 @@ class TaxConfigurationControllerTest {
         String token = (String) model.getAttribute("storeSandboxToken");
         assertEquals("Vertex Inc - End2End", model.getAttribute("storeSandboxProfile"));
         UUID messageId = UUID.randomUUID();
+        var reference = new SandboxInvoiceReference(SandboxInvoiceReference.Route.FRANCE_PEPPOL, messageId, true);
         when(sandbox.submitSampleWithReceipt(null))
-                .thenReturn(new VertexFranceSandbox.Submission(messageId, "Redacted VRBL submission"));
-        when(sandbox.messageStatus(messageId)).thenReturn(VertexFranceSandbox.MessageStatus.TRANSMITTED);
+                .thenReturn(new VertexFranceSandbox.Submission(messageId, "Redacted VRBL submission", true));
+        when(sandbox.messageStatus(reference)).thenReturn(VertexFranceSandbox.MessageStatus.TRANSMITTED);
 
         assertEquals(403, controller.submitFranceSandbox("TEST-SENDER", "forged", request).getStatusCode().value());
         assertEquals(404, controller.franceSandboxStatus(token, request).getStatusCode().value());
@@ -1114,12 +1146,12 @@ class TaxConfigurationControllerTest {
         assertEquals("Transmitted", controller.franceSandboxStatus(token, request).getBody().get("message"));
         assertEquals(404, controller.linkFranceSandboxOrder(10L, UUID.randomUUID(), token, request).getStatusCode().value());
         verifyNoInteractions(orders);
-        when(orders.linkFranceSandboxInvoice(10L, store, messageId, "Redacted VRBL submission")).thenReturn(true);
+        when(orders.linkFranceSandboxInvoice(10L, store, reference, "Redacted VRBL submission")).thenReturn(true);
         assertEquals(200, controller.linkFranceSandboxOrder(10L, messageId, token, request).getStatusCode().value());
         assertEquals("Transmitted", controller.franceSandboxStatus(token, request).getBody().get("message"));
-        verify(orders).recordFranceSandboxStatus(10L, store, messageId, VertexFranceSandbox.MessageStatus.TRANSMITTED);
+        verify(orders).recordSandboxStatus(10L, store, reference, VertexFranceSandbox.MessageStatus.TRANSMITTED);
         assertEquals(409, controller.linkFranceSandboxOrder(11L, messageId, token, request).getStatusCode().value());
-        verify(orders, never()).linkFranceSandboxInvoice(11L, store, messageId, "Redacted VRBL submission");
+        verify(orders, never()).linkFranceSandboxInvoice(11L, store, reference, "Redacted VRBL submission");
 
         var differentStore = new MerchantStore(2, "FR2", "Test store 2");
         request.setAttribute(Constants.ADMIN_STORE, differentStore);

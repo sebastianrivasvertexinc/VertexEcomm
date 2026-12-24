@@ -33,7 +33,7 @@
         <h2 id="einvoicing-sandbox-title">${croatianStore ? 'Croatia domestic sandbox' : (polishStore ? 'Poland invoice sandbox' : 'Vertex sandbox test')}</h2>
         <p class="form-text">
             Uses seller details from <strong><c:out value="${einvoicingStore.storename}" /></strong>.
-            Sends a test item to <strong><c:out value="${storeSandboxProfile}" /></strong>.
+            Vertex TEST &middot; <strong data-profile-flow aria-live="polite"><c:out value="${storeSandboxProfile}" /></strong>
             <c:choose>
                 <c:when test="${storeSandboxUsesRegisteredSeller}">Use a store registered as a seller in this test profile. The invoice uses the registered test buyer.</c:when>
                 <c:otherwise>The sandbox uses the buyer details entered above or the test profile defaults.</c:otherwise>

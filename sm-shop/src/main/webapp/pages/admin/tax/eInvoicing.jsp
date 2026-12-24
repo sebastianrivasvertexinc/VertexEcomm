@@ -170,7 +170,8 @@
                     <c:set var="checkoutDraftPath" value="franceB2bPreview" />
                     <c:set var="checkoutDraftId" value="france-b2b-preview" />
                     <%@ include file="/WEB-INF/jspf/admin/einvoicing-checkout-draft-option.jspf" %>
-                    <p class="form-text">Flux 2 covers domestic goods invoices. B2B requires a business name and verified French VAT number. For B2G, use scheme 0225 and SIREN_SIRET for each endpoint (9 digits, underscore, 14 digits). Enter the authority purchase order as the buyer reference.</p>
+                    <p class="form-text">For domestic goods sales, B2B (Flux 2) requires a business name and a verified French VAT number. For B2G (Chorus Pro), enter the public authority's purchase order as the buyer reference.</p>
+                    <p class="form-text">Vertex - Sales TEST uses seller VAT FR58111111155 and scheme 0225. The seller endpoint is 111111155. The buyer endpoint is 111111151 for B2B and 111111151_11111115100010 for B2G.</p>
                     <%@ include file="/WEB-INF/jspf/admin/einvoicing-checkout-test-option.jspf" %>
                     <details>
                         <summary>B2B and B2G payment notes</summary>

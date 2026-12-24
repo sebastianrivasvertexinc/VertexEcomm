@@ -1,5 +1,9 @@
 package com.salesmanager.core.business.services.order;
 import com.salesmanager.core.model.merchant.MerchantStore;
+import com.salesmanager.core.business.services.tax.SandboxProfiles;
+import com.salesmanager.core.business.services.tax.VertexFranceSandbox;
+import com.salesmanager.core.business.services.tax.CroatiaCheckoutInvoice;
+import com.salesmanager.core.model.tax.TaxConfiguration;
 import org.apache.commons.lang3.StringUtils;
 import org.json.JSONObject;
 
@@ -44,7 +48,25 @@ public class HardcodedValueFetcher {
     }
 
     public static String sandboxValue(String country, String field) {
-        return invoiceValue(countrySettings(country), field, true);
+        return sandboxValue(country, field, null);
+    }
+
+    public static String sandboxValue(String country, String field, TaxConfiguration config) {
+        var profiles = SandboxProfiles.forStore(country, config);
+        String source = SandboxProfiles.buyerField(field) ? profiles.buyerSource() : profiles.account();
+        var account = data.optJSONObject(source);
+        if (account == null && DEFAULT_ACCOUNT.equals(source)) account = data;
+        return invoiceValue(account == null ? null : account.optJSONObject(country), field, true);
+    }
+
+    public static boolean hasSalesProfile(String country) {
+        var account = data.optJSONObject(VertexFranceSandbox.SALES_PROFILE);
+        var settings = account == null ? null : account.optJSONObject(country);
+        if (settings == null || settings.optString("Sender").isBlank()) return false;
+        // The older generic MX and HR blocks lack the fiscal registrations required for checkout.
+        if ("MX".equals(country)) return settings.has("SellerTaxRegime") && settings.has("BuyerTaxRegime");
+        if ("HR".equals(country)) return CroatiaCheckoutInvoice.validOib(settings.optString("AccountingSupplierPartyVAT"));
+        return true;
     }
 
     private static JSONObject countrySettings(String country) {

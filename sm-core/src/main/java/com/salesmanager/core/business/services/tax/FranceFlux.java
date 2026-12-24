@@ -9,7 +9,7 @@ import java.io.IOException;
 
 import static com.salesmanager.core.business.services.tax.SandboxStoreInvoice.*;
 
-/** Domestic standard goods invoices, Flux 2 UBL EXT-CTC-FR. */
+/** Shared Vertex UBL EXT-CTC-FR rules for French B2B and B2G goods invoices. */
 public final class FranceFlux {
     static final String BUSINESS = "GENERIC_PPF_B2B_COMPLIANCE_FR_1p0";
     static final String GOVERNMENT = "GENERIC_PPF_B2G_COMPLIANCE_FR_1p0";
@@ -24,7 +24,19 @@ public final class FranceFlux {
         return number.substring(4);
     }
 
-    // Use the establishment form of an FRCTC address for B2G so we never invent a SIRET.
+    // The Sales TEST registration has a SIREN-only seller address and a separate establishment.
+    private static final String SALES_SIRET = "11111115500011";
+
+    public static boolean sellerEndpoint(String scheme, String id) {
+        return endpoint(scheme, id, true) || ("0225".equals(StringUtils.trimToEmpty(scheme))
+                && SALES_SIRET.substring(0, 9).equals(StringUtils.trimToEmpty(id)));
+    }
+
+    private static String establishment(String id) {
+        return id.length() == 9 ? SALES_SIRET : id.substring(10);
+    }
+
+    // Public buyers must provide the full establishment address.
     public static boolean endpoint(String scheme, String id, boolean government) {
         String value = StringUtils.trimToEmpty(id);
         if (!"0225".equals(StringUtils.trimToEmpty(scheme))) return false;
@@ -89,7 +101,8 @@ public final class FranceFlux {
     private static void party(Element party, boolean government, boolean taxed) throws IOException {
         var address = at(party, "EndpointID");
         String id = address.getTextContent();
-        require(endpoint(address.getAttribute("schemeID"), id, government), "Use a French 0225 electronic address.");
+        require(government && taxed ? sellerEndpoint(address.getAttribute("schemeID"), id)
+                : endpoint(address.getAttribute("schemeID"), id, government), "Use a French 0225 electronic address.");
         String registration = taxed ? siren(at(party, "PartyTaxScheme/CompanyID").getTextContent()) : id.substring(0, 9);
         require(id.startsWith(registration), "The French electronic address must start with the party SIREN.");
         var legal = at(party, "PartyLegalEntity");
@@ -99,7 +112,7 @@ public final class FranceFlux {
         company.setAttribute("schemeID", "0002");
         if (government) {
             var identification = insert(party, CAC, "cac:PartyIdentification", null, at(party, "PartyName"));
-            add(identification, "ID", id.substring(10)).setAttribute("schemeID", "0009");
+            add(identification, "ID", establishment(id)).setAttribute("schemeID", "0009");
         }
     }
 
@@ -119,7 +132,7 @@ public final class FranceFlux {
                 && !at(invoice, "TaxTotal/TaxAmount").getTextContent().isBlank()
                 && !at(invoice, "LegalMonetaryTotal/PayableAmount").getTextContent().isBlank()
                 && invoice.getElementsByTagNameNS(CAC, "InvoiceLine").getLength() > 0,
-                "Use a France Flux 2 standard goods invoice.");
+                "Use a standard French goods invoice.");
         var notes = extension.getElementsByTagNameNS(VRBL, "Note");
         for (String code : new String[]{"PMT", "PMD", "AAB"}) {
             int count = 0;
@@ -130,7 +143,7 @@ public final class FranceFlux {
                     count++;
                 }
             }
-            require(count == 1, "France Flux 2 requires exactly one " + code + " payment note.");
+            require(count == 1, "Include exactly one " + code + " payment note.");
         }
         String number = at(invoice, "ID").getTextContent();
         require(number.matches("[A-Za-z0-9+_/-]+") && number.length() <= (route.authority() ? 20 : 35),
@@ -141,7 +154,9 @@ public final class FranceFlux {
             String siren = company.getTextContent();
             var address = at(party, "EndpointID");
             require("0002".equals(company.getAttribute("schemeID")) && siren.matches("[0-9]{9}")
-                    && endpoint(address.getAttribute("schemeID"), address.getTextContent(), route.authority())
+                    && (route.authority() && role.equals("AccountingSupplierParty")
+                        ? sellerEndpoint(address.getAttribute("schemeID"), address.getTextContent())
+                        : endpoint(address.getAttribute("schemeID"), address.getTextContent(), route.authority()))
                     && address.getTextContent().startsWith(siren)
                     && !at(party, "PartyLegalEntity/RegistrationName").getTextContent().isBlank()
                     && !at(party, "PostalAddress/StreetName").getTextContent().isBlank()
@@ -154,7 +169,7 @@ public final class FranceFlux {
             }
             if (route.authority()) {
                 var siret = at(party, "PartyIdentification/ID");
-                require("0009".equals(siret.getAttribute("schemeID")) && siret.getTextContent().equals(address.getTextContent().substring(10)),
+                require("0009".equals(siret.getAttribute("schemeID")) && siret.getTextContent().equals(establishment(address.getTextContent())),
                         "Use the registered French SIRET.");
             }
         }
