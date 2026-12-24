@@ -157,6 +157,11 @@
                 <div class="einvoicing-country">
                 <c:set var="countryStoreCode" value="FR" />
                 <%@ include file="/WEB-INF/jspf/admin/einvoicing-country-store.jspf" %>
+                <c:url var="franceOrderReplay" value="/admin/tax/e-invoicing/demo/design-previews/vertex-ecomm-france-b2b-order.html" />
+                <p class="tax-configuration-card einvoicing-card">
+                    <a href="${franceOrderReplay}">Open France B2B TEST order 912237351</a>
+                    &middot; Replay the sale and switch to the buyer's invoice match.
+                </p>
                 <c:forEach var="taxIdStore" items="${frenchVatStores}">
                     <c:set var="storeTaxIdField" value="einvoicing-fr-store-tax-id-${taxIdStore.id}" />
                     <%@ include file="/WEB-INF/jspf/admin/einvoicing-store-tax-id.jspf" %>
