@@ -985,7 +985,7 @@ class TaxConfigurationControllerTest {
         assertEquals(true, model.getAttribute("einvoicingProfileStore"));
         assertEquals(List.of(selected), ((Map<?, ?>) model.getAttribute("einvoicingCountryStores")).get(code));
         var routes = (List<?>) model.getAttribute("storeSandboxRoutes");
-        assertEquals(List.of("IT", "NL", "PT").contains(code) ? 1 : 2, routes.size());
+        assertEquals(List.of("IT", "NL", "PT", "SE").contains(code) ? 1 : 2, routes.size());
         assertTrue(routes.stream().map(SandboxInvoiceReference.Route.class::cast)
                 .allMatch(route -> route.countryProfile() && code.equals(route.country())));
     }
@@ -1001,7 +1001,11 @@ class TaxConfigurationControllerTest {
         store.setStoreaddress("Test street");
         store.setStorecity("Test city");
         store.setStorepostalcode("1234 AB");
-        store.setVatNumber("NL".equals(code) ? "NL856611190B01" : "TEST-42");
+        store.setVatNumber(switch (code) {
+            case "NL" -> "NL856611190B01";
+            case "SE" -> "SE111111133000";
+            default -> "TEST-42";
+        });
         var currency = new com.salesmanager.core.model.reference.currency.Currency();
         currency.setCurrency(java.util.Currency.getInstance("EUR"));
         store.setCurrency(currency);

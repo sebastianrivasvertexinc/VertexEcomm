@@ -1823,7 +1823,8 @@ OrderProductDownloadRepository orderProductDownloadRepository) {
         currency.setCurrency(java.util.Currency.getInstance("EUR"));
         order.setCurrency(profileRoute == null ? currency : seller.getCurrency());
         boolean dutchExample = profileRoute == Route.NETHERLANDS_B2G;
-        order.setTotal(new BigDecimal(dutchExample ? "121.00" : "120.00"));
+        int sampleVat = profileRoute == Route.SWEDEN_B2G ? 25 : dutchExample ? 21 : 20;
+        order.setTotal(BigDecimal.valueOf(100 + sampleVat).setScale(2));
         var product = new OrderProduct();
         product.setSku("EXAMPLE-ITEM");
         product.setProductName("Example order item");
@@ -1839,9 +1840,9 @@ OrderProductDownloadRepository orderProductDownloadRepository) {
         order.getOrderProducts().add(product);
 
         var tax = new VtxTaxItem();
-        tax.nominalRate = dutchExample ? 0.21 : 0.20;
+        tax.nominalRate = sampleVat / 100.0;
         tax.taxable = 100.0;
-        tax.calculatedTax = dutchExample ? 21.0 : 20.0;
+        tax.calculatedTax = sampleVat;
         var line = new LineItem();
         line.product = new com.salesmanager.core.business.services.tax.vertex.Product();
         line.product.value = product.getSku();
@@ -1908,7 +1909,14 @@ OrderProductDownloadRepository orderProductDownloadRepository) {
         java.util.function.Function<String, String> invoiceSetting = franceB2b ? PeppolOrderInvoice::invoiceSetting
                 : peppolOrder ? key -> Route.AUSTRALIA_B2G.receiver().equals(peppolReceiver) && "TaxSchemeID".equals(key)
                 ? "GST" : PeppolOrderInvoice.invoiceSetting(key)
-                : profileRoute != null ? key -> CountryProfileInvoice.value(profileRoute, configuration, order.getBilling(), key)
+                : profileRoute != null ? key -> {
+                    if (profileRoute == Route.SWEDEN_B2G
+                            && StringUtils.isAllBlank(configuration.getPeppolCheckoutSellerScheme(), configuration.getPeppolCheckoutSellerEndpoint())) {
+                        if ("SenderEndpointIDSchemeID".equals(key)) return "0007";
+                        if ("SenderEndpointID".equals(key)) return store.getVatNumber().trim().substring(2, 12);
+                    }
+                    return CountryProfileInvoice.value(profileRoute, configuration, order.getBilling(), key);
+                }
                 : key -> getHardcodedValue(eInvCountry, key);
         int decimalScale = Integer.parseInt(invoiceSetting.apply("DecimalScale"));
         InvoiceType eInv =new InvoiceType();
@@ -2272,7 +2280,8 @@ OrderProductDownloadRepository orderProductDownloadRepository) {
             invoiceLine.setInvoicedQuantity(new InvoicedQuantityType());
             invoiceLine.getInvoicedQuantity().setValue(BigDecimal.valueOf(itemProduct.quantity.value).setScale(decimalScale, RoundingMode.HALF_UP));
             if (itemProduct.quantity.unitOfMeasure==null)
-                invoiceLine.getInvoicedQuantity().setUnitCode(franceB2b || peppolOrder || profileRoute == Route.NETHERLANDS_B2G || merchandise.orderedProduct() != null || merchandise.shipping() ? "C62" : "MTK");
+            invoiceLine.getInvoicedQuantity().setUnitCode(franceB2b || peppolOrder || profileRoute == Route.NETHERLANDS_B2G
+                    || profileRoute == Route.SWEDEN_B2G || merchandise.orderedProduct() != null || merchandise.shipping() ? "C62" : "MTK");
             else
                 invoiceLine.getInvoicedQuantity().setUnitCode(itemProduct.quantity.unitOfMeasure);
             invoiceLine.setLineExtensionAmount(new LineExtensionAmountType());
@@ -2355,8 +2364,19 @@ OrderProductDownloadRepository orderProductDownloadRepository) {
                 TaxCategoryType taxCategory = new TaxCategoryType();
                 taxCategory.setPercent(new PercentType());
                 int percentScale = franceB2b ? 2 : Integer.parseInt(invoiceSetting.apply("DecimalScalePercent"));
-                taxCategory.getPercent().setValue(BigDecimal.valueOf(tax.getNominalRate()).movePointRight(2)
-                        .setScale(percentScale, RoundingMode.HALF_UP));
+                BigDecimal rate = BigDecimal.valueOf(tax.getNominalRate()).movePointRight(2);
+                if (profileRoute == Route.SWEDEN_B2G) {
+                    switch (rate.stripTrailingZeros().toPlainString()) {
+                        case "6", "12", "25" -> { }
+                        case "0" -> {
+                            if (StringUtils.isBlank(tax.rateClassification)) {
+                                throw new IllegalArgumentException("Swedish exempt VAT lines require an exemption reason.");
+                            }
+                        }
+                        default -> throw new IllegalArgumentException("Swedish standard-rated VAT lines must use 6%, 12% or 25%.");
+                    }
+                }
+                taxCategory.getPercent().setValue(rate.setScale(percentScale, RoundingMode.HALF_UP));
 
                 TaxableAmountType taxableAmount = new TaxableAmountType();
                 taxableAmount.setCurrencyID(currencyDetails.currency_code);
@@ -2386,7 +2406,8 @@ OrderProductDownloadRepository orderProductDownloadRepository) {
 
                     TaxExemptionReasonCodeType taxExemptionReasonCodeType = new TaxExemptionReasonCodeType();
                     taxExemptionReasonCodeType.setValue(invoiceSetting.apply("TaxExemptionReasonCode"));
-                    if (profileRoute != Route.NETHERLANDS_B2G) taxCategory.setTaxExemptionReasonCode(taxExemptionReasonCodeType);
+                    if (profileRoute != Route.NETHERLANDS_B2G && profileRoute != Route.SWEDEN_B2G)
+                        taxCategory.setTaxExemptionReasonCode(taxExemptionReasonCodeType);
 
                 }
 
@@ -2480,6 +2501,22 @@ OrderProductDownloadRepository orderProductDownloadRepository) {
             paymentMean.getPaymentMeansCode().setName(null);
             paymentMean.getPaymentID().clear();
             paymentMean.setPayeeFinancialAccount(null);
+        } else if (profileRoute == Route.SWEDEN_B2G) {
+            invoiceExtension.getRoutingDetails().setSender(sellerVat);
+            invoiceExtension.getRoutingDetails().setReceiverDetails(null);
+            invoiceExtension.setProcessDetails(null);
+            CountryProfileInvoice.applySwedishParty(eInv.getAccountingSupplierParty().getParty(), sellerVat);
+            CountryProfileInvoice.applySwedishParty(eInv.getAccountingCustomerParty().getParty(), order.getBilling().getVatNumber());
+            eInv.getAccountingCustomerParty().setSupplierAssignedAccountID(null);
+            eInv.setOrderReference(null);
+            eInv.getNote().clear();
+            eInv.getPaymentMeans().clear();
+            eInv.getPaymentTerms().clear();
+            for (var line : eInv.getInvoiceLine()) {
+                line.getTaxTotal().clear();
+                line.getPrice().setUBLExtensions(null);
+                line.setItemPriceExtension(null);
+            }
         } else if (franceB2b) {
             invoiceExtension.getRoutingDetails().setSender(HardcodedValueFetcher.sandboxValue("FR", "Sender", configuration));
             setFranceCheckoutParty(eInv.getAccountingSupplierParty().getParty(), store.getStorename(), "Sender", configuration);

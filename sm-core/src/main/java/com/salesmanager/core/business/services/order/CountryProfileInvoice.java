@@ -58,6 +58,16 @@ public final class CountryProfileInvoice {
     }
 
     public static boolean validEndpoint(String country, String scheme, String endpoint) {
+        if ("SE".equals(country)) {
+            if (endpoint == null) return false;
+            if ("0007".equals(scheme)) return validSwedishOrganisationNumber(endpoint);
+            if (!"0088".equals(scheme) || !endpoint.matches("[0-9]{13}")) return false;
+            int sum = 0;
+            for (int i = 0; i < endpoint.length(); i++) {
+                sum += (endpoint.charAt(i) - '0') * (i % 2 == 0 ? 1 : 3);
+            }
+            return sum % 10 == 0;
+        }
         if ("NL".equals(country)) {
             return dutchRegistration(scheme, endpoint) || ("9944".equals(scheme) && dutchVat(endpoint))
                     || dutchTestEndpoint(true, scheme, endpoint) || dutchTestEndpoint(false, scheme, endpoint);
@@ -87,6 +97,40 @@ public final class CountryProfileInvoice {
 
     public static boolean dutchVat(String id) {
         return id != null && id.matches("NL[0-9]{9}B[0-9]{2}");
+    }
+
+    public static boolean swedishVat(String id) {
+        return id != null && id.matches("SE[0-9]{12}");
+    }
+
+    private static boolean validSwedishOrganisationNumber(String id) {
+        if (!id.matches("[0-9]{10}")) return false;
+        int sum = 0;
+        for (int i = 0; i < id.length(); i++) {
+            int digit = (id.charAt(i) - '0') * (i % 2 == 0 ? 2 : 1);
+            sum += digit / 10 + digit % 10;
+        }
+        return sum % 10 == 0;
+    }
+
+    static void applySwedishParty(PartyType party, String vat) {
+        var endpoint = party.getEndpointID();
+        var legal = party.getPartyLegalEntity().getFirst();
+        String organisation = "0007".equals(endpoint.getSchemeID()) ? endpoint.getValue()
+                : swedishVat(vat) ? vat.substring(2, 12) : "";
+        if (validSwedishOrganisationNumber(organisation)) {
+            legal.getCompanyID().setSchemeID("0007");
+            legal.getCompanyID().setValue(organisation);
+        } else {
+            legal.setCompanyID(null);
+        }
+        if (!swedishVat(vat)) party.getPartyTaxScheme().clear();
+        else party.getPartyTaxScheme().getFirst().setRegistrationName(null);
+        party.getPostalAddress().setCountrySubentity(null);
+        var contact = party.getContact();
+        contact.setTelefax(null);
+        if (StringUtils.isBlank(contact.getTelephone().getValue())) contact.setTelephone(null);
+        if (StringUtils.isBlank(contact.getElectronicMail().getValue())) contact.setElectronicMail(null);
     }
 
     // VRBL-NL-1p0p0-2/4. A VAT endpoint cannot supply the legal registration.
@@ -136,7 +180,7 @@ public final class CountryProfileInvoice {
         }
         String country = route.country();
         if (!route.receiver().equals(HardcodedValueFetcher.sandboxValue(country, "Receiver", settings))
-                || StringUtils.isBlank(sender(country, settings))) {
+                || (route != Route.SWEDEN_B2G && StringUtils.isBlank(sender(country, settings)))) {
             throw new IllegalArgumentException("Check the Vertex TEST sender and receiver for " + country + ".");
         }
         if (store.getCurrency() == null || StringUtils.isAnyBlank(store.getStorename(), store.getStoreaddress(),
@@ -148,6 +192,16 @@ public final class CountryProfileInvoice {
             registration(true, value(route, settings, null, "SenderEndpointIDSchemeID"),
                     value(route, settings, null, "SenderEndpointID"), store.getVatNumber().trim());
         }
+        if (route == Route.SWEDEN_B2G) {
+            String vat = store.getVatNumber().trim();
+            if (StringUtils.isBlank(store.getStorepostalcode()) || !swedishVat(vat)) {
+                throw new IllegalArgumentException("Enter the Swedish seller's postal code and VAT ID (SE followed by 12 digits).");
+            }
+            if (StringUtils.isAllBlank(settings.getPeppolCheckoutSellerScheme(), settings.getPeppolCheckoutSellerEndpoint())
+                    && !validSwedishOrganisationNumber(vat.substring(2, 12))) {
+                throw new IllegalArgumentException("Enter the Swedish seller's registered Peppol scheme and endpoint.");
+            }
+        }
         if (StringUtils.isNotBlank(settings.getPeppolCheckoutSellerScheme())
                 || StringUtils.isNotBlank(settings.getPeppolCheckoutSellerEndpoint())) {
             if (!validEndpoint(country, settings.getPeppolCheckoutSellerScheme(), settings.getPeppolCheckoutSellerEndpoint())) {
@@ -157,6 +211,16 @@ public final class CountryProfileInvoice {
     }
 
     static void validateBuyer(Route route, Billing buyer) {
+        if (route == Route.SWEDEN_B2G) {
+            if (buyer.getBuyerType() != InvoiceBuyerType.PUBLIC_AUTHORITY
+                    || StringUtils.isAnyBlank(buyer.getCompany(), buyer.getAddress(), buyer.getCity(),
+                    buyer.getPostalCode(), buyer.getBuyerReference())
+                    || !validEndpoint("SE", buyer.getPeppolScheme(), buyer.getPeppolEndpoint())
+                    || (StringUtils.isNotBlank(buyer.getVatNumber()) && !swedishVat(buyer.getVatNumber()))) {
+                throw new IllegalArgumentException("Enter the Swedish authority name, address, buyer reference and Peppol endpoint.");
+            }
+            return;
+        }
         if (route == Route.NETHERLANDS_B2G) {
             if (StringUtils.isAnyBlank(buyer.getAddress(), buyer.getCity(), buyer.getPostalCode())) {
                 throw new IllegalArgumentException("Enter the authority street, city and postal code.");
@@ -174,6 +238,14 @@ public final class CountryProfileInvoice {
     static String value(Route route, TaxConfiguration settings, Billing buyer, String field) {
         String country = route.country();
         String fallback = HardcodedValueFetcher.sandboxValue(country, field, settings);
+        if (route == Route.SWEDEN_B2G) {
+            switch (field) {
+                case "SdIReceiverCode", "TransmissionFormatCode", "PaymentTermsCode", "TaxLevelCode",
+                        "CompanyIDSchemeID", "CountrySubentity", "TaxExemptionReasonCode", "PaymentMeansValue" -> { return ""; }
+                case "InvoiceTypeCode" -> { return "380"; }
+                case "TaxSchemeID" -> { return "VAT"; }
+            }
+        }
         if (route == Route.NETHERLANDS_B2G) {
             // Old End2End VAT defaults caused hub error 260. Resolve only those exact pairs
             // to the registered aliases for both the sample and checkout renderers.

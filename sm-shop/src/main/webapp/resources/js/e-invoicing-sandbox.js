@@ -143,7 +143,6 @@
         ROMANIA_B2B: 'Atelierul Valea Verde SRL',
         SAUDI_ARABIA_B2B: 'Najd Oasis Trading LLC',
         SERBIA_B2B: 'Dunavska Luka Trgovina d.o.o.',
-        SWEDEN_B2B: 'Lindviken Handel AB',
         MEXICO_B2B: 'Suministros Valle Norte S.A. de C.V.'
     };
 
@@ -176,7 +175,7 @@
         ROMANIA_B2G: 'Agenția pentru Monitorizarea și Evaluarea Performanțelor Întreprinderilor Publice',
         SAUDI_ARABIA_B2G: 'وزارة الصحة',
         SERBIA_B2G: 'Министарство одбране',
-        SWEDEN_B2G: 'Stockholms stad'
+        SWEDEN_B2G: 'Example public authority'
     };
 
     function selectRoute(resetMessage) {

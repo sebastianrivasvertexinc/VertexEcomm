@@ -412,12 +412,19 @@ public class VertexFranceSandbox {
         var invoice = InvoiceRestCall.parseDocument(xml);
         if (!UBL_INVOICE.equals(invoice.getNamespaceURI()) || !"Invoice".equals(invoice.getLocalName())
                 || (route == Route.NETHERLANDS_B2G && !dutchInvoice(invoice, sample))
+                || (route == Route.SWEDEN_B2G && (!"urn:vertexinc:vrbl:billing:1".equals(invoiceField(invoice, "CustomizationID"))
+                    || !"urn:vertexinc:vrbl:billing:1".equals(invoiceField(invoice, "ProfileID"))
+                    || !"380".equals(invoiceField(invoice, "InvoiceTypeCode"))
+                    || invoice.getElementsByTagNameNS(VRBL, "SdIReceiverCode").getLength() != 0
+                    || invoice.getElementsByTagNameNS(VRBL, "TransmissionFormatCode").getLength() != 0))
                 || !route.receiver().equals(settings.path("Receiver").asText())
                 || !route.receiver().equals(elementText(invoice, VRBL, "Receiver"))
                 || !matchesSandboxSetting(settings, "Sender", elementText(invoice, VRBL, "Sender"))
                 || !matchesSandboxSetting(settings, "InvoiceTypeCode", invoiceField(invoice, "InvoiceTypeCode"))
                 || !matchesProfileParty(invoice, settings, "AccountingSupplierParty", "Sender")
-                || !matchesProfileParty(invoice, settings, "AccountingCustomerParty", "Receiver")
+                || !(route == Route.SWEDEN_B2G
+                    ? matchesSandboxParty(invoice, settings, "AccountingCustomerParty", "Receiver", false)
+                    : matchesProfileParty(invoice, settings, "AccountingCustomerParty", "Receiver"))
                 || (route.authority() && StringUtils.isBlank(invoiceField(invoice, "BuyerReference")))) {
             throw new IllegalArgumentException("Check the registered sender, seller, buyer and receiver for " + route.label() + " in Vertex TEST.");
         }

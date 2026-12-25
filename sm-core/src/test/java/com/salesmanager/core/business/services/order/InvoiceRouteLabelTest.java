@@ -39,7 +39,7 @@ class InvoiceRouteLabelTest {
         };
         assertTrue(route.label().startsWith(countryName + (route.authority() ? " B2G " : " B2B ")), route.label());
         var order = checkout(route.country(), route.authority());
-        assertEquals(route == Route.NETHERLANDS_B2B ? null : route.label(), EInvoiceRouting.routeLabel(order));
+        assertEquals(route.historicalOnly() ? null : route.label(), EInvoiceRouting.routeLabel(order));
         var reference = new SandboxInvoiceReference(route, UUID.randomUUID());
         order.setEInvoiceId(reference.storedValue());
         order.setBilling(null);

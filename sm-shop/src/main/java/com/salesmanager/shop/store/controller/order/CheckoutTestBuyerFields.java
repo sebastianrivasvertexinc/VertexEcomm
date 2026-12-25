@@ -53,6 +53,11 @@ final class CheckoutTestBuyerFields {
             if (state != null) result.put("billingStateList", state.zoneCode());
         }
         var profile = PeppolCheckoutInvoice.Country.forCode(country);
+        // Older Swedish responses can contain routing data for the retired business route or the invalid TEST IDs.
+        if (route == Route.SWEDEN_B2G && !CountryProfileInvoice.validEndpoint(country,
+                saved.path("ReceiverEndpointIDSchemeID").asText(), saved.path("ReceiverEndpointID").asText())) {
+            saved = com.fasterxml.jackson.databind.node.MissingNode.getInstance();
+        }
         String vat = saved.path("BuyerTaxId").asText(HardcodedValueFetcher.sandboxValue(country, "AccountingCustomerPartyVAT", config));
         if (route == Route.MEXICO_B2B) {
             result.put("customer.billing.company", HardcodedValueFetcher.sandboxValue(country, "BuyerLegalName", config));
@@ -86,7 +91,9 @@ final class CheckoutTestBuyerFields {
                 result.put("customer.billing.city", HardcodedValueFetcher.checkoutTestValue(country, "BuyerCity"));
                 result.put("billingPostalCode", HardcodedValueFetcher.checkoutTestValue(country, "BuyerPostalCode"));
             }
-            if (profile == null || PeppolCheckoutInvoice.validBuyerEndpoint(profile, scheme, endpoint)) {
+            boolean valid = route == Route.SWEDEN_B2G ? CountryProfileInvoice.validEndpoint(country, scheme, endpoint)
+                    : profile == null || PeppolCheckoutInvoice.validBuyerEndpoint(profile, scheme, endpoint);
+            if (valid) {
                 if (!"SK".equals(country)) result.put("invoice-peppol-scheme", scheme);
                 result.put("invoice-peppol-endpoint", endpoint);
             }

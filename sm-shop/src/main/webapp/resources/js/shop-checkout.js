@@ -629,7 +629,8 @@ function setupInvoiceSummary() {
 			help = 'Billing and delivery must both be in ' + seller + ' for this invoice route.';
 		} else if (authority) {
 			title = 'B2G · Government purchase';
-			help = profile ? 'Enter the authority’s tax ID, buyer reference' + (needsEndpoint ? ' and endpoint.' : ' and name.')
+			help = seller === 'SE' ? 'Enter the authority’s address, Peppol endpoint and buyer reference. VAT is optional.'
+				: profile ? 'Enter the authority’s tax ID, buyer reference' + (needsEndpoint ? ' and endpoint.' : ' and name.')
 				: seller === 'ES' ? 'Enter the authority’s Spanish tax ID and buyer reference for FacturaE.'
 				: seller === 'FR' ? 'For Chorus Pro, enter scheme 0225, the authority address (SIREN_SIRET) and the purchase order number.'
 				: seller === 'DE' ? 'Enter a Peppol endpoint and Leitweg-ID for XRechnung.'
@@ -676,6 +677,7 @@ function setupPeppolPurchaseType() {
 	const australia = buyer.dataset.country === 'AU';
 	const uae = buyer.dataset.country === 'AE';
 	const profile = buyer.dataset.profile === 'true';
+	const sweden = buyer.dataset.country === 'SE';
 	const endpoint = peppol.querySelector('#invoice-peppol-endpoint');
 	const vatLabel = vat.labels?.[0];
 	const originalVatLabel = vatLabel?.textContent;
@@ -698,7 +700,7 @@ function setupPeppolPurchaseType() {
 
 		buyer.hidden = !applies;
 		if (buyer.dataset.country === 'ES' && vatLabel) vatLabel.textContent = facturaE ? 'Authority tax ID (ES + NIF)' : originalVatLabel;
-		if (profile && vatLabel) vatLabel.textContent = applies ? 'Buyer tax ID' : originalVatLabel;
+		if (profile && vatLabel) vatLabel.textContent = applies ? (sweden ? 'Buyer VAT ID (optional)' : 'Buyer tax ID') : originalVatLabel;
 		peppol.hidden = !showEndpoint;
 		peppolInputs.forEach(input => { input.disabled = !showEndpoint || (slovakia && input !== endpoint); });
 		endpoint.required = showEndpoint && slovakia;
@@ -720,6 +722,8 @@ function setupPeppolPurchaseType() {
 		let message = 'Personal purchase';
 		if (facturaE) {
 			message = 'B2G FacturaE via FACe requires the authority’s tax ID and buyer reference.';
+		} else if (sweden && publicAuthority) {
+			message = 'B2G: use scheme 0007 for an organisation number or 0088 for a GLN, and enter the buyer reference.';
 		} else if (profile && publicAuthority) {
 			message = 'B2G: enter the registered authority’s tax ID and buyer reference.';
 		} else if (profile && !authorityOnly && (hasCompany || hasVat)) {

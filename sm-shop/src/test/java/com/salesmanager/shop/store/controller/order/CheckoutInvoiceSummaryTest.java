@@ -142,7 +142,7 @@ class CheckoutInvoiceSummaryTest {
     @CsvSource({
         "DE,true,true", "BE,true,true", "AE,true,true",
         "GR,true,true", "IT,false,true", "IS,false,true", "LU,false,true", "LV,false,true", "JP,true,true", "MY,true,true", "NL,false,true",
-        "PT,false,true", "RO,true,true", "SA,true,true", "RS,true,true", "SE,true,true",
+        "PT,false,true", "RO,true,true", "SA,true,true", "RS,true,true", "SE,false,true",
         "HR,true,true", "MX,true,false", "SK,true,false", "ES,true,true", "FR,true,true",
         "AU,false,true", "DK,false,true", "EE,false,true", "FI,false,true", "GB,false,true",
         "IE,false,true", "LT,false,true", "NO,false,true", "SI,false,true"

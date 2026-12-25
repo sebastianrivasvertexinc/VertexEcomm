@@ -90,6 +90,8 @@ public class HardcodedValueFetcher {
         if (StringUtils.isBlank(country)) {
             return null;
         }
+        // The Swedish profile contains public documentation examples, not merchant registrations.
+        if ("SE".equalsIgnoreCase(country)) return null;
         if ("FR".equalsIgnoreCase(country)) return StringUtils.trimToNull(sandboxValue("FR", "AccountingSupplierPartyVAT"));
         // The legacy Croatian document ID is not a valid OIB for a new merchant.
         if ("HR".equalsIgnoreCase(country)) return StringUtils.trimToNull(sandboxValue("HR", "AccountingSupplierPartyVAT"));

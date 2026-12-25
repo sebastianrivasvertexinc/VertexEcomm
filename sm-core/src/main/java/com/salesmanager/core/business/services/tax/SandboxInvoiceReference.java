@@ -59,7 +59,8 @@ public record SandboxInvoiceReference(Route route, UUID messageId, boolean sales
         SAUDI_ARABIA_B2G("SA", true, "Saudi Arabia", "GENERIC_SA_EINVOIC_1p2p0", "E-invoicing"),
         SERBIA_B2B("RS", false, "Serbia", "GENERIC_RS_EINVOICE_1p0p0", "E-invoice"),
         SERBIA_B2G("RS", true, "Serbia", "GENERIC_RS_EINVOICE_1p0p0", "E-invoice"),
-        SWEDEN_B2B("SE", false, "Sweden", "GENERIC_PEPPOL_UBL_SE_1p0p0", "Peppol UBL"),
+        // Preserve historical receipt IDs. Vertex supports Sweden Peppol for B2G only.
+        SWEDEN_B2B("SE", false, "Sweden", "", "Peppol UBL"),
         SWEDEN_B2G("SE", true, "Sweden", "GENERIC_PEPPOL_UBL_SE_1p0p0", "Peppol UBL"),
         MEXICO_B2B("MX", false, "MEXICO_CFDI_SANDBOX:", MexicoCheckoutInvoice.RECEIVER, "Mexico B2B CFDI", "CFDI 4.0");
 
@@ -84,7 +85,7 @@ public record SandboxInvoiceReference(Route route, UUID messageId, boolean sales
                     receiver, name + (authority ? " B2G " : " B2B ") + format, format);
         }
 
-        public boolean historicalOnly() { return this == NETHERLANDS_B2B; }
+        public boolean historicalOnly() { return this == NETHERLANDS_B2B || this == SWEDEN_B2B; }
         public boolean countryProfile() { return !historicalOnly() && prefix.endsWith("_PROFILE_SANDBOX:"); }
 
         public String receiver() { return receiver; }
