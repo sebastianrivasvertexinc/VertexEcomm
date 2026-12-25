@@ -629,8 +629,10 @@ class VertexFranceSandboxTest {
             default -> "DE123456788";
         };
         String scheme = "AE".equals(route.country()) ? "0235" : route == Route.SLOVAKIA_B2B ? "0245" : "0088";
-        String seller = "AE".equals(route.country()) ? "1234567890" : route == Route.SLOVAKIA_B2B ? "2021234567" : "TEST_SELLER";
-        String buyer = "AE".equals(route.country()) ? "1234567891" : route == Route.SLOVAKIA_B2B ? seller : "TEST_BUYER";
+        String seller = "AE".equals(route.country()) ? "1234567890" : route == Route.SLOVAKIA_B2B ? "2021234567"
+                : route == Route.IRELAND_B2G ? "1234567890135" : "TEST_SELLER";
+        String buyer = "AE".equals(route.country()) ? "1234567891" : route == Route.SLOVAKIA_B2B ? seller
+                : route == Route.IRELAND_B2G ? "1234567890128" : "TEST_BUYER";
         String sender = route == Route.SLOVAKIA_B2B ? "SAVED_SLOVAK_SENDER" : "TEST_SENDER";
         checkout.setSlovakiaInvoiceSender(sender);
         checkout.setSlovakiaSellerDic(seller);
@@ -777,8 +779,12 @@ class VertexFranceSandboxTest {
                 () -> sandbox.submitStoreSample(Route.IRELAND_B2G, store, null, null));
         assertTrue(missingReceiver.getMessage().contains("registered Vertex TEST receiver for IE"));
 
+        ireland.put("Receiver", "VRBL_PEPPOL");
+        mapper.writeValue(fixture.toFile(), profiles);
+        assertThrows(IllegalArgumentException.class, () -> sandbox.checkoutReceiver(Route.IRELAND_B2G, null));
         ireland.put("Receiver", "IE_TEST_RECEIVER")
                 .put("ReceiverDetails", "9935:IE_TEST_ACCESS_POINT")
+                .put("CustomizationID", "urn:vertexinc:vrbl:billing:1#Invoice#VRBL-Invoice-IE-1p0")
                 .put("AccountingCustomerPartyVAT", "IE1234568W");
         mapper.writeValue(fixture.toFile(), profiles);
         var wrongVat = assertThrows(IllegalArgumentException.class,
@@ -799,10 +805,14 @@ class VertexFranceSandboxTest {
             var body = mapper.readTree(EntityUtils.toString(request.getEntity()));
             var invoice = InvoiceRestCall.parse(Base64.getDecoder().decode(body.path("message").asText()));
             assertEquals("IE_TEST_RECEIVER", invoice.getElementsByTagNameNS("*", "Receiver").item(0).getTextContent());
-            assertEquals("9935:IE_TEST_ACCESS_POINT",
-                    invoice.getElementsByTagNameNS("*", "ReceiverDetails").item(0).getTextContent());
-            assertEquals("urn:vertexinc:vrbl:billing:1#Invoice#VRBL-Invoice-IE-1p0",
+            assertEquals(0, invoice.getElementsByTagNameNS("*", "ReceiverDetails").getLength());
+            assertEquals("urn:vertexinc:vrbl:billing:1",
                     invoice.getElementsByTagNameNS("*", "CustomizationID").item(0).getTextContent());
+            assertEquals("urn:vertexinc:vrbl:billing:1",
+                    invoice.getElementsByTagNameNS("*", "ProfileID").item(0).getTextContent());
+            assertEquals("380", invoice.getElementsByTagNameNS("*", "InvoiceTypeCode").item(0).getTextContent());
+            assertFalse(invoice.getElementsByTagNameNS("*", "BuyerReference").item(0).getTextContent().isBlank());
+            assertEquals(1, invoice.getElementsByTagNameNS("*", "DueDate").getLength());
             var endpoints = invoice.getElementsByTagNameNS("*", "EndpointID");
             assertEquals(2, endpoints.getLength());
             assertEquals("9935", endpoints.item(0).getAttributes().getNamedItem("schemeID").getNodeValue());
@@ -815,6 +825,7 @@ class VertexFranceSandboxTest {
             assertEquals("IE1234568W", buyer.getElementsByTagNameNS("*", "CompanyID").item(0).getTextContent());
             assertEquals("EUR", invoice.getElementsByTagNameNS("*", "DocumentCurrencyCode").item(0).getTextContent());
             assertEquals("23", invoice.getElementsByTagNameNS("*", "Percent").item(0).getTextContent());
+            assertEquals("12.30", invoice.getElementsByTagNameNS("*", "PayableAmount").item(0).getTextContent());
         });
         assertEquals(MESSAGE_ID, sandbox.submitStoreSample(Route.IRELAND_B2G, store, null, null).receipt().messageId());
     }

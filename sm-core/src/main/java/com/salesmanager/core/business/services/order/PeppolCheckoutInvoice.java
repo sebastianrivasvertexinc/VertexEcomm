@@ -181,8 +181,27 @@ public final class PeppolCheckoutInvoice {
                 default -> true;
             };
             case NO -> "0192".equals(scheme.trim()) && endpoint.trim().matches("[0-9]{9}");
+            case IE -> switch (scheme.trim()) {
+                case "9935" -> endpoint.trim().equals(PeppolOrderInvoice.compact(endpoint)) && validVat("IE", endpoint);
+                case "0088" -> validGln(endpoint.trim());
+                default -> false;
+            };
             default -> true;
         };
+    }
+
+    private static boolean validGln(String value) {
+        if (!value.matches("[0-9]{13}")) return false;
+        int sum = 0;
+        for (int index = 0; index < value.length(); index++) {
+            sum += (value.charAt(index) - '0') * (index % 2 == 0 ? 1 : 3);
+        }
+        return sum % 10 == 0;
+    }
+
+    public static boolean validIrelandReceiver(String receiver) {
+        return receiver.matches("[A-Za-z0-9_.-]{1,100}")
+                && !receiver.matches("(?i)VRBL_(CORE|PEPPOL|EN16931)");
     }
 
     static Country eligibleCountry(Order order, MerchantStore store, VtxTaxCalc tax, TaxConfiguration configuration) {
@@ -273,6 +292,16 @@ public final class PeppolCheckoutInvoice {
         String buyerReference = order.getBilling().getBuyerType() == InvoiceBuyerType.PUBLIC_AUTHORITY
                 ? order.getBilling().getBuyerReference().trim() : order.getId().toString();
         PeppolOrderInvoice.apply(invoice, extension, order, store, receiver, seller, buyerReference);
+        if (country == Country.IE) {
+            var routing = extension.getRoutingDetails();
+            String configuredReceiver = HardcodedValueFetcher.sandboxValue("IE", "Receiver", configuration);
+            if (validIrelandReceiver(configuredReceiver)) routing.setReceiver(configuredReceiver);
+            routing.setReceiverDetails(null);
+            var buyerVat = order.getBilling().getVatNumber();
+            var taxSchemes = invoice.getAccountingCustomerParty().getParty().getPartyTaxScheme();
+            taxSchemes.clear();
+            if (validVat("IE", buyerVat)) taxSchemes.add(PeppolOrderInvoice.vatScheme(buyerVat));
+        }
         if (country == Country.IS || country == Country.LU) {
             invoice.getCustomizationID().setValue(peppolBisCustomization(country.name()));
         }

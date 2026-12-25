@@ -540,7 +540,7 @@ class InvoiceXmlTest {
             "LT, EUR, PUBLIC_AUTHORITY, LT123456789, LT437044060012345678, 0.21, 49.63, GENERIC_PEPPOL_UBL_LT_1p0p0, PO-42",
             "NO, NOK, PUBLIC_AUTHORITY, NO974760673MVA, NO9386011117947, 0.25, 51.28, GENERIC_PEPPOL_UBL_NO_1p0p0, PO-42",
             "GB, GBP, PUBLIC_AUTHORITY, GB123456789, GB29NWBK60161331926819, 0.20, 49.22, GENERIC_PEPPOL_UBL_GB_1p0p0, PO-42",
-            "IE, EUR, PUBLIC_AUTHORITY, IE1234567T, IE29AIBK93115212345678, 0.23, 50.45, VRBL_PEPPOL, PO-42",
+            "IE, EUR, PUBLIC_AUTHORITY, IE1234567T, IE29AIBK93115212345678, 0.23, 50.45, GENERIC_PEPPOL_UBL_IE_1p0, PO-42",
             "AE, AED, BUSINESS, 123456789012003, AE070331234567890123456, 0.05, 231.00, GENERIC_PEPPOL_AE_1p0, 765",
             "AE, AED, PUBLIC_AUTHORITY, 123456789012003, AE070331234567890123456, 0.05, 212.10, GENERIC_PEPPOL_AE_1p0, PO-42"})
     void generatesPeppolDraftsFromCheckoutLines(String code, String currencyCode, InvoiceBuyerType buyerType,
@@ -697,6 +697,18 @@ class InvoiceXmlTest {
         service.createElectronicInvoice(order, customer, tax, store, null, invoiceDirectory);
         assertFalse(Files.exists(path));
         buyer.setBuyerType(buyerType);
+        if ("IE".equals(code)) {
+            assertEquals(new CheckoutInvoiceOptions(false, true), CheckoutInvoiceOptions.forSeller(code, config));
+            buyer.setBuyerReference(" ");
+            service.createElectronicInvoice(order, customer, tax, store, null, invoiceDirectory);
+            assertFalse(Files.exists(path));
+            buyer.setBuyerReference(reference);
+            buyer.setPeppolEndpoint("1234567890129");
+            service.createElectronicInvoice(order, customer, tax, store, null, invoiceDirectory);
+            assertFalse(Files.exists(path));
+            buyer.setPeppolEndpoint("1234567890128");
+            buyer.setVatNumber("IE1234568W");
+        }
         goods.product.value = "UNORDERED";
         assertThrows(IllegalStateException.class,
                 () -> service.createElectronicInvoice(order, customer, tax, store, null, invoiceDirectory));
@@ -722,6 +734,7 @@ class InvoiceXmlTest {
         assertEquals(code + (buyerType == InvoiceBuyerType.PUBLIC_AUTHORITY ? "-B2G-" : "-B2B-") + "000000-0l9",
                 doc.getElementsByTagNameNS("*", "ID").item(0).getTextContent());
         assertEquals(reference, doc.getElementsByTagNameNS("*", "BuyerReference").item(0).getTextContent());
+        if ("IE".equals(code)) assertIrelandInvoice(doc);
         if ("FR".equals(code)) {
             assertFranceGoods(doc);
             assertEquals("VERTEX_PROD_SALES_COR_A_UNIT1", doc.getElementsByTagNameNS("*", "Sender").item(0).getTextContent());
@@ -857,6 +870,7 @@ class InvoiceXmlTest {
                 var invoice = DocumentBuilderFactory.newDefaultNSInstance().newDocumentBuilder()
                         .parse(new java.io.ByteArrayInputStream(submitted));
                 assertEquals("REGISTERED_TEST_RECEIVER", invoice.getElementsByTagNameNS("*", "Receiver").item(0).getTextContent());
+                if ("IE".equals(code)) assertIrelandInvoice(invoice);
                 assertEquals(total, invoice.getElementsByTagNameNS("*", "PayableAmount").item(0).getTextContent());
                 var submittedLines = invoice.getElementsByTagNameNS("*", "InvoiceLine");
                 assertCheckoutProductLine((Element) submittedLines.item(0), orderedProduct, goods);
@@ -879,6 +893,20 @@ class InvoiceXmlTest {
         verifyNoInteractions(sandbox);
 
         tax.destinationCountry = code;
+        if ("IE".equals(code)) {
+            buyer.setBuyerType(InvoiceBuyerType.BUSINESS);
+            buyer.setIsVatValid("true");
+            config.setPeppolCheckoutSandbox(false);
+            assertNull(checkout.createElectronicInvoice(order, customer, tax, store, null, invoiceDirectory));
+            checkout.processOrder(order, customer, cartItems, summary, new Payment(), store);
+            assertNull(order.getEInvoiceId());
+            verifyNoInteractions(sandbox, electronicInvoices);
+            config.setPeppolCheckoutSandbox(true);
+            checkout.processOrder(order, customer, cartItems, summary, new Payment(), store);
+            assertNull(order.getEInvoiceId());
+            verifyNoInteractions(sandbox, electronicInvoices);
+            buyer.setBuyerType(InvoiceBuyerType.PUBLIC_AUTHORITY);
+        }
         checkout.processOrder(order, customer, cartItems, summary, new Payment(), store);
         assertEquals(sandboxReference, SandboxInvoiceReference.parse(order.getEInvoiceId()));
         assertEquals("Vertex TEST trace", order.getEInvoiceRestCall());
@@ -1211,6 +1239,33 @@ class InvoiceXmlTest {
             if (route.profileReceiverRequired()) verify(sandbox).checkoutReceiver(route, config);
         }
         verifyNoMoreInteractions(sandbox);
+    }
+
+    private static void assertIrelandInvoice(org.w3c.dom.Document doc) {
+        String cbc = "urn:oasis:names:specification:ubl:schema:xsd:CommonBasicComponents-2";
+        String cac = "urn:oasis:names:specification:ubl:schema:xsd:CommonAggregateComponents-2";
+        assertEquals("urn:vertexinc:vrbl:billing:1", doc.getElementsByTagNameNS(cbc, "CustomizationID").item(0).getTextContent());
+        assertEquals("urn:vertexinc:vrbl:billing:1", doc.getElementsByTagNameNS(cbc, "ProfileID").item(0).getTextContent());
+        assertEquals("380", doc.getElementsByTagNameNS(cbc, "InvoiceTypeCode").item(0).getTextContent());
+        assertEquals("EUR", doc.getElementsByTagNameNS(cbc, "DocumentCurrencyCode").item(0).getTextContent());
+        assertEquals("PO-42", doc.getElementsByTagNameNS(cbc, "BuyerReference").item(0).getTextContent());
+        for (String field : List.of("IssueDate", "DueDate")) {
+            assertNotNull(doc.getElementsByTagNameNS(cbc, field).item(0));
+        }
+        for (String field : List.of("ReceiverDetails", "SdIReceiverCode", "TransmissionFormatCode")) {
+            assertEquals(0, doc.getElementsByTagNameNS("urn:vertexinc:vrbl:ExtensionComponent:1", field).getLength());
+        }
+        for (String name : List.of("AccountingSupplierParty", "AccountingCustomerParty")) {
+            boolean seller = "AccountingSupplierParty".equals(name);
+            var party = (Element) doc.getElementsByTagNameNS(cac, name).item(0);
+            var endpoint = (Element) party.getElementsByTagNameNS(cbc, "EndpointID").item(0);
+            assertEquals("0088", endpoint.getAttribute("schemeID"));
+            assertEquals(seller ? "1234567890135" : "1234567890128", endpoint.getTextContent());
+            assertEquals(seller ? "IE1234567T" : "IE1234568W", party.getElementsByTagNameNS(cbc, "CompanyID").item(0).getTextContent());
+            assertEquals("IE", party.getElementsByTagNameNS(cbc, "IdentificationCode").item(0).getTextContent());
+            assertFalse(party.getElementsByTagNameNS(cbc, "RegistrationName").item(0).getTextContent().isBlank());
+        }
+        assertEquals("50.45", doc.getElementsByTagNameNS(cbc, "PayableAmount").item(0).getTextContent());
     }
 
     private void configureCheckoutPayment(OrderServiceImpl checkout) {

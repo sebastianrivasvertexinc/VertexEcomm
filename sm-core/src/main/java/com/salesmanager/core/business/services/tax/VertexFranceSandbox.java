@@ -538,7 +538,9 @@ public class VertexFranceSandbox {
             throw new IllegalArgumentException("Configure valid seller and buyer Peppol endpoints for "
                     + route.country() + " in the selected TEST profile.");
         }
-        if (route.profileReceiverRequired() && !settings.path("Receiver").asText().matches("[A-Za-z0-9_.-]{1,100}")) {
+        String receiver = settings.path("Receiver").asText();
+        if (route.profileReceiverRequired() && (route == Route.IRELAND_B2G
+                ? !PeppolCheckoutInvoice.validIrelandReceiver(receiver) : !receiver.matches("[A-Za-z0-9_.-]{1,100}"))) {
             throw new IllegalArgumentException("Configure the registered Vertex TEST receiver for " + route.country() + ".");
         }
         if (route.profileReceiverRequired() && !route.authority()

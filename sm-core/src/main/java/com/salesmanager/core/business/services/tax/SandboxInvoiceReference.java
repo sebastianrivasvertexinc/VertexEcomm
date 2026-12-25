@@ -36,7 +36,7 @@ public record SandboxInvoiceReference(Route route, UUID messageId, boolean sales
         NORWAY_B2G("NO", true, "NORWAY_PEPPOL_SANDBOX:", "GENERIC_PEPPOL_UBL_NO_1p0p0", "Norway B2G Peppol", "EHF Billing 3.0"),
         UK_B2G("GB", true, "UK_PEPPOL_SANDBOX:", "GENERIC_PEPPOL_UBL_GB_1p0p0", "UK B2G Peppol", "Peppol UBL"),
         AUSTRALIA_B2G("AU", true, "AUSTRALIA_PEPPOL_SANDBOX:", "GENERIC_PEPPOL_UBL_AU_1p0p0", "Australia B2G Peppol", "Peppol UBL"),
-        IRELAND_B2G("IE", true, "IRELAND_PEPPOL_SANDBOX:", "VRBL_PEPPOL", "Ireland B2G Peppol", "Peppol UBL"),
+        IRELAND_B2G("IE", true, "IRELAND_PEPPOL_SANDBOX:", "GENERIC_PEPPOL_UBL_IE_1p0", "Ireland B2G Peppol", "Peppol UBL"),
         UAE_B2B("AE", false, "UAE_PEPPOL_B2B_SANDBOX:", "GENERIC_PEPPOL_AE_1p0", "UAE B2B Peppol", "Peppol PINT AE"),
         UAE_B2G("AE", true, "UAE_PEPPOL_B2G_SANDBOX:", "GENERIC_PEPPOL_AE_1p0", "UAE B2G Peppol", "Peppol PINT AE"),
         GREECE_B2B("GR", false, "Greece", "GENERIC_PEPPOL_UBL_GR_1p0p0", "Peppol UBL"),

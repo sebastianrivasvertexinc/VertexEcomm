@@ -3,6 +3,7 @@ package com.salesmanager.shop.admin.controller.tax;
 import com.salesmanager.core.business.repositories.order.OrderRepository;
 import com.salesmanager.core.business.services.order.CountryProfileInvoice;
 import com.salesmanager.core.business.services.order.HardcodedValueFetcher;
+import com.salesmanager.core.business.services.order.PeppolCheckoutInvoice;
 import com.salesmanager.core.business.services.tax.TaxServiceVtx;
 import com.salesmanager.core.business.services.tax.VertexFranceSandbox;
 import com.salesmanager.core.business.services.tax.taxamo.Invoice;
@@ -245,6 +246,20 @@ class CountryProfileInvoiceTest {
             for (String field : List.of("StreetName", "CityName", "PostalZone", "RegistrationName")) {
                 assertFalse(doc.getElementsByTagNameNS("*", field).item(i).getTextContent().isBlank(), field);
             }
+        }
+    }
+
+    @org.junit.jupiter.api.Test
+    void irelandProfileProvidesOnlySandboxRouting() {
+        assertEquals("", HardcodedValueFetcher.getHardcodedValue("IE", "Sender"));
+        assertEquals("", HardcodedValueFetcher.getHardcodedValue("IE", "Receiver"));
+        assertEquals(Route.IRELAND_B2G.receiver(), HardcodedValueFetcher.sandboxValue("IE", "Receiver"));
+        assertEquals("", HardcodedValueFetcher.sandboxValue("IE", "ReceiverDetails"));
+        assertEquals("", HardcodedValueFetcher.sandboxValue("IE", "CustomizationID"));
+        for (String party : List.of("Sender", "Receiver")) {
+            assertTrue(PeppolCheckoutInvoice.validEndpoint(PeppolCheckoutInvoice.Country.IE,
+                    HardcodedValueFetcher.sandboxValue("IE", party + "EndpointIDSchemeID"),
+                    HardcodedValueFetcher.sandboxValue("IE", party + "EndpointID")));
         }
     }
 

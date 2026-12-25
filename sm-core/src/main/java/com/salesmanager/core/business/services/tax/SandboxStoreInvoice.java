@@ -236,15 +236,6 @@ final class SandboxStoreInvoice {
         if (route == Route.ICELAND_B2G || route == Route.LUXEMBOURG_B2G || route == Route.POLAND_B2G) {
             set(invoice, "CustomizationID", PeppolCheckoutInvoice.peppolBisCustomization(country));
         }
-        if (route == Route.IRELAND_B2G) {
-            set(invoice, "CustomizationID", profile.path("CustomizationID").asText(
-                    "urn:vertexinc:vrbl:billing:1#Invoice#VRBL-Invoice-IE-1p0"));
-            String receiverDetails = profile.path("ReceiverDetails").asText();
-            if (!receiverDetails.isBlank()) {
-                insert(at(extension, "RoutingDetails"), extension.getNamespaceURI(), "vrbl:ReceiverDetails",
-                        receiverDetails, null);
-            }
-        }
         if ("AE".equals(country)) {
             String emirate = PeppolCheckoutInvoice.emirate(store.getZone(), store.getStorestateprovince());
             if (emirate == null) throw new IllegalArgumentException("Set the UAE seller's emirate in Store Details.");

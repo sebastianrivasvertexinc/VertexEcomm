@@ -570,7 +570,7 @@ OrderProductDownloadRepository orderProductDownloadRepository) {
                     recordInvoiceFailure(order, testCheckout);
                     LOGGER.warn("France B2B VRBL preview failed for order {}", order.getId(), e);
                 }
-            } else if (invoiceCountry != null && !"FR".equals(invoiceCountry)
+            } else if (invoiceCountry != null && !"FR".equals(invoiceCountry) && !"IE".equals(invoiceCountry)
                     && !getHardcodedValue(invoiceCountry, "Sender").isEmpty()) {
                 order.setEInvoiceId(createElectronicInvoice(order, customer, vtxEngineCalculation, store,
                         urlInvoice, Path.of("."), invoiceConfiguration, false, null));
@@ -1644,7 +1644,7 @@ OrderProductDownloadRepository orderProductDownloadRepository) {
                         outputDirectory, configuration, false, receiver);
             }
             String invoiceCountry = EInvoiceRouting.configuredCountry(order, store, vertexResponse);
-            if (invoiceCountry == null) {
+            if (invoiceCountry == null || "IE".equals(invoiceCountry)) {
                 return null;
             }
             boolean franceB2b = EInvoiceRouting.franceB2bPreview(order, invoiceCountry, configuration);
