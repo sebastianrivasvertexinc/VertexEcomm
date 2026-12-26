@@ -32,7 +32,7 @@
                         </c:if>
                         <p>For money order, cash on delivery, PayPal or invoice, the test app generates a separate purchase order number starting with TEST-NL-PO-.</p>
                     </c:if>
-                    <div class="col-md-6 checkout-form-list" ${peppolInvoiceCountry eq 'SK' ? 'hidden' : ''}>
+                    <div class="col-md-6 checkout-form-list" ${peppolInvoiceCountry eq 'SK' or peppolInvoiceCountry eq 'IT' ? 'hidden' : ''}>
                         <label for="invoice-peppol-scheme">${peppolInvoiceCountry eq 'FR' ? 'Endpoint scheme (0225)' : 'Peppol endpoint scheme'}</label>
                         <form:input id="invoice-peppol-scheme" path="customer.billing.peppolScheme"
                                     maxlength="4" inputmode="numeric" placeholder="Four-digit scheme code" />
@@ -40,9 +40,9 @@
                         <span id="error-customer.billing.peppolScheme" class="error"></span>
                     </div>
                     <div class="col-md-6 checkout-form-list">
-                        <label for="invoice-peppol-endpoint">${peppolInvoiceCountry eq 'SK' ? 'Tax identification number (DIČ)' : (peppolInvoiceCountry eq 'FR' ? 'Authority address (SIREN_SIRET)' : 'Peppol endpoint ID')}</label>
+                        <label for="invoice-peppol-endpoint">${peppolInvoiceCountry eq 'SK' ? 'Tax identification number (DIČ)' : (peppolInvoiceCountry eq 'FR' ? 'Authority address (SIREN_SIRET)' : (peppolInvoiceCountry eq 'IT' ? 'SdI recipient code' : 'Peppol endpoint ID'))}</label>
                         <form:input id="invoice-peppol-endpoint" path="customer.billing.peppolEndpoint"
-                                    maxlength="${peppolInvoiceCountry eq 'SK' ? 10 : 100}" />
+                                    maxlength="${peppolInvoiceCountry eq 'IT' ? 7 : (peppolInvoiceCountry eq 'SK' ? 10 : 100)}" />
                         <form:errors path="customer.billing.peppolEndpoint" cssClass="error" />
                         <span id="error-customer.billing.peppolEndpoint" class="error"></span>
                     </div>

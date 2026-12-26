@@ -985,7 +985,7 @@ class TaxConfigurationControllerTest {
         assertEquals(true, model.getAttribute("einvoicingProfileStore"));
         assertEquals(List.of(selected), ((Map<?, ?>) model.getAttribute("einvoicingCountryStores")).get(code));
         var routes = (List<?>) model.getAttribute("storeSandboxRoutes");
-        assertEquals(List.of("IT", "NL", "PT", "SE").contains(code) ? 1 : 2, routes.size());
+        assertEquals(List.of("NL", "PT", "SE").contains(code) ? 1 : 2, routes.size());
         assertTrue(routes.stream().map(SandboxInvoiceReference.Route.class::cast)
                 .allMatch(route -> route.countryProfile() && code.equals(route.country())));
     }
@@ -1000,8 +1000,9 @@ class TaxConfigurationControllerTest {
         store.setStorename("Local merchant");
         store.setStoreaddress("Test street");
         store.setStorecity("Test city");
-        store.setStorepostalcode("1234 AB");
+        store.setStorepostalcode("IT".equals(code) ? "00100" : "1234 AB");
         store.setVatNumber(switch (code) {
+            case "IT" -> "IT02188520544";
             case "NL" -> "NL856611190B01";
             case "SE" -> "SE111111133000";
             default -> "TEST-42";

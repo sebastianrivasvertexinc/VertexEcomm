@@ -629,7 +629,8 @@ function setupInvoiceSummary() {
 			help = 'Billing and delivery must both be in ' + seller + ' for this invoice route.';
 		} else if (authority) {
 			title = 'B2G · Government purchase';
-			help = seller === 'SE' ? 'Enter the authority’s address, Peppol endpoint and buyer reference. VAT is optional.'
+			help = seller === 'IT' ? 'Enter the authority name, VAT ID or fiscal code, and six-character SdI office code.'
+				: seller === 'SE' ? 'Enter the authority’s address, Peppol endpoint and buyer reference. VAT is optional.'
 				: profile ? 'Enter the authority’s tax ID, buyer reference' + (needsEndpoint ? ' and endpoint.' : ' and name.')
 				: seller === 'ES' ? 'Enter the authority’s Spanish tax ID and buyer reference for FacturaE.'
 				: seller === 'FR' ? 'For Chorus Pro, enter scheme 0225, the authority address (SIREN_SIRET) and the purchase order number.'
@@ -638,6 +639,7 @@ function setupInvoiceSummary() {
 		} else if (organization) {
 			title = business ? 'B2B · Business purchase' : 'Business purchase';
 			help = !business ? 'This seller supports government e-invoices only.'
+				: seller === 'IT' ? 'Enter the business name, VAT ID or fiscal code, and seven-character SdI recipient code.'
 				: profile ? 'Enter the business name and tax ID' + (needsEndpoint ? ' and the registered endpoint.' : '.')
 				: seller === 'MX' ? 'Enter the business name and RFC for CFDI.'
 				: seller === 'SK' ? 'Enter the business name and DIČ. VAT is optional.'
@@ -678,6 +680,7 @@ function setupPeppolPurchaseType() {
 	const uae = buyer.dataset.country === 'AE';
 	const profile = buyer.dataset.profile === 'true';
 	const sweden = buyer.dataset.country === 'SE';
+	const italy = buyer.dataset.country === 'IT';
 	const endpoint = peppol.querySelector('#invoice-peppol-endpoint');
 	const vatLabel = vat.labels?.[0];
 	const originalVatLabel = vatLabel?.textContent;
@@ -691,7 +694,7 @@ function setupPeppolPurchaseType() {
 		const applies = country.value === buyer.dataset.country;
 		const publicAuthority = applies && government?.checked;
 		const germanAuthority = publicAuthority && country.value === 'DE';
-		const needsBuyerReference = publicAuthority && !germanAuthority;
+		const needsBuyerReference = publicAuthority && !germanAuthority && !italy;
 		const hasCompany = Boolean(company.value.trim());
 		const hasVat = Boolean(vat.value.trim()) && vat.value.trim().toLowerCase() !== 'n/a';
 		const facturaE = publicAuthority && country.value === 'ES';
@@ -702,8 +705,14 @@ function setupPeppolPurchaseType() {
 		if (buyer.dataset.country === 'ES' && vatLabel) vatLabel.textContent = facturaE ? 'Authority tax ID (ES + NIF)' : originalVatLabel;
 		if (profile && vatLabel) vatLabel.textContent = applies ? (sweden ? 'Buyer VAT ID (optional)' : 'Buyer tax ID') : originalVatLabel;
 		peppol.hidden = !showEndpoint;
-		peppolInputs.forEach(input => { input.disabled = !showEndpoint || (slovakia && input !== endpoint); });
-		endpoint.required = showEndpoint && slovakia;
+		peppolInputs.forEach(input => { input.disabled = !showEndpoint || ((slovakia || italy) && input !== endpoint); });
+		endpoint.required = showEndpoint && (slovakia || italy);
+		if (italy) {
+			endpoint.maxLength = publicAuthority ? 6 : 7;
+			endpoint.labels[0].textContent = publicAuthority ? 'SdI office code (6 characters)' : 'SdI recipient code (7 characters)';
+			endpoint.placeholder = publicAuthority ? '' : '0000000 if no accredited channel';
+			if (vatLabel) vatLabel.textContent = applies ? 'Italian VAT ID (include IT) or fiscal code' : originalVatLabel;
+		}
 		if (slovakia && vatLabel) vatLabel.textContent = applies ? 'VAT number (IČ DPH, if registered)' : originalVatLabel;
 		if (australia && vatLabel) vatLabel.textContent = applies ? 'Australian Business Number (ABN, optional)' : originalVatLabel;
 		if (uae && vatLabel) vatLabel.textContent = applies ? 'Tax Registration Number (TRN)' : originalVatLabel;
@@ -722,6 +731,8 @@ function setupPeppolPurchaseType() {
 		let message = 'Personal purchase';
 		if (facturaE) {
 			message = 'B2G FacturaE via FACe requires the authority’s tax ID and buyer reference.';
+		} else if (italy && (publicAuthority || hasCompany || hasVat)) {
+			message = publicAuthority ? 'Government FatturaPA invoice' : 'Business FatturaPA invoice';
 		} else if (sweden && publicAuthority) {
 			message = 'B2G: use scheme 0007 for an organisation number or 0088 for a GLN, and enter the buyer reference.';
 		} else if (profile && publicAuthority) {

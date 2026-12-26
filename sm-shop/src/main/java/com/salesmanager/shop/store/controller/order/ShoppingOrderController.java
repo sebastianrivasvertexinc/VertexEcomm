@@ -1304,7 +1304,7 @@ public class ShoppingOrderController extends AbstractController {
 		model.addAttribute("peppolInvoiceCountry", country);
 		if (CountryProfileInvoice.supports(country)) {
 			model.addAttribute("checkoutCountryProfile", true);
-			model.addAttribute("checkoutProfileEndpoints", CountryProfileInvoice.hasEndpoints(country));
+			model.addAttribute("checkoutProfileEndpoints", "IT".equals(country) || CountryProfileInvoice.hasEndpoints(country));
 		}
 	}
 

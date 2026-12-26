@@ -1,5 +1,6 @@
 package com.salesmanager.core.business.services.tax;
 
+import com.salesmanager.core.business.services.order.CountryProfileInvoice;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.fasterxml.jackson.databind.node.ObjectNode;
@@ -410,6 +411,12 @@ public class VertexFranceSandbox {
         var account = account(route, configuration);
         var settings = account.settings().path(route.country());
         var invoice = InvoiceRestCall.parseDocument(xml);
+        if ("IT".equals(route.country())) {
+            if (!matchesItalyProfile(invoice, route, settings)) {
+                throw new IllegalArgumentException("Check the Italian seller VAT ID, buyer tax ID and registered SdI code in Vertex TEST.");
+            }
+            return submitInvoice(account, route, xml, storeId, sample);
+        }
         if (!UBL_INVOICE.equals(invoice.getNamespaceURI()) || !"Invoice".equals(invoice.getLocalName())
                 || (route == Route.NETHERLANDS_B2G && !dutchInvoice(invoice, sample))
                 || (route == Route.SWEDEN_B2G && (!"urn:vertexinc:vrbl:billing:1".equals(invoiceField(invoice, "CustomizationID"))
@@ -462,10 +469,48 @@ public class VertexFranceSandbox {
         };
     }
 
+    private static boolean matchesItalyProfile(Element invoice, Route route, JsonNode settings) {
+        String sellerVat = elementText(invoice, VRBL, "Sender");
+        String sdi = elementText(invoice, VRBL, "SdIReceiverCode");
+        return UBL_INVOICE.equals(invoice.getNamespaceURI()) && "Invoice".equals(invoice.getLocalName())
+                && route.receiver().equals(settings.path("Receiver").asText())
+                && route.receiver().equals(elementText(invoice, VRBL, "Receiver"))
+                && CountryProfileInvoice.italyFormat(route).equals(elementText(invoice, VRBL, "TransmissionFormatCode"))
+                && CountryProfileInvoice.italySdi(route.authority(), sdi)
+                && matchesSandboxSetting(settings, CountryProfileInvoice.italySdiField(route), sdi)
+                && "urn:vertexinc:vrbl:billing:1".equals(invoiceField(invoice, "CustomizationID"))
+                && "urn:vertexinc:vrbl:billing:1".equals(invoiceField(invoice, "ProfileID"))
+                && "VRBL:IT:TD01".equals(invoiceField(invoice, "InvoiceTypeCode"))
+                && invoice.getElementsByTagNameNS(UBL_BASIC, "EndpointID").getLength() == 0
+                && invoice.getElementsByTagNameNS(VRBL, "ReceiverDetails").getLength() == 0
+                && matchesSandboxSetting(settings, "AccountingSupplierPartyVAT", sellerVat)
+                && matchesProfileVat(invoice, settings, "AccountingSupplierParty")
+                && matchesItalyBuyer(invoice, settings);
+    }
+
+    private static boolean matchesItalyBuyer(Element invoice, JsonNode settings) {
+        if (settings.path("BuyerFiscalCode").asText("").isBlank()) {
+            return matchesProfileVat(invoice, settings, "AccountingCustomerParty");
+        }
+        var buyers = invoice.getElementsByTagNameNS(UBL_AGGREGATE, "AccountingCustomerParty");
+        if (buyers.getLength() != 1) return false;
+        var buyer = (Element) buyers.item(0);
+        if (buyer.getElementsByTagNameNS(UBL_AGGREGATE, "PartyTaxScheme").getLength() != 0) return false;
+        var identifiers = buyer.getElementsByTagNameNS(UBL_AGGREGATE, "PartyIdentification");
+        if (identifiers.getLength() != 1) return false;
+        var ids = ((Element) identifiers.item(0)).getElementsByTagNameNS(UBL_BASIC, "ID");
+        return ids.getLength() == 1 && "0210".equals(((Element) ids.item(0)).getAttribute("schemeID"))
+                && matchesSandboxSetting(settings, "BuyerFiscalCode", ids.item(0).getTextContent().strip());
+    }
+
     private static boolean matchesProfileParty(Element invoice, JsonNode settings, String partyName, String prefix) {
         if (StringUtils.isNotBlank(settings.path(prefix + "EndpointID").asText())) {
             return matchesSandboxParty(invoice, settings, partyName, prefix, true);
         }
+        return matchesProfileVat(invoice, settings, partyName);
+    }
+
+    private static boolean matchesProfileVat(Element invoice, JsonNode settings, String partyName) {
         var parties = invoice.getElementsByTagNameNS(UBL_AGGREGATE, partyName);
         if (parties.getLength() != 1) return false;
         var tax = ((Element) parties.item(0)).getElementsByTagNameNS(UBL_AGGREGATE, "PartyTaxScheme");

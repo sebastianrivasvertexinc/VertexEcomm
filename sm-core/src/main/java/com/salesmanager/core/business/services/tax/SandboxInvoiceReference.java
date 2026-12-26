@@ -44,6 +44,7 @@ public record SandboxInvoiceReference(Route route, UUID messageId, boolean sales
         ICELAND_B2G("IS", true, "ICELAND_PEPPOL_SANDBOX:", "GENERIC_PEPPOL_UBL_IS_1p0", "Iceland B2G Peppol", "Peppol UBL"),
         LATVIA_B2G("LV", true, "LATVIA_PEPPOL_SANDBOX:", "GENERIC_PEPPOL_UBL_LV_1p0p0", "Latvia B2G Peppol", "Peppol UBL"),
         LUXEMBOURG_B2G("LU", true, "LUXEMBOURG_PEPPOL_SANDBOX:", "GENERIC_PEPPOL_UBL_LU_1p0", "Luxembourg B2G Peppol", "Peppol UBL"),
+        ITALY_B2B("IT", false, "Italy", "GENERIC_IT_FatturaPA_1p2p2", "FatturaPA"),
         ITALY_B2G("IT", true, "Italy", "GENERIC_IT_FatturaPA_1p2p2", "FatturaPA"),
         JAPAN_B2B("JP", false, "Japan", "GENERIC_PEPPOL_UBL_JP_1p0p0", "Peppol UBL"),
         JAPAN_B2G("JP", true, "Japan", "GENERIC_PEPPOL_UBL_JP_1p0p0", "Peppol UBL"),

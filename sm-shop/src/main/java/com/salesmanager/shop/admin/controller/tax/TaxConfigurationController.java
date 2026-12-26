@@ -1137,7 +1137,8 @@ public class TaxConfigurationController {
 		model.addAttribute("einvoicingProfileStore", profileStore);
 		if (profileStore) {
 			String code = store.getCountry().getIsoCode().toUpperCase(Locale.ROOT);
-			model.addAttribute("invoiceProfileSender", HardcodedValueFetcher.sandboxValue(code, "Sender"));
+			model.addAttribute("invoiceProfileSender", "IT".equals(code) ? CountryProfileInvoice.italyIdentifier(store.getVatNumber())
+					: HardcodedValueFetcher.sandboxValue(code, "Sender"));
 			model.addAttribute("invoiceProfileReceiver", HardcodedValueFetcher.sandboxValue(code, "Receiver"));
 			model.addAttribute("invoiceProfileEndpoints", CountryProfileInvoice.hasEndpoints(code));
 		}

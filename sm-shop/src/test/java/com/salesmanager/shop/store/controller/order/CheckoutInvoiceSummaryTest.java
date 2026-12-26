@@ -141,7 +141,7 @@ class CheckoutInvoiceSummaryTest {
     @ParameterizedTest
     @CsvSource({
         "DE,true,true", "BE,true,true", "AE,true,true",
-        "GR,true,true", "IT,false,true", "IS,false,true", "LU,false,true", "LV,false,true", "JP,true,true", "MY,true,true", "NL,false,true",
+        "GR,true,true", "IT,true,true", "IS,false,true", "LU,false,true", "LV,false,true", "JP,true,true", "MY,true,true", "NL,false,true",
         "PT,false,true", "RO,true,true", "SA,true,true", "RS,true,true", "SE,false,true",
         "HR,true,true", "MX,true,false", "SK,true,false", "ES,true,true", "FR,true,true",
         "AU,false,true", "DK,false,true", "EE,false,true", "FI,false,true", "GB,false,true",
@@ -174,7 +174,8 @@ class CheckoutInvoiceSummaryTest {
         assertEquals(business, model.get("checkoutBusinessAllowed"));
         assertEquals(government, model.get("checkoutGovernmentAllowed"));
         var buyers = (Map<?, ?>) model.get("checkoutTestBuyers");
-        assertEquals(business, buyers.containsKey("B2B"), code);
-        assertEquals(government, buyers.containsKey("B2G"), code);
+        boolean hasRegisteredDefaults = !"IT".equals(code);
+        assertEquals(business && hasRegisteredDefaults, buyers.containsKey("B2B"), code);
+        assertEquals(government && hasRegisteredDefaults, buyers.containsKey("B2G"), code);
     }
 }

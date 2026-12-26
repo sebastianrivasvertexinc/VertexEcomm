@@ -52,6 +52,15 @@ final class CheckoutTestBuyerFields {
             var state = MalaysiaState.find(saved.path("BuyerState").asText());
             if (state != null) result.put("billingStateList", state.zoneCode());
         }
+        if ("IT".equals(country)) {
+            String sdi = HardcodedValueFetcher.sandboxValue(country, CountryProfileInvoice.italySdiField(route), config);
+            if (!CountryProfileInvoice.italySdi(route.authority(), sdi)) return Map.of();
+            result.put("invoice-peppol-endpoint", sdi);
+            result.put("customerBillingVatNumber", StringUtils.defaultIfBlank(
+                    HardcodedValueFetcher.sandboxValue(country, "BuyerFiscalCode", config),
+                    HardcodedValueFetcher.sandboxValue(country, "AccountingCustomerPartyVAT", config)));
+            return result;
+        }
         var profile = PeppolCheckoutInvoice.Country.forCode(country);
         // Older Swedish responses can contain routing data for the retired business route or the invalid TEST IDs.
         if (route == Route.SWEDEN_B2G && !CountryProfileInvoice.validEndpoint(country,

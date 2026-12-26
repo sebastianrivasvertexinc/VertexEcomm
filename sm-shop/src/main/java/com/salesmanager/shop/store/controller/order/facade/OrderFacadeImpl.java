@@ -1556,6 +1556,23 @@ public class OrderFacadeImpl implements OrderFacade {
 		if (result.hasErrors() || buyer.getBuyerType() == null) return;
 
 		String country = buyer.getCountry();
+		if ("IT".equals(country)) {
+			var config = taxService.getTaxConfiguration(seller);
+			var route = CountryProfileInvoice.route(country, buyer.getBuyerType() == InvoiceBuyerType.PUBLIC_AUTHORITY);
+			try {
+				CountryProfileInvoice.validateSeller(route, seller, config);
+			} catch (IllegalArgumentException ex) {
+				result.reject("checkout.italy.seller", ex.getMessage());
+				messages.put("invoiceSeller", ex.getMessage());
+			}
+			try {
+				CountryProfileInvoice.italyPaymentMeans(PaymentType.fromString(order.getPaymentMethodType()));
+			} catch (IllegalArgumentException ex) {
+				result.reject("checkout.italy.payment", ex.getMessage());
+				messages.put("invoicePayment", ex.getMessage());
+			}
+			return;
+		}
 		if ("NL".equals(country) && buyer.getBuyerType() == InvoiceBuyerType.PUBLIC_AUTHORITY) {
 			try {
 				DutchCheckoutPayment.resolve(PaymentType.fromString(order.getPaymentMethodType()),
@@ -1678,6 +1695,22 @@ public class OrderFacadeImpl implements OrderFacade {
 				rejectGermanyBuyerField(result, messages, "vatNumber", "Enter a French VAT number with the FR prefix and nine-digit SIREN.");
 			} else if (!hasVat) {
 				rejectGermanyBuyerField(result, messages, "vatNumber", "Enter the VAT number for the business.");
+			}
+			return;
+		}
+		if (profile && "IT".equals(billing.getCountry())) {
+			billing.setPeppolScheme(null);
+			billing.setPeppolEndpoint(CountryProfileInvoice.italyIdentifier(billing.getPeppolEndpoint()));
+			if (!CountryProfileInvoice.italyVat(vat) && !CountryProfileInvoice.italyFiscalCode(vat)) {
+				rejectGermanyBuyerField(result, messages, "vatNumber", "Enter the Italian VAT ID with its IT prefix, or a fiscal code.");
+			}
+			if (!CountryProfileInvoice.italySdi(authority, billing.getPeppolEndpoint())) {
+				rejectGermanyBuyerField(result, messages, "peppolEndpoint", authority
+						? "Enter the six-character SdI office code." : "Enter the seven-character SdI recipient code (0000000 if there is no accredited channel).");
+			}
+			if (StringUtils.isAnyBlank(billing.getAddress(), billing.getCity())
+					|| !StringUtils.trimToEmpty(billing.getPostalCode()).matches("[0-9]{5}")) {
+				rejectGermanyBuyerField(result, messages, "address", "Enter the Italian billing street, city and five-digit postal code.");
 			}
 			return;
 		}

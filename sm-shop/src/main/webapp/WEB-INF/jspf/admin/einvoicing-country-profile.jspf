@@ -32,11 +32,13 @@
                             <%@ include file="/WEB-INF/jspf/admin/einvoicing-checkout-draft-option.jspf" %>
                             <%@ include file="/WEB-INF/jspf/admin/einvoicing-checkout-test-option.jspf" %>
                             <div class="row g-3">
+                                <c:if test="${countryStoreCode ne 'IT'}">
                                 <div class="col-md-4">
                                     <label for="peppolCheckoutSender" class="form-label">Vertex sender ID</label>
                                     <form:input path="peppolCheckoutSender" id="peppolCheckoutSender" cssClass="form-control"
                                                 placeholder="Use profile sender" maxlength="100" spellcheck="false" />
                                 </div>
+                                </c:if>
                                 <c:if test="${invoiceProfileEndpoints}">
                                     <div class="col-md-4">
                                         <label for="peppolCheckoutSellerScheme" class="form-label">Seller endpoint scheme</label>
@@ -50,6 +52,10 @@
                                     </div>
                                 </c:if>
                             </div>
+                            <c:if test="${countryStoreCode eq 'IT'}">
+                                <p class="form-text">FatturaPA uses the merchant VAT ID as the sender. Checkout takes the SdI recipient code from the buyer.
+                                    TEST submission requires the registered buyer tax ID and the route-specific SdI code in the selected buyer profile.</p>
+                            </c:if>
                             <c:if test="${countryStoreCode eq 'NL'}">
                                 <p class="form-text">The Dutch Vertex route supports public authorities only. Leave both seller endpoint fields blank to use
                                     the registered End2End TEST alias (9930). Use Fill in blanks to display the saved TEST values.
