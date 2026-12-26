@@ -1,0 +1,36 @@
+{
+  "checkedAt": "2026-12-23T17:46:59.240Z",
+  "environment": "Vertex TEST",
+  "sellerProfile": "SALES",
+  "buyerProfile": "END2END",
+  "orderId": 912237351,
+  "messageInfo": {
+    "messageId": "ec12fa99-fef7-11f1-89a9-d193f8f4fd6f",
+    "senderUuid": "7cc9d2b0-8572-4984-9a18-0b28b0109f02",
+    "senderName": "Vertex PROD Sales Corporation A Unit 1",
+    "receiverUuid": "5eb5f589-54ec-4179-a382-8c405a227802",
+    "receiverName": "EDOC - France (XML to ecosioPA)",
+    "receivedAt": "2026-12-23T17:42:30.243Z",
+    "status": "TRANSMITTED",
+    "messageSize": 5514,
+    "documentTypeId": "XML_UBL-EN16931-FR_CIUS_2p1_INVOIC",
+    "mimeType": "MULTIPART",
+    "charset": "UTF-8",
+    "fileName": null,
+    "lastChanged": "2026-12-23T17:42:30.243Z",
+    "reference": "FR-B2B-000f34-euf"
+  },
+  "history": [
+    {
+      "timestamp": "2026-12-23T17:40:22.394Z",
+      "status": "TRANSMITTED",
+      "message": "Flow2 sent to other PA. Positive ACK in response."
+    }
+  ],
+  "error": null,
+  "externalReferences": {
+    "PEPPOL_DOCUMENT_ID": "urn:oasis:names:specification:ubl:schema:xsd:Invoice-2::Invoice##urn:cen.eu:en16931:2017#conformant#urn:peppol:france:billing:extended:1.0::2.1",
+    "TRANSACTION_ID": "dummyId"
+  },
+  "receiptFile": "B2B-ack.xml"
+}

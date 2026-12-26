@@ -7,6 +7,27 @@
     <fieldset class="${croatianStore ? 'einvoicing-croatia-route' : 'einvoicing-input-group'}" data-sandbox-inputs>
         <c:if test="${not croatianStore}"><legend>Sandbox invoice inputs</legend></c:if>
         <div class="row g-3 mb-3">
+            <c:set var="salesSeller" value="${empty sandboxFormInputs['einvoicing-seller-profile'] ? frenchStore : sandboxFormInputs['einvoicing-seller-profile'] eq 'SALES'}" />
+            <c:set var="salesBuyer" value="${empty sandboxFormInputs['einvoicing-buyer-profile'] ? not frenchStore : sandboxFormInputs['einvoicing-buyer-profile'] eq 'SALES'}" />
+            <div class="col-md-6">
+                <label for="einvoicing-seller-profile" class="form-label">Seller profile (sales)</label>
+                <select id="einvoicing-seller-profile" name="einvoicing-seller-profile" class="form-select" data-sandbox-profile>
+                    <option value="END2END" ${salesSeller ? '' : 'selected'}>End-2-End Prod</option>
+                    <option value="SALES" ${salesSeller ? 'selected' : ''} ${sandboxSalesAvailable ? '' : 'disabled'}>Prod_Sales</option>
+                </select>
+            </div>
+            <div class="col-md-6">
+                <label for="einvoicing-buyer-profile" class="form-label">Buyer profile (purchases)</label>
+                <select id="einvoicing-buyer-profile" name="einvoicing-buyer-profile" class="form-select" data-sandbox-profile>
+                    <option value="END2END" ${salesBuyer ? '' : 'selected'} ${sandboxSalesAvailable ? '' : 'disabled'}>End-2-End Prod</option>
+                    <option value="SALES" ${salesBuyer ? 'selected' : ''}>Prod_Sales</option>
+                </select>
+            </div>
+            <p class="form-text mt-1">The seller sends through Vertex TEST. The buyer supplies the recipient details. Save these profiles for checkout. Store tax IDs and manual overrides still apply.
+                <c:if test="${not sandboxSalesAvailable}">Only the default direction is configured for this country.</c:if>
+            </p>
+        </div>
+        <div class="row g-3 mb-3">
             <div class="col-md-6">
                 <label for="einvoicing-sandbox-route" class="form-label">${croatianStore ? 'Invoice workflow' : 'Test invoice route'}</label>
                 <select id="einvoicing-sandbox-route" name="einvoicing-sandbox-route" class="form-select" data-sandbox-route>
@@ -96,7 +117,7 @@
         <c:if test="${germanStore}">
             <details class="mb-3">
                 <summary>German test recipient settings</summary>
-                <p class="form-text">These fields override the End2End test recipient for the selected route.</p>
+                <p class="form-text">These fields override the selected test recipient for the selected route.</p>
                 <%@ include file="/WEB-INF/jspf/admin/einvoicing-sandbox-germany.jspf" %>
             </details>
         </c:if>

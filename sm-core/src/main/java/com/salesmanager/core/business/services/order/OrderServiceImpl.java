@@ -187,12 +187,20 @@ OrderProductDownloadRepository orderProductDownloadRepository) {
     @Override
     @org.springframework.transaction.annotation.Transactional
     public boolean linkFranceSandboxInvoice(Long orderId, MerchantStore store, UUID messageId, String restCall) {
+        return linkFranceSandboxInvoice(orderId, store, new SandboxInvoiceReference(Route.FRANCE_PEPPOL, messageId), restCall);
+    }
+
+    @Override
+    @org.springframework.transaction.annotation.Transactional
+    public boolean linkFranceSandboxInvoice(Long orderId, MerchantStore store, SandboxInvoiceReference sample, String restCall) {
+        if (sample.route() != Route.FRANCE_PEPPOL) return false;
+        UUID messageId = sample.messageId();
         Order order = orderRepository.lockByIdAndStore(orderId, store.getId());
         if (order == null
                 || !EInvoiceRouting.domesticFranceBusiness(order, EInvoiceRouting.domesticCountry(order, store, null))) {
             return false;
         }
-        String reference = VertexFranceSandbox.orderReference(messageId);
+        String reference = sample.storedValue();
         if (reference.equals(order.getEInvoiceId())) {
             return true;
         }
@@ -202,7 +210,7 @@ OrderProductDownloadRepository orderProductDownloadRepository) {
         order.setEInvoiceId(reference);
         order.setEInvoiceRestCall(restCall);
         String details = "Sandbox sample linked to order #%d for store %s. Profile %s. Receiver %s."
-                .formatted(orderId, store.getCode(), VertexFranceSandbox.DEFAULT_PROFILE, Route.FRANCE_PEPPOL.receiver());
+                .formatted(orderId, store.getCode(), sample.profileName(), Route.FRANCE_PEPPOL.receiver());
         if (order.getTotal() != null && order.getCurrency() != null) {
             details += " Order total " + order.getTotal().toPlainString() + " " + order.getCurrency().getCode() + ".";
         }
@@ -562,7 +570,7 @@ OrderProductDownloadRepository orderProductDownloadRepository) {
                     recordInvoiceFailure(order, testCheckout);
                     LOGGER.warn("France B2B VRBL preview failed for order {}", order.getId(), e);
                 }
-            } else if (invoiceCountry != null && !"FR".equals(invoiceCountry)
+            } else if (invoiceCountry != null && !"FR".equals(invoiceCountry) && !"IE".equals(invoiceCountry)
                     && !getHardcodedValue(invoiceCountry, "Sender").isEmpty()) {
                 order.setEInvoiceId(createElectronicInvoice(order, customer, vtxEngineCalculation, store,
                         urlInvoice, Path.of("."), invoiceConfiguration, false, null));
@@ -1636,7 +1644,7 @@ OrderProductDownloadRepository orderProductDownloadRepository) {
                         outputDirectory, configuration, false, receiver);
             }
             String invoiceCountry = EInvoiceRouting.configuredCountry(order, store, vertexResponse);
-            if (invoiceCountry == null) {
+            if (invoiceCountry == null || "IE".equals(invoiceCountry)) {
                 return null;
             }
             boolean franceB2b = EInvoiceRouting.franceB2bPreview(order, invoiceCountry, configuration);
@@ -1686,9 +1694,9 @@ OrderProductDownloadRepository orderProductDownloadRepository) {
         var xml = renderProfileInvoice(order, customer, tax, seller, settings, route, new HashMap<>(), null);
         if (settings.isPeppolCheckoutPreview()) saveVrblDraft(order, xml);
         if (!settings.isPeppolCheckoutSandbox()) return null;
-        var receipt = franceSandbox.submitCountryProfile(route, xml, seller.getId());
+        var receipt = franceSandbox.submitCountryProfile(route, xml, seller.getId(), settings);
         order.setEInvoiceRestCall(receipt.restCall());
-        return new SandboxInvoiceReference(route, receipt.messageId()).storedValue();
+        return receipt.reference(route).storedValue();
     }
 
     private byte[] renderProfileInvoice(Order order, Customer customer, VtxTaxCalc tax, MerchantStore seller,
@@ -1698,6 +1706,35 @@ OrderProductDownloadRepository orderProductDownloadRepository) {
         CountryProfileInvoice.validateBuyer(route, order.getBilling());
         var invoice = buildElectronicInvoice(order, customer, tax, seller, null, settings, false,
                 null, descriptions, route);
+        if ("IT".equals(route.country())) {
+            if (!"EUR".equals(invoice.getDocumentCurrencyCode().getValue())) {
+                throw new IllegalArgumentException("Italy FatturaPA checkout requires an EUR order.");
+            }
+            var supplier = invoice.getAccountingSupplierParty().getParty();
+            var buyer = invoice.getAccountingCustomerParty().getParty();
+            supplier.getPartyLegalEntity().getFirst().setCompanyID(null);
+            buyer.getPartyLegalEntity().getFirst().setCompanyID(null);
+            supplier.getPostalAddress().setCountrySubentity(null);
+            supplier.getPostalAddress().getPostalZone().setValue(seller.getStorepostalcode().trim());
+            buyer.getPostalAddress().setCountrySubentity(null);
+            buyer.getPostalAddress().getPostalZone().setValue(order.getBilling().getPostalCode().trim());
+            if (!CountryProfileInvoice.italyVat(order.getBilling().getVatNumber())) {
+                buyer.getPartyTaxScheme().clear();
+                var fiscalCode = new PartyIdentificationType();
+                fiscalCode.setID(new IDType());
+                fiscalCode.getID().setSchemeID("0210");
+                fiscalCode.getID().setValue(CountryProfileInvoice.italyIdentifier(order.getBilling().getVatNumber()));
+                buyer.getPartyIdentification().add(fiscalCode);
+            }
+            if (StringUtils.isBlank(order.getBilling().getBuyerReference())) invoice.setBuyerReference(null);
+            var payment = invoice.getPaymentMeans().getFirst();
+            payment.getPaymentMeansCode().setValue(CountryProfileInvoice.italyPaymentMeans(order.getPaymentType()));
+            payment.getPaymentMeansCode().setName(null);
+            payment.getPaymentID().clear();
+            payment.setPayeeFinancialAccount(null);
+            invoice.getPaymentTerms().getFirst().getNote().clear();
+            invoice.getDelivery().clear();
+        }
         if ("MY".equals(route.country())) {
             var buyer = order.getBilling();
             var supplierCode = new CountrySubentityCodeType();
@@ -1760,11 +1797,17 @@ OrderProductDownloadRepository orderProductDownloadRepository) {
         buyer.setPostalCode(store.getStorepostalcode());
         buyer.setTelephone(store.getStorephone());
         buyer.setBuyerType(route.authority() ? InvoiceBuyerType.PUBLIC_AUTHORITY : InvoiceBuyerType.BUSINESS);
-        buyer.setBuyerReference(StringUtils.defaultIfBlank(HardcodedValueFetcher.sandboxValue(country, "BuyerReference"),
+        buyer.setBuyerReference(StringUtils.defaultIfBlank(HardcodedValueFetcher.sandboxValue(country, "BuyerReference", settings),
                 "TEST-" + UUID.randomUUID().toString().substring(0, 8)));
-        buyer.setVatNumber(HardcodedValueFetcher.sandboxValue(country, "AccountingCustomerPartyVAT"));
-        buyer.setPeppolScheme(HardcodedValueFetcher.sandboxValue(country, "ReceiverEndpointIDSchemeID"));
-        buyer.setPeppolEndpoint(HardcodedValueFetcher.sandboxValue(country, "ReceiverEndpointID"));
+        buyer.setVatNumber(HardcodedValueFetcher.sandboxValue(country, "AccountingCustomerPartyVAT", settings));
+        buyer.setPeppolScheme(HardcodedValueFetcher.sandboxValue(country, "ReceiverEndpointIDSchemeID", settings));
+        buyer.setPeppolEndpoint(HardcodedValueFetcher.sandboxValue(country, "ReceiverEndpointID", settings));
+        if ("IT".equals(country)) {
+            buyer.setVatNumber(StringUtils.defaultIfBlank(HardcodedValueFetcher.sandboxValue(country, "BuyerFiscalCode", config),
+                    buyer.getVatNumber()));
+            buyer.setPeppolScheme(null);
+            buyer.setPeppolEndpoint(CountryProfileInvoice.italySampleSdi(route, config));
+        }
         return renderExample(store, config, buyer, route);
     }
 
@@ -1815,7 +1858,10 @@ OrderProductDownloadRepository orderProductDownloadRepository) {
         currency.setCurrency(java.util.Currency.getInstance("EUR"));
         order.setCurrency(profileRoute == null ? currency : seller.getCurrency());
         boolean dutchExample = profileRoute == Route.NETHERLANDS_B2G;
-        order.setTotal(new BigDecimal(dutchExample ? "121.00" : "120.00"));
+        if (profileRoute != null && "IT".equals(profileRoute.country())) order.setPaymentType(PaymentType.CREDITCARD);
+        int sampleVat = profileRoute == Route.SWEDEN_B2G ? 25 : dutchExample ? 21
+                : profileRoute != null && "IT".equals(profileRoute.country()) ? 22 : 20;
+        order.setTotal(BigDecimal.valueOf(100 + sampleVat).setScale(2));
         var product = new OrderProduct();
         product.setSku("EXAMPLE-ITEM");
         product.setProductName("Example order item");
@@ -1831,9 +1877,9 @@ OrderProductDownloadRepository orderProductDownloadRepository) {
         order.getOrderProducts().add(product);
 
         var tax = new VtxTaxItem();
-        tax.nominalRate = dutchExample ? 0.21 : 0.20;
+        tax.nominalRate = sampleVat / 100.0;
         tax.taxable = 100.0;
-        tax.calculatedTax = dutchExample ? 21.0 : 20.0;
+        tax.calculatedTax = sampleVat;
         var line = new LineItem();
         line.product = new com.salesmanager.core.business.services.tax.vertex.Product();
         line.product.value = product.getSku();
@@ -1875,6 +1921,7 @@ OrderProductDownloadRepository orderProductDownloadRepository) {
         boolean belgium = BelgiumInvoice.RECEIVER.equals(peppolReceiver);
         boolean peppolCheckout = PeppolCheckoutInvoice.supportsReceiver(peppolReceiver);
         boolean preview = franceB2b || peppolOrder || profileRoute != null;
+        boolean italy = profileRoute != null && "IT".equals(profileRoute.country());
         if (franceB2b && !GermanyInvoice.supportsTax(vertexResponse)) {
             throw new IllegalArgumentException("France goods checkout requires one positive VAT rate per line.");
         }
@@ -1900,7 +1947,14 @@ OrderProductDownloadRepository orderProductDownloadRepository) {
         java.util.function.Function<String, String> invoiceSetting = franceB2b ? PeppolOrderInvoice::invoiceSetting
                 : peppolOrder ? key -> Route.AUSTRALIA_B2G.receiver().equals(peppolReceiver) && "TaxSchemeID".equals(key)
                 ? "GST" : PeppolOrderInvoice.invoiceSetting(key)
-                : profileRoute != null ? key -> CountryProfileInvoice.value(profileRoute, configuration, order.getBilling(), key)
+                : profileRoute != null ? key -> {
+                    if (profileRoute == Route.SWEDEN_B2G
+                            && StringUtils.isAllBlank(configuration.getPeppolCheckoutSellerScheme(), configuration.getPeppolCheckoutSellerEndpoint())) {
+                        if ("SenderEndpointIDSchemeID".equals(key)) return "0007";
+                        if ("SenderEndpointID".equals(key)) return store.getVatNumber().trim().substring(2, 12);
+                    }
+                    return CountryProfileInvoice.value(profileRoute, configuration, order.getBilling(), key);
+                }
                 : key -> getHardcodedValue(eInvCountry, key);
         int decimalScale = Integer.parseInt(invoiceSetting.apply("DecimalScale"));
         InvoiceType eInv =new InvoiceType();
@@ -1918,7 +1972,8 @@ OrderProductDownloadRepository orderProductDownloadRepository) {
             invoiceExtension.setInvoiceSubtypeCode(invoiceSetting.apply("InvoiceSubtypeCode"));
 
         invoiceExtension.setRoutingDetails(new RoutingDetailsType());
-        invoiceExtension.getRoutingDetails().setSender(invoiceSetting.apply("Sender"));
+        invoiceExtension.getRoutingDetails().setSender(italy ? CountryProfileInvoice.italyIdentifier(store.getVatNumber())
+                : invoiceSetting.apply("Sender"));
         invoiceExtension.getRoutingDetails().setReceiver(invoiceSetting.apply("Receiver"));
         if (!invoiceSetting.apply("ReceiverEndpointIDSchemeID").isEmpty()) {
               invoiceExtension.getRoutingDetails().setReceiverDetails(invoiceSetting.apply("ReceiverEndpointIDSchemeID")+":"+invoiceSetting.apply("ReceiverEndpointID"));
@@ -2063,7 +2118,7 @@ OrderProductDownloadRepository orderProductDownloadRepository) {
         String sellerVat = store.getCountry() != null && eInvCountry.equalsIgnoreCase(store.getCountry().getIsoCode())
                 && StringUtils.isNotBlank(store.getVatNumber())
                 ? store.getVatNumber().trim() : invoiceSetting.apply("AccountingSupplierPartyVAT");
-        partyScheme.getCompanyID().setValue(sellerVat);
+        partyScheme.getCompanyID().setValue(italy ? CountryProfileInvoice.italyIdentifier(sellerVat) : sellerVat);
         if(!invoiceSetting.apply("CompanyIDSchemeID").isEmpty())
             partyScheme.getCompanyID().setSchemeID(invoiceSetting.apply("CompanyIDSchemeID"));
 
@@ -2152,7 +2207,7 @@ OrderProductDownloadRepository orderProductDownloadRepository) {
 
         String vatNumber = order.getBilling().getVatNumber();
         partyTaxScheme.getCompanyID().setValue(isMissingVatNumber(vatNumber)
-                ? invoiceSetting.apply("AccountingCustomerPartyVAT") : vatNumber);
+                ? invoiceSetting.apply("AccountingCustomerPartyVAT") : italy ? CountryProfileInvoice.italyIdentifier(vatNumber) : vatNumber);
 
         partyTaxScheme.setTaxScheme(new TaxSchemeType());
         partyTaxScheme.getTaxScheme().setID(new IDType());
@@ -2264,7 +2319,8 @@ OrderProductDownloadRepository orderProductDownloadRepository) {
             invoiceLine.setInvoicedQuantity(new InvoicedQuantityType());
             invoiceLine.getInvoicedQuantity().setValue(BigDecimal.valueOf(itemProduct.quantity.value).setScale(decimalScale, RoundingMode.HALF_UP));
             if (itemProduct.quantity.unitOfMeasure==null)
-                invoiceLine.getInvoicedQuantity().setUnitCode(franceB2b || peppolOrder || profileRoute == Route.NETHERLANDS_B2G || merchandise.orderedProduct() != null || merchandise.shipping() ? "C62" : "MTK");
+            invoiceLine.getInvoicedQuantity().setUnitCode(franceB2b || peppolOrder || profileRoute == Route.NETHERLANDS_B2G
+                    || profileRoute == Route.SWEDEN_B2G || merchandise.orderedProduct() != null || merchandise.shipping() ? "C62" : "MTK");
             else
                 invoiceLine.getInvoicedQuantity().setUnitCode(itemProduct.quantity.unitOfMeasure);
             invoiceLine.setLineExtensionAmount(new LineExtensionAmountType());
@@ -2347,8 +2403,19 @@ OrderProductDownloadRepository orderProductDownloadRepository) {
                 TaxCategoryType taxCategory = new TaxCategoryType();
                 taxCategory.setPercent(new PercentType());
                 int percentScale = franceB2b ? 2 : Integer.parseInt(invoiceSetting.apply("DecimalScalePercent"));
-                taxCategory.getPercent().setValue(BigDecimal.valueOf(tax.getNominalRate()).movePointRight(2)
-                        .setScale(percentScale, RoundingMode.HALF_UP));
+                BigDecimal rate = BigDecimal.valueOf(tax.getNominalRate()).movePointRight(2);
+                if (profileRoute == Route.SWEDEN_B2G) {
+                    switch (rate.stripTrailingZeros().toPlainString()) {
+                        case "6", "12", "25" -> { }
+                        case "0" -> {
+                            if (StringUtils.isBlank(tax.rateClassification)) {
+                                throw new IllegalArgumentException("Swedish exempt VAT lines require an exemption reason.");
+                            }
+                        }
+                        default -> throw new IllegalArgumentException("Swedish standard-rated VAT lines must use 6%, 12% or 25%.");
+                    }
+                }
+                taxCategory.getPercent().setValue(rate.setScale(percentScale, RoundingMode.HALF_UP));
 
                 TaxableAmountType taxableAmount = new TaxableAmountType();
                 taxableAmount.setCurrencyID(currencyDetails.currency_code);
@@ -2378,7 +2445,8 @@ OrderProductDownloadRepository orderProductDownloadRepository) {
 
                     TaxExemptionReasonCodeType taxExemptionReasonCodeType = new TaxExemptionReasonCodeType();
                     taxExemptionReasonCodeType.setValue(invoiceSetting.apply("TaxExemptionReasonCode"));
-                    if (profileRoute != Route.NETHERLANDS_B2G) taxCategory.setTaxExemptionReasonCode(taxExemptionReasonCodeType);
+                    if (profileRoute != Route.NETHERLANDS_B2G && profileRoute != Route.SWEDEN_B2G)
+                        taxCategory.setTaxExemptionReasonCode(taxExemptionReasonCodeType);
 
                 }
 
@@ -2472,10 +2540,26 @@ OrderProductDownloadRepository orderProductDownloadRepository) {
             paymentMean.getPaymentMeansCode().setName(null);
             paymentMean.getPaymentID().clear();
             paymentMean.setPayeeFinancialAccount(null);
+        } else if (profileRoute == Route.SWEDEN_B2G) {
+            invoiceExtension.getRoutingDetails().setSender(sellerVat);
+            invoiceExtension.getRoutingDetails().setReceiverDetails(null);
+            invoiceExtension.setProcessDetails(null);
+            CountryProfileInvoice.applySwedishParty(eInv.getAccountingSupplierParty().getParty(), sellerVat);
+            CountryProfileInvoice.applySwedishParty(eInv.getAccountingCustomerParty().getParty(), order.getBilling().getVatNumber());
+            eInv.getAccountingCustomerParty().setSupplierAssignedAccountID(null);
+            eInv.setOrderReference(null);
+            eInv.getNote().clear();
+            eInv.getPaymentMeans().clear();
+            eInv.getPaymentTerms().clear();
+            for (var line : eInv.getInvoiceLine()) {
+                line.getTaxTotal().clear();
+                line.getPrice().setUBLExtensions(null);
+                line.setItemPriceExtension(null);
+            }
         } else if (franceB2b) {
-            invoiceExtension.getRoutingDetails().setSender(HardcodedValueFetcher.sandboxValue("FR", "Sender"));
-            setFranceCheckoutParty(eInv.getAccountingSupplierParty().getParty(), store.getStorename(), "Sender");
-            setFranceCheckoutParty(eInv.getAccountingCustomerParty().getParty(), order.getBilling().getCompany(), "Receiver");
+            invoiceExtension.getRoutingDetails().setSender(HardcodedValueFetcher.sandboxValue("FR", "Sender", configuration));
+            setFranceCheckoutParty(eInv.getAccountingSupplierParty().getParty(), store.getStorename(), "Sender", configuration);
+            setFranceCheckoutParty(eInv.getAccountingCustomerParty().getParty(), order.getBilling().getCompany(), "Receiver", configuration);
             eInv.getAccountingCustomerParty().setSupplierAssignedAccountID(null);
             eInv.setBuyerReference(null);
             eInv.getNote().clear();
@@ -2536,7 +2620,7 @@ OrderProductDownloadRepository orderProductDownloadRepository) {
                 if (localVrblEnabled(sandboxRoute, configuration)) saveVrblDraft(order, xml);
                 var receipt = franceSandbox.submitPeppolCheckout(sandboxRoute, xml, configuration, store.getId());
                 order.setEInvoiceRestCall(receipt.restCall());
-                return new SandboxInvoiceReference(sandboxRoute, receipt.messageId()).storedValue();
+                return receipt.reference(sandboxRoute).storedValue();
             }
             if (preview) {
                 Files.createDirectories(outputDirectory);
@@ -2607,12 +2691,12 @@ OrderProductDownloadRepository orderProductDownloadRepository) {
         };
     }
 
-    private static void setFranceCheckoutParty(PartyType party, String company, String prefix) {
+    private static void setFranceCheckoutParty(PartyType party, String company, String prefix, TaxConfiguration configuration) {
         var vat = party.getPartyTaxScheme().getFirst().getCompanyID();
         vat.setValue(PeppolOrderInvoice.compact(vat.getValue()));
         String siren = FranceFlux.siren(vat.getValue());
-        String registered = HardcodedValueFetcher.sandboxValue("FR", prefix + "EndpointID");
-        String scheme = HardcodedValueFetcher.sandboxValue("FR", prefix + "EndpointIDSchemeID");
+        String registered = HardcodedValueFetcher.sandboxValue("FR", prefix + "EndpointID", configuration);
+        String scheme = HardcodedValueFetcher.sandboxValue("FR", prefix + "EndpointIDSchemeID", configuration);
         party.setEndpointID(new EndpointIDType());
         party.getEndpointID().setSchemeID("0225");
         party.getEndpointID().setValue(FranceFlux.endpoint(scheme, registered, false) && registered.startsWith(siren)

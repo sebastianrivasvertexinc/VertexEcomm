@@ -53,7 +53,7 @@ public final class InvoiceRestCall {
         }
     }
 
-    static Element parse(byte[] xml) throws IOException {
+    public static Element parse(byte[] xml) throws IOException {
         if (xml.length > MAX_XML_BYTES) throw new IOException("Invoice XML exceeds the display limit.");
         return parseDocument(xml);
     }

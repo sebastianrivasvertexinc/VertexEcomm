@@ -1,0 +1,24 @@
+﻿{
+    "checkedAt":  "2026-12-23T14:33:41.1810010Z",
+    "profile":  "Vertex - Sales",
+    "environment":  "TEST",
+    "messageInfo":  {
+                        "messageId":  "1c0eb116-fed5-11f1-89a9-27b8b2069737",
+                        "reference":  "FR-B2G-5f35bf41-fbd",
+                        "status":  "TRANSMITTED",
+                        "receivedAt":  "2026-12-23T13:37:14.604Z",
+                        "lastChanged":  "2026-12-23T13:37:14.604Z",
+                        "documentTypeId":  "XML_UBL-EN16931-FR_CIUS_2p1_INVOIC",
+                        "receiverName":  "EDOC - France (XML to ecosioPA)",
+                        "senderName":  "Vertex PROD Sales Corporation A Unit 1"
+                    },
+    "history":  [
+
+                ],
+    "error":  null,
+    "externalReferences":  {
+                               "PEPPOL_DOCUMENT_ID":  "urn:oasis:names:specification:ubl:schema:xsd:Invoice-2::Invoice##urn:cen.eu:en16931:2017#conformant#urn:peppol:france:billing:extended:1.0::2.1",
+                               "TRANSACTION_ID":  "dummyId"
+                           },
+    "receiptFile":  "Vertex-France-b2g-sales-5f35bf41-ack.mime"
+}

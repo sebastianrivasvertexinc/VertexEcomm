@@ -6,7 +6,7 @@ import com.salesmanager.core.business.services.order.SlovakiaInvoice;
 import java.util.UUID;
 
 /** Stored with the order so a message ID cannot be mistaken for a legacy document ID. */
-public record SandboxInvoiceReference(Route route, UUID messageId, boolean salesSlovakia) {
+public record SandboxInvoiceReference(Route route, UUID messageId, boolean salesAccount) {
     private static final String SLOVAKIA_SALES_PREFIX = "SLOVAKIA_PEPPOL_SALES_SANDBOX:";
 
     public SandboxInvoiceReference(Route route, UUID messageId) {
@@ -16,7 +16,7 @@ public record SandboxInvoiceReference(Route route, UUID messageId, boolean sales
     public enum Route {
         FRANCE_PEPPOL("FR", false, "FRANCE_PEPPOL_SANDBOX:", FranceFlux.BUSINESS, "France B2B Flux 2", "UBL EXT-CTC-FR"),
         FRANCE_CHECKOUT("FR", false, "FRANCE_CHECKOUT_SANDBOX:", FranceFlux.BUSINESS, "France B2B Flux 2", "UBL EXT-CTC-FR"),
-        FRANCE_B2G("FR", true, "FRANCE_PEPPOL_B2G_SANDBOX:", FranceFlux.GOVERNMENT, "France B2G Flux 2", "UBL EXT-CTC-FR"),
+        FRANCE_B2G("FR", true, "FRANCE_PEPPOL_B2G_SANDBOX:", FranceFlux.GOVERNMENT, "France B2G Chorus Pro", "UBL EXT-CTC-FR"),
         GERMANY_B2B("DE", false, "GERMANY_PEPPOL_SANDBOX:", GermanyInvoice.B2B_RECEIVER, "Germany B2B Peppol", "Peppol UBL"),
         GERMANY_B2G("DE", true, "GERMANY_XRECHNUNG_SANDBOX:", GermanyInvoice.B2G_RECEIVER, "Germany B2G XRechnung", "XRechnung UBL"),
         BELGIUM_B2B("BE", false, "BELGIUM_PEPPOL_B2B_SANDBOX:", BelgiumInvoice.RECEIVER, "Belgium B2B Peppol", "Peppol UBL"),
@@ -36,7 +36,7 @@ public record SandboxInvoiceReference(Route route, UUID messageId, boolean sales
         NORWAY_B2G("NO", true, "NORWAY_PEPPOL_SANDBOX:", "GENERIC_PEPPOL_UBL_NO_1p0p0", "Norway B2G Peppol", "EHF Billing 3.0"),
         UK_B2G("GB", true, "UK_PEPPOL_SANDBOX:", "GENERIC_PEPPOL_UBL_GB_1p0p0", "UK B2G Peppol", "Peppol UBL"),
         AUSTRALIA_B2G("AU", true, "AUSTRALIA_PEPPOL_SANDBOX:", "GENERIC_PEPPOL_UBL_AU_1p0p0", "Australia B2G Peppol", "Peppol UBL"),
-        IRELAND_B2G("IE", true, "IRELAND_PEPPOL_SANDBOX:", "VRBL_PEPPOL", "Ireland B2G Peppol", "Peppol UBL"),
+        IRELAND_B2G("IE", true, "IRELAND_PEPPOL_SANDBOX:", "GENERIC_PEPPOL_UBL_IE_1p0", "Ireland B2G Peppol", "Peppol UBL"),
         UAE_B2B("AE", false, "UAE_PEPPOL_B2B_SANDBOX:", "GENERIC_PEPPOL_AE_1p0", "UAE B2B Peppol", "Peppol PINT AE"),
         UAE_B2G("AE", true, "UAE_PEPPOL_B2G_SANDBOX:", "GENERIC_PEPPOL_AE_1p0", "UAE B2G Peppol", "Peppol PINT AE"),
         GREECE_B2B("GR", false, "Greece", "GENERIC_PEPPOL_UBL_GR_1p0p0", "Peppol UBL"),
@@ -44,6 +44,7 @@ public record SandboxInvoiceReference(Route route, UUID messageId, boolean sales
         ICELAND_B2G("IS", true, "ICELAND_PEPPOL_SANDBOX:", "GENERIC_PEPPOL_UBL_IS_1p0", "Iceland B2G Peppol", "Peppol UBL"),
         LATVIA_B2G("LV", true, "LATVIA_PEPPOL_SANDBOX:", "GENERIC_PEPPOL_UBL_LV_1p0p0", "Latvia B2G Peppol", "Peppol UBL"),
         LUXEMBOURG_B2G("LU", true, "LUXEMBOURG_PEPPOL_SANDBOX:", "GENERIC_PEPPOL_UBL_LU_1p0", "Luxembourg B2G Peppol", "Peppol UBL"),
+        ITALY_B2B("IT", false, "Italy", "GENERIC_IT_FatturaPA_1p2p2", "FatturaPA"),
         ITALY_B2G("IT", true, "Italy", "GENERIC_IT_FatturaPA_1p2p2", "FatturaPA"),
         JAPAN_B2B("JP", false, "Japan", "GENERIC_PEPPOL_UBL_JP_1p0p0", "Peppol UBL"),
         JAPAN_B2G("JP", true, "Japan", "GENERIC_PEPPOL_UBL_JP_1p0p0", "Peppol UBL"),
@@ -59,7 +60,8 @@ public record SandboxInvoiceReference(Route route, UUID messageId, boolean sales
         SAUDI_ARABIA_B2G("SA", true, "Saudi Arabia", "GENERIC_SA_EINVOIC_1p2p0", "E-invoicing"),
         SERBIA_B2B("RS", false, "Serbia", "GENERIC_RS_EINVOICE_1p0p0", "E-invoice"),
         SERBIA_B2G("RS", true, "Serbia", "GENERIC_RS_EINVOICE_1p0p0", "E-invoice"),
-        SWEDEN_B2B("SE", false, "Sweden", "GENERIC_PEPPOL_UBL_SE_1p0p0", "Peppol UBL"),
+        // Preserve historical receipt IDs. Vertex supports Sweden Peppol for B2G only.
+        SWEDEN_B2B("SE", false, "Sweden", "", "Peppol UBL"),
         SWEDEN_B2G("SE", true, "Sweden", "GENERIC_PEPPOL_UBL_SE_1p0p0", "Peppol UBL"),
         MEXICO_B2B("MX", false, "MEXICO_CFDI_SANDBOX:", MexicoCheckoutInvoice.RECEIVER, "Mexico B2B CFDI", "CFDI 4.0");
 
@@ -84,7 +86,7 @@ public record SandboxInvoiceReference(Route route, UUID messageId, boolean sales
                     receiver, name + (authority ? " B2G " : " B2B ") + format, format);
         }
 
-        public boolean historicalOnly() { return this == NETHERLANDS_B2B; }
+        public boolean historicalOnly() { return this == NETHERLANDS_B2B || this == SWEDEN_B2B; }
         public boolean countryProfile() { return !historicalOnly() && prefix.endsWith("_PROFILE_SANDBOX:"); }
 
         public String receiver() { return receiver; }
@@ -115,11 +117,12 @@ public record SandboxInvoiceReference(Route route, UUID messageId, boolean sales
     }
 
     public String profileName() {
-        return salesSlovakia ? VertexFranceSandbox.SALES_PROFILE : VertexFranceSandbox.DEFAULT_PROFILE;
+        return salesAccount ? VertexFranceSandbox.SALES_PROFILE : VertexFranceSandbox.DEFAULT_PROFILE;
     }
 
     public String storedValue() {
-        return (salesSlovakia ? SLOVAKIA_SALES_PREFIX : route.prefix) + messageId;
+        if (salesAccount && route == Route.SLOVAKIA_B2B) return SLOVAKIA_SALES_PREFIX + messageId;
+        return (salesAccount ? "SALES_" : "") + route.prefix + messageId;
     }
 
     public static SandboxInvoiceReference parse(String value) {
@@ -134,10 +137,12 @@ public record SandboxInvoiceReference(Route route, UUID messageId, boolean sales
             UUID id = VertexEInvoiceDocuments.documentId(value.substring(SLOVAKIA_SALES_PREFIX.length()));
             return id == null ? null : new SandboxInvoiceReference(Route.SLOVAKIA_B2B, id, true);
         }
+        boolean sales = value.startsWith("SALES_");
+        if (sales) value = value.substring("SALES_".length());
         for (Route route : Route.values()) {
             if (value.startsWith(route.prefix)) {
                 UUID id = VertexEInvoiceDocuments.documentId(value.substring(route.prefix.length()));
-                return id == null ? null : new SandboxInvoiceReference(route, id);
+                return id == null ? null : new SandboxInvoiceReference(route, id, sales);
             }
         }
         return null;

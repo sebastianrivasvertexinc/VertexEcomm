@@ -51,11 +51,16 @@ class PeppolB2gSandboxTest {
     @Test
     void transmitsGovernmentInvoices(@TempDir Path temp) throws Exception {
         var mapper = new ObjectMapper();
-        var account = mapper.readTree(SuccessfulSandboxFields.profilePath().toFile()).path(VertexFranceSandbox.DEFAULT_PROFILE);
+        var accounts = mapper.readTree(SuccessfulSandboxFields.profilePath().toFile());
         var root = mapper.createObjectNode();
-        var profile = root.putObject(VertexFranceSandbox.DEFAULT_PROFILE);
-        profile.set("GENERIC", account.path("GENERIC"));
-        for (var route : ROUTES) profile.set(route.country(), account.path(route.country()));
+        for (var route : ROUTES) {
+            String name = SandboxProfiles.forStore(route.country(), null).account();
+            var account = accounts.path(name);
+            var profile = root.withObjectProperty(name);
+            profile.set("GENERIC", account.path("GENERIC"));
+            profile.set(route.country(), account.path(route.country()));
+            profile.set("CHECKOUT_TEST_DEFAULTS", accounts.path(VertexFranceSandbox.DEFAULT_PROFILE).path("CHECKOUT_TEST_DEFAULTS"));
+        }
         // SuccessfulSandboxFields stages and promotes data only in this temporary profile.
         var file = temp.resolve("test.json");
         mapper.writeValue(file.toFile(), root);
@@ -72,7 +77,7 @@ class PeppolB2gSandboxTest {
             String code = route.country();
             try {
                 String existing = requests.get(route);
-                var id = existing.isEmpty() ? submit(sandbox, account, route) : UUID.fromString(existing);
+                var id = existing.isEmpty() ? submit(sandbox, root.path(SandboxProfiles.forStore(code, null).account()), route) : UUID.fromString(existing);
                 System.out.printf("B2G-TEST %s %s%n", code, id);
                 pending.put(route, id);
             } catch (Exception e) {
@@ -84,13 +89,14 @@ class PeppolB2gSandboxTest {
             if (attempt > 0) Thread.sleep(5000);
             for (var route : List.copyOf(pending.keySet())) {
                 var id = pending.get(route);
-                var status = sandbox.messageStatus(new SandboxInvoiceReference(route, id));
+                var profiles = SandboxProfiles.forStore(route.country(), null);
+                var status = sandbox.messageStatus(new SandboxInvoiceReference(route, id, profiles.salesSeller()));
                 if (attempt == 0 || status.terminal()) System.out.printf("B2G-TEST %s %s %s%n", route.country(), id, status);
                 if (!status.terminal()) continue;
                 pending.remove(route);
                 if (status != VertexFranceSandbox.MessageStatus.TRANSMITTED) {
                     failures.add(route.country());
-                    JsonNode details = ReflectionTestUtils.invokeMethod(sandbox, "messageDetails", id, profile);
+                    JsonNode details = ReflectionTestUtils.invokeMethod(sandbox, "messageDetails", id, root.path(profiles.account()));
                     System.out.printf("B2G-TEST %s %.1600s%n", route.country(), details.path("error").path("message").asText());
                 }
             }
@@ -146,7 +152,7 @@ class PeppolB2gSandboxTest {
         buyer.setBuyerType(InvoiceBuyerType.PUBLIC_AUTHORITY);
         if (route == Route.SPAIN_B2G) buyer.setVatNumber(settings.path("AccountingCustomerPartyVAT").asText());
         buyer.setPeppolScheme(settings.path("ReceiverEndpointIDSchemeID").asText());
-        buyer.setPeppolEndpoint(settings.path("ReceiverEndpointID").asText());
+        buyer.setPeppolEndpoint(settings.path(route == Route.FRANCE_B2G ? "ReceiverEndpointIDB2G" : "ReceiverEndpointID").asText());
         buyer.setBuyerReference("TEST-" + UUID.randomUUID().toString().substring(0, 18));
 
         var currency = new Currency();

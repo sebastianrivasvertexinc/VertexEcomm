@@ -1,5 +1,6 @@
 package com.salesmanager.core.business.services.tax;
 
+import com.salesmanager.core.business.services.order.CountryProfileInvoice;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.fasterxml.jackson.databind.node.ObjectNode;
@@ -7,6 +8,7 @@ import com.salesmanager.core.business.services.common.IntegrationHttpClient;
 import com.salesmanager.core.business.services.order.PeppolCheckoutInvoice;
 import com.salesmanager.core.business.services.order.BelgiumInvoice;
 import com.salesmanager.core.business.services.order.GermanyInvoice;
+import com.salesmanager.core.business.services.order.HardcodedValueFetcher;
 import com.salesmanager.core.business.services.order.SlovakiaInvoice;
 import com.salesmanager.core.business.services.tax.SandboxInvoiceReference.Route;
 import com.salesmanager.core.model.common.Billing;
@@ -87,7 +89,13 @@ public class VertexFranceSandbox {
         return submitSampleWithReceipt(sandboxSenderId).messageId();
     }
 
-    public record Submission(UUID messageId, String restCall) { }
+    public record Submission(UUID messageId, String restCall, boolean salesAccount) {
+        public Submission(UUID messageId, String restCall) { this(messageId, restCall, false); }
+
+        public SandboxInvoiceReference reference(Route route) {
+            return new SandboxInvoiceReference(route, messageId, salesAccount);
+        }
+    }
     public record SlovakEndpoints(String seller, String buyer) implements java.io.Serializable { }
 
     public record StoreSubmission(Submission receipt, String buyerReference, String sender, SlovakEndpoints slovakEndpoints) {
@@ -97,10 +105,20 @@ public class VertexFranceSandbox {
     }
 
     public Submission submitSampleWithReceipt(String sandboxSenderId) throws IOException {
-        JsonNode profile = profile(DEFAULT_PROFILE);
+        var profile = account(Route.FRANCE_PEPPOL, null);
         String sender = sandboxSenderId == null || sandboxSenderId.isBlank()
-                ? profile.path("FR").path("Sender").textValue() : sandboxSenderId.strip();
-        byte[] xml = FranceFlux.xml(syntheticInvoice(sender), Route.FRANCE_PEPPOL, null);
+                ? profile.settings().path("FR").path("Sender").textValue() : sandboxSenderId.strip();
+        var invoice = InvoiceRestCall.parse(syntheticInvoice(sender));
+        var france = profile.settings().path("FR");
+        for (String prefix : new String[]{"Sender", "Receiver"}) {
+            String role = "Sender".equals(prefix) ? "AccountingSupplierParty" : "AccountingCustomerParty";
+            var party = SandboxStoreInvoice.at(invoice, role + "/Party");
+            SandboxStoreInvoice.at(party, "EndpointID").setTextContent(france.path(prefix + "EndpointID").asText());
+            SandboxStoreInvoice.at(party, "PartyTaxScheme/CompanyID").setTextContent(france.path(role + "VAT").asText());
+        }
+        SandboxStoreInvoice.simplifyFranceSample(invoice);
+        FranceFlux.apply(invoice, Route.FRANCE_PEPPOL, null);
+        byte[] xml = SandboxStoreInvoice.serialize(invoice);
         return submitInvoice(profile, Route.FRANCE_PEPPOL, xml, null, true);
     }
 
@@ -116,8 +134,8 @@ public class VertexFranceSandbox {
 
     public StoreSubmission submitStoreSample(Route route, MerchantStore store, TaxConfiguration configuration,
                                              String senderOverride, String sellerVatOverride, String buyerTaxId) throws IOException {
-        JsonNode profile = profile(DEFAULT_PROFILE);
-        StoreDraft sample = buildStoreSample(profile, route, store, configuration, senderOverride, sellerVatOverride, buyerTaxId);
+        var profile = account(route, configuration);
+        StoreDraft sample = buildStoreSample(profile.settings(), route, store, configuration, senderOverride, sellerVatOverride, buyerTaxId);
         var receipt = sample.peppolSettings() == null ? submitInvoice(profile, route, sample.xml(), store.getId(), true)
                 : submitPeppol(profile, route, sample.xml(), sample.peppolSettings(), store.getId(), true);
         return new StoreSubmission(receipt, sample.buyerReference(), sample.sender(), sample.slovakEndpoints());
@@ -125,10 +143,33 @@ public class VertexFranceSandbox {
 
     public byte[] renderStoreSample(Route route, MerchantStore store, TaxConfiguration configuration,
                                     String sender, String sellerVat, String buyerTaxId) throws IOException {
-        var profile = profile(DEFAULT_PROFILE);
+        var profile = account(route, configuration);
         String buyer = StringUtils.defaultIfBlank(buyerTaxId,
-                profile.path(route.country()).path("AccountingCustomerPartyVAT").asText());
-        return buildStoreSample(profile, route, store, configuration, sender, sellerVat, buyer).xml();
+                profile.settings().path(route.country()).path("AccountingCustomerPartyVAT").asText());
+        return buildStoreSample(profile.settings(), route, store, configuration, sender, sellerVat, buyer).xml();
+    }
+
+    private record TestAccount(SandboxProfiles profiles, JsonNode settings) { }
+
+    private TestAccount account(Route route, TaxConfiguration configuration) throws IOException {
+        var profiles = SandboxProfiles.forStore(route.country(), configuration);
+        var account = profile(profiles.account());
+        if (!(account.path(route.country()) instanceof ObjectNode settings)) {
+            throw new IllegalArgumentException("Set up " + route.label() + " in the selected Vertex TEST profile before sending.");
+        }
+        if (!profiles.account().equals(profiles.buyerSource())) {
+            var buyer = profile(profiles.buyerSource()).path(route.country());
+            if (!buyer.isObject()) throw new IllegalArgumentException("Missing TEST buyer profile for " + route.country() + ".");
+            settings.remove(settings.properties().stream().map(java.util.Map.Entry::getKey)
+                    .filter(SandboxProfiles::buyerField).toList());
+            buyer.properties().forEach(field -> {
+                if (SandboxProfiles.buyerField(field.getKey())) settings.set(field.getKey(), field.getValue());
+            });
+        }
+        if (route == Route.FRANCE_B2G && settings.hasNonNull("ReceiverEndpointIDB2G")) {
+            settings.put("ReceiverEndpointID", settings.path("ReceiverEndpointIDB2G").asText());
+        }
+        return new TestAccount(profiles, account);
     }
 
     private record StoreDraft(byte[] xml, String buyerReference, String sender,
@@ -139,10 +180,21 @@ public class VertexFranceSandbox {
         if ("NL".equals(route.country())) throw new IllegalArgumentException("Use the Dutch B2G country profile.");
         if (route == Route.FRANCE_CHECKOUT) throw new IllegalArgumentException("Choose the France synthetic invoice route.");
         if (!(profile.path(route.country()) instanceof ObjectNode configured)) {
-            throw new IllegalArgumentException("Set up " + route.label() + " in the Vertex End2End TEST profile before sending.");
+            throw new IllegalArgumentException("Set up " + route.label() + " in the selected Vertex TEST profile before sending.");
         }
         if (route == Route.MEXICO_B2B) {
             return buildMexicoSample(configured, store);
+        }
+        if (route == Route.FRANCE_B2G && (configuration == null || StringUtils.isBlank(configuration.getPeppolCheckoutPayeeIban()))) {
+            var defaults = new TaxConfiguration();
+            defaults.setPeppolCheckoutPayeeIban(HardcodedValueFetcher.checkoutTestValue("FR", "PayeeIban"));
+            defaults.setFranceB2gPayeeBic(HardcodedValueFetcher.checkoutTestValue("FR", "PayeeBic"));
+            if (configuration != null) {
+                defaults.setFranceB2bLatePaymentNote(configuration.getFranceB2bLatePaymentNote());
+                defaults.setFranceB2bRecoveryFeeNote(configuration.getFranceB2bRecoveryFeeNote());
+                defaults.setFranceB2bDiscountNote(configuration.getFranceB2bDiscountNote());
+            }
+            configuration = defaults;
         }
         String payeeIban = sandboxPayeeIban(route, configuration);
         if (route.peppolSample()) {
@@ -153,6 +205,9 @@ public class VertexFranceSandbox {
         }
         ObjectNode countryProfile = configured.deepCopy();
         applySellerInputs(countryProfile, route, configuration);
+        if (route == Route.FRANCE_PEPPOL && SandboxProfiles.forStore("FR", configuration).salesSeller()) {
+            sellerVatOverride = StringUtils.defaultIfBlank(sellerVatOverride, configured.path("AccountingSupplierPartyVAT").asText());
+        }
         String sellerVat = SandboxStoreInvoice.sellerVat(route, store, sellerVatOverride);
         String sender = countryProfile.path("Sender").asText();
         SlovakEndpoints slovakEndpoints = null;
@@ -208,11 +263,15 @@ public class VertexFranceSandbox {
         return iban;
     }
 
-    private Submission submitInvoice(JsonNode profile, Route route, byte[] xml, Integer storeId, boolean sample) throws IOException {
-        Submission submission = submit(profile, xml);
+    private Submission submitInvoice(TestAccount account, Route route, byte[] xml, Integer storeId, boolean sample) throws IOException {
+        Submission result = submit(account.settings(), xml);
+        Submission submission = new Submission(result.messageId(), result.restCall(), account.profiles().salesSeller());
         try {
-            var fields = testFields(route, InvoiceRestCall.parseDocument(xml), profile, sample);
-            SuccessfulSandboxFields.stage(profileFile, submission.messageId(), route, fields, storeId);
+            var fields = testFields(route, InvoiceRestCall.parseDocument(xml), account.settings(), sample);
+            // Keep same-account experiments out of the default cross-account presets.
+            if (account.profiles().salesSeller() != account.profiles().salesBuyer()) {
+                SuccessfulSandboxFields.stage(profileFile, submission.messageId(), route, fields, storeId, account.profiles().account());
+            }
         } catch (IOException | RuntimeException e) {
             LOGGER.warn("Could not stage Vertex TEST fields for {}", route.name(), e);
         }
@@ -330,28 +389,49 @@ public class VertexFranceSandbox {
     }
 
     public StoreSubmission submitProfileExample(Route route, byte[] xml, Integer storeId) throws IOException {
+        return submitProfileExample(route, xml, storeId, null);
+    }
+
+    public StoreSubmission submitProfileExample(Route route, byte[] xml, Integer storeId, TaxConfiguration configuration) throws IOException {
         var invoice = InvoiceRestCall.parseDocument(xml);
-        return new StoreSubmission(submitCountryProfile(route, xml, storeId, true), invoiceField(invoice, "BuyerReference"),
+        return new StoreSubmission(submitCountryProfile(route, xml, storeId, true, configuration), invoiceField(invoice, "BuyerReference"),
                 elementText(invoice, VRBL, "Sender"));
     }
 
     public Submission submitCountryProfile(Route route, byte[] xml, Integer storeId) throws IOException {
-        return submitCountryProfile(route, xml, storeId, false);
+        return submitCountryProfile(route, xml, storeId, null);
     }
 
-    private Submission submitCountryProfile(Route route, byte[] xml, Integer storeId, boolean sample) throws IOException {
+    public Submission submitCountryProfile(Route route, byte[] xml, Integer storeId, TaxConfiguration configuration) throws IOException {
+        return submitCountryProfile(route, xml, storeId, false, configuration);
+    }
+
+    private Submission submitCountryProfile(Route route, byte[] xml, Integer storeId, boolean sample, TaxConfiguration configuration) throws IOException {
         if (!route.countryProfile()) throw new IllegalArgumentException("Select a country profile route.");
-        var account = profile(DEFAULT_PROFILE);
-        var settings = account.path(route.country());
+        var account = account(route, configuration);
+        var settings = account.settings().path(route.country());
         var invoice = InvoiceRestCall.parseDocument(xml);
+        if ("IT".equals(route.country())) {
+            if (!matchesItalyProfile(invoice, route, settings)) {
+                throw new IllegalArgumentException("Check the Italian seller VAT ID, buyer tax ID and registered SdI code in Vertex TEST.");
+            }
+            return submitInvoice(account, route, xml, storeId, sample);
+        }
         if (!UBL_INVOICE.equals(invoice.getNamespaceURI()) || !"Invoice".equals(invoice.getLocalName())
                 || (route == Route.NETHERLANDS_B2G && !dutchInvoice(invoice, sample))
+                || (route == Route.SWEDEN_B2G && (!"urn:vertexinc:vrbl:billing:1".equals(invoiceField(invoice, "CustomizationID"))
+                    || !"urn:vertexinc:vrbl:billing:1".equals(invoiceField(invoice, "ProfileID"))
+                    || !"380".equals(invoiceField(invoice, "InvoiceTypeCode"))
+                    || invoice.getElementsByTagNameNS(VRBL, "SdIReceiverCode").getLength() != 0
+                    || invoice.getElementsByTagNameNS(VRBL, "TransmissionFormatCode").getLength() != 0))
                 || !route.receiver().equals(settings.path("Receiver").asText())
                 || !route.receiver().equals(elementText(invoice, VRBL, "Receiver"))
                 || !matchesSandboxSetting(settings, "Sender", elementText(invoice, VRBL, "Sender"))
                 || !matchesSandboxSetting(settings, "InvoiceTypeCode", invoiceField(invoice, "InvoiceTypeCode"))
                 || !matchesProfileParty(invoice, settings, "AccountingSupplierParty", "Sender")
-                || !matchesProfileParty(invoice, settings, "AccountingCustomerParty", "Receiver")
+                || !(route == Route.SWEDEN_B2G
+                    ? matchesSandboxParty(invoice, settings, "AccountingCustomerParty", "Receiver", false)
+                    : matchesProfileParty(invoice, settings, "AccountingCustomerParty", "Receiver"))
                 || (route.authority() && StringUtils.isBlank(invoiceField(invoice, "BuyerReference")))) {
             throw new IllegalArgumentException("Check the registered sender, seller, buyer and receiver for " + route.label() + " in Vertex TEST.");
         }
@@ -389,10 +469,48 @@ public class VertexFranceSandbox {
         };
     }
 
+    private static boolean matchesItalyProfile(Element invoice, Route route, JsonNode settings) {
+        String sellerVat = elementText(invoice, VRBL, "Sender");
+        String sdi = elementText(invoice, VRBL, "SdIReceiverCode");
+        return UBL_INVOICE.equals(invoice.getNamespaceURI()) && "Invoice".equals(invoice.getLocalName())
+                && route.receiver().equals(settings.path("Receiver").asText())
+                && route.receiver().equals(elementText(invoice, VRBL, "Receiver"))
+                && CountryProfileInvoice.italyFormat(route).equals(elementText(invoice, VRBL, "TransmissionFormatCode"))
+                && CountryProfileInvoice.italySdi(route.authority(), sdi)
+                && matchesSandboxSetting(settings, CountryProfileInvoice.italySdiField(route), sdi)
+                && "urn:vertexinc:vrbl:billing:1".equals(invoiceField(invoice, "CustomizationID"))
+                && "urn:vertexinc:vrbl:billing:1".equals(invoiceField(invoice, "ProfileID"))
+                && "VRBL:IT:TD01".equals(invoiceField(invoice, "InvoiceTypeCode"))
+                && invoice.getElementsByTagNameNS(UBL_BASIC, "EndpointID").getLength() == 0
+                && invoice.getElementsByTagNameNS(VRBL, "ReceiverDetails").getLength() == 0
+                && matchesSandboxSetting(settings, "AccountingSupplierPartyVAT", sellerVat)
+                && matchesProfileVat(invoice, settings, "AccountingSupplierParty")
+                && matchesItalyBuyer(invoice, settings);
+    }
+
+    private static boolean matchesItalyBuyer(Element invoice, JsonNode settings) {
+        if (settings.path("BuyerFiscalCode").asText("").isBlank()) {
+            return matchesProfileVat(invoice, settings, "AccountingCustomerParty");
+        }
+        var buyers = invoice.getElementsByTagNameNS(UBL_AGGREGATE, "AccountingCustomerParty");
+        if (buyers.getLength() != 1) return false;
+        var buyer = (Element) buyers.item(0);
+        if (buyer.getElementsByTagNameNS(UBL_AGGREGATE, "PartyTaxScheme").getLength() != 0) return false;
+        var identifiers = buyer.getElementsByTagNameNS(UBL_AGGREGATE, "PartyIdentification");
+        if (identifiers.getLength() != 1) return false;
+        var ids = ((Element) identifiers.item(0)).getElementsByTagNameNS(UBL_BASIC, "ID");
+        return ids.getLength() == 1 && "0210".equals(((Element) ids.item(0)).getAttribute("schemeID"))
+                && matchesSandboxSetting(settings, "BuyerFiscalCode", ids.item(0).getTextContent().strip());
+    }
+
     private static boolean matchesProfileParty(Element invoice, JsonNode settings, String partyName, String prefix) {
         if (StringUtils.isNotBlank(settings.path(prefix + "EndpointID").asText())) {
             return matchesSandboxParty(invoice, settings, partyName, prefix, true);
         }
+        return matchesProfileVat(invoice, settings, partyName);
+    }
+
+    private static boolean matchesProfileVat(Element invoice, JsonNode settings, String partyName) {
         var parties = invoice.getElementsByTagNameNS(UBL_AGGREGATE, partyName);
         if (parties.getLength() != 1) return false;
         var tax = ((Element) parties.item(0)).getElementsByTagNameNS(UBL_AGGREGATE, "PartyTaxScheme");
@@ -412,18 +530,18 @@ public class VertexFranceSandbox {
         if (!route.supportsPeppolCheckout()) {
             throw new IllegalArgumentException("Select a Peppol checkout sandbox route.");
         }
-        JsonNode account = profile(DEFAULT_PROFILE);
-        return submitPeppol(account, route, xml, checkoutSettings(account, route, configuration), storeId, false);
+        var account = account(route, configuration);
+        return submitPeppol(account, route, xml, checkoutSettings(account.settings(), route, configuration), storeId, false);
     }
 
     public String checkoutReceiver(Route route, TaxConfiguration configuration) throws IOException {
-        var settings = checkoutSettings(profile(DEFAULT_PROFILE), route, configuration);
+        var settings = checkoutSettings(account(route, configuration).settings(), route, configuration);
         return route.profileReceiverRequired() ? settings.path("Receiver").asText() : route.receiver();
     }
 
     private JsonNode checkoutSettings(JsonNode account, Route route, TaxConfiguration configuration) {
         if (!(account.path(route.country()) instanceof ObjectNode configured)) {
-            throw new IllegalArgumentException("Set up " + route.label() + " in the Vertex End2End TEST profile before sending.");
+            throw new IllegalArgumentException("Set up " + route.label() + " in the selected Vertex TEST profile before sending.");
         }
         ObjectNode settings = configured.deepCopy();
         applySellerInputs(settings, route, configuration);
@@ -463,9 +581,11 @@ public class VertexFranceSandbox {
         }
         if (!validCheckoutEndpoint(country, settings, "Sender") || !validCheckoutEndpoint(country, settings, "Receiver")) {
             throw new IllegalArgumentException("Configure valid seller and buyer Peppol endpoints for "
-                    + route.country() + " in the End2End sandbox profile.");
+                    + route.country() + " in the selected TEST profile.");
         }
-        if (route.profileReceiverRequired() && !settings.path("Receiver").asText().matches("[A-Za-z0-9_.-]{1,100}")) {
+        String receiver = settings.path("Receiver").asText();
+        if (route.profileReceiverRequired() && (route == Route.IRELAND_B2G
+                ? !PeppolCheckoutInvoice.validIrelandReceiver(receiver) : !receiver.matches("[A-Za-z0-9_.-]{1,100}"))) {
             throw new IllegalArgumentException("Configure the registered Vertex TEST receiver for " + route.country() + ".");
         }
         if (route.profileReceiverRequired() && !route.authority()
@@ -474,13 +594,13 @@ public class VertexFranceSandbox {
         }
         if (route.belgium() && (!BelgiumInvoice.validVat(settings.path("AccountingSupplierPartyVAT").asText())
                 || (!route.authority() && !BelgiumInvoice.validVat(settings.path("AccountingCustomerPartyVAT").asText())))) {
-            throw new IllegalArgumentException("Enter registered Belgian TEST VAT numbers with valid check digits in the End2End profile.");
+            throw new IllegalArgumentException("Enter registered Belgian TEST VAT numbers with valid check digits in the selected profile.");
         }
         return settings;
     }
 
     private static void applySellerInputs(ObjectNode settings, Route route, TaxConfiguration configuration) {
-        if (configuration == null) return;
+        if (configuration == null || route == Route.FRANCE_B2G) return;
         if (route.germany()) {
             putSellerInputs(settings, configuration.getGermanyInvoiceSender(), configuration.getGermanySellerPeppolScheme(),
                     configuration.getGermanySellerPeppolEndpoint());
@@ -517,11 +637,12 @@ public class VertexFranceSandbox {
     private static boolean validCheckoutEndpoint(PeppolCheckoutInvoice.Country country, JsonNode settings, String prefix) {
         String scheme = settings.path(prefix + "EndpointIDSchemeID").asText();
         String endpoint = settings.path(prefix + "EndpointID").asText();
+        if ("Sender".equals(prefix) && country != null) return PeppolCheckoutInvoice.validSellerEndpoint(country, scheme, endpoint);
         return country == null ? GermanyInvoice.validEndpoint(scheme, endpoint)
                 : PeppolCheckoutInvoice.validEndpoint(country, scheme, endpoint);
     }
 
-    private Submission submitPeppol(JsonNode account, Route route, byte[] xml, JsonNode settings, Integer storeId, boolean sample)
+    private Submission submitPeppol(TestAccount account, Route route, byte[] xml, JsonNode settings, Integer storeId, boolean sample)
             throws IOException {
         var invoice = InvoiceRestCall.parseDocument(xml);
         var routing = invoice.getElementsByTagNameNS(VRBL, "RoutingDetails");
@@ -537,7 +658,7 @@ public class VertexFranceSandbox {
                                 !route.authority() && route != Route.SLOVAKIA_B2B))
                 || (route == Route.GERMANY_B2G && !StringUtils.defaultIfBlank(settings.path("LeitwegId").asText(),
                         settings.path("BuyerReference").asText("99000000-18188-18")).equals(invoiceField(invoice, "BuyerReference")))) {
-            throw new IllegalArgumentException("Use the registered sender, seller and buyer for this route in the End2End sandbox profile.");
+            throw new IllegalArgumentException("Use the registered sender, seller and buyer for this route in the selected TEST profile.");
         }
         if (route == Route.FRANCE_CHECKOUT || route == Route.FRANCE_B2G) {
             FranceFlux.validate(invoice, route);
@@ -618,7 +739,7 @@ public class VertexFranceSandbox {
         String buyerOib = SandboxStoreInvoice.croatianOib(buyerVat, "sandbox buyer");
         String testBuyer = SandboxStoreInvoice.croatianOib(settings.path("AccountingCustomerPartyVAT").asText(), "configured sandbox buyer");
         if (!testBuyer.equals(buyerOib)) {
-            throw new IllegalArgumentException("Use the Croatia buyer registered in the End2End sandbox profile.");
+            throw new IllegalArgumentException("Use the Croatia buyer registered in the selected TEST profile.");
         }
         String sender = settings.path("Sender").asText();
         String sellerVat = SandboxStoreInvoice.sellerVat(Route.CROATIA_B2B, store, null);
@@ -636,7 +757,7 @@ public class VertexFranceSandbox {
         if (route != Route.CROATIA_B2B && route != Route.MEXICO_B2B) {
             throw new IllegalArgumentException("Choose the Croatia or Mexico checkout route.");
         }
-        return submitInvoice(profile(DEFAULT_PROFILE), route, xml, storeId, false);
+        return submitInvoice(account(route, null), route, xml, storeId, false);
     }
 
     public byte[] originalVrbl(SandboxInvoiceReference reference) throws IOException {

@@ -1,0 +1,80 @@
+{
+    "checkedAt":  "2026-12-24T02:55:26.5861733Z",
+    "environment":  "Vertex TEST",
+    "sellerProfile":  "SALES",
+    "invoice":  "FR-B2B-000f34-euf",
+    "originalMessageId":  "ec12fa99-fef7-11f1-89a9-d193f8f4fd6f",
+    "outboundStatus":  "TRANSMITTED",
+    "outboundHistory":  [
+                            {
+                                "timestamp":  "2026-12-23T17:40:22.394Z",
+                                "status":  "TRANSMITTED",
+                                "message":  "Flow2 sent to other PA. Positive ACK in response."
+                            }
+                        ],
+    "outboundArchive":  [
+                            {
+                                "name":  "ack.xml",
+                                "length":  3698,
+                                "identicalTo":  "B2B-ack.xml"
+                            },
+                            {
+                                "name":  "generated.pdf",
+                                "length":  45970,
+                                "identicalTo":  ""
+                            },
+                            {
+                                "name":  "final.pdf",
+                                "length":  82621,
+                                "identicalTo":  ""
+                            },
+                            {
+                                "name":  "vrbl.xml",
+                                "length":  8683,
+                                "identicalTo":  "B2B.xml"
+                            },
+                            {
+                                "name":  "TAInvoiceDeclaration.xml",
+                                "length":  3618,
+                                "identicalTo":  ""
+                            },
+                            {
+                                "name":  "original.xml",
+                                "length":  8683,
+                                "identicalTo":  "B2B.xml"
+                            },
+                            {
+                                "name":  "TAack.xml",
+                                "length":  2725,
+                                "identicalTo":  "B2B-TAack.xml"
+                            },
+                            {
+                                "name":  "200Submitted.xml",
+                                "length":  3001,
+                                "identicalTo":  "B2B-200Submitted.xml"
+                            },
+                            {
+                                "name":  "final.xml",
+                                "length":  5514,
+                                "identicalTo":  "B2B-final.xml"
+                            }
+                        ],
+    "metadataRowsChecked":  674,
+    "metadataRowsAvailable":  674,
+    "matchedMessageMetadata":  [
+                                   {
+                                       "messageId":  "ee0ea3ff-fef7-11f1-96f7-9da51e3f5069",
+                                       "reference":  "FR-B2B-000f34-euf--203",
+                                       "status":  "PROCESSING",
+                                       "receivedAt":  "2026-12-23T17:40:26.426Z",
+                                       "documentTypeId":  "XML_VERTEX_UBL_1p0_APPLICATIONRESPONSE"
+                                   },
+                                   {
+                                       "messageId":  "ee0ea3d7-fef7-11f1-9fb2-69eb64726ac5",
+                                       "reference":  "FR-B2B-000f34-euf--202",
+                                       "status":  "PROCESSING",
+                                       "receivedAt":  "2026-12-23T17:40:26.204Z",
+                                       "documentTypeId":  "XML_VERTEX_UBL_1p0_APPLICATIONRESPONSE"
+                                   }
+                               ]
+}

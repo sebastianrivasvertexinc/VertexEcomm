@@ -1,0 +1,73 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<rsm:CrossDomainAcknowledgementAndResponse xmlns:clm61001="urn:un:unece:uncefact:codelist:standard:UNECE:DocumentNameCode:D23A"
+                                           xmlns:clm61153ReferenceTypeCode="urn:un:unece:uncefact:codelist:standard:UNECE:ReferenceTypeCode:D23A"
+                                           xmlns:clm61225Acknowledgement="urn:un:unece:uncefact:codelist:standard:UNECE:MessageFunctionCode_Acknowledgement:D23A"
+                                           xmlns:clm61373="urn:un:unece:uncefact:codelist:standard:UNECE:DocumentStatusCode:D23A"
+                                           xmlns:clm62379="urn:un:unece:uncefact:codelist:standard:UNECE:TimePointFormatCode:D23A"
+                                           xmlns:clm63035="urn:un:unece:uncefact:codelist:standard:UNECE:PartyRoleCode:D23A"
+                                           xmlns:clm63139ContactTypeCode="urn:un:unece:uncefact:codelist:standard:UNECE:ContactFunctionCode:D23A"
+                                           xmlns:clm64405="urn:un:unece:uncefact:codelist:standard:UNECE:StatusCode:D23A"
+                                           xmlns:ids5ISO316612A="urn:un:unece:uncefact:identifierlist:standard:ISO:ISOTwo-letterCountryCode:SecondEdition2006"
+                                           xmlns:ids5ISO6391A2="urn:un:unece:uncefact:identifierlist:standard:ISO:ISOAlpha2LanguageCode:2006-10-27"
+                                           xmlns:qdt="urn:un:unece:uncefact:data:standard:QualifiedDataType:100"
+                                           xmlns:ram="urn:un:unece:uncefact:data:standard:ReusableAggregateBusinessInformationEntity:100"
+                                           xmlns:rsm="urn:un:unece:uncefact:data:standard:CrossDomainAcknowledgementAndResponse:100"
+                                           xmlns:sh="http://www.unece.org/cefact/namespaces/StandardBusinessDocumentHeader"
+                                           xmlns:udt="urn:un:unece:uncefact:data:standard:UnqualifiedDataType:100">
+   <rsm:ExchangedDocumentContext>
+      <ram:BusinessProcessSpecifiedDocumentContextParameter>
+         <ram:ID>REGULATED</ram:ID>
+      </ram:BusinessProcessSpecifiedDocumentContextParameter>
+      <ram:GuidelineSpecifiedDocumentContextParameter>
+         <ram:ID>urn.cpro.gouv.fr:1p0:CDV:invoice</ram:ID>
+      </ram:GuidelineSpecifiedDocumentContextParameter>
+   </rsm:ExchangedDocumentContext>
+   <rsm:ExchangedDocument>
+      <ram:ID>FR-B2B-000f34-euf_205_20261224030633#380_20261223</ram:ID>
+      <ram:Name>FR-B2B-000f34-euf_205_20261224030633#380_20261223</ram:Name>
+      <ram:IssueDateTime>
+         <udt:DateTimeString format="204">20261224030633</udt:DateTimeString>
+      </ram:IssueDateTime>
+      <ram:SenderTradeParty>
+         <ram:RoleCode>WK</ram:RoleCode>
+      </ram:SenderTradeParty>
+      <ram:IssuerTradeParty>
+         <ram:GlobalID schemeID="0002">111111151</ram:GlobalID>
+         <ram:Name>Test Buyer</ram:Name>
+         <ram:RoleCode>BY</ram:RoleCode>
+         <ram:URIUniversalCommunication>
+            <ram:URIID schemeID="0225">111111151</ram:URIID>
+         </ram:URIUniversalCommunication>
+      </ram:IssuerTradeParty>
+      <ram:RecipientTradeParty>
+         <ram:GlobalID schemeID="0002">111111155</ram:GlobalID>
+         <ram:Name>Test Seller</ram:Name>
+         <ram:RoleCode>SE</ram:RoleCode>
+         <ram:URIUniversalCommunication>
+            <ram:URIID schemeID="0225">111111155</ram:URIID>
+         </ram:URIUniversalCommunication>
+      </ram:RecipientTradeParty>
+   </rsm:ExchangedDocument>
+   <rsm:AcknowledgementDocument>
+      <ram:MultipleReferencesIndicator>
+         <udt:Indicator>false</udt:Indicator>
+      </ram:MultipleReferencesIndicator>
+      <ram:TypeCode>23</ram:TypeCode>
+      <ram:IssueDateTime>
+         <udt:DateTimeString format="204">20261224030633</udt:DateTimeString>
+      </ram:IssueDateTime>
+      <ram:ReferenceReferencedDocument>
+         <ram:IssuerAssignedID>FR-B2B-000f34-euf</ram:IssuerAssignedID>
+         <ram:StatusCode>1</ram:StatusCode>
+         <ram:TypeCode>380</ram:TypeCode>
+         <ram:FormattedIssueDateTime>
+            <qdt:DateTimeString format="204">20261223000000</qdt:DateTimeString>
+         </ram:FormattedIssueDateTime>
+         <ram:ProcessConditionCode>205</ram:ProcessConditionCode>
+         <ram:ProcessCondition>Approved</ram:ProcessCondition>
+         <ram:IssuerTradeParty>
+            <ram:GlobalID schemeID="0002">111111155</ram:GlobalID>
+         </ram:IssuerTradeParty>
+      </ram:ReferenceReferencedDocument>
+   </rsm:AcknowledgementDocument>
+</rsm:CrossDomainAcknowledgementAndResponse>

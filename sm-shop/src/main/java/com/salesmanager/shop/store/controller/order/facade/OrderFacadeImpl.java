@@ -1556,6 +1556,23 @@ public class OrderFacadeImpl implements OrderFacade {
 		if (result.hasErrors() || buyer.getBuyerType() == null) return;
 
 		String country = buyer.getCountry();
+		if ("IT".equals(country)) {
+			var config = taxService.getTaxConfiguration(seller);
+			var route = CountryProfileInvoice.route(country, buyer.getBuyerType() == InvoiceBuyerType.PUBLIC_AUTHORITY);
+			try {
+				CountryProfileInvoice.validateSeller(route, seller, config);
+			} catch (IllegalArgumentException ex) {
+				result.reject("checkout.italy.seller", ex.getMessage());
+				messages.put("invoiceSeller", ex.getMessage());
+			}
+			try {
+				CountryProfileInvoice.italyPaymentMeans(PaymentType.fromString(order.getPaymentMethodType()));
+			} catch (IllegalArgumentException ex) {
+				result.reject("checkout.italy.payment", ex.getMessage());
+				messages.put("invoicePayment", ex.getMessage());
+			}
+			return;
+		}
 		if ("NL".equals(country) && buyer.getBuyerType() == InvoiceBuyerType.PUBLIC_AUTHORITY) {
 			try {
 				DutchCheckoutPayment.resolve(PaymentType.fromString(order.getPaymentMethodType()),
@@ -1681,12 +1698,39 @@ public class OrderFacadeImpl implements OrderFacade {
 			}
 			return;
 		}
-		if ((!authority || profile) && !hasVat) {
+		if (profile && "IT".equals(billing.getCountry())) {
+			billing.setPeppolScheme(null);
+			billing.setPeppolEndpoint(CountryProfileInvoice.italyIdentifier(billing.getPeppolEndpoint()));
+			if (!CountryProfileInvoice.italyVat(vat) && !CountryProfileInvoice.italyFiscalCode(vat)) {
+				rejectGermanyBuyerField(result, messages, "vatNumber", "Enter the Italian VAT ID with its IT prefix, or a fiscal code.");
+			}
+			if (!CountryProfileInvoice.italySdi(authority, billing.getPeppolEndpoint())) {
+				rejectGermanyBuyerField(result, messages, "peppolEndpoint", authority
+						? "Enter the six-character SdI office code." : "Enter the seven-character SdI recipient code (0000000 if there is no accredited channel).");
+			}
+			if (StringUtils.isAnyBlank(billing.getAddress(), billing.getCity())
+					|| !StringUtils.trimToEmpty(billing.getPostalCode()).matches("[0-9]{5}")) {
+				rejectGermanyBuyerField(result, messages, "address", "Enter the Italian billing street, city and five-digit postal code.");
+			}
+			return;
+		}
+		boolean swedishAuthority = authority && "SE".equals(billing.getCountry());
+		if ((!authority || (profile && !swedishAuthority)) && !hasVat) {
 			rejectGermanyBuyerField(result, messages, "vatNumber",
 					profile ? "Enter the buyer’s tax ID." : uae ? "Enter the business's 15-digit Tax Registration Number." : "Enter the VAT number for the business.");
 		}
 		if (profile) {
-			if ("NL".equals(billing.getCountry())) {
+			if (swedishAuthority) {
+				if (hasVat && !CountryProfileInvoice.swedishVat(vat)) {
+					rejectGermanyBuyerField(result, messages, "vatNumber", "Enter a Swedish VAT ID (SE followed by 12 digits).");
+				}
+				if (!CountryProfileInvoice.validEndpoint("SE", billing.getPeppolScheme(), billing.getPeppolEndpoint())) {
+					rejectGermanyBuyerField(result, messages, "peppolEndpoint", "Enter 0007 with a ten-digit organisation number or 0088 with a thirteen-digit GLN.");
+				}
+				if (StringUtils.isAnyBlank(billing.getAddress(), billing.getCity(), billing.getPostalCode())) {
+					rejectGermanyBuyerField(result, messages, "address", "Enter the authority street, city and postal code.");
+				}
+			} else if ("NL".equals(billing.getCountry())) {
 				if (hasVat && !CountryProfileInvoice.dutchVat(vat)) {
 					rejectGermanyBuyerField(result, messages, "vatNumber", "Enter a Dutch VAT number such as NL123456789B01.");
 				} else if (hasVat) {

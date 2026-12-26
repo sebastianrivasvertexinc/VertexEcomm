@@ -1,0 +1,30 @@
+{
+    "checkedAt":  "2026-12-24T02:55:26.5861733Z",
+    "environment":  "Vertex TEST",
+    "originalMessageId":  "ec12fa99-fef7-11f1-89a9-d193f8f4fd6f",
+    "messageInfo":  {
+                        "messageId":  "ee0ea3d7-fef7-11f1-9fb2-69eb64726ac5",
+                        "senderUuid":  "5eb5f589-54ec-4179-a382-8c405a227802",
+                        "senderName":  "EDOC - France (XML to ecosioPA)",
+                        "receiverUuid":  "7cc9d2b0-8572-4984-9a18-0b28b0109f02",
+                        "receiverName":  "Vertex PROD Sales Corporation A Unit 1",
+                        "receivedAt":  "2026-12-23T17:40:26.204Z",
+                        "status":  "PROCESSING",
+                        "messageSize":  3673,
+                        "documentTypeId":  "XML_VERTEX_UBL_1p0_APPLICATIONRESPONSE",
+                        "mimeType":  "XML",
+                        "charset":  "UTF-8",
+                        "fileName":  "ee0ea3d7-fef7-11f1-9fb2-69eb64726ac5.xml",
+                        "lastChanged":  "2026-12-23T17:40:26.204Z",
+                        "reference":  "FR-B2B-000f34-euf--202"
+                    },
+    "externalReferences":  null,
+    "history":  [
+                    {
+                        "timestamp":  "2026-12-23T17:40:23.297Z",
+                        "status":  "PROCESSING",
+                        "message":  "PA CDAR received with code: 202"
+                    }
+                ],
+    "error":  null
+}

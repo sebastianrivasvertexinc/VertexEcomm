@@ -1,0 +1,421 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Vertex AP · France B2B</title>
+<style>
+:root{color-scheme:light;--ink:#30172d;--muted:#665569;--line:#e8dfe8;--paper:#fff;--bg:#f8f6f9;--plum:#340526;--teal:#07665e;--mint:#c5f3e9;--soft:#f1eaf2}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.5 system-ui,sans-serif}button{font:inherit;cursor:pointer}a{color:var(--teal);text-underline-offset:3px}button:focus-visible,a:focus-visible{outline:3px solid #8057c9;outline-offset:3px}
+.shell{display:grid;grid-template-columns:232px minmax(0,1fr);min-height:100vh}.rail{background:var(--plum);color:#fff;padding:30px 18px}.brand{font-size:29px;font-weight:850;letter-spacing:.09em;margin-left:10px}.rail p{color:#ebcce3;margin:0 10px 32px;font-size:13px}.rail nav{display:grid;gap:6px}.rail button{display:flex;justify-content:space-between;align-items:center;text-align:left;border:0;border-radius:9px;padding:11px 13px;background:transparent;color:#fff}.rail button:hover{background:#53133f}.rail button[aria-current="step"]{background:var(--mint);color:var(--plum);font-weight:750}.rail .step-icon{font-size:12px}
+.top{display:flex;justify-content:space-between;align-items:center;gap:12px;padding:15px 30px;background:white;border-bottom:1px solid var(--line)}.top span{color:var(--muted)}.outline{color:var(--ink);background:white;border:1px solid #d8c9da;border-radius:8px;padding:8px 12px}.outline:hover{background:var(--soft)}
+main{max-width:1280px;margin:auto;padding:30px}.hero{color:white;background:radial-gradient(circle at 92% 0%,#a031a1 0%,transparent 49%),linear-gradient(118deg,#340526,#681b69);border-radius:19px;padding:29px 33px}.kicker{letter-spacing:.15em;font-size:11px;font-weight:800;color:#b7fff1}.hero h1{font:clamp(30px,4vw,48px)/1.12 Georgia,serif;margin:8px 0 10px}.hero p{margin:0;color:#faeafa}.summary{display:grid;grid-template-columns:repeat(4,1fr);gap:12px;margin:16px 0}.card{background:var(--paper);border:1px solid var(--line);border-radius:14px;padding:19px}.summary small,.meta dt{display:block;color:var(--muted)}.summary strong{display:block;font-size:17px;margin-top:4px;overflow-wrap:anywhere}.summary .amount{font-size:21px}
+.columns{display:grid;grid-template-columns:minmax(0,2.2fr) minmax(245px,1fr);gap:16px;align-items:start}.panel{padding:23px}.panel-head{display:flex;flex-wrap:wrap;align-items:flex-start;justify-content:space-between;gap:8px}.panel h2,.evidence h2{font-size:21px;margin:0}.panel h3{font-size:16px;margin:21px 0 7px}.panel p,.evidence p{margin:8px 0;color:var(--muted)}.pill{display:inline-block;border-radius:20px;background:var(--soft);padding:4px 10px;font-size:12px;font-weight:750}.pill.done{background:var(--mint);color:#07554e}.pill.warn{background:#fceec4;color:#653d00}.meta{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px 18px;margin:18px 0}.meta div{border-bottom:1px solid var(--line);padding-bottom:8px}.meta dd{margin:3px 0 0;font-weight:650;overflow-wrap:anywhere}.table-wrap{overflow:auto}table{width:100%;border-collapse:collapse;text-align:left;font-size:14px}th,td{border-bottom:1px solid var(--line);padding:9px 8px;vertical-align:top}th{background:var(--bg);color:var(--muted);font-weight:650}.actions{margin-top:18px}.primary{border:0;border-radius:8px;background:var(--teal);color:#fff;padding:10px 15px;font-weight:750}.primary:hover{background:#04544d}.primary:disabled{background:var(--soft);color:var(--muted);cursor:default}.evidence ul{margin:13px 0 0;padding-left:18px}.evidence li{margin:7px 0}.note{background:var(--bg);border-left:3px solid #aa7da8;padding:9px 11px;margin-top:14px;color:var(--muted)}.sr-only{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
+.lifecycle{list-style:none;margin:8px 0 18px;padding:0}.lifecycle li{display:flex;align-items:baseline;gap:8px;margin:0;padding:8px 0;border-bottom:1px solid var(--line)}.lifecycle .pill{font-variant-numeric:tabular-nums}.lifecycle small{display:block;color:var(--muted)}
+.lifecycle li[hidden]{display:none}
+.review-row td,.review-row th{background:#fff7e0;color:#653d00}
+.rail .workspace-link{display:block;color:inherit;text-decoration:none;border-radius:9px;padding:11px 13px}
+.rail .workspace-link:hover{background:#53133f}.rail .workspace-link[aria-current="page"]{background:var(--mint);color:var(--plum);font-weight:750}
+.purchase-tools,.purchase-pages{display:flex;flex-wrap:wrap;align-items:end;gap:8px;margin:14px 0}
+.purchase-tools label{display:grid;gap:3px}.purchase-tools input{font:inherit;border:1px solid #d8c9da;border-radius:8px;padding:8px 12px;max-width:100%}
+.purchase-pages{justify-content:flex-end;margin-bottom:0}.purchase-pages button:disabled{opacity:.55;cursor:default}
+#demo-header[hidden],.rail [hidden],.purchase-tools[hidden],.purchase-pages[hidden]{display:none}
+#purchases-view .panel{margin-top:16px}
+@media(max-width:900px){.shell{grid-template-columns:180px minmax(0,1fr)}.columns{grid-template-columns:1fr}.summary{grid-template-columns:repeat(2,1fr)}main{padding:20px}}
+@media(max-width:610px){.shell{display:block}.rail{padding:12px}.brand,.rail p{display:inline-block;margin:0 8px}.rail nav{display:flex;overflow:auto;margin-top:10px}.rail button{white-space:nowrap;gap:7px}.top{padding:11px 14px}main{padding:14px}.hero{padding:23px 19px}.card{padding:14px}.meta{grid-template-columns:1fr}}
+</style>
+</head>
+<body>
+<div class="shell">
+  <aside class="rail">
+    <div class="brand">VERTEX</div>
+    <p>Accounts payable</p>
+    <nav aria-label="AP workspace">
+      <a class="workspace-link" id="purchases-link" href="?view=purchases">Purchases</a>
+      <a class="workspace-link" id="demo-link" href="vertex-ap-france-b2b.html" hidden>France B2B demo</a>
+    </nav>
+    <nav id="steps" aria-label="Purchasing workflow"></nav>
+  </aside>
+  <div>
+    <header class="top" id="demo-header"><a id="return-to-sales" href="vertex-ecomm-france-b2b-order.html">← Ecomm order 912237351</a><button type="button" class="outline" id="reset">Reset demo</button></header>
+    <main id="demo-view">
+      <section class="hero" aria-labelledby="title">
+        <div class="kicker" id="scenario-label">FRANCE B2B · TEST</div>
+        <h1 id="title">Purchase to invoice approval</h1>
+        <p id="scenario-description">Follow a Vertex Sales invoice through receiving, three-way matching and approval at Vertex End-2-End.</p>
+      </section>
+      <section class="summary" aria-label="Transaction summary">
+        <div class="card"><small>Purchasing company</small><strong>Vertex End-2-End</strong></div>
+        <div class="card"><small>Supplier</small><strong>Vertex Sales</strong></div>
+        <div class="card"><small>Supplier invoice</small><strong id="invoice-number"></strong></div>
+        <div class="card"><small>Invoice total</small><strong class="amount" id="invoice-total"></strong></div>
+      </section>
+      <div class="columns">
+        <section class="card panel" id="record" aria-labelledby="stage-title"></section>
+        <aside class="card evidence" aria-labelledby="evidence-title">
+          <h2>French invoice lifecycle</h2>
+          <ol class="lifecycle" aria-label="French invoice lifecycle statuses">
+            <li class="archived-status"><span class="pill done">200</span><div><a href="../reports/Vertex-France-checkout-TEST-2026-12-23/B2B-200Submitted.xml">Filed</a><small>Filing status recorded</small></div></li>
+            <li class="archived-status"><span class="pill done">202</span><div><a href="../reports/Vertex-France-checkout-TEST-2026-12-23/B2B-purchase-202.xml">Received by platform</a><small>Platform acknowledgment</small></div></li>
+            <li class="archived-status"><span class="pill done">203</span><div><a href="../reports/Vertex-France-checkout-TEST-2026-12-23/B2B-purchase-203.xml">Made available to buyer</a><small>Invoice available in Vertex End-2-End</small></div></li>
+            <li id="replacement-available" hidden><span class="pill done">203</span><span>Replacement available to buyer (simulated)</span></li>
+            <li><span class="pill" id="approval-code">205</span><div><a id="approval-label" href="../reports/Vertex-France-checkout-TEST-2026-12-23/B2B-205-End2End-CDAR.xml">Approved</a><span id="simulated-response-label" hidden></span><small id="approval-lifecycle">Replay after invoice match</small></div></li>
+            <li id="payment-lifecycle" hidden><span class="pill" id="payment-code">211</span><div>Payment Sent<small id="payment-lifecycle-detail">Available after approval</small></div></li>
+            <li id="payment-receipt-lifecycle" hidden><span class="pill done">212</span><div>Payment Received<small>Simulated receipt confirmed by Vertex Sales</small></div></li>
+          </ol>
+          <div class="note" id="ap-closeout" hidden><strong>Reconciled · Closed</strong><br><span id="ap-closeout-balance"></span></div>
+          <h2 id="evidence-title">TEST evidence</h2>
+          <p id="evidence-description">The requisition, buyer PO, receipt and match are demo records. The invoice and 205 response come from the archived Vertex TEST transaction.</p>
+          <ul>
+            <li><a href="../reports/Vertex-France-checkout-TEST-2026-12-23/B2B-purchase-UBL.xml">Inbound supplier invoice (UBL)</a></li>
+            <li><a href="../reports/Vertex-France-checkout-TEST-2026-12-23/B2B-purchase-status.json">Buyer delivery record</a></li>
+            <li id="approval-evidence"><a href="../reports/Vertex-France-checkout-TEST-2026-12-23/B2B-205-Sales-status.json">Sales receipt of approval</a></li>
+          </ul>
+        </aside>
+      </div>
+      <div id="announcement" class="sr-only" role="status"></div>
+    </main>
+    <main id="purchases-view" hidden>
+      <section class="hero" aria-labelledby="purchases-title">
+        <div class="kicker">ECOMM · LIVE ORDERS</div>
+        <h1 id="purchases-title">Purchases</h1>
+        <p>Review placed orders for your active Ecomm admin store.</p>
+      </section>
+      <section class="card panel" id="purchase-list" aria-label="Placed orders">
+        <form id="purchase-filters" class="purchase-tools" role="search">
+          <label>Buyer name <input name="customer" type="search" placeholder="Search buyer name"></label>
+          <button class="primary" type="submit">Search</button>
+          <button class="outline" id="purchase-refresh" type="button">Refresh</button>
+        </form>
+        <p id="purchase-message" role="status"></p>
+        <div class="table-wrap">
+          <table aria-label="Ecomm purchases">
+            <thead><tr><th scope="col">Order</th><th scope="col">Buyer</th><th scope="col">Placed</th>
+              <th scope="col">Total</th><th scope="col">Order status</th><th scope="col">Payment method</th><th scope="col">Invoice review</th></tr></thead>
+            <tbody id="purchase-rows"></tbody>
+          </table>
+        </div>
+        <div class="purchase-pages" aria-label="Purchase pages">
+          <button class="outline" id="purchase-prev" type="button" disabled>Previous</button>
+          <button class="outline" id="purchase-next" type="button" disabled>Next</button>
+        </div>
+      </section>
+      <section class="card panel" id="purchase-review" aria-labelledby="live-review-title" hidden>
+        <div class="panel-head">
+          <h2 id="live-review-title">Invoice review</h2>
+          <a href="?view=purchases">Back to purchases</a>
+        </div>
+        <p id="live-order-summary"></p>
+        <a id="live-ecomm-order">Open Ecomm order</a>
+        <p id="live-review-status" role="status"></p>
+        <form id="live-invoice-form" class="purchase-tools" hidden>
+          <label>Original UBL invoice XML <input type="file" name="invoice" accept=".xml,application/xml,text/xml" required></label>
+          <button type="submit" class="outline">Attach and match</button>
+        </form>
+        <button id="live-load-invoice" class="outline" type="button" hidden>Load and match linked invoice</button>
+        <div id="live-invoice-result" hidden>
+          <h3 id="live-invoice-number"></h3>
+          <p id="live-invoice-source"></p>
+          <a id="live-invoice-download">Download reviewed XML</a>
+          <div class="table-wrap">
+            <table aria-label="Order-to-invoice comparison">
+              <thead><tr><th scope="col">Check</th><th scope="col">Order</th><th scope="col">Invoice</th><th scope="col">Result</th></tr></thead>
+              <tbody id="live-invoice-checks"></tbody>
+            </table>
+          </div>
+          <div class="actions">
+            <button id="live-rematch" class="outline" type="button">Run match again</button>
+            <button id="live-approve" class="primary" type="button" hidden>Approve invoice</button>
+          </div>
+        </div>
+      </section>
+    </main>
+  </div>
+</div>
+<script src="vertex-france-b2b-demo.js"></script>
+<script src="vertex-ap-purchases.js" defer></script>
+<script>
+  const { vatMismatch, vatCorrection, code, disputeReason, invoiceId, replacementId, paymentReference } = franceB2bDemo;
+  // Snapshot of B2B-purchase-UBL.xml. References in the evidence panel open the originals.
+  const archivedInvoice = {
+    id: invoiceId,
+    inboundMessage: 'ed9a5e2f-fef7-11f1-9cbe-97e174898fd0',
+    issueDate: '23 Dec 2026',
+    orderReference: '912237351',
+    salesOrderId: '50',
+    sellerEndpoint: '0225:111111155',
+    buyerEndpoint: '0225:111111151',
+    currency: 'EUR',
+    item: 'Sample travel bag',
+    sku: 'TEST-BAG',
+    quantity: 1,
+    unitNet: 1000,
+    net: 1000,
+    vatRate: 20,
+    vat: 200,
+    total: 1200
+  };
+  const invoice = { ...archivedInvoice };
+  if (vatMismatch) Object.assign(invoice, { vatRate: 10, vat: 100, total: 1100 });
+  if (vatCorrection) invoice.id = replacementId;
+  const requisition = { id: 'REQ-FR-0001', item: 'Sample travel bag', quantity: 1 };
+  const purchaseOrder = {
+    id: 'PO-FR-0001', sellerEndpoint: '0225:111111155', orderReference: '912237351',
+    currency: 'EUR', sku: 'TEST-BAG', quantity: 1, unitNet: 1000, vatRate: 20
+  };
+  const receipt = { id: 'GR-FR-0001', po: 'PO-FR-0001', sku: 'TEST-BAG', quantity: 1, location: 'Lyon, France' };
+  const money = cents => new Intl.NumberFormat('en-IE', { style: 'currency', currency: invoice.currency }).format(cents / 100);
+  const poNet = purchaseOrder.quantity * purchaseOrder.unitNet;
+  const poVat = Math.round(poNet * purchaseOrder.vatRate / 100);
+  const checks = [
+    ['Supplier endpoint', purchaseOrder.sellerEndpoint, '—', invoice.sellerEndpoint, purchaseOrder.sellerEndpoint === invoice.sellerEndpoint],
+    ['SKU', purchaseOrder.sku, receipt.sku, invoice.sku, purchaseOrder.sku === receipt.sku && receipt.sku === invoice.sku],
+    ['Quantity', purchaseOrder.quantity, receipt.quantity, invoice.quantity, purchaseOrder.quantity === receipt.quantity && receipt.quantity === invoice.quantity],
+    ['Unit price, net', money(purchaseOrder.unitNet), '—', money(invoice.unitNet), purchaseOrder.unitNet === invoice.unitNet && purchaseOrder.currency === invoice.currency],
+    ['Net subtotal', money(poNet), '—', money(invoice.net), poNet === invoice.net],
+    ['VAT', money(poVat) + ' · ' + purchaseOrder.vatRate + '%', '—', money(invoice.vat) + ' · ' + invoice.vatRate + '%', poVat === invoice.vat && purchaseOrder.vatRate === invoice.vatRate],
+    ['Total', money(poNet + poVat), '—', money(invoice.total), poNet + poVat === invoice.total]
+  ];
+  const matched = purchaseOrder.orderReference === invoice.orderReference &&
+    purchaseOrder.id === receipt.po && checks.every(row => row[4]);
+  const meta = entries => '<dl class="meta">' + entries.map(([term, value]) =>
+    '<div><dt>' + term + '</dt><dd>' + value + '</dd></div>').join('') + '</dl>';
+  const orderLink = '<div class="note">The demo links ' + purchaseOrder.id +
+    ' to Ecomm reference ' + invoice.orderReference + '. The archived invoice carries the Ecomm reference in OrderReference/ID and ' +
+    invoice.salesOrderId + ' in SalesOrderID.</div>';
+  const matchingTable = () => '<h3>Three-way comparison</h3><div class="table-wrap"><table aria-label="Three-way comparison">' +
+    '<thead><tr><th scope="col">Field</th><th scope="col">Buyer PO</th><th scope="col">Goods receipt</th>' +
+    '<th scope="col">Supplier invoice</th><th scope="col">Result</th></tr></thead><tbody>' +
+    checks.map(([field, po, received, billed, pass]) => '<tr' + (pass ? '' : ' class="review-row"') +
+      '><th scope="row">' + field + '</th><td>' + po +
+      '</td><td>' + received + '</td><td>' + billed + '</td><td>' + (pass ? 'Match' : 'Review') + '</td></tr>').join('') +
+    '</tbody></table></div>';
+  const responseStage = 4;
+  const paymentStage = responseStage + 1;
+  const reconciliationStage = paymentStage + 1;
+  const stages = [
+    {
+      name: 'Requisition', pending: 'Draft', done: 'Approved', action: 'Approve requisition',
+      detail: () => '<p>Vertex End-2-End requests one travel bag from Vertex Sales.</p>' +
+        meta([['Requisition', requisition.id], ['Item', requisition.item], ['Requested quantity', requisition.quantity], ['Estimated net', money(poNet)]])
+    },
+    {
+      name: 'Purchase order', pending: 'Ready to issue', done: 'Issued', action: 'Issue demo PO',
+      detail: () => '<p>Issue the buyer PO and associate it with the archived France B2B Ecomm order.</p>' +
+        meta([['Buyer PO', purchaseOrder.id], ['Approved requisition', requisition.id], ['Ecomm order reference', purchaseOrder.orderReference], ['Ordered total', money(poNet + poVat)]]) + orderLink
+    },
+    {
+      name: 'Goods receipt', pending: 'Awaiting receipt', done: 'Received', action: 'Record receipt',
+      detail: () => '<p>Record delivery of the ordered item to the buyer.</p>' +
+        meta([['Receipt', receipt.id], ['Buyer PO', receipt.po], ['Received item', receipt.quantity + ' × ' + receipt.sku], ['Delivery location', receipt.location]])
+    },
+    {
+      name: 'Invoice match', pending: 'Ready to match', done: vatMismatch ? 'VAT mismatch · On hold' : 'Matched',
+      action: vatCorrection ? 'Re-run three-way match' : 'Run three-way match',
+      detail: () => '<p>' + (vatCorrection ? 'Match the replacement invoice against the same PO and goods receipt.'
+        : vatMismatch ? 'Compare the demo PO and goods receipt with a simulated version of the invoice.'
+        : 'Compare the demo PO and goods receipt with the archived inbound supplier invoice.') + '</p>' +
+        meta([['Invoice', invoice.id], vatCorrection ? ['Replaces', invoiceId] : ['Invoice date', invoice.issueDate],
+          ['Supplier endpoint', invoice.sellerEndpoint], ['Buyer endpoint', invoice.buyerEndpoint]]) +
+        orderLink + (matchRan ? matchingTable() : '') +
+        (vatMismatch && matchRan ? '<p>' + disputeReason + ' AP holds the invoice for supplier review.</p>' : '')
+    },
+    vatMismatch ? {
+      name: 'Dispute', pending: 'Ready to dispute', done: '207 In dispute', action: 'Simulate 207 dispute',
+      detail: () => '<p>' + disputeReason + ' AP holds the invoice for supplier review.</p>' +
+        meta([['Invoice', invoice.id], ['Buyer PO', purchaseOrder.id], ['French lifecycle status', '207 In dispute']]) +
+        '<div class="note">The dispute response and its receipt in Ecomm are simulated.</div>'
+    } : {
+      name: 'Approval', pending: 'Ready for approval', done: '205 Approved',
+      action: vatCorrection ? 'Simulate 205 approval' : 'Replay TEST approval',
+      detail: () => {
+        if (vatCorrection) {
+          return '<p>Approve the matched replacement invoice in this simulation.</p>' +
+            meta([['Replacement invoice', invoice.id], ['Replaces', invoiceId], ['Payable', money(invoice.total)],
+              ['Response', completed > responseStage ? '205 Approved · Simulated receipt by Vertex Sales' : 'Awaiting approval']]);
+        }
+        const approvalDetails = completed > responseStage ? [
+          ['French lifecycle status', '205 Approved'],
+          ['Received by Vertex Sales', '24 Dec 2026 · 03:11:23 UTC'],
+          ['Sales approval message', 'aff7ced9-ff47-11f1-9fb2-7b8b888a7a0a']
+        ] : [];
+        return '<p>Replay Vertex End-2-End’s recorded approval for this invoice.</p>' +
+          meta([['Invoice', invoice.id], ['Payable', money(invoice.total)], ['Inbound buyer message', invoice.inboundMessage], ...approvalDetails]) +
+          '<div class="note">This replay uses archived TEST records. Payment status is unverified.</div>';
+      }
+    }
+  ];
+  if (vatCorrection) {
+    const bankEntry = { invoiceId: replacementId, amount: 1200, currency: 'EUR', reference: 'SEPA-DEMO-912237351-R1' };
+    const bankEntryMatches = bankEntry.invoiceId === invoice.id && bankEntry.amount === invoice.total &&
+      bankEntry.currency === invoice.currency && bankEntry.reference === paymentReference;
+    stages.push({
+      name: 'Payment', pending: 'Ready to send', done: '211 Payment Sent', action: 'Simulate SEPA payment',
+      detail: () => '<p>Release a simulated SEPA credit transfer to Vertex Sales for the approved replacement invoice.</p>' +
+        meta([['Replacement invoice', invoice.id], ['Payment amount', money(invoice.total)],
+          ['Payment method', 'SEPA credit transfer'], ['Demo payment reference', paymentReference]]) +
+        (franceB2bDemo.isPaymentReceived()
+          ? '<div class="note">Vertex Sales confirmed receipt of this simulated payment.</div>'
+          : '<div class="note">Payment receipt can be confirmed by Vertex Sales in Ecomm after payment is sent.</div>')
+    }, {
+      name: 'Reconciliation', pending: 'Ready to reconcile', done: 'Reconciled · Closed',
+      action: 'Reconcile and close invoice',
+      canComplete: bankEntryMatches,
+      detail: () => '<p>Match the simulated bank entry to the approved replacement invoice and the SEPA payment reference.</p>' +
+        meta([['Replacement invoice', invoice.id], ['Invoice total', money(invoice.total)],
+          ['Bank entry', bankEntry.invoiceId], ['Simulated bank amount', money(bankEntry.amount)],
+          ['AP payment reference', paymentReference], ['Bank payment reference', bankEntry.reference]]) +
+        (franceB2bDemo.isClosed()
+          ? '<div class="note">Payment reconciled. Remaining balance ' + money(invoice.total - bankEntry.amount) + '.</div>'
+          : !bankEntryMatches ? '<div class="note">The simulated bank entry needs review before closing.</div>' : '')
+    });
+  }
+  const steps = document.getElementById('steps');
+  const record = document.getElementById('record');
+  const announcement = document.getElementById('announcement');
+  // The sales handoff starts after the three seeded procurement records.
+  const receivedOnEntry = franceB2bDemo.isReceived();
+  const paidOnEntry = franceB2bDemo.isPaymentSent();
+  const closedOnEntry = franceB2bDemo.isClosed();
+  let completed = closedOnEntry ? stages.length : paidOnEntry ? reconciliationStage
+    : receivedOnEntry ? paymentStage : location.hash === '#invoice-match' ? 3 : 0;
+  let selected = closedOnEntry ? reconciliationStage : paidOnEntry
+    ? (location.hash === '#reconciliation' && franceB2bDemo.isPaymentReceived() ? reconciliationStage : paymentStage)
+    : receivedOnEntry ? (vatCorrection && location.hash === '#payment' ? paymentStage : responseStage) : completed;
+  let matchRan = receivedOnEntry;
+  document.getElementById('invoice-number').textContent = invoice.id;
+  document.getElementById('invoice-total').textContent = money(invoice.total);
+  if (vatMismatch || vatCorrection) {
+    document.getElementById('approval-label').hidden = true;
+    document.getElementById('simulated-response-label').hidden = false;
+    document.getElementById('simulated-response-label').textContent = vatMismatch ? 'In dispute' : 'Approved (simulated)';
+    document.getElementById('approval-evidence').hidden = true;
+  }
+  if (vatMismatch) {
+    document.getElementById('scenario-label').textContent = 'FRANCE B2B · VAT MISMATCH SIMULATION';
+    document.getElementById('title').textContent = 'Review a disputed invoice';
+    document.getElementById('scenario-description').textContent =
+      'Run the three-way match, put the invoice on hold and show the dispute in Ecomm.';
+    document.getElementById('approval-code').textContent = code;
+    document.getElementById('evidence-description').textContent =
+      'The evidence links open the original TEST records. This scenario changes the invoice VAT for the demo and simulates the 207 dispute.';
+  }
+  if (vatCorrection) {
+    document.getElementById('scenario-label').textContent = 'FRANCE B2B · VAT CORRECTION SIMULATION';
+    document.getElementById('title').textContent = 'Match the replacement invoice';
+    document.getElementById('scenario-description').textContent =
+      'Vertex Sales sent the replacement with 20% VAT. Re-run the match against the original PO and goods receipt.';
+    document.querySelectorAll('.archived-status').forEach(row => { row.hidden = true; });
+    document.getElementById('replacement-available').hidden = false;
+    document.getElementById('payment-lifecycle').hidden = false;
+    document.getElementById('evidence-description').textContent =
+      'The evidence links open the original TEST records. The replacement, approval and payment are simulated.';
+  }
+
+  function render(focusHeading = false) {
+    const responseReceived = completed > responseStage;
+    const paymentSent = vatCorrection && completed > paymentStage;
+    const paymentReceived = franceB2bDemo.isPaymentReceived();
+    const closed = franceB2bDemo.isClosed();
+    document.getElementById('approval-code').classList.toggle(vatMismatch ? 'warn' : 'done', responseReceived);
+    document.getElementById('approval-lifecycle').textContent = vatMismatch
+      ? (responseReceived ? 'Simulated dispute received by Vertex Sales' : 'Simulate after VAT review')
+      : vatCorrection ? (responseReceived ? 'Simulated approval received by Vertex Sales' : 'Simulate after the replacement matches')
+        : (responseReceived ? 'Buyer approval received by Vertex Sales' : 'Replay after invoice match');
+    const returnLink = document.getElementById('return-to-sales');
+    returnLink.href = franceB2bDemo.link('vertex-ecomm-france-b2b-order.html');
+    returnLink.textContent = closed ? '← Show closed invoice in Ecomm'
+      : paymentReceived ? '← Show 212 payment receipt in Ecomm'
+      : paymentSent ? '← Show 211 payment status in Ecomm'
+      : responseReceived ? '← Show ' + code + ' receipt in Ecomm' : '← Ecomm order 912237351';
+    if (vatCorrection) {
+      document.getElementById('payment-receipt-lifecycle').hidden = !paymentReceived;
+      document.getElementById('ap-closeout').hidden = !closed;
+      document.getElementById('ap-closeout-balance').textContent = 'Remaining balance ' + money(0);
+      document.getElementById('payment-code').classList.toggle('done', paymentSent);
+      document.getElementById('payment-lifecycle-detail').textContent = paymentSent
+        ? 'Simulated SEPA transfer · ' + money(invoice.total)
+        : responseReceived ? 'Ready to simulate SEPA payment' : 'Available after approval';
+    }
+    steps.replaceChildren(...stages.map((step, index) => {
+      const button = document.createElement('button');
+      button.type = 'button';
+      if (index === selected) button.setAttribute('aria-current', 'step');
+      button.textContent = step.name;
+      if (index < completed) {
+        const icon = document.createElement('span');
+        icon.className = 'step-icon';
+        icon.setAttribute('aria-label', 'Complete');
+        icon.textContent = '✓';
+        button.append(icon);
+      }
+      button.addEventListener('click', () => { selected = index; render(true); });
+      return button;
+    }));
+    const step = stages[selected];
+    const done = selected < completed;
+    const awaitingReceipt = vatCorrection && selected === reconciliationStage && !paymentReceived;
+    const blocked = selected > completed || awaitingReceipt;
+    const failed = selected === 3 && matchRan && !matched && !vatMismatch;
+    const onHold = vatMismatch && done && selected >= 3;
+    const status = done
+      ? (paymentReceived && selected === paymentStage ? '212 Payment Received' : step.done)
+      : blocked ? 'Pending prerequisite' : failed ? 'Needs review' : step.pending;
+    record.innerHTML = '<div class="panel-head"><h2 id="stage-title" tabindex="-1">' + step.name +
+      '</h2><span class="pill' + (failed || onHold ? ' warn' : done ? ' done' : '') + '">' + status + '</span></div>' +
+      step.detail() +
+      (awaitingReceipt ? '<div class="note">Vertex Sales must confirm payment receipt (212) before AP can close the invoice.</div>'
+        : blocked ? '<div class="note">Complete ' + stages[completed].name.toLowerCase() + ' to continue.</div>' : '') +
+      '<div class="actions"></div>';
+    const actions = record.querySelector('.actions');
+    if (!done && !blocked && !failed && step.canComplete !== false) {
+      const action = document.createElement('button');
+      action.type = 'button';
+      action.className = 'primary';
+      action.textContent = step.action;
+      action.addEventListener('click', advance);
+      actions.append(action);
+    } else if (done && selected < stages.length - 1 && (selected !== paymentStage || paymentReceived)) {
+      const next = document.createElement('button');
+      next.type = 'button';
+      next.className = 'outline';
+      next.textContent = 'Continue to ' + stages[selected + 1].name.toLowerCase();
+      next.addEventListener('click', () => { selected++; render(true); });
+      actions.append(next);
+    }
+    if (focusHeading) document.getElementById('stage-title').focus();
+  }
+
+  function advance() {
+    if (selected === 3) {
+      matchRan = true;
+      if (!matched && !vatMismatch) {
+        render(true);
+        announcement.textContent = 'The match needs review.';
+        return;
+      }
+    }
+    completed++;
+    if (selected === responseStage) franceB2bDemo.setReceived(true);
+    if (vatCorrection && selected === paymentStage) franceB2bDemo.sendPayment();
+    if (vatCorrection && selected === reconciliationStage) franceB2bDemo.closeReplacement();
+    render(true);
+    announcement.textContent = stages[selected].name + ' · ' + stages[selected].done;
+  }
+
+  document.getElementById('reset').addEventListener('click', () => {
+    franceB2bDemo.setReceived(false);
+    completed = 0;
+    selected = 0;
+    matchRan = false;
+    render(true);
+    announcement.textContent = 'Demo reset.';
+  });
+  // Refresh the receipt when returning from Sales via browser history.
+  window.addEventListener('pageshow', event => {
+    if (event.persisted && vatCorrection) render();
+  });
+  render();
+</script>
+</body>
+</html>

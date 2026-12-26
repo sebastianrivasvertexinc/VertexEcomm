@@ -274,10 +274,12 @@ class OrderConfirmationTest {
                 .andExpect(jsonPath("$.state").value("completed"));
     }
 
-    @Test
-    void displaysAndPollsTheLinkedFrancePeppolSandboxMessage() throws Exception {
-        order.setEInvoiceId(VertexFranceSandbox.orderReference(DOCUMENT_ID));
-        when(franceSandbox.messageStatus(DOCUMENT_ID)).thenReturn(VertexFranceSandbox.MessageStatus.TRANSIENT_ERROR,
+    @ParameterizedTest
+    @org.junit.jupiter.params.provider.ValueSource(booleans = {false, true})
+    void displaysAndPollsTheLinkedFrancePeppolSandboxMessage(boolean sales) throws Exception {
+        var reference = new SandboxInvoiceReference(SandboxInvoiceReference.Route.FRANCE_PEPPOL, DOCUMENT_ID, sales);
+        order.setEInvoiceId(reference.storedValue());
+        when(franceSandbox.messageStatus(reference)).thenReturn(VertexFranceSandbox.MessageStatus.TRANSIENT_ERROR,
                 VertexFranceSandbox.MessageStatus.TRANSMITTED);
         mvc.perform(confirmation()).andExpect(status().isOk())
                 .andExpect(model().attribute("invoiceTransmissionId", DOCUMENT_ID))
@@ -288,16 +290,17 @@ class OrderConfirmationTest {
         mvc.perform(eInvoiceStatus(ORDER_ID)).andExpect(status().isOk())
                 .andExpect(jsonPath("$.state").value("transmitted"))
                 .andExpect(jsonPath("$.terminal").value(true));
-        verify(orders).recordFranceSandboxStatus(ORDER_ID, store, DOCUMENT_ID, VertexFranceSandbox.MessageStatus.TRANSIENT_ERROR);
-        verify(orders).recordFranceSandboxStatus(ORDER_ID, store, DOCUMENT_ID, VertexFranceSandbox.MessageStatus.TRANSMITTED);
+        verify(orders).recordSandboxStatus(ORDER_ID, store, reference, VertexFranceSandbox.MessageStatus.TRANSIENT_ERROR);
+        verify(orders).recordSandboxStatus(ORDER_ID, store, reference, VertexFranceSandbox.MessageStatus.TRANSMITTED);
         verifyNoInteractions(electronicInvoices);
     }
 
     @Test
     void showsTheSavedSubmissionAndScopesDocumentRetrievalToTheCurrentOrderAndStore() throws Exception {
-        order.setEInvoiceId(VertexFranceSandbox.orderReference(DOCUMENT_ID));
+        var reference = new SandboxInvoiceReference(SandboxInvoiceReference.Route.FRANCE_PEPPOL, DOCUMENT_ID, true);
+        order.setEInvoiceId(reference.storedValue());
         order.setEInvoiceRestCall("Recorded VRBL POST");
-        when(franceSandbox.documentExchange(DOCUMENT_ID)).thenReturn("Recorded UBL GET");
+        when(franceSandbox.documentExchange(reference)).thenReturn("Recorded UBL GET");
 
         mvc.perform(confirmation()).andExpect(status().isOk())
                 .andExpect(model().attribute("orderCompleteRestCalls", java.util.List.of("Recorded VRBL POST")));
@@ -310,7 +313,7 @@ class OrderConfirmationTest {
         mvc.perform(invoiceRestCalls(ORDER_ID)).andExpect(status().isOk())
                 .andExpect(header().string("Cache-Control", "no-store"))
                 .andExpect(jsonPath("$[0]").value("Recorded UBL GET"));
-        verify(franceSandbox).documentExchange(DOCUMENT_ID);
+        verify(franceSandbox).documentExchange(reference);
     }
 
     @ParameterizedTest

@@ -30,8 +30,13 @@ public final class SuccessfulSandboxFields {
     }
 
     public static JsonNode read(String country, Integer storeId) {
+        return read(country, storeId, SandboxProfiles.forStore(country, null));
+    }
+
+    public static JsonNode read(String country, Integer storeId, SandboxProfiles profiles) {
+        if (profiles.salesSeller() == profiles.salesBuyer()) return MissingNode.getInstance();
         try {
-            JsonNode account = JSON.readTree(profilePath().toFile()).path(VertexFranceSandbox.DEFAULT_PROFILE);
+            JsonNode account = JSON.readTree(profilePath().toFile()).path(profiles.account());
             JsonNode savedForStore = storeId == null ? MissingNode.getInstance()
                     : account.path(STORE_KEY).path(storeId.toString()).path(country);
             var defaults = account.path(KEY).path(country);
@@ -48,10 +53,14 @@ public final class SuccessfulSandboxFields {
 
     // An HTTP receipt only identifies the request. Keep it separate until Vertex confirms delivery.
     static synchronized void stage(Path file, UUID id, Route route, ObjectNode fields, Integer storeId) throws IOException {
+        stage(file, id, route, fields, storeId, VertexFranceSandbox.DEFAULT_PROFILE);
+    }
+
+    static synchronized void stage(Path file, UUID id, Route route, ObjectNode fields, Integer storeId, String profile) throws IOException {
         if (fields.isEmpty()) return;
         Path target = file.toAbsolutePath();
         JsonNode root = JSON.readTree(target.toFile());
-        if (!(root.path(VertexFranceSandbox.DEFAULT_PROFILE) instanceof ObjectNode account)) return;
+        if (!(root.path(profile) instanceof ObjectNode account)) return;
         var pending = account.withObjectProperty(PENDING);
         // Bound abandoned requests when the browser closes before its first status poll.
         while (pending.size() >= 256) pending.remove(pending.properties().iterator().next().getKey());
@@ -63,10 +72,10 @@ public final class SuccessfulSandboxFields {
 
     static synchronized void finish(Path file, SandboxInvoiceReference reference,
                                    VertexFranceSandbox.MessageStatus status) throws IOException {
-        if (!status.terminal() || reference.salesSlovakia()) return;
+        if (!status.terminal()) return;
         Path target = file.toAbsolutePath();
         JsonNode root = JSON.readTree(target.toFile());
-        if (!(root.path(VertexFranceSandbox.DEFAULT_PROFILE) instanceof ObjectNode account)
+        if (!(root.path(reference.profileName()) instanceof ObjectNode account)
                 || !(account.path(PENDING) instanceof ObjectNode pending)) return;
         String id = reference.messageId().toString();
         var entry = pending.path(id);

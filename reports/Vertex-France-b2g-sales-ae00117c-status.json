@@ -1,0 +1,21 @@
+﻿{
+    "checkedAt":  "2026-12-23 13:24:13 UTC",
+    "profile":  "Vertex - Sales",
+    "environment":  "TEST",
+    "messageInfo":  {
+                        "messageId":  "ed3bf4db-fed3-11f1-bbd3-6f84d9027823",
+                        "reference":  "FR-B2G-ae00117c-54d",
+                        "status":  "TRANSIENT_ERROR",
+                        "receivedAt":  "2026-12-23T13:22:41.850Z",
+                        "lastChanged":  "2026-12-23T13:22:41.850Z",
+                        "documentTypeId":  "XML_UBL-EN16931-FR_CIUS_2p1_INVOIC",
+                        "receiverName":  "EDOC - France (XML to ecosioPA)",
+                        "senderName":  "Vertex PROD Sales Corporation A Unit 1"
+                    },
+    "history":  [
+
+                ],
+    "error":  null,
+    "externalReferences":  null,
+    "acknowledgementPresent":  false
+}

@@ -95,6 +95,7 @@ public interface OrderService extends SalesManagerEntityService<Long, Order> {
     boolean linkFranceSandboxInvoice(Long orderId, MerchantStore store, UUID messageId);
 
     boolean linkFranceSandboxInvoice(Long orderId, MerchantStore store, UUID messageId, String restCall);
+    boolean linkFranceSandboxInvoice(Long orderId, MerchantStore store, SandboxInvoiceReference reference, String restCall);
 
     void recordFranceSandboxStatus(Long orderId, MerchantStore store, UUID messageId, MessageStatus status);
 

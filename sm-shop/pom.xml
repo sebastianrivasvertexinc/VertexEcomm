@@ -214,6 +214,38 @@
 	</dependencies>
 
 	<build>
+		<resources>
+			<resource>
+				<directory>src/main/resources</directory>
+			</resource>
+			<resource>
+				<directory>${project.basedir}/../design-previews</directory>
+				<targetPath>static/admin/tax/e-invoicing/demo/design-previews</targetPath>
+				<includes>
+					<include>vertex-ecomm-france-b2b-order.html</include>
+					<include>vertex-ap-france-b2b.html</include>
+					<include>vertex-france-b2b-demo.js</include>
+					<include>vertex-ap-purchases.js</include>
+				</includes>
+			</resource>
+			<resource>
+				<directory>${project.basedir}/../reports/Vertex-France-checkout-TEST-2026-12-23</directory>
+				<targetPath>static/admin/tax/e-invoicing/demo/reports/Vertex-France-checkout-TEST-2026-12-23</targetPath>
+				<includes>
+					<include>B2B.xml</include>
+					<include>B2B-status.json</include>
+					<include>B2B-200Submitted.xml</include>
+					<include>B2B-202-CDAR.xml</include>
+					<include>B2B-203-CDAR.xml</include>
+					<include>B2B-purchase-UBL.xml</include>
+					<include>B2B-purchase-status.json</include>
+					<include>B2B-purchase-202.xml</include>
+					<include>B2B-purchase-203.xml</include>
+					<include>B2B-205-End2End-CDAR.xml</include>
+					<include>B2B-205-Sales-status.json</include>
+				</includes>
+			</resource>
+		</resources>
 		<plugins>
 			<plugin>
 				<groupId>org.springframework.boot</groupId>

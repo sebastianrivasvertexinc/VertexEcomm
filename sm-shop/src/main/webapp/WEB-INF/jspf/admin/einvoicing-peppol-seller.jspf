@@ -1,5 +1,5 @@
 <c:if test="${countryStoreCode eq 'FR' or countryStoreCode eq 'HR'}">
-    <h3 class="h6 mt-3">Government purchases (B2G ${countryStoreCode eq 'FR' ? 'Flux 2' : 'Peppol'})</h3>
+    <h3 class="h6 mt-3">Government purchases (B2G ${countryStoreCode eq 'FR' ? 'Chorus Pro' : 'Peppol'})</h3>
     <c:if test="${countryStoreCode eq 'HR' and not empty croatiaPeppolSellerVat}">
         <p class="form-text">Vertex TEST seller VAT ID <strong><c:out value="${croatiaPeppolSellerVat}" /></strong>
             <c:if test="${einvoicingStore.vatNumber ne croatiaPeppolSellerVat}"> &middot; Check the VAT ID in Store Details before sending.</c:if>

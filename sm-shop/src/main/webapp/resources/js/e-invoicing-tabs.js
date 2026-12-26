@@ -81,17 +81,23 @@ window.addEventListener('pageshow', event => {
     if (event.persisted) refreshInvoiceStores();
 });
 
-invoiceFillButton?.addEventListener('click', async () => {
+const invoiceProfilesButton = document.getElementById('einvoicing-apply-profiles');
+invoiceProfilesButton?.addEventListener('click', () => fillInvoiceFields(true));
+invoiceFillButton?.addEventListener('click', () => fillInvoiceFields(false));
+
+async function fillInvoiceFields(replaceParties) {
     if (invoiceFillButton.hidden || invoiceCountry.value !== invoiceTestFields.dataset.country) return;
     let count = 0;
     const route = document.getElementById('einvoicing-sandbox-route');
     const selectedRoute = route?.value;
+    const profiles = Array.from(document.querySelectorAll('[data-sandbox-profile]'), field => [field, field.value]);
     let confirmed = {};
     if (selectedRoute) {
         invoiceFillButton.disabled = true;
         try {
             const url = new URL(invoiceTestFields.dataset.url, location.href);
             url.searchParams.set('route', selectedRoute);
+            for (const [field, value] of profiles) url.searchParams.set(field.name, value);
             const response = await fetch(url, {cache: 'no-store'});
             if (!response.ok || response.redirected) throw new Error();
             confirmed = await response.json();
@@ -101,17 +107,18 @@ invoiceFillButton?.addEventListener('click', async () => {
         } finally {
             invoiceFillButton.disabled = false;
         }
-        if (route.value !== selectedRoute || invoiceFillButton.hidden || invoiceCountry.value !== invoiceTestFields.dataset.country) return;
+        if (profiles.some(([field, value]) => field.value !== value) || route.value !== selectedRoute || invoiceFillButton.hidden || invoiceCountry.value !== invoiceTestFields.dataset.country) return;
     }
     const savedPaymentInvoice = invoiceTestFields.content.querySelector('[data-field="croatia-payment-invoice-id"]')?.dataset.value;
-    const fields = new Map(Array.from(invoiceTestFields.content.querySelectorAll('[data-field]'),
+    const fields = replaceParties ? new Map() : new Map(Array.from(invoiceTestFields.content.querySelectorAll('[data-field]'),
         ({dataset}) => [dataset.field, dataset.value]));
     for (const [id, value] of Object.entries(confirmed)) {
+        if (replaceParties && !/sender|endpoint|scheme|seller-vat|buyer-oib|buyer-nip|dic|leitweg/i.test(id)) continue;
         if (value) fields.set(id, value);
     }
     // Fill the Dutch scheme and endpoint as a matching pair.
     const sellerPair = ['peppolCheckoutSellerScheme', 'peppolCheckoutSellerEndpoint'];
-    const keepSellerPair = selectedRoute === 'NETHERLANDS_B2G' && sellerPair.some(id => {
+    const keepSellerPair = !replaceParties && selectedRoute === 'NETHERLANDS_B2G' && sellerPair.some(id => {
         const current = document.getElementById(id)?.value.trim();
         return current && current !== fields.get(id);
     });
@@ -119,7 +126,7 @@ invoiceFillButton?.addEventListener('click', async () => {
         if (keepSellerPair && sellerPair.includes(id)) continue;
         if (!value) continue;
         const field = document.getElementById(id);
-        if (!field || field.readOnly || field.disabled || field.value.trim() || field.closest('[hidden]')) continue;
+        if (!field || field.readOnly || field.disabled || (!replaceParties && (field.value.trim() || field.closest('[hidden]')))) continue;
         if (field instanceof HTMLSelectElement && !Array.from(field.options).some(option => option.value === value)) continue;
         if (field.id === 'croatia-payment-report-id' && savedPaymentInvoice
                 && document.getElementById('croatia-payment-invoice-id')?.value.trim().toLowerCase() !== savedPaymentInvoice.toLowerCase()) continue;
@@ -128,9 +135,13 @@ invoiceFillButton?.addEventListener('click', async () => {
         field.dispatchEvent(new Event('change', {bubbles: true}));
         count++;
     }
+    if (replaceParties) {
+        invoiceFillStatus.textContent = count ? 'TEST parties loaded. Check the store tax ID and payment details before saving.' : 'No matching party fields are configured.';
+        return;
+    }
     invoiceFillStatus.textContent = count ? 'Blank fields filled. Review and save the settings.' : 'No blank fields have a saved or test value.';
     if (keepSellerPair) invoiceFillStatus.textContent += ' Clear both seller endpoint fields to load the TEST pair.';
-});
+}
 updateInvoiceFillButton();
 
 const estoniaVrblDownload = document.querySelector('[data-estonia-vrbl-guide]');

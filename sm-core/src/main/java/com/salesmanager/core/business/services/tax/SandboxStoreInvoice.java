@@ -75,7 +75,7 @@ final class SandboxStoreInvoice {
         String buyerScheme = profile.path("ReceiverEndpointIDSchemeID").asText();
         String buyerEndpoint = profile.path("ReceiverEndpointID").asText();
         if (!GermanyInvoice.validEndpoint(sellerScheme, sellerEndpoint) || !GermanyInvoice.validEndpoint(buyerScheme, buyerEndpoint)) {
-            throw new IllegalArgumentException("The End2End profile needs a sandbox seller and buyer endpoint for this country.");
+            throw new IllegalArgumentException("The selected profile needs a sandbox seller and buyer endpoint for this country.");
         }
 
         Element invoice = InvoiceRestCall.parse(template);
@@ -109,6 +109,7 @@ final class SandboxStoreInvoice {
             String siren = FranceFlux.siren(vat);
             if (!sellerEndpoint.startsWith(siren)) endpoint(seller, "0225", siren);
             set(buyer, "PartyTaxScheme/CompanyID", profile.path("AccountingCustomerPartyVAT").asText());
+            simplifyFranceSample(invoice);
             FranceFlux.apply(invoice, route, configuration);
         } else {
             clearTemplateFields(invoice, extension, seller, buyer);
@@ -148,6 +149,7 @@ final class SandboxStoreInvoice {
         } else if (!validPeppolSellerVat(route, vat)) {
             throw new IllegalArgumentException("Enter a valid " + country + " seller tax ID in Store Details.");
         }
+        if (route == Route.FRANCE_B2G) vat = profile.path("AccountingSupplierPartyVAT").asText(vat);
         var sample = switch (route) {
             case POLAND_B2G -> new PeppolSample("PLN", "23", "Warszawa", "00-001");
             case AUSTRALIA_B2G -> new PeppolSample("AUD", "10", "Canberra", "2600");
@@ -194,7 +196,7 @@ final class SandboxStoreInvoice {
             remove(buyer, "PartyTaxScheme");
         } else {
             if (!PeppolCheckoutInvoice.validVat(country, buyerVat)) {
-                throw new IllegalArgumentException("Configure the registered buyer tax ID in the Vertex End2End TEST profile.");
+                throw new IllegalArgumentException("Configure the registered buyer tax ID in the selected Vertex TEST profile.");
             }
             set(buyer, "PartyTaxScheme/CompanyID", buyerVat);
         }
@@ -233,15 +235,6 @@ final class SandboxStoreInvoice {
         }
         if (route == Route.ICELAND_B2G || route == Route.LUXEMBOURG_B2G || route == Route.POLAND_B2G) {
             set(invoice, "CustomizationID", PeppolCheckoutInvoice.peppolBisCustomization(country));
-        }
-        if (route == Route.IRELAND_B2G) {
-            set(invoice, "CustomizationID", profile.path("CustomizationID").asText(
-                    "urn:vertexinc:vrbl:billing:1#Invoice#VRBL-Invoice-IE-1p0"));
-            String receiverDetails = profile.path("ReceiverDetails").asText();
-            if (!receiverDetails.isBlank()) {
-                insert(at(extension, "RoutingDetails"), extension.getNamespaceURI(), "vrbl:ReceiverDetails",
-                        receiverDetails, null);
-            }
         }
         if ("AE".equals(country)) {
             String emirate = PeppolCheckoutInvoice.emirate(store.getZone(), store.getStorestateprovince());
@@ -523,6 +516,13 @@ final class SandboxStoreInvoice {
         remove(seller, "PartyLegalEntity/CompanyID");
         remove(seller, "PartyTaxScheme/RegistrationName");
         remove(buyer, "PartyLegalEntity/CompanyID");
+    }
+
+    static void simplifyFranceSample(Element invoice) throws IOException {
+        remove(invoice, "InvoiceLine/TaxTotal");
+        remove(invoice, "InvoiceLine/ItemPriceExtension");
+        remove(invoice, "InvoiceLine/Price/UBLExtensions");
+        updateTax(invoice, "20.00");
     }
 
     private static void updateTax(Element invoice, String rate) throws IOException {

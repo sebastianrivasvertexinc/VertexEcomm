@@ -4,6 +4,13 @@
     const country = panel.closest('.einvoicing-country');
     const inputs = country.querySelector('[data-sandbox-inputs]');
     const route = inputs.querySelector('[data-sandbox-route]');
+    const profiles = inputs.querySelectorAll('[data-sandbox-profile]');
+    const flow = panel.querySelector('[data-profile-flow]');
+    function showFlow() {
+        if (flow) flow.textContent = Array.from(profiles, field => field.selectedOptions[0].textContent.trim()).join(' \u2192 ');
+    }
+    profiles.forEach(field => field.addEventListener('change', showFlow));
+    showFlow();
     const sender = inputs.querySelector('[data-sandbox-sender]');
     const sellerVat = inputs.querySelector('[data-sandbox-seller-vat]');
     const buyerNip = inputs.querySelector('[data-sandbox-buyer-nip]');
@@ -136,7 +143,6 @@
         ROMANIA_B2B: 'Atelierul Valea Verde SRL',
         SAUDI_ARABIA_B2B: 'Najd Oasis Trading LLC',
         SERBIA_B2B: 'Dunavska Luka Trgovina d.o.o.',
-        SWEDEN_B2B: 'Lindviken Handel AB',
         MEXICO_B2B: 'Suministros Valle Norte S.A. de C.V.'
     };
 
@@ -161,7 +167,8 @@
         ICELAND_B2G: 'Reykjavíkurborg',
         LATVIA_B2G: 'Rīgas valstspilsētas pašvaldība',
         LUXEMBOURG_B2G: 'Ville de Luxembourg',
-        ITALY_B2G: 'Roma Capitale',
+        ITALY_B2B: 'Example Italian business',
+        ITALY_B2G: 'Example Italian public authority',
         JAPAN_B2G: '伊勢崎市',
         MALAYSIA_B2G: 'Lembaga Tabung Haji',
         NETHERLANDS_B2G: 'Example public authority',
@@ -169,7 +176,7 @@
         ROMANIA_B2G: 'Agenția pentru Monitorizarea și Evaluarea Performanțelor Întreprinderilor Publice',
         SAUDI_ARABIA_B2G: 'وزارة الصحة',
         SERBIA_B2G: 'Министарство одбране',
-        SWEDEN_B2G: 'Stockholms stad'
+        SWEDEN_B2G: 'Example public authority'
     };
 
     function selectRoute(resetMessage) {
@@ -274,6 +281,7 @@
                 buyerNip: selected === 'POLAND_B2B' ? buyerNip.value.trim() : '',
                 buyerOib: selected === 'CROATIA_B2B' ? buyerOib.value.trim() : ''
             });
+            for (const field of profiles) options.body.set(field.name, field.value);
             if (selected === 'NETHERLANDS_B2G') {
                 for (const field of inputs.querySelectorAll('[data-nl-sample]')) {
                     options.body.set(field.name, field.value.trim());

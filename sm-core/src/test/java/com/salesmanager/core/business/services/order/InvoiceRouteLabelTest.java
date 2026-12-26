@@ -17,6 +17,18 @@ import java.util.UUID;
 import static org.junit.jupiter.api.Assertions.*;
 
 class InvoiceRouteLabelTest {
+    @Test
+    void frenchPublicOrdersUseTheChorusProLabelAndKeepTheVertexB2gReceiver() {
+        assertEquals("France B2B Flux 2", EInvoiceRouting.routeLabel(checkout("FR", false)));
+        var order = checkout("FR", true);
+        assertEquals("France B2G Chorus Pro", EInvoiceRouting.routeLabel(order));
+        var receipt = new SandboxInvoiceReference(Route.FRANCE_B2G, UUID.randomUUID(), true);
+        order.setEInvoiceId(receipt.storedValue());
+        order.setBilling(null);
+        assertEquals("France B2G Chorus Pro", EInvoiceRouting.routeLabel(order));
+        assertEquals("GENERIC_PPF_B2G_COMPLIANCE_FR_1p0", Route.FRANCE_B2G.receiver());
+    }
+
     @ParameterizedTest
     @EnumSource(Route.class)
     void labelsBothPreSubmissionAndRecordedRoutes(Route route) {
@@ -27,7 +39,7 @@ class InvoiceRouteLabelTest {
         };
         assertTrue(route.label().startsWith(countryName + (route.authority() ? " B2G " : " B2B ")), route.label());
         var order = checkout(route.country(), route.authority());
-        assertEquals(route == Route.NETHERLANDS_B2B ? null : route.label(), EInvoiceRouting.routeLabel(order));
+        assertEquals(route.historicalOnly() ? null : route.label(), EInvoiceRouting.routeLabel(order));
         var reference = new SandboxInvoiceReference(route, UUID.randomUUID());
         order.setEInvoiceId(reference.storedValue());
         order.setBilling(null);

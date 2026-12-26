@@ -1,0 +1,211 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Vertex Ecomm · Order 912237351</title>
+  <style>
+    :root{color-scheme:light;--ink:#32172e;--muted:#69586a;--line:#e6dce6;--teal:#07665e}
+    *{box-sizing:border-box}
+    body{margin:0;background:#f8f6f9;color:var(--ink);font:15px/1.55 system-ui,sans-serif}
+    header{background:#340526;color:white;padding:16px max(20px,calc((100% - 1000px)/2));white-space:nowrap}
+    header strong{letter-spacing:.12em;margin-right:12px}
+    main{max-width:1040px;margin:auto;padding:30px 20px}
+    h1{font:clamp(28px,5vw,45px)/1.1 Georgia,serif;margin:6px 0 10px}
+    h2{font-size:20px;margin:0 0 10px}
+    p{color:var(--muted);margin:8px 0}
+    .kicker{font-size:12px;letter-spacing:.12em;font-weight:750;color:var(--teal)}
+    .layout{display:grid;grid-template-columns:minmax(0,2fr) minmax(245px,1fr);gap:16px;margin-top:20px}
+    section,aside{border:1px solid var(--line);border-radius:14px;background:white;padding:20px}
+    dl{margin:0}dl div{padding:8px 0;border-bottom:1px solid var(--line)}
+    dt{color:var(--muted);font-size:13px}dd{margin:2px 0 0;font-weight:650;overflow-wrap:anywhere}
+    .parties{display:grid;grid-template-columns:1fr 1fr;gap:14px}
+    .line-item{display:flex;justify-content:space-between;gap:8px;margin-top:16px}
+    .line-item small{display:block;color:var(--muted)}
+    .totals div{display:flex;justify-content:space-between;align-items:baseline;gap:10px}
+    .totals div:last-child dt,.totals div:last-child dd{font-weight:800;color:var(--ink)}
+    .action{display:inline-block;background:var(--teal);color:white;border-radius:8px;font-weight:750;padding:10px 14px;text-decoration:none;margin:14px 0 6px}
+    .action:hover{background:#04544d}
+    a{color:var(--teal);text-underline-offset:3px}
+    a:focus-visible{outline:3px solid #8057c9;outline-offset:3px}
+    ul{padding-left:18px;margin-bottom:0}
+    .lifecycle{list-style:none;margin:0;padding:0}
+    .lifecycle li{display:flex;align-items:baseline;gap:8px;padding:8px 0;border-bottom:1px solid var(--line)}
+    .lifecycle li[hidden]{display:none}
+    .code{border-radius:20px;padding:2px 9px;background:#f1eaf2;font-weight:750;font-variant-numeric:tabular-nums}
+    .code.recorded{background:#c5f3e9;color:#07554e}
+    .code.disputed{background:#fceec4;color:#653d00}
+    .lifecycle small{display:block;color:var(--muted)}
+    .scenario-switch{display:block;margin:6px 0}
+    .closeout{margin-top:14px;padding:10px 12px;border-radius:8px;background:#e6f7f2;color:#07554e}
+    .closeout small{display:block}
+    @media(max-width:660px){.layout{grid-template-columns:1fr}}
+  </style>
+</head>
+<body>
+  <header><strong>VERTEX</strong> Ecomm</header>
+  <main>
+    <div class="kicker" id="scenario-label">FRANCE B2B · TEST REPLAY</div>
+    <h1>Order 912237351</h1>
+    <p id="sales-description">Sales view of the synthetic checkout verified in Vertex TEST on 23 Dec 2026.</p>
+    <div class="layout">
+      <section aria-labelledby="order-title">
+        <h2 id="order-title">Order summary</h2>
+        <dl class="parties">
+          <div><dt>Seller</dt><dd>Vertex Sales</dd></div>
+          <div><dt>Business buyer</dt><dd>Vertex End-2-End</dd></div>
+        </dl>
+        <div class="line-item">
+          <div><strong>Sample travel bag</strong><small>TEST-BAG · Quantity 1</small></div>
+          <strong>€10.00</strong>
+        </div>
+        <dl class="totals">
+          <div><dt>Net subtotal</dt><dd>€10.00</dd></div>
+          <div><dt id="vat-label">VAT (20%)</dt><dd id="vat-value">€2.00</dd></div>
+          <div><dt>Invoice total</dt><dd id="invoice-total">€12.00</dd></div>
+        </dl>
+      </section>
+      <aside aria-labelledby="invoice-title">
+        <h2 id="invoice-title">Sales invoice</h2>
+        <dl>
+          <div><dt>Invoice number</dt><dd id="invoice-number">FR-B2B-000f34-euf</dd></div>
+          <div><dt id="transmission-label">Vertex TEST transmission</dt><dd id="transmission-value">Transmitted</dd></div>
+          <div id="original-dispute" hidden><dt>Replaces disputed invoice</dt><dd id="original-dispute-value"></dd></div>
+        </dl>
+        <h2 style="margin-top:16px">French invoice lifecycle</h2>
+        <ol class="lifecycle" aria-label="French invoice lifecycle statuses">
+          <li class="archived-status"><span class="code recorded">200</span><a href="../reports/Vertex-France-checkout-TEST-2026-12-23/B2B-200Submitted.xml">Filed</a></li>
+          <li class="archived-status"><span class="code recorded">202</span><a href="../reports/Vertex-France-checkout-TEST-2026-12-23/B2B-202-CDAR.xml">Received by platform</a></li>
+          <li class="archived-status"><span class="code recorded">203</span><a href="../reports/Vertex-France-checkout-TEST-2026-12-23/B2B-203-CDAR.xml">Made available to buyer</a></li>
+          <li id="replacement-available" hidden><span class="code recorded">203</span><span>Made available to buyer (simulated)</span></li>
+          <li><span class="code" id="sales-approval-code">205</span>
+            <div>
+              <strong id="sales-approval" role="status">Awaiting buyer approval replay</strong>
+              <div id="sales-approval-evidence" hidden>
+                <small>24 Dec 2026 · 03:11:23 UTC</small>
+                <a href="../reports/Vertex-France-checkout-TEST-2026-12-23/B2B-205-Sales-status.json">Sales receipt record</a>
+              </div>
+              <div id="sales-dispute-evidence" hidden>
+                <small id="sales-dispute-reason"></small>
+                <small>Simulated response · VRBL:FR:207</small>
+              </div>
+              <div id="replacement-approval-evidence" hidden>
+                <small>Simulated response · VRBL:FR:205</small>
+              </div>
+            </div>
+          </li>
+          <li id="sales-payment" hidden>
+            <span class="code recorded">211</span>
+            <div>
+              <strong>Payment Sent</strong>
+              <small id="sales-payment-details"></small>
+              <small>Simulated buyer notification</small>
+            </div>
+          </li>
+          <li id="sales-payment-received" hidden>
+            <span class="code recorded">212</span>
+            <div>
+              <strong id="receipt-status" tabindex="-1">Payment Received</strong>
+              <small>Simulated receipt confirmed by Vertex Sales</small>
+            </div>
+          </li>
+        </ol>
+        <div class="closeout" id="sales-closeout" hidden>
+          <strong>Reconciled · Closed</strong>
+          <small>AP matched the simulated SEPA payment. Remaining balance €0.00.</small>
+        </div>
+        <div id="payment-receipt-action" hidden>
+          <button class="action" id="confirm-payment-receipt" type="button">Confirm SEPA receipt (demo)</button>
+        </div>
+        <div id="replacement-action" hidden>
+          <p>Correct the VAT to 20% (€2.00) and send a simulated replacement invoice for €12.00.</p>
+          <button class="action" id="send-replacement" type="button">Send replacement invoice (demo)</button>
+        </div>
+        <a class="action" id="buyer-link" href="vertex-ap-france-b2b.html#invoice-match">Open buyer invoice match →</a>
+        <a class="scenario-switch" id="scenario-switch" href="?scenario=vat-mismatch">Try VAT mismatch</a>
+        <a class="scenario-switch" href="vertex-ap-france-b2b.html?view=purchases">Open AP Purchases</a>
+        <ul id="sales-archive">
+          <li><a href="../reports/Vertex-France-checkout-TEST-2026-12-23/B2B.xml">Archived outbound invoice (VRBL)</a></li>
+          <li><a href="../reports/Vertex-France-checkout-TEST-2026-12-23/B2B-status.json">Sales transmission record</a></li>
+        </ul>
+      </aside>
+    </div>
+  </main>
+  <script src="vertex-france-b2b-demo.js"></script>
+  <script>
+    const { vatMismatch, vatCorrection, code, disputeReason, invoiceId, replacementId, paymentReference } = franceB2bDemo;
+    const salesPage = 'vertex-ecomm-france-b2b-order.html';
+    const scenarioSwitch = document.getElementById('scenario-switch');
+    if (vatMismatch) {
+      document.getElementById('scenario-label').textContent = 'FRANCE B2B · VAT MISMATCH SIMULATION';
+      document.getElementById('order-title').textContent = 'Simulated invoice amounts';
+      document.getElementById('vat-label').textContent = 'VAT (10%)';
+      document.getElementById('vat-value').textContent = '€1.00';
+      document.getElementById('invoice-total').textContent = '€11.00';
+      document.getElementById('sales-approval-code').textContent = code;
+      document.getElementById('sales-dispute-reason').textContent = disputeReason;
+      scenarioSwitch.href = salesPage;
+      scenarioSwitch.textContent = 'Switch to clean match';
+    }
+    if (vatCorrection) {
+      document.getElementById('scenario-label').textContent = 'FRANCE B2B · VAT CORRECTION SIMULATION';
+      document.getElementById('sales-description').textContent = 'Vertex Sales corrected VAT from 10% to 20% on the replacement invoice.';
+      document.getElementById('order-title').textContent = 'Replacement invoice amounts';
+      document.getElementById('invoice-title').textContent = 'Replacement invoice';
+      document.getElementById('invoice-number').textContent = replacementId;
+      document.getElementById('transmission-label').textContent = 'Demo transmission';
+      document.getElementById('transmission-value').textContent = 'Sent to Vertex End-2-End (simulated)';
+      document.getElementById('original-dispute').hidden = false;
+      document.getElementById('original-dispute-value').textContent = invoiceId + ' · 207 In Dispute';
+      document.querySelectorAll('.archived-status').forEach(row => { row.hidden = true; });
+      document.getElementById('replacement-available').hidden = false;
+      document.getElementById('sales-archive').hidden = true;
+      document.getElementById('sales-payment-details').textContent =
+        'SEPA credit transfer · ' + document.getElementById('invoice-total').textContent + ' · ' + paymentReference;
+      scenarioSwitch.href = franceB2bDemo.link(salesPage, '', 'vat-mismatch');
+      scenarioSwitch.textContent = 'View original dispute';
+    }
+
+    const sendReplacement = document.getElementById('send-replacement');
+    sendReplacement.addEventListener('click', () => {
+      franceB2bDemo.issueReplacement();
+      location.href = franceB2bDemo.link(salesPage, '', 'vat-correction');
+    });
+    document.getElementById('confirm-payment-receipt').addEventListener('click', () => {
+      franceB2bDemo.confirmPaymentReceipt();
+      showSalesResponse();
+      if (franceB2bDemo.isPaymentReceived()) document.getElementById('receipt-status').focus();
+    });
+
+    function showSalesResponse() {
+      const received = franceB2bDemo.isReceived();
+      const paymentSent = franceB2bDemo.isPaymentSent();
+      const paymentReceived = franceB2bDemo.isPaymentReceived();
+      const closed = franceB2bDemo.isClosed();
+      document.getElementById('sales-approval-code').classList.toggle(vatMismatch ? 'disputed' : 'recorded', received);
+      document.getElementById('sales-approval').textContent = vatMismatch
+        ? (received ? 'In dispute · Simulated receipt by Vertex Sales' : 'Awaiting buyer dispute simulation')
+        : (received ? 'Approved · Received by Vertex Sales' : vatCorrection ? 'Awaiting buyer approval' : 'Awaiting buyer approval replay');
+      document.getElementById('sales-approval-evidence').hidden = vatMismatch || vatCorrection || !received;
+      document.getElementById('sales-dispute-evidence').hidden = !vatMismatch || !received;
+      document.getElementById('replacement-approval-evidence').hidden = !vatCorrection || !received;
+      document.getElementById('sales-payment').hidden = !paymentSent;
+      document.getElementById('sales-payment-received').hidden = !paymentReceived;
+      document.getElementById('payment-receipt-action').hidden = !paymentSent || paymentReceived;
+      document.getElementById('sales-closeout').hidden = !closed;
+      document.getElementById('replacement-action').hidden = !vatMismatch || !received;
+      sendReplacement.textContent = franceB2bDemo.hasReplacement()
+        ? 'View replacement invoice' : 'Send replacement invoice (demo)';
+      const buyerLink = document.getElementById('buyer-link');
+      const fragment = paymentReceived ? '#reconciliation' : vatCorrection && received ? '#payment' : '#invoice-match';
+      buyerLink.href = franceB2bDemo.link('vertex-ap-france-b2b.html', fragment);
+      buyerLink.textContent = !received ? 'Open buyer invoice match →'
+        : vatMismatch ? 'View buyer dispute →'
+          : vatCorrection ? (closed ? 'View AP closeout →' : paymentReceived ? 'Reconcile in AP →'
+            : paymentSent ? 'View SEPA payment →' : 'Open AP payment →') : 'View buyer approval →';
+    }
+
+    window.addEventListener('pageshow', showSalesResponse);
+  </script>
+</body>
+</html>

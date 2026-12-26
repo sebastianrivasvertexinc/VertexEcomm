@@ -1,0 +1,56 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<ubl:ApplicationResponse xmlns:ubl="urn:oasis:names:specification:ubl:schema:xsd:ApplicationResponse-2"
+ xmlns:cac="urn:oasis:names:specification:ubl:schema:xsd:CommonAggregateComponents-2"
+ xmlns:cbc="urn:oasis:names:specification:ubl:schema:xsd:CommonBasicComponents-2"
+ xmlns:cec="urn:oasis:names:specification:ubl:schema:xsd:CommonExtensionComponents-2"
+ xmlns:vrbl="urn:vertexinc:vrbl:ExtensionComponent:1">
+  <cec:UBLExtensions><cec:UBLExtension><cec:ExtensionContent>
+    <vrbl:ApplicationResponseExtension>
+      <vrbl:DocumentSubtypeCode>urn.cpro.gouv.fr:1p0:CDV:invoice</vrbl:DocumentSubtypeCode>
+      <vrbl:RoutingDetails>
+        <vrbl:Sender>VERTEX_PROD_END2END_COR_A_UNIT1</vrbl:Sender>
+        <vrbl:Receiver>GENERIC_PPF_B2B_COMPLIANCE_FR_1p0</vrbl:Receiver>
+        <vrbl:ForwardDuplicateIndicator>false</vrbl:ForwardDuplicateIndicator>
+      </vrbl:RoutingDetails>
+    </vrbl:ApplicationResponseExtension>
+  </cec:ExtensionContent></cec:UBLExtension></cec:UBLExtensions>
+  <cbc:CustomizationID>urn:vertexinc:vrbl:billing:1#ApplicationResponse#VRBL-Lifecycle-FR-1p0</cbc:CustomizationID>
+  <cbc:ProfileID>urn:vertexinc:vrbl:billing:1</cbc:ProfileID>
+  <cbc:ID>FR-B2B-000f34-euf_205_20261224030633#380_20261223</cbc:ID>
+  <cbc:IssueDate>2026-12-24</cbc:IssueDate>
+  <cbc:IssueTime>03:06:33Z</cbc:IssueTime>
+  <cac:SenderParty>
+    <cec:UBLExtensions><cec:UBLExtension><cec:ExtensionContent>
+      <vrbl:SenderPartyExtension><vrbl:PartyRoleCode>BY</vrbl:PartyRoleCode></vrbl:SenderPartyExtension>
+    </cec:ExtensionContent></cec:UBLExtension></cec:UBLExtensions>
+    <cbc:EndpointID schemeID="0225">111111151</cbc:EndpointID>
+    <cac:PartyIdentification><cbc:ID schemeID="0002">111111151</cbc:ID></cac:PartyIdentification>
+    <cac:PartyName><cbc:Name>Test Buyer</cbc:Name></cac:PartyName>
+  </cac:SenderParty>
+  <cac:ReceiverParty>
+    <cec:UBLExtensions><cec:UBLExtension><cec:ExtensionContent>
+      <vrbl:ReceiverPartyExtension><vrbl:PartyRoleCode>SE</vrbl:PartyRoleCode></vrbl:ReceiverPartyExtension>
+    </cec:ExtensionContent></cec:UBLExtension></cec:UBLExtensions>
+    <cbc:EndpointID schemeID="0225">111111155</cbc:EndpointID>
+    <cac:PartyIdentification><cbc:ID schemeID="0002">111111155</cbc:ID></cac:PartyIdentification>
+    <cac:PartyName><cbc:Name>Test Seller</cbc:Name></cac:PartyName>
+  </cac:ReceiverParty>
+  <cac:DocumentResponse>
+    <cac:Response>
+      <cec:UBLExtensions><cec:UBLExtension><cec:ExtensionContent>
+        <vrbl:ResponseExtension><vrbl:AdditionalResponseCode>1</vrbl:AdditionalResponseCode></vrbl:ResponseExtension>
+      </cec:ExtensionContent></cec:UBLExtension></cec:UBLExtensions>
+      <cbc:ResponseCode>VRBL:FR:205</cbc:ResponseCode>
+      <cbc:Description>Approved</cbc:Description>
+      <cbc:EffectiveDate>2026-12-24</cbc:EffectiveDate>
+      <cbc:EffectiveTime>03:06:33Z</cbc:EffectiveTime>
+    </cac:Response>
+    <cac:DocumentReference>
+      <cbc:ID>FR-B2B-000f34-euf</cbc:ID>
+      <cbc:IssueDate>2026-12-23</cbc:IssueDate>
+      <cbc:IssueTime>00:00:00</cbc:IssueTime>
+      <cbc:DocumentTypeCode>380</cbc:DocumentTypeCode>
+      <cac:IssuerParty><cac:PartyIdentification><cbc:ID schemeID="0002">111111155</cbc:ID></cac:PartyIdentification></cac:IssuerParty>
+    </cac:DocumentReference>
+  </cac:DocumentResponse>
+</ubl:ApplicationResponse>

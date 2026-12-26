@@ -1,0 +1,65 @@
+<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+<ns3:CrossDomainAcknowledgementAndResponse xmlns="urn:un:unece:uncefact:data:standard:UnqualifiedDataType:100" xmlns:ns2="urn:un:unece:uncefact:data:standard:ReusableAggregateBusinessInformationEntity:100" xmlns:ns3="urn:un:unece:uncefact:data:standard:CrossDomainAcknowledgementAndResponse:100" xmlns:ns4="urn:un:unece:uncefact:data:standard:QualifiedDataType:100">
+    <ns3:ExchangedDocumentContext>
+        <ns2:BusinessProcessSpecifiedDocumentContextParameter>
+            <ns2:ID>REGULATED</ns2:ID>
+        </ns2:BusinessProcessSpecifiedDocumentContextParameter>
+        <ns2:GuidelineSpecifiedDocumentContextParameter>
+            <ns2:ID>urn.cpro.gouv.fr:1p0:CDV:invoice</ns2:ID>
+        </ns2:GuidelineSpecifiedDocumentContextParameter>
+    </ns3:ExchangedDocumentContext>
+    <ns3:ExchangedDocument>
+        <ns2:ID>FR-B2B-000f34-euf--203</ns2:ID>
+        <ns2:Name>Cycle de vie - FR-B2B-000f34-euf--203</ns2:Name>
+        <ns2:IssueDateTime>
+            <DateTimeString format="204">20261223184022</DateTimeString>
+        </ns2:IssueDateTime>
+        <ns2:SenderTradeParty>
+            <ns2:RoleCode>WK</ns2:RoleCode>
+        </ns2:SenderTradeParty>
+        <ns2:IssuerTradeParty>
+            <ns2:RoleCode>WK</ns2:RoleCode>
+        </ns2:IssuerTradeParty>
+        <ns2:RecipientTradeParty>
+            <ns2:GlobalID schemeID="0002">111111155</ns2:GlobalID>
+            <ns2:Name>Test Seller</ns2:Name>
+            <ns2:RoleCode>SE</ns2:RoleCode>
+            <ns2:URIUniversalCommunication>
+                <ns2:URIID schemeID="0225">111111155</ns2:URIID>
+            </ns2:URIUniversalCommunication>
+        </ns2:RecipientTradeParty>
+        <ns2:RecipientTradeParty>
+            <ns2:GlobalID schemeID="0002">111111151</ns2:GlobalID>
+            <ns2:Name>Test Buyer</ns2:Name>
+            <ns2:RoleCode>BY</ns2:RoleCode>
+            <ns2:URIUniversalCommunication>
+                <ns2:URIID schemeID="0225">111111151</ns2:URIID>
+            </ns2:URIUniversalCommunication>
+        </ns2:RecipientTradeParty>
+    </ns3:ExchangedDocument>
+    <ns3:AcknowledgementDocument>
+        <ns2:MultipleReferencesIndicator>
+            <Indicator>false</Indicator>
+        </ns2:MultipleReferencesIndicator>
+        <ns2:TypeCode>305</ns2:TypeCode>
+        <ns2:IssueDateTime>
+            <DateTimeString format="204">20261223184022</DateTimeString>
+        </ns2:IssueDateTime>
+        <ns2:ReferenceReferencedDocument>
+            <ns2:IssuerAssignedID>FR-B2B-000f34-euf</ns2:IssuerAssignedID>
+            <ns2:TypeCode>380</ns2:TypeCode>
+            <ns2:ReceiptDateTime>
+                <DateTimeString format="204">20261223184022</DateTimeString>
+            </ns2:ReceiptDateTime>
+            <ns2:ReferenceTypeCode>urn.cpro.gouv.fr:1p0:CDV:invoice</ns2:ReferenceTypeCode>
+            <ns2:FormattedIssueDateTime>
+                <ns4:DateTimeString format="204">20261223000000</ns4:DateTimeString>
+            </ns2:FormattedIssueDateTime>
+            <ns2:ProcessConditionCode>203</ns2:ProcessConditionCode>
+            <ns2:ProcessCondition>Mise à disposition</ns2:ProcessCondition>
+            <ns2:IssuerTradeParty>
+                <ns2:GlobalID schemeID="0002">111111155</ns2:GlobalID>
+            </ns2:IssuerTradeParty>
+        </ns2:ReferenceReferencedDocument>
+    </ns3:AcknowledgementDocument>
+</ns3:CrossDomainAcknowledgementAndResponse>

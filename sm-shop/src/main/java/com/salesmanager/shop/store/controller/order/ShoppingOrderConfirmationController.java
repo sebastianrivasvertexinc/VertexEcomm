@@ -217,13 +217,8 @@ public class ShoppingOrderConfirmationController extends AbstractController {
 		}
 		try {
 			if (sandboxMessage != null) {
-				var stage = sandboxMessage.route().customerRevisit() ? franceSandbox.messageStatus(sandboxMessage)
-						: franceSandbox.messageStatus(sandboxMessage.messageId());
-				if (sandboxMessage.route().customerRevisit()) {
-					orderService.recordSandboxStatus(orderId, store, sandboxMessage, stage);
-				} else {
-					orderService.recordFranceSandboxStatus(orderId, store, sandboxMessage.messageId(), stage);
-				}
+				var stage = franceSandbox.messageStatus(sandboxMessage);
+				orderService.recordSandboxStatus(orderId, store, sandboxMessage, stage);
 				return ResponseEntity.ok(Map.of("state", stage.state(), "label", stage.label(), "terminal", stage.terminal(),
 						"restCalls", ExternalApiTrace.snapshot()));
 			}
@@ -248,8 +243,7 @@ public class ShoppingOrderConfirmationController extends AbstractController {
 			return ResponseEntity.notFound().build();
 		}
 		try {
-			String documents = sandboxMessage.route().customerRevisit() ? franceSandbox.documentExchange(sandboxMessage)
-					: franceSandbox.documentExchange(sandboxMessage.messageId());
+			String documents = franceSandbox.documentExchange(sandboxMessage);
 			var calls = new ArrayList<>(ExternalApiTrace.snapshot());
 			// The detailed archive card already describes the last HTTP request.
 			if (!calls.isEmpty()) calls.removeLast();

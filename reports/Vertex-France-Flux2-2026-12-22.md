@@ -7,7 +7,9 @@ This follow-up supersedes the France finding in [the receiver audit](Vertex-rece
 | Use | Technical receiver |
 | --- | --- |
 | Business sample and checkout | `GENERIC_PPF_B2B_COMPLIANCE_FR_1p0` |
-| Government sample and checkout | `GENERIC_PPF_B2G_COMPLIANCE_FR_1p0` |
+| B2G (Chorus Pro) sample and checkout | `GENERIC_PPF_B2G_COMPLIANCE_FR_1p0` |
+
+[Chorus Pro](https://portail.chorus-pro.gouv.fr/aife_documentation?id=kb_article_view&sysparm_article=KB0012110) is the French public-sector invoicing platform. The checkout label identifies that B2G use case. Vertex groups the two technical receivers under its Flux 2 UBL specification. The [TEST receipts](Vertex-France-checkout-TEST-2026-12-23/README.md) confirm transmission and filing in the sandbox. They do not establish acceptance by a public buyer.
 
 The [format matrix](https://developer.vertexinc.com/einvoicing/docs/vrbl-formats) and [Flux 2 routing](https://developer.vertexinc.com/einvoicing/docs/france-flux-2-ubl-routing-details) distinguish the two flows. The [legacy receiver](https://developer.vertexinc.com/einvoicing/docs/france-receivers) `GENERIC_PEPPOL_UBL_FR_1p0p0` applies only to legacy government documents. Existing stored reference prefixes remain readable. The French TEST settings are excluded from generic document submission. The technical sender comes from the Vertex profile for B2B and the configured government sender for B2G checkout.
 
@@ -107,7 +109,7 @@ Both sender trials returned TRANSIENT_ERROR, an empty sender name, XML_VERTEX_UB
 
 ## Sender confirmation and VRBL validation
 
-The user confirmed the configured B2B TEST sender `VERTEX_PROD_END2END_COR_A_UNIT1`. The generated shop B2B sample and [the nine-digit endpoint trial](Vertex-France-b2b-siren-2fe50be1.xml) both use that sender with the original VRBL CustomizationID and the B2B receiver. Keep the technical sender separate from the seller endpoint.
+The 22 December trials used the configured End2End sender `VERTEX_PROD_END2END_COR_A_UNIT1`. See the [23 December correction](#french-test-endpoint-ownership-correction-23-december-2026) for the Sales endpoint. The generated shop B2B sample and [the nine-digit endpoint trial](Vertex-France-b2b-siren-2fe50be1.xml) both use that sender with the original VRBL CustomizationID and the B2B receiver. Keep the technical sender separate from the seller endpoint.
 
 The user reported that the [complete VRBL invoice](Vertex-France-b2b-sender-c36fb310.xml) passed the VRBL validator. That trial used the alternate sender `FR11111115500`. The French output identifier ending in `extended-ctc-fr` was unrecognized by the VRBL validator. The original input passed local UBL 2.4 schema checks. The [UBL 2.1 comparison](Vertex-France-b2b-c36fb310-UBL21-validation-only.xml) omitted the line tax subtotal's TaxInclusiveAmount and the Price extension and was never submitted.
 
@@ -190,6 +192,14 @@ The [TEST Network Monitor extract](Vertex-France-Network-Monitor-2026-12-22.json
 
 All three show `PPF_FORWARD=true`, mapping UUID `92933ed3-f0ee-4333-810e-57eb4eb98ddb` and last converted mapping type UUID `95cd9183-0097-4c9f-afd5-e8af92b3131b`. These identify the existing processing path. The missing mapping has no ID in the error. The records do not establish whether the next mapping is absent, disabled, or filtered out by its matching conditions. No retransmission or configuration change was made.
 
+## French TEST endpoint ownership correction, 23 December 2026
+
+The account owner identified `0225:111111155` as belonging to Vertex PROD Sales Corporation A Unit 1. The France entry in the `Vertex - Sales` profile uses technical sender `VERTEX_PROD_SALES_COR_A_UNIT1`. This supersedes the earlier End2End sender recommendation for that specific endpoint. The Sales profile currently contains the illustrative French endpoint `100000009_10000000900017`. The endpoint association comes from the user and has not been independently confirmed in the provider directory.
+
+Two submitted B2B invoices paired `0225:111111155` with `VERTEX_PROD_END2END_COR_A_UNIT1` instead of Sales. They were [FR-B2B-2fe50be1-0d2](Vertex-France-b2b-siren-2fe50be1.xml) and [FR-B2B-2bf3ab31-ff3](Vertex-France-b2b-simple-demo-2bf3ab31.xml). The [offline comparison](Vertex-France-b2b-sales-2bf3ab31-comparison-only.xml) changes only the latter invoice's technical sender. It retains the original invoice ID, UUID, demo identifiers and cash payment. Do not replay this file. A fresh TEST submission requires new identifiers and a TEST account authorized for Sales. The France sample uses End2End credentials by default even when the sender text is overridden.
+
+The three invoices in the 22 December Network Monitor comparison used seller `0225:100000009` or `0225:100000009_10000000900017`. The missing follow-up mapping for those End2End combinations remains confirmed. The evidence does not establish that End2End should own the France route, or that a Sales submission would have the same result. Verify the intended company and its registered endpoints for each route before requesting any new End2End mapping. The support draft below is specific to those earlier End2End trials.
+
 ### Draft request for Vertex / ecosio support
 
 Please check France Flux 2 forwarding for Vertex Inc - End2End TEST tenant `ab74da45-84ac-4984-ab25-b8f8f1d0fae9`. Both invoice routes reach the same provider exception after French UBL conversion. The latest example is message `6eec465f-fe46-11f1-9124-83afb9a3972d` at 2026-12-22 20:29:50.104 UTC. Network Monitor reports 333 MAPPING_FAILED during post-mapping reevaluation.
@@ -199,3 +209,62 @@ Please check France Flux 2 forwarding for Vertex Inc - End2End TEST tenant `ab74
 * The document type at failure is `XML_UBL-EN16931-FR_CIUS_2p1_INVOIC`.
 
 Please verify which follow-up mapping should match this combination when PPF_FORWARD is true, whether it is enabled for both B2B and B2G in TEST, and whether reevaluation is intended after the last successful mapping. Please advise whether the existing messages can be reprocessed after the routing issue is resolved.
+
+## Sales TEST forwarding confirmed, 23 December 2026
+
+At 13:15 UTC, a single [simplified €12 B2B cash invoice](Vertex-France-b2b-sales-b1e579b8.xml) was submitted to the Vertex TEST endpoint using the `Vertex - Sales` profile. Vertex returned HTTP 200 and [message e29615c7-fed2-11f1-89a9-e7833a1962ea](https://app.test.ecosio.com/monitor/messages/e29615c7-fed2-11f1-89a9-e7833a1962ea) for invoice `FR-B2B-b1e579b8-beb`. The XML matched the Sales comparison except for a new invoice ID, UUID, issue date, time and due date. The submitted SHA-256 was `86737B35C08B27D93427FE6034674825C518A2C1E751BDA4FA8E407638703CEA`.
+
+* Vertex resolved technical sender `VERTEX_PROD_SALES_COR_A_UNIT1` to Vertex PROD Sales Corporation A Unit 1. The B2B receiver remained `GENERIC_PPF_B2B_COMPLIANCE_FR_1p0`. The demo seller `0225:111111155` and buyer `0225:111111151` were used as requested despite their nonstandard checksums.
+* The [Sales API history](Vertex-France-b2b-sales-b1e579b8-status.json) recorded “Flow2 sent to other PA. Positive ACK in response.” The [AS4 SignalMessage](Vertex-France-b2b-sales-b1e579b8-ack.xml) contains a receipt referencing `3b48ace2-6509-4666-932d-c016732c5504@phase4`. The receipt was parsed and matched the API bytes. No cryptographic signature verification was performed.
+* At 13:16:38 UTC, status remained PROCESSING without an error. The archive was unavailable (HTTP 409, code 364). Network Monitor required a fresh login. The Sales API establishes successful forwarding to the other platform. Buyer acceptance and final workflow completion remain unconfirmed.
+
+This Sales pairing cleared the prior B2B mapping failure. The End2End support request above concerns the earlier route. This trial did not test B2G, alter application defaults or send a live invoice.
+
+## B2G account comparison, 23 December 2026
+
+Vertex TEST accepted one [Sales B2G submission](Vertex-France-b2g-sales-ae00117c.xml) at 13:22 UTC, HTTP 200, invoice FR-B2G-ae00117c-54d, [message ed3bf4db-fed3-11f1-bbd3-6f84d9027823](https://app.test.ecosio.com/monitor/messages/ed3bf4db-fed3-11f1-bbd3-6f84d9027823). It used the Vertex - Sales profile, VERTEX_PROD_SALES_COR_A_UNIT1 and GENERIC_PPF_B2G_COMPLIANCE_FR_1p0. The earlier [End2End B2G XML](Vertex-France-B2G-8ef37544.xml) supplied the sample with fresh IDs, dates and buyer/order reference. Both tests used the €12 SEPA sample with seller 0225:100000009_10000000900017 and public buyer 0225:200000008_20000000800017. The successful Sales B2B trial used different endpoints.
+
+* The [Sales status check](Vertex-France-b2g-sales-ae00117c-status.json) at 13:24:13 UTC showed TRANSIENT_ERROR with the expected Sales company, no detailed error or acknowledgment, and no processing history. The archive returned 409/364. The cause is unconfirmed pending authenticated access to the Sales Network Monitor trace.
+* The read-only recheck of End2End B2G message 8ef37544-fe29-11f1-bb49-bd195074a04f at 13:24:28 UTC still showed TRANSIENT_ERROR with no acknowledgment or change since 22 December. Its [Network Monitor record](Vertex-France-Network-Monitor-2026-12-22.json) confirms error 333 with no matching follow-up mapping.
+
+Neither B2G trial has confirmed successful forwarding. No new End2End submission was made. Application defaults were unchanged.
+
+## Sales B2G with the two nine-digit B2B endpoints, 23 December 2026
+
+One [€12 SEPA TEST invoice](Vertex-France-b2g-sales-2aa01fd7.xml) was submitted using Vertex - Sales, VERTEX_PROD_SALES_COR_A_UNIT1 and GENERIC_PPF_B2G_COMPLIANCE_FR_1p0. Vertex returned HTTP 200 with message ID `b762e6c1-fed4-11f1-847d-fb18dfb8391d` and then [rejected FR-B2G-2aa01fd7-d1a](Vertex-France-b2g-sales-2aa01fd7-status.json) with status ERROR at 13:28:19 UTC.
+
+The seller and buyer addresses were 0225:111111155 and 0225:111111151. The [Vertex B2G rules](https://developer.vertexinc.com/einvoicing/docs/france-flux-2-ubl-rules) require separate SIRETs for this case. The trial used synthetic 0009 identifiers 11111115500011 and 11111115100010 with matching prefixes and valid 14-digit checksums. They are unverified as registered establishments. The seller VAT field used the same synthetic value as the Sales B2B test.
+
+Error 335, rule `VRBL-INV-FR-CIUS-1p0-B2G-57`, flagged the buyer address 111111151. With buyer party ID scheme 0009, the required electronic address is `SIREN_SIRET` or `SIREN_SIRET_SERVICECODE`. For these synthetic numbers, `111111151_11111115100010` illustrates the first format. A real TEST route still requires the provisioned public authority identifiers. This validation failure precedes mapping and does not establish whether the Sales B2G mapping works. There was no acknowledgment, retry, or change to application settings.
+
+## Sales B2G with the combined buyer endpoint, 23 December 2026
+
+One [€12 B2G invoice](Vertex-France-b2g-sales-5f35bf41.xml) was submitted to Vertex TEST with the Vertex - Sales account, sender `VERTEX_PROD_SALES_COR_A_UNIT1` and receiver `GENERIC_PPF_B2G_COMPLIANCE_FR_1p0`. Compared with the [B2G-57 rejection](Vertex-France-b2g-sales-2aa01fd7.xml), only the buyer endpoint and fresh invoice, UUID and order references changed. The submitted XML was checked by party path and its SHA-256 was `3A25F0F3F779548AE418BCC7DB015CD00CFAF97E36510725684FEAA0FE7DC187`.
+
+| Party | Endpoint (0225) | Synthetic SIRET (0009) |
+| --- | --- | --- |
+| Seller | 111111155 | 11111115500011 |
+| Buyer | 111111151_11111115100010 | 11111115100010 |
+
+Vertex returned HTTP 200 with [message 1c0eb116-fed5-11f1-89a9-27b8b2069737](https://app.test.ecosio.com/monitor/messages/1c0eb116-fed5-11f1-89a9-27b8b2069737) for invoice `FR-B2G-5f35bf41-fbd`. The [13:32:15 UTC status check](Vertex-France-b2g-sales-5f35bf41-status.json) showed PROCESSING, French CIUS UBL and a Peppol France extended document identifier. No B2G-57 error, mapping error, forwarding event or acknowledgement was returned. The archive check returned HTTP 409, code 364. This is evidence of progress beyond the earlier validation failure. Forwarding and authority acceptance remain unconfirmed. No retry or application default change was made.
+
+## Sales B2G transmission and receipt confirmed, 23 December 2026
+
+The [Sales TEST API recheck](Vertex-France-b2g-sales-5f35bf41-recheck.json) supersedes the earlier PROCESSING snapshot for FR-B2G-5f35bf41-fbd. The message changed to TRANSMITTED at 13:37:14 UTC (08:37:14 Eastern). The [Network Monitor link](https://app.test.ecosio.com/monitor/messages/1c0eb116-fed5-11f1-89a9-27b8b2069737) required a fresh sign-in. This confirmation comes from the Sales TEST API and the document archive.
+
+* The [AS2 receipt](Vertex-France-b2g-sales-5f35bf41-ack.mime) has an unqualified `processed` disposition. Its bytes match the archive acknowledgement. The source file named ack.xml contains a multipart MIME message. No signature verification was performed.
+* The [submitted status](Vertex-France-b2g-sales-5f35bf41-200Submitted.xml) records 200 Déposée and the [PPF response](Vertex-France-b2g-sales-5f35bf41-TAack.xml) records 250. Both reference the exact invoice number. The [final UBL](Vertex-France-b2g-sales-5f35bf41-final.xml) retains seller 111111155, buyer 111111151_11111115100010 and EUR 12 payable.
+* The TEST response includes transaction ID `dummyId`. These results establish positive TEST transport acknowledgement. They do not demonstrate buyer approval, payment or live government delivery. No resubmission was made.
+
+## Sales TEST examples and checkout, 23 December 2026
+
+The French defaults now use **Prod_Sales** for the seller and **End-2-End Prod** for the buyer. The seller selects the Vertex - Sales credentials and technical sender VERTEX_PROD_SALES_COR_A_UNIT1. The buyer selector uses the receiving party configured in the opposite account's country block. This is a demonstration of the two roles. It sends one sales invoice and does not create a separate purchase submission.
+
+| TEST route | Seller 0225 | Buyer 0225 | Payment |
+| --- | --- | --- | --- |
+| B2B | 111111155 | 111111151 | 10 |
+| B2G | 111111155 | 111111151_11111115100010 | 58 with the configured IBAN and BIC |
+
+The B2G example includes seller and buyer SIRETs 11111115500011 and 11111115100010 under scheme 0009. The B2B buyer uses VAT FR46111111151. These identifiers are TEST fixtures. The successful transport records above do not establish that a different account or pairing can deliver to these endpoints.
+
+For a French TEST store, check the store VAT FR58111111155. In E-invoicing choose **Load selected TEST parties** to replace old party fields. Use **Fill in blanks** for missing payment details, review overrides, then save. Use **Download** to inspect the VRBL without transmitting. The two generated example files are under sm-shop/target/france-flux-examples after running FranceFluxExampleTest. Checkout uses actual order amounts. Existing stored references retain their original account.
