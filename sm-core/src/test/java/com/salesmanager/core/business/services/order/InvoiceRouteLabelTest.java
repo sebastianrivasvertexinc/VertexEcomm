@@ -54,7 +54,7 @@ class InvoiceRouteLabelTest {
         order.setInvoiceMerchant(null);
         assertNull(EInvoiceRouting.routeLabel(order));
         assertNull(EInvoiceRouting.routeLabel(checkout("NO", false)));
-        assertNull(EInvoiceRouting.routeLabel(checkout("MX", true)));
+        assertEquals("Mexico B2G CFDI", EInvoiceRouting.routeLabel(checkout("MX", true)));
     }
 
     private static Order checkout(String code, boolean government) {

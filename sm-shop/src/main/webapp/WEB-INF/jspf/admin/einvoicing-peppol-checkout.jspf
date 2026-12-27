@@ -13,7 +13,7 @@
                     </c:if>
                 </c:forEach>
                 <fieldset class="tax-configuration-card einvoicing-card einvoicing-inputs">
-                    <legend>${peppolTab.label()} ${countryStoreCode eq 'AE' ? 'B2B and B2G Peppol PINT AE' : (countryStoreCode eq 'ES' ? 'B2B Peppol and B2G FacturaE' : 'B2G Peppol')} inputs</legend>
+                    <legend>${peppolTab.label()} ${countryStoreCode eq 'AE' ? 'B2B and B2G Peppol PINT AE' : (countryStoreCode eq 'ES' ? 'B2B Peppol and B2G FacturaE' : (countryStoreCode eq 'JP' ? 'B2B and B2G Japan Peppol' : 'B2G Peppol'))} inputs</legend>
                     <c:choose>
                         <c:when test="${peppolStore}">
                             <c:set var="checkoutDraftPath" value="peppolCheckoutPreview" />

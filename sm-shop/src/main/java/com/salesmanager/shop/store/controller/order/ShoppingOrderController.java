@@ -256,6 +256,7 @@ public class ShoppingOrderController extends AbstractController {
 					billing.setPeppolEndpoint(anonymousCustomer.getBilling().getPeppolEndpoint());
 					billing.setLeitwegId(anonymousCustomer.getBilling().getLeitwegId());
 					billing.setBuyerReference(anonymousCustomer.getBilling().getBuyerReference());
+					billing.setCompanyRegistrationNumber(anonymousCustomer.getBilling().getCompanyRegistrationNumber());
 					Map<String,Country> countriesMap = countryService.getCountriesMap(language);
 					Country anonymousCountry = countriesMap.get(anonymousCustomer.getBilling().getCountry());
 					if(anonymousCountry!=null) {

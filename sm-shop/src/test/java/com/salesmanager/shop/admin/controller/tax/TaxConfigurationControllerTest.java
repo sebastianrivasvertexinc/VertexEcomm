@@ -645,7 +645,12 @@ class TaxConfigurationControllerTest {
         submitted.setPeppolCheckoutSender("TEST_SENDER");
         submitted.setPeppolCheckoutSellerScheme("FR".equals(code) ? "0225" : "IS".equals(code) ? "0196" : "0088");
         if ("FR".equals(code)) submitted.setFranceB2gPayeeBic("PSSTFRPP");
-        submitted.setPeppolCheckoutSellerEndpoint("FR".equals(code) ? "100000009_10000000900017" : "TEST_SELLER");
+        submitted.setPeppolCheckoutSellerEndpoint(switch (code) {
+            case "FR" -> "100000009_10000000900017";
+            case "IS" -> "4501692349";
+            default -> "TEST_SELLER";
+        });
+        if ("IS".equals(code)) submitted.setPeppolCheckoutSender(null);
         submitted.setPeppolCheckoutPayeeIban(iban);
 
         var saved = saveEinvoicing();
@@ -862,7 +867,8 @@ class TaxConfigurationControllerTest {
         assertEquals("SK", selected.getAttribute("activeEinvoicingCountry"));
         assertEquals(bratislava, selected.getAttribute("einvoicingStore"));
         assertEquals(List.of(bratislava), ((Map<?, ?>) selected.getAttribute("einvoicingCountryStores")).get("SK"));
-        assertEquals(List.of(SandboxInvoiceReference.Route.SLOVAKIA_B2B), selected.getAttribute("storeSandboxRoutes"));
+        assertEquals(List.of(SandboxInvoiceReference.Route.SLOVAKIA_B2B, SandboxInvoiceReference.Route.SLOVAKIA_B2G),
+                selected.getAttribute("storeSandboxRoutes"));
     }
 
     @Test
@@ -947,6 +953,13 @@ class TaxConfigurationControllerTest {
                 when(sandbox.submitProfileExample(org.mockito.ArgumentMatchers.eq(route), org.mockito.ArgumentMatchers.eq(xml),
                         org.mockito.ArgumentMatchers.eq(selectedStore.getId()), org.mockito.ArgumentMatchers.any(TaxConfiguration.class))).thenReturn(sample);
                 assertEquals(xml, controller.downloadSandboxVrbl(route, null, null, null, null, token, request).getBody());
+            } else if (route == SandboxInvoiceReference.Route.SERBIA_B2B
+                    || route == SandboxInvoiceReference.Route.PORTUGAL_B2G) {
+                byte[] xml = new byte[]{1, 2, 3};
+                when(orders.renderCountryProfileExample(selectedStore, null, route)).thenReturn(xml);
+                assertEquals(xml, controller.downloadSandboxVrbl(route, null, null, null, null, token, request).getBody());
+                assertEquals(400, controller.submitStoreSandbox(route, null, null, null, null, token, request).getStatusCode().value());
+                continue;
             } else if (route.countryProfile()) {
                 byte[] xml = new byte[]{1, 2, 3};
                 when(orders.renderCountryProfileExample(selectedStore, null, route)).thenReturn(xml);
@@ -964,7 +977,7 @@ class TaxConfigurationControllerTest {
     }
 
     @ParameterizedTest
-    @ValueSource(strings = {"GR", "IT", "JP", "MY", "NL", "PT", "RO", "SA", "RS", "SE"})
+    @ValueSource(strings = {"GR", "IT", "MY", "NL", "PT", "RO", "SA", "RS", "SE"})
     void merchantDropdownOpensItsOwnCountryProfileWithoutAnExplicitTab(String code) throws Exception {
         var country = new Country();
         country.setIsoCode(code);
@@ -985,13 +998,13 @@ class TaxConfigurationControllerTest {
         assertEquals(true, model.getAttribute("einvoicingProfileStore"));
         assertEquals(List.of(selected), ((Map<?, ?>) model.getAttribute("einvoicingCountryStores")).get(code));
         var routes = (List<?>) model.getAttribute("storeSandboxRoutes");
-        assertEquals(List.of("NL", "PT", "SE").contains(code) ? 1 : 2, routes.size());
+        assertEquals(List.of("GR", "NL", "PT", "RS", "SE").contains(code) ? 1 : 2, routes.size());
         assertTrue(routes.stream().map(SandboxInvoiceReference.Route.class::cast)
                 .allMatch(route -> route.countryProfile() && code.equals(route.country())));
     }
 
     @ParameterizedTest
-    @ValueSource(strings = {"GR", "IT", "JP", "MY", "NL", "PT", "RO", "SA", "RS", "SE"})
+    @ValueSource(strings = {"GR", "IT", "MY", "NL", "PT", "RO", "SA", "RS", "SE"})
     void savesDraftAndSandboxSettingsForTheSelectedProfile(String code) throws Exception {
         var country = new Country();
         country.setIsoCode(code);
@@ -1001,20 +1014,40 @@ class TaxConfigurationControllerTest {
         store.setStoreaddress("Test street");
         store.setStorecity("Test city");
         store.setStorepostalcode("IT".equals(code) ? "00100" : "1234 AB");
+        if ("RO".equals(code)) {
+            store.setStorecity("Constanta");
+            store.setStorestateprovince("RO-CT");
+            store.setStorepostalcode("900001");
+        }
+        if ("PT".equals(code)) {
+            store.setStorepostalcode("2610-074");
+            store.setStoreEmailAddress("seller@example.test");
+        }
         store.setVatNumber(switch (code) {
+            case "GR" -> "EL123456783";
+            case "PT" -> "PT501570691";
+            case "RS" -> "RS123456788";
+            case "RO" -> "RO13783400";
             case "IT" -> "IT02188520544";
             case "NL" -> "NL856611190B01";
             case "SE" -> "SE111111133000";
             default -> "TEST-42";
         });
         var currency = new com.salesmanager.core.model.reference.currency.Currency();
-        currency.setCurrency(java.util.Currency.getInstance("EUR"));
+        currency.setCurrency(java.util.Currency.getInstance(switch (code) {
+            case "RS" -> "RSD";
+            case "RO" -> "RON";
+            default -> "EUR";
+        }));
         store.setCurrency(currency);
         submitted.setPeppolCheckoutSender("LOCAL-SENDER");
         submitted.setPeppolCheckoutPreview(true);
         submitted.setPeppolCheckoutSandbox(true);
-        var saved = saveEinvoicing();
+        var request = saveRequest();
+        if ("RS".equals(code)) request.setParameter("rsSellerLegalRegistration", "01234567");
+        var saved = saveEinvoicing(request);
         assertEquals(code, saved.getEinvoicingSandboxInputs().get("country"));
+        if ("RS".equals(code)) assertEquals("01234567", saved.getEinvoicingSandboxInputs().get("rsSellerLegalRegistration"));
         assertEquals("LOCAL-SENDER", saved.getPeppolCheckoutSender());
         assertTrue(saved.isPeppolCheckoutPreview());
         assertTrue(saved.isPeppolCheckoutSandbox());
@@ -1315,9 +1348,12 @@ class TaxConfigurationControllerTest {
     }
 
     private TaxConfiguration saveEinvoicing() throws Exception {
+        return saveEinvoicing(saveRequest());
+    }
+
+    private TaxConfiguration saveEinvoicing(MockHttpServletRequest request) throws Exception {
         TaxConfiguration configuration = taxService.getTaxConfiguration(store);
         var redirect = new RedirectAttributesModelMap();
-        var request = saveRequest();
         request.setParameter("taxEinvURL", submitted.getTaxEinvURL());
         request.setParameter("taxEinvClientId", submitted.getTaxEinvClientId());
         request.setParameter("taxEinvClientSecret", submitted.getTaxEinvClientSecret());

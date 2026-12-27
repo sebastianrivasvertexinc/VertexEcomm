@@ -132,18 +132,18 @@
         FRANCE_CHECKOUT: 'Ateliers du Valmont SAS',
         GERMANY_B2B: 'Lindenhafen Technik GmbH',
         BELGIUM_B2B: 'Kempenveld Handel BV',
+        SLOVAKIA_B2G: 'Synthetic Public Authority',
         SLOVAKIA_B2B: 'Tatranský Dvor s.r.o.',
         POLAND_B2B: 'Bursztynowy Szlak Sp. z o.o.',
         CROATIA_B2B: 'Jadranski Most d.o.o.',
         SPAIN_B2B: 'Suministros Valle Claro S.L.',
         UAE_B2B: 'Dune Harbour Trading LLC',
-        GREECE_B2B: 'Aegean Grove IKE',
         JAPAN_B2B: '青葉みなと商事株式会社',
         MALAYSIA_B2B: 'Meranti Bay Trading Sdn. Bhd.',
         ROMANIA_B2B: 'Atelierul Valea Verde SRL',
         SAUDI_ARABIA_B2B: 'Najd Oasis Trading LLC',
         SERBIA_B2B: 'Dunavska Luka Trgovina d.o.o.',
-        MEXICO_B2B: 'Suministros Valle Norte S.A. de C.V.'
+        MEXICO_B2B: 'COMPRADOR DE PRUEBA'
     };
 
     const exampleAuthorities = {
@@ -163,8 +163,10 @@
         AUSTRALIA_B2G: 'Australian Federal Police',
         IRELAND_B2G: 'Health Service Executive',
         UAE_B2G: 'Dubai Department of Economy and Tourism',
-        GREECE_B2G: 'Δήμος Αθηναίων',
-        ICELAND_B2G: 'Reykjavíkurborg',
+        GREECE_B2G: 'Example public authority',
+        MEXICO_B2G: 'AUTORIDAD DE PRUEBA',
+        ICELAND_B2B: 'TEST business buyer',
+        ICELAND_B2G: 'TEST public authority',
         LATVIA_B2G: 'Rīgas valstspilsētas pašvaldība',
         LUXEMBOURG_B2G: 'Ville de Luxembourg',
         ITALY_B2B: 'Example Italian business',
@@ -175,7 +177,6 @@
         PORTUGAL_B2G: 'Município de Lisboa',
         ROMANIA_B2G: 'Agenția pentru Monitorizarea și Evaluarea Performanțelor Întreprinderilor Publice',
         SAUDI_ARABIA_B2G: 'وزارة الصحة',
-        SERBIA_B2G: 'Министарство одбране',
         SWEDEN_B2G: 'Example public authority'
     };
 

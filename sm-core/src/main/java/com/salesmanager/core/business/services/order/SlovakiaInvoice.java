@@ -3,6 +3,7 @@ package com.salesmanager.core.business.services.order;
 import com.salesmanager.core.business.services.tax.ecosio.vrbl.oasis.names.specification.ubl.schema.xsd.invoice_2.InvoiceType;
 import com.salesmanager.core.business.services.tax.ecosio.vrbl.vertexinc.vrbl.extensioncomponent._1.InvoiceExtensionType;
 import com.salesmanager.core.business.services.tax.vertex.VtxTaxCalc;
+import com.salesmanager.core.business.services.tax.SandboxInvoiceReference.Route;
 import com.salesmanager.core.model.common.InvoiceBuyerType;
 import com.salesmanager.core.model.merchant.MerchantStore;
 import com.salesmanager.core.model.order.Order;
@@ -15,6 +16,7 @@ public final class SlovakiaInvoice {
     static final Path PREVIEW_DIRECTORY = Path.of("slovakia-invoice-preview");
     public static final String RECEIVER = "GENERIC_PEPPOL_UBL_SK_1p0";
     public static final String CUSTOMIZATION = "urn:vertexinc:vrbl:billing:1#Invoice#VRBL-Invoice-SK-PeppolBIS-3p0";
+    public static final String PROFILE = "urn:vertexinc:vrbl:billing:1";
     public static final String DIC_SCHEME = "0245";
 
     private SlovakiaInvoice() {
@@ -35,11 +37,17 @@ public final class SlovakiaInvoice {
             return false;
         }
         var buyer = order.getBilling();
-        return buyer.getBuyerType() == InvoiceBuyerType.BUSINESS
+        boolean authority = buyer.getBuyerType() == InvoiceBuyerType.PUBLIC_AUTHORITY;
+        return (authority || buyer.getBuyerType() == InvoiceBuyerType.BUSINESS)
+                && (!authority || StringUtils.isNotBlank(buyer.getBuyerReference()))
                 && StringUtils.isNoneBlank(buyer.getCompany(), buyer.getAddress(), buyer.getCity(), buyer.getPostalCode())
                 && validDic(buyer.getPeppolEndpoint()) && DIC_SCHEME.equals(buyer.getPeppolScheme())
                 && (StringUtils.isBlank(buyer.getVatNumber())
-                        || (validVat(buyer.getVatNumber()) && EInvoiceRouting.verifiedBusiness(buyer)));
+                        || (validVat(buyer.getVatNumber()) && (authority || EInvoiceRouting.verifiedBusiness(buyer))));
+    }
+
+    static Route route(Order order) {
+        return order.getBilling().getBuyerType() == InvoiceBuyerType.PUBLIC_AUTHORITY ? Route.SLOVAKIA_B2G : Route.SLOVAKIA_B2B;
     }
 
     public static boolean validSeller(TaxConfiguration configuration, MerchantStore store) {
@@ -69,7 +77,15 @@ public final class SlovakiaInvoice {
         var seller = new PeppolOrderInvoice.Seller(configuration.getSlovakiaInvoiceSender(), DIC_SCHEME,
                 PeppolOrderInvoice.compact(configuration.getSlovakiaSellerDic()), store.getVatNumber(),
                 configuration.getSlovakiaPayeeIban());
-        PeppolOrderInvoice.apply(invoice, extension, order, store, RECEIVER, seller, order.getId().toString());
+        var buyer = order.getBilling();
+        boolean authority = route(order).authority();
+        String reference = authority ? buyer.getBuyerReference().strip() : order.getId().toString();
+        PeppolOrderInvoice.apply(invoice, extension, order, store, RECEIVER, seller, reference);
+        var buyerTaxSchemes = invoice.getAccountingCustomerParty().getParty().getPartyTaxScheme();
+        if (authority && validVat(buyer.getVatNumber()) && buyerTaxSchemes.isEmpty()) {
+            buyerTaxSchemes.add(PeppolOrderInvoice.vatScheme(buyer.getVatNumber()));
+        }
         invoice.getCustomizationID().setValue(CUSTOMIZATION);
+        invoice.getProfileID().setValue(PROFILE);
     }
 }

@@ -25,10 +25,20 @@
     </c:choose>
 </c:if>
 <div class="row g-3">
-    <div class="col-md-6 col-xl-3">
-        <label class="form-label" for="peppolCheckoutSender">Vertex sender ID</label>
-        <form:input path="peppolCheckoutSender" id="peppolCheckoutSender" cssClass="form-control" maxlength="100" spellcheck="false" />
-    </div>
+    <c:choose>
+        <c:when test="${countryStoreCode eq 'JP'}">
+            <p class="form-text">Enter the seller's qualified invoice registration (T followed by 13 digits) in Store Details. Use the registered Peppol endpoint with scheme 0188 or 0221.</p>
+        </c:when>
+        <c:when test="${countryStoreCode eq 'IS'}">
+            <p class="form-text">Vertex uses the seller VAT ID from Store Details as the sender. Enter scheme 0196 and the 10-digit kennitala as the Peppol endpoint.</p>
+        </c:when>
+        <c:otherwise>
+            <div class="col-md-6 col-xl-3">
+                <label class="form-label" for="peppolCheckoutSender">Vertex sender ID</label>
+                <form:input path="peppolCheckoutSender" id="peppolCheckoutSender" cssClass="form-control" maxlength="100" spellcheck="false" />
+            </div>
+        </c:otherwise>
+    </c:choose>
     <div class="col-md-6 col-xl-3">
         <label class="form-label" for="peppolCheckoutSellerScheme">Seller Peppol scheme</label>
         <form:input path="peppolCheckoutSellerScheme" id="peppolCheckoutSellerScheme" cssClass="form-control" maxlength="4" inputmode="numeric" />
@@ -37,7 +47,17 @@
         <label class="form-label" for="peppolCheckoutSellerEndpoint">Seller Peppol endpoint ID</label>
         <form:input path="peppolCheckoutSellerEndpoint" id="peppolCheckoutSellerEndpoint" cssClass="form-control" maxlength="100" spellcheck="false" />
     </div>
-    <c:if test="${countryStoreCode ne 'AU'}">
+    <c:if test="${countryStoreCode eq 'AE'}">
+        <div class="col-md-6 col-xl-3">
+            <label class="form-label" for="uaeSellerTradeLicense">Seller trade licence number</label>
+            <form:input path="uaeSellerTradeLicense" id="uaeSellerTradeLicense" cssClass="form-control" maxlength="100" />
+        </div>
+        <div class="col-md-6 col-xl-3">
+            <label class="form-label" for="uaeSellerLicensingAuthority">Seller licensing authority</label>
+            <form:input path="uaeSellerLicensingAuthority" id="uaeSellerLicensingAuthority" cssClass="form-control" maxlength="100" />
+        </div>
+    </c:if>
+    <c:if test="${countryStoreCode ne 'AU' and countryStoreCode ne 'JP'}">
         <div class="col-md-6 col-xl-3">
             <label class="form-label" for="peppolCheckoutPayeeIban">Payee IBAN</label>
             <form:input path="peppolCheckoutPayeeIban" id="peppolCheckoutPayeeIban" cssClass="form-control" maxlength="34" spellcheck="false" />

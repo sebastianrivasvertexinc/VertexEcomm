@@ -126,7 +126,7 @@ class CheckoutInvoiceSummaryTest {
     }
 
     @ParameterizedTest
-    @org.junit.jupiter.params.provider.ValueSource(strings = {"IS", "LU", "LV"})
+    @org.junit.jupiter.params.provider.ValueSource(strings = {"LU", "LV"})
     void governmentPeppolProfilesUseRegisteredTestEndpoints(String code) {
         var config = new TaxConfiguration();
         config.setPeppolCheckoutSandbox(true);
@@ -138,13 +138,22 @@ class CheckoutInvoiceSummaryTest {
         org.junit.jupiter.api.Assertions.assertFalse(fields.get("invoice-peppol-endpoint").isBlank());
     }
 
+    @Test
+    void icelandOffersBothBuyerTypesWithoutPrefillingExampleEndpoints() {
+        var config = new TaxConfiguration();
+        config.setPeppolCheckoutSandbox(true);
+        var options = CheckoutInvoiceOptions.forSeller("IS", config);
+        assertEquals(new CheckoutInvoiceOptions(true, true), options);
+        assertEquals(Map.of(), CheckoutTestBuyerFields.forSeller("IS", null, config, options));
+    }
+
     @ParameterizedTest
     @CsvSource({
         "DE,true,true", "BE,true,true", "AE,true,true",
-        "GR,true,true", "IT,true,true", "IS,false,true", "LU,false,true", "LV,false,true", "JP,true,true", "MY,true,true", "NL,false,true",
-        "PT,false,true", "RO,true,true", "SA,true,true", "RS,true,true", "SE,false,true",
-        "HR,true,true", "MX,true,false", "SK,true,false", "ES,true,true", "FR,true,true",
-        "AU,false,true", "DK,false,true", "EE,false,true", "FI,false,true", "GB,false,true",
+        "GR,false,true", "IT,true,true", "IS,true,true", "LU,false,true", "LV,false,true", "JP,true,true", "MY,true,true", "NL,false,true",
+        "PT,false,true", "RO,true,true", "SA,true,true", "RS,true,false", "SE,false,true",
+        "HR,true,true", "MX,true,true", "SK,true,true", "ES,true,true", "FR,true,true",
+        "AU,false,true", "DK,true,true", "EE,false,true", "FI,false,true", "GB,false,true",
         "IE,false,true", "LT,false,true", "NO,false,true", "SI,false,true"
     })
     void defaultSummaryUsesOnlyThePhysicalOriginSellerRoutes(String code, boolean business, boolean government)
@@ -174,8 +183,8 @@ class CheckoutInvoiceSummaryTest {
         assertEquals(business, model.get("checkoutBusinessAllowed"));
         assertEquals(government, model.get("checkoutGovernmentAllowed"));
         var buyers = (Map<?, ?>) model.get("checkoutTestBuyers");
-        boolean hasRegisteredDefaults = !"IT".equals(code);
-        assertEquals(business && hasRegisteredDefaults, buyers.containsKey("B2B"), code);
-        assertEquals(government && hasRegisteredDefaults, buyers.containsKey("B2G"), code);
+        boolean hasRegisteredDefaults = !java.util.Set.of("AE", "AU", "BE", "GR", "IS", "IT", "JP", "PT", "RO", "RS", "SK").contains(code);
+        assertEquals(business && hasRegisteredDefaults && !"DK".equals(code), buyers.containsKey("B2B"), code);
+        assertEquals(government && hasRegisteredDefaults && !"MX".equals(code), buyers.containsKey("B2G"), code);
     }
 }

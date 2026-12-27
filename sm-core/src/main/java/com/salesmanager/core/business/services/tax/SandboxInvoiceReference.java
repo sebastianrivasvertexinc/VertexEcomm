@@ -22,6 +22,7 @@ public record SandboxInvoiceReference(Route route, UUID messageId, boolean sales
         BELGIUM_B2B("BE", false, "BELGIUM_PEPPOL_B2B_SANDBOX:", BelgiumInvoice.RECEIVER, "Belgium B2B Peppol", "Peppol UBL"),
         BELGIUM_B2G("BE", true, "BELGIUM_PEPPOL_B2G_SANDBOX:", BelgiumInvoice.RECEIVER, "Belgium B2G Peppol", "Peppol UBL"),
         SLOVAKIA_B2B("SK", false, "SLOVAKIA_PEPPOL_SANDBOX:", SlovakiaInvoice.RECEIVER, "Slovakia B2B Peppol", "Peppol UBL"),
+        SLOVAKIA_B2G("SK", true, "SLOVAKIA_PEPPOL_B2G_SANDBOX:", SlovakiaInvoice.RECEIVER, "Slovakia B2G Peppol", "Peppol UBL"),
         POLAND_B2B("PL", false, "POLAND_KSEF_SANDBOX:", "GENERIC_PL_KSeF-FA_3p0", "Poland B2B KSeF", "FA(3)"),
         POLAND_B2G("PL", true, "POLAND_PEPPOL_B2G_SANDBOX:", "GENERIC_PEPPOL_UBL_PL_1p0p0", "Poland B2G Peppol", "Peppol UBL"),
         CROATIA_B2B("HR", false, "CROATIA_CIUS_SANDBOX:", "GENERIC_HR_FISKAPLIKACIJA_1p0", "Croatia B2B Fiscalisation 2.0", "CIUS-HR UBL"),
@@ -30,6 +31,7 @@ public record SandboxInvoiceReference(Route route, UUID messageId, boolean sales
         SPAIN_B2G("ES", true, "SPAIN_FACTURAE_B2G_SANDBOX:", "FACE-FACTURA-E", "Spain B2G FacturaE", "FacturaE"),
         SLOVENIA_B2G("SI", true, "SLOVENIA_PEPPOL_SANDBOX:", "GENERIC_PEPPOL_UBL_SI_1p0p0", "Slovenia B2G Peppol", "Peppol UBL"),
         DENMARK_B2G("DK", true, "DENMARK_PEPPOL_SANDBOX:", "GENERIC_PEPPOL_UBL_DK_1p0p0", "Denmark B2G Peppol", "Peppol UBL"),
+        DENMARK_B2B("DK", false, "DENMARK_OIOUBL_SANDBOX:", "GENERIC_DK_OIOUBL_2p0", "Denmark B2B OIOUBL", "OIOUBL"),
         ESTONIA_B2G("EE", true, "ESTONIA_PEPPOL_SANDBOX:", "GENERIC_PEPPOL_UBL_EE_1p0p0", "Estonia B2G Peppol", "Peppol UBL"),
         FINLAND_B2G("FI", true, "FINLAND_PEPPOL_SANDBOX:", "GENERIC_PEPPOL_UBL_FI_1p0p0", "Finland B2G Peppol", "Peppol UBL"),
         LITHUANIA_B2G("LT", true, "LITHUANIA_PEPPOL_SANDBOX:", "GENERIC_PEPPOL_UBL_LT_1p0p0", "Lithuania B2G Peppol", "Peppol UBL"),
@@ -39,8 +41,9 @@ public record SandboxInvoiceReference(Route route, UUID messageId, boolean sales
         IRELAND_B2G("IE", true, "IRELAND_PEPPOL_SANDBOX:", "GENERIC_PEPPOL_UBL_IE_1p0", "Ireland B2G Peppol", "Peppol UBL"),
         UAE_B2B("AE", false, "UAE_PEPPOL_B2B_SANDBOX:", "GENERIC_PEPPOL_AE_1p0", "UAE B2B Peppol", "Peppol PINT AE"),
         UAE_B2G("AE", true, "UAE_PEPPOL_B2G_SANDBOX:", "GENERIC_PEPPOL_AE_1p0", "UAE B2G Peppol", "Peppol PINT AE"),
-        GREECE_B2B("GR", false, "Greece", "GENERIC_PEPPOL_UBL_GR_1p0p0", "Peppol UBL"),
+        GREECE_B2B("GR", false, "Greece", "", "Peppol UBL"),
         GREECE_B2G("GR", true, "Greece", "GENERIC_PEPPOL_UBL_GR_1p0p0", "Peppol UBL"),
+        ICELAND_B2B("IS", false, "ICELAND_PEPPOL_B2B_SANDBOX:", "GENERIC_PEPPOL_UBL_IS_1p0", "Iceland B2B Peppol", "Peppol UBL"),
         ICELAND_B2G("IS", true, "ICELAND_PEPPOL_SANDBOX:", "GENERIC_PEPPOL_UBL_IS_1p0", "Iceland B2G Peppol", "Peppol UBL"),
         LATVIA_B2G("LV", true, "LATVIA_PEPPOL_SANDBOX:", "GENERIC_PEPPOL_UBL_LV_1p0p0", "Latvia B2G Peppol", "Peppol UBL"),
         LUXEMBOURG_B2G("LU", true, "LUXEMBOURG_PEPPOL_SANDBOX:", "GENERIC_PEPPOL_UBL_LU_1p0", "Luxembourg B2G Peppol", "Peppol UBL"),
@@ -58,12 +61,13 @@ public record SandboxInvoiceReference(Route route, UUID messageId, boolean sales
         ROMANIA_B2G("RO", true, "Romania", "GENERIC_RO_EFACTURA_1p0p9", "RO e-Factura"),
         SAUDI_ARABIA_B2B("SA", false, "Saudi Arabia", "GENERIC_SA_EINVOIC_1p2p0", "E-invoicing"),
         SAUDI_ARABIA_B2G("SA", true, "Saudi Arabia", "GENERIC_SA_EINVOIC_1p2p0", "E-invoicing"),
-        SERBIA_B2B("RS", false, "Serbia", "GENERIC_RS_EINVOICE_1p0p0", "E-invoice"),
+        SERBIA_B2B("RS", false, "Serbia", "GENERIC_RS_EINVOICE_1p0p0", "eFaktura"),
         SERBIA_B2G("RS", true, "Serbia", "GENERIC_RS_EINVOICE_1p0p0", "E-invoice"),
         // Preserve historical receipt IDs. Vertex supports Sweden Peppol for B2G only.
         SWEDEN_B2B("SE", false, "Sweden", "", "Peppol UBL"),
         SWEDEN_B2G("SE", true, "Sweden", "GENERIC_PEPPOL_UBL_SE_1p0p0", "Peppol UBL"),
-        MEXICO_B2B("MX", false, "MEXICO_CFDI_SANDBOX:", MexicoCheckoutInvoice.RECEIVER, "Mexico B2B CFDI", "CFDI 4.0");
+        MEXICO_B2B("MX", false, "MEXICO_CFDI_SANDBOX:", MexicoCheckoutInvoice.RECEIVER, "Mexico B2B CFDI", "CFDI 4.0"),
+        MEXICO_B2G("MX", true, "MEXICO_CFDI_B2G_SANDBOX:", MexicoCheckoutInvoice.RECEIVER, "Mexico B2G CFDI", "CFDI 4.0");
 
         private final String prefix;
         private final String receiver;
@@ -86,30 +90,31 @@ public record SandboxInvoiceReference(Route route, UUID messageId, boolean sales
                     receiver, name + (authority ? " B2G " : " B2B ") + format, format);
         }
 
-        public boolean historicalOnly() { return this == NETHERLANDS_B2B || this == SWEDEN_B2B; }
-        public boolean countryProfile() { return !historicalOnly() && prefix.endsWith("_PROFILE_SANDBOX:"); }
+        public boolean historicalOnly() { return this == SERBIA_B2G || this == GREECE_B2B || this == NETHERLANDS_B2B || this == SWEDEN_B2B; }
+        public boolean countryProfile() { return !historicalOnly() && !"JP".equals(country) && prefix.endsWith("_PROFILE_SANDBOX:"); }
 
         public String receiver() { return receiver; }
         public String label() { return label; }
         public String format() { return format; }
         public String country() { return country; }
         public boolean authority() { return authority; }
+        public boolean mexico() { return "MX".equals(country); }
         public boolean germany() { return "DE".equals(country); }
         public boolean belgium() { return "BE".equals(country); }
         public boolean peppolCheckout() {
             return switch (this) {
                 case FRANCE_B2G, CROATIA_B2G, SPAIN_B2B, SPAIN_B2G, SLOVENIA_B2G, NORWAY_B2G, UK_B2G, AUSTRALIA_B2G,
-                        DENMARK_B2G, ESTONIA_B2G, FINLAND_B2G, LITHUANIA_B2G,
-                        ICELAND_B2G, LATVIA_B2G, LUXEMBOURG_B2G -> true;
+                        DENMARK_B2B, DENMARK_B2G, ESTONIA_B2G, FINLAND_B2G, LITHUANIA_B2G,
+                        ICELAND_B2B, ICELAND_B2G, JAPAN_B2B, JAPAN_B2G, LATVIA_B2G, LUXEMBOURG_B2G -> true;
                 default -> false;
             };
         }
         public boolean peppolSample() { return this == POLAND_B2G || peppolCheckout() || profileReceiverRequired(); }
-        public boolean usesRegisteredSeller() { return historicalOnly() || countryProfile() || peppolSample() || this == MEXICO_B2B; }
+        public boolean usesRegisteredSeller() { return historicalOnly() || countryProfile() || peppolSample() || mexico(); }
         public boolean profileReceiverRequired() { return this == IRELAND_B2G || this == UAE_B2B || this == UAE_B2G; }
         public boolean supportsPeppolCheckout() {
             return peppolCheckout() || profileReceiverRequired() || switch (this) {
-                case FRANCE_CHECKOUT, GERMANY_B2B, GERMANY_B2G, BELGIUM_B2B, BELGIUM_B2G, SLOVAKIA_B2B -> true;
+                case FRANCE_CHECKOUT, GERMANY_B2B, GERMANY_B2G, BELGIUM_B2B, BELGIUM_B2G, SLOVAKIA_B2B, SLOVAKIA_B2G -> true;
                 default -> false;
             };
         }

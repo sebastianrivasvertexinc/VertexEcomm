@@ -123,6 +123,7 @@ public class CustomerPopulator extends
 				billing.setPeppolEndpoint(sourceBilling.getPeppolEndpoint());
 				billing.setLeitwegId(sourceBilling.getLeitwegId());
 				billing.setBuyerReference(sourceBilling.getBuyerReference());
+				billing.setCompanyRegistrationNumber(sourceBilling.getCompanyRegistrationNumber());
 				Country billingCountry = null;
 				if(!StringUtils.isBlank(sourceBilling.getCountry())) {
 					billingCountry = countries.get(sourceBilling.getCountry());

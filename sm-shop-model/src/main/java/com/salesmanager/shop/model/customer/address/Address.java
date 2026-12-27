@@ -62,6 +62,8 @@ public class Address extends AddressLocation implements Serializable {
 	@jakarta.validation.constraints.Size(max = 100)
 	private String buyerReference;
 
+	private String companyRegistrationNumber;
+
 	@jakarta.validation.constraints.Size(max = 13)
 	private String mexicoCfdiRfc;
 	private String isVatValid;
@@ -97,6 +99,14 @@ public class Address extends AddressLocation implements Serializable {
 
 	public void setPeppolEndpoint(String peppolEndpoint) {
 		this.peppolEndpoint = peppolEndpoint;
+	}
+
+	public String getCompanyRegistrationNumber() {
+		return companyRegistrationNumber;
+	}
+
+	public void setCompanyRegistrationNumber(String companyRegistrationNumber) {
+		this.companyRegistrationNumber = companyRegistrationNumber;
 	}
 
 	public String getBuyerReference() {

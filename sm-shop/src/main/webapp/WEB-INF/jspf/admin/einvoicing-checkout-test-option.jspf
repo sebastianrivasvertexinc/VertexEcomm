@@ -13,7 +13,7 @@
             <div class="form-text">Use the test buyer's VAT ID and a Croatian business billing address. Checkout sends invoices in EUR.</div>
         </c:when>
         <c:when test="${countryStoreCode eq 'MX'}">
-            <div class="form-text">Use registered RFCs and fiscal postal codes. At checkout, enter the buyer's registered business name and RFC and select offline money order.</div>
+            <div class="form-text">Use registered RFCs and fiscal postal codes. At checkout, enter the buyer's registered business or authority name and RFC, then select offline money order.</div>
         </c:when>
     </c:choose>
     <c:if test="${countryStoreCode eq 'IE' or countryStoreCode eq 'AE'}">
