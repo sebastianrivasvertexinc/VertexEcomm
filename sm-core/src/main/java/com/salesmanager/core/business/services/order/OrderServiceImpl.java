@@ -49,6 +49,7 @@ import com.salesmanager.core.business.services.tax.ecosio.vrbl.oasis.names.speci
 import com.salesmanager.core.business.services.tax.ecosio.vrbl.oasis.names.specification.ubl.schema.xsd.commonbasiccomponents_2.*;
 
 
+import com.salesmanager.core.business.services.tax.ecosio.vrbl.vertexinc.vrbl.extensioncomponent._1.DocumentReferenceExtensionType;
 import com.salesmanager.core.business.services.tax.ecosio.vrbl.vertexinc.vrbl.extensioncomponent._1.InvoiceExtensionType;
 import com.salesmanager.core.business.services.tax.ecosio.vrbl.vertexinc.vrbl.extensioncomponent._1.PaymentTermsExtensionType;
 import com.salesmanager.core.business.services.tax.ecosio.vrbl.vertexinc.vrbl.extensioncomponent._1.ProcessDetailsType;
@@ -502,7 +503,8 @@ OrderProductDownloadRepository orderProductDownloadRepository) {
                 if (!containsVirtualProduct) {
                     var receipt = submitMexicoOrder(order, customer, vtxEngineCalculation, store, invoiceConfiguration);
                     if (receipt != null) {
-                        order.setEInvoiceId(new SandboxInvoiceReference(Route.MEXICO_B2B, receipt.messageId()).storedValue());
+                        order.setEInvoiceId(new SandboxInvoiceReference(MexicoCheckoutInvoice.route(order.getBilling().getBuyerType()),
+                                receipt.messageId(), receipt.salesAccount()).storedValue());
                         order.setEInvoiceRestCall(receipt.restCall());
                         appendSandboxHistory(order, receipt.messageId(), null, "Submitted Mexico CFDI checkout invoice to Vertex TEST.");
                     }
@@ -523,7 +525,7 @@ OrderProductDownloadRepository orderProductDownloadRepository) {
                     try {
                         rememberPeppolSubmission(order, createElectronicInvoice(order, customer, vtxEngineCalculation, store, urlInvoice,
                                 SlovakiaInvoice.PREVIEW_DIRECTORY, invoiceConfiguration, false, SlovakiaInvoice.RECEIVER,
-                                testCheckout ? Route.SLOVAKIA_B2B : null));
+                                testCheckout ? SlovakiaInvoice.route(order) : null));
                     } catch (RuntimeException e) {
                         recordInvoiceFailure(order, testCheckout);
                         LOGGER.warn("Slovakia VRBL preview failed for order {}", order.getId(), e);
@@ -570,8 +572,10 @@ OrderProductDownloadRepository orderProductDownloadRepository) {
                     recordInvoiceFailure(order, testCheckout);
                     LOGGER.warn("France B2B VRBL preview failed for order {}", order.getId(), e);
                 }
-            } else if (invoiceCountry != null && !"FR".equals(invoiceCountry) && !"IE".equals(invoiceCountry)
-                    && !getHardcodedValue(invoiceCountry, "Sender").isEmpty()) {
+            } else if (invoiceCountry != null && !"FR".equals(invoiceCountry) && !"IE".equals(invoiceCountry) && !"GR".equals(invoiceCountry)
+                    && !"PT".equals(invoiceCountry) && !"RO".equals(invoiceCountry) && !"RS".equals(invoiceCountry) && !"MX".equals(invoiceCountry) && !"DK".equals(invoiceCountry)
+                    && !"IS".equals(invoiceCountry) && !"SK".equals(invoiceCountry) && !"AU".equals(invoiceCountry) && !"JP".equals(invoiceCountry)
+                    && !"AE".equals(invoiceCountry) && !getHardcodedValue(invoiceCountry, "Sender").isEmpty()) {
                 order.setEInvoiceId(createElectronicInvoice(order, customer, vtxEngineCalculation, store,
                         urlInvoice, Path.of("."), invoiceConfiguration, false, null));
             } else if (EInvoiceRouting.verifiedBusiness(order.getBilling())) {
@@ -1334,7 +1338,7 @@ OrderProductDownloadRepository orderProductDownloadRepository) {
 
     static Marshaller createInvoiceMarshaller() throws JAXBException {
         JAXBContext context = JAXBContext.newInstance(InvoiceType.class, UBLExtensionsType.class,
-                InvoiceExtensionType.class, PaymentTermsExtensionType.class,
+                InvoiceExtensionType.class, PaymentTermsExtensionType.class, DocumentReferenceExtensionType.class,
                 com.salesmanager.core.business.services.tax.ecosio.vrbl.vertexinc.vrbl.extensioncomponent._1.PriceExtensionType.class);
         Marshaller marshaller = context.createMarshaller();
         marshaller.setProperty(Marshaller.JAXB_FORMATTED_OUTPUT, true);
@@ -1533,12 +1537,13 @@ OrderProductDownloadRepository orderProductDownloadRepository) {
             }
             if (configuration.isMexicoCheckoutPreview()) {
                 byte[] xml = franceSandbox.renderMexicoCheckout(store, order.getBilling(), order.getId(),
-                        order.getDatePurchased().toInstant(), lines, invoiceTotal);
+                        order.getDatePurchased().toInstant(), lines, invoiceTotal, configuration);
                 saveVrblDraft(order, xml);
-                return configuration.isMexicoCheckoutSandbox() ? franceSandbox.submitCheckoutVrbl(Route.MEXICO_B2B, xml, store.getId()) : null;
+                return configuration.isMexicoCheckoutSandbox() ? franceSandbox.submitCheckoutVrbl(MexicoCheckoutInvoice.route(order.getBilling().getBuyerType()),
+                        xml, store.getId(), configuration) : null;
             }
             return franceSandbox.submitMexicoCheckout(store, order.getBilling(), order.getId(),
-                    order.getDatePurchased().toInstant(), lines, invoiceTotal);
+                    order.getDatePurchased().toInstant(), lines, invoiceTotal, configuration);
         } catch (IOException | IllegalArgumentException e) {
             recordInvoiceFailure(order, configuration.isMexicoCheckoutSandbox());
             LOGGER.warn("Mexico CFDI checkout invoice unavailable for order {}: {}", order.getId(), e.getMessage());
@@ -1644,7 +1649,9 @@ OrderProductDownloadRepository orderProductDownloadRepository) {
                         outputDirectory, configuration, false, receiver);
             }
             String invoiceCountry = EInvoiceRouting.configuredCountry(order, store, vertexResponse);
-            if (invoiceCountry == null || "IE".equals(invoiceCountry)) {
+            if (invoiceCountry == null || "AU".equals(invoiceCountry) || "IE".equals(invoiceCountry) || "GR".equals(invoiceCountry)
+                    || "RO".equals(invoiceCountry) || "RS".equals(invoiceCountry) || "DK".equals(invoiceCountry) || "IS".equals(invoiceCountry)
+                    || "SK".equals(invoiceCountry) || "JP".equals(invoiceCountry) || "AE".equals(invoiceCountry)) {
                 return null;
             }
             boolean franceB2b = EInvoiceRouting.franceB2bPreview(order, invoiceCountry, configuration);
@@ -1666,6 +1673,14 @@ OrderProductDownloadRepository orderProductDownloadRepository) {
         if (country == null) return null;
         validatePeppolCheckoutProducts(order, tax.data.getlineItems());
         Route route = country.sandboxRoute;
+        if (order.getBilling().getBuyerType() == InvoiceBuyerType.BUSINESS) {
+            route = switch (country) {
+                case DK -> Route.DENMARK_B2B;
+                case IS -> Route.ICELAND_B2B;
+                case JP -> Route.JAPAN_B2B;
+                default -> route;
+            };
+        }
         if (order.getBilling().getBuyerType() == InvoiceBuyerType.PUBLIC_AUTHORITY) {
             route = switch (country) {
                 case AE -> Route.UAE_B2G;
@@ -1675,7 +1690,8 @@ OrderProductDownloadRepository orderProductDownloadRepository) {
         }
         return createElectronicInvoice(order, customer, tax, store, invoiceUrl,
                 outputDirectory == null ? PeppolCheckoutInvoice.previewDirectory(country) : outputDirectory,
-                configuration, false, route == Route.SPAIN_B2G ? route.receiver() : country.receiver, submitSandbox ? route : null);
+                configuration, false, route == Route.SPAIN_B2G || route == Route.DENMARK_B2B || country == PeppolCheckoutInvoice.Country.AE
+                        ? route.receiver() : country.receiver, submitSandbox ? route : null);
     }
 
     private String createElectronicInvoice(Order order, Customer customer, VtxTaxCalc vertexResponse, MerchantStore store,
@@ -1691,7 +1707,7 @@ OrderProductDownloadRepository orderProductDownloadRepository) {
         if (!CountryProfileInvoice.enabled(country, settings) || order.getBilling().getBuyerType() == null) return null;
         var route = CountryProfileInvoice.route(country, order.getBilling().getBuyerType() == InvoiceBuyerType.PUBLIC_AUTHORITY);
         if (route == null) return null;
-        var xml = renderProfileInvoice(order, customer, tax, seller, settings, route, new HashMap<>(), null);
+        var xml = renderProfileInvoice(order, customer, tax, seller, settings, route, new HashMap<>(), null, false);
         if (settings.isPeppolCheckoutPreview()) saveVrblDraft(order, xml);
         if (!settings.isPeppolCheckoutSandbox()) return null;
         var receipt = franceSandbox.submitCountryProfile(route, xml, seller.getId(), settings);
@@ -1701,11 +1717,38 @@ OrderProductDownloadRepository orderProductDownloadRepository) {
 
     private byte[] renderProfileInvoice(Order order, Customer customer, VtxTaxCalc tax, MerchantStore seller,
                                         TaxConfiguration settings, Route route, Map<String, String> descriptions,
-                                        DutchSandboxOptions dutchSample) {
+                                        DutchSandboxOptions dutchSample, boolean sample) {
         CountryProfileInvoice.validateSeller(route, seller, settings);
         CountryProfileInvoice.validateBuyer(route, order.getBilling());
+        if (route == Route.GREECE_B2G && !GermanyInvoice.supportsTax(tax)) {
+            throw new IllegalArgumentException("Greek goods invoices require one positive VAT rate per line.");
+        }
+        if ("RO".equals(route.country()) && !GermanyInvoice.supportsTax(tax)) {
+            throw new IllegalArgumentException("Romanian checkout invoices require one positive VAT rate per line.");
+        }
+        if (route == Route.PORTUGAL_B2G && (!GermanyInvoice.supportsTax(tax)
+                || tax.data.getlineItems().stream().anyMatch(line -> line.getTaxes().getFirst().getNominalRate() != 0.23))) {
+            throw new IllegalArgumentException("Portuguese checkout invoices currently support the 23% VAT rate.");
+        }
         var invoice = buildElectronicInvoice(order, customer, tax, seller, null, settings, false,
                 null, descriptions, route);
+        if (route == Route.PORTUGAL_B2G) {
+            var extension = (InvoiceExtensionType) invoice.getUBLExtensions().getUBLExtension().getFirst()
+                    .getExtensionContent().getAny();
+            PortugalInvoice.apply(invoice, extension, order, sample);
+        }
+        if (route == Route.SERBIA_B2B) {
+            if (!GermanyInvoice.supportsTax(tax) || tax.data.getlineItems().stream().anyMatch(line -> {
+                double rate = line.getTaxes().getFirst().getNominalRate();
+                return rate != 0.10 && rate != 0.20;
+            })) {
+                throw new IllegalArgumentException("Serbian commercial invoices require one VAT rate of 10% or 20% per line.");
+            }
+            var extension = (InvoiceExtensionType) invoice.getUBLExtensions().getUBLExtension().getFirst()
+                    .getExtensionContent().getAny();
+            SerbiaInvoice.apply(invoice, extension, order.getBilling(), sample ? "12345678"
+                    : settings.getEinvoicingSandboxInputs().get(SerbiaInvoice.SELLER_REGISTRATION));
+        }
         if ("IT".equals(route.country())) {
             if (!"EUR".equals(invoice.getDocumentCurrencyCode().getValue())) {
                 throw new IllegalArgumentException("Italy FatturaPA checkout requires an EUR order.");
@@ -1802,6 +1845,34 @@ OrderProductDownloadRepository orderProductDownloadRepository) {
         buyer.setVatNumber(HardcodedValueFetcher.sandboxValue(country, "AccountingCustomerPartyVAT", settings));
         buyer.setPeppolScheme(HardcodedValueFetcher.sandboxValue(country, "ReceiverEndpointIDSchemeID", settings));
         buyer.setPeppolEndpoint(HardcodedValueFetcher.sandboxValue(country, "ReceiverEndpointID", settings));
+        if ("RO".equals(country)) {
+            buyer.setState("RO-CT");
+            buyer.setCity("Constanta");
+            buyer.setPostalCode("900001");
+            buyer.setVatNumber(route.authority() ? "87654329" : "RO12345674");
+            RomaniaInvoice.useConfiguredExampleBuyer(route, config, buyer);
+            buyer.setPeppolScheme(null);
+            buyer.setPeppolEndpoint(null);
+        }
+        if (route == Route.PORTUGAL_B2G) {
+            buyer.setVatNumber("PT987654322");
+            buyer.setCity("Amadora");
+            buyer.setPostalCode("2610-011");
+            buyer.setPeppolScheme(null);
+            buyer.setPeppolEndpoint(null);
+            buyer.setBuyerReference("TEST-PT-AUTHORITY");
+        }
+        if (route == Route.GREECE_B2G) {
+            buyer.setVatNumber("EL987654324");
+            buyer.setPeppolScheme("9933");
+            buyer.setPeppolEndpoint("987654324");
+        }
+        if (route == Route.SERBIA_B2B) {
+            buyer.setVatNumber("RS987654328");
+            buyer.setPeppolScheme(SerbiaInvoice.ENDPOINT_SCHEME);
+            buyer.setPeppolEndpoint("987654328");
+            buyer.setCompanyRegistrationNumber("87654321");
+        }
         if ("IT".equals(country)) {
             buyer.setVatNumber(StringUtils.defaultIfBlank(HardcodedValueFetcher.sandboxValue(country, "BuyerFiscalCode", config),
                     buyer.getVatNumber()));
@@ -1858,8 +1929,10 @@ OrderProductDownloadRepository orderProductDownloadRepository) {
         currency.setCurrency(java.util.Currency.getInstance("EUR"));
         order.setCurrency(profileRoute == null ? currency : seller.getCurrency());
         boolean dutchExample = profileRoute == Route.NETHERLANDS_B2G;
+        if (profileRoute == Route.GREECE_B2G) GreeceInvoice.addSampleRegistration(order);
         if (profileRoute != null && "IT".equals(profileRoute.country())) order.setPaymentType(PaymentType.CREDITCARD);
-        int sampleVat = profileRoute == Route.SWEDEN_B2G ? 25 : dutchExample ? 21
+        if (profileRoute == Route.PORTUGAL_B2G) order.setPaymentType(PaymentType.CREDITCARD);
+        int sampleVat = profileRoute == Route.PORTUGAL_B2G ? 23 : profileRoute != null && "RO".equals(profileRoute.country()) ? 21 : profileRoute == Route.GREECE_B2G ? 24 : profileRoute == Route.SWEDEN_B2G ? 25 : dutchExample ? 21
                 : profileRoute != null && "IT".equals(profileRoute.country()) ? 22 : 20;
         order.setTotal(BigDecimal.valueOf(100 + sampleVat).setScale(2));
         var product = new OrderProduct();
@@ -1895,7 +1968,7 @@ OrderProductDownloadRepository orderProductDownloadRepository) {
         var descriptions = new HashMap<>(Map.of(product.getSku(),
                 order.getInvoiceLineCodes() == null ? "Synthetic test item" : "Example retail soft drink"));
         if (profileRoute != null) return renderProfileInvoice(order, customer, calculation, seller, example, profileRoute, descriptions,
-                dutchExample ? DutchSandboxOptions.from(example.getEinvoicingSandboxInputs()) : null);
+                dutchExample ? DutchSandboxOptions.from(example.getEinvoicingSandboxInputs()) : null, true);
         return marshalExample(buildElectronicInvoice(order, customer, calculation, seller, null, example, false,
                 Route.ESTONIA_B2G.receiver(), descriptions, null));
     }
@@ -1920,6 +1993,7 @@ OrderProductDownloadRepository orderProductDownloadRepository) {
         boolean peppolOrder = peppolReceiver != null;
         boolean belgium = BelgiumInvoice.RECEIVER.equals(peppolReceiver);
         boolean peppolCheckout = PeppolCheckoutInvoice.supportsReceiver(peppolReceiver);
+        boolean japan = Route.JAPAN_B2B.receiver().equals(peppolReceiver);
         boolean preview = franceB2b || peppolOrder || profileRoute != null;
         boolean italy = profileRoute != null && "IT".equals(profileRoute.country());
         if (franceB2b && !GermanyInvoice.supportsTax(vertexResponse)) {
@@ -2424,7 +2498,7 @@ OrderProductDownloadRepository orderProductDownloadRepository) {
 
                 TaxAmountType taxAmountItem = new TaxAmountType();
                 taxAmountItem.setCurrencyID(currencyDetails.currency_code);
-                taxAmountItem.setValue(taxableAmount.getValue().multiply(taxCategory.getPercent().getValue().divide(new BigDecimal(100))).setScale(decimalScale, RoundingMode.HALF_UP));
+                taxAmountItem.setValue(taxableAmount.getValue().multiply(taxCategory.getPercent().getValue().divide(new BigDecimal(100))).setScale(japan ? 0 : decimalScale, RoundingMode.HALF_UP));
                 taxSubtotal.setTaxAmount(taxAmountItem);
 
                 TaxInclusiveAmountType taxInclusiveAmountItem = new TaxInclusiveAmountType();
@@ -2435,7 +2509,8 @@ OrderProductDownloadRepository orderProductDownloadRepository) {
 
 
                 taxCategory.setID(new IDType());
-                taxCategory.getID().setValue(invoiceSetting.apply("TaxCategoryId"));
+                taxCategory.getID().setValue(japan && rate.compareTo(BigDecimal.valueOf(8)) == 0
+                        ? "AA" : invoiceSetting.apply("TaxCategoryId"));
 
                 if (BigDecimal.valueOf(tax.getNominalRate()).equals(BigDecimal.valueOf(0.0))) {
                     taxCategory.getID().setValue(invoiceSetting.apply("TaxCategoryId_E"));
@@ -2485,7 +2560,7 @@ OrderProductDownloadRepository orderProductDownloadRepository) {
         eInv.getInvoiceLine().add(invoiceLine);
         }
 
-        taxTotalHeader = addOrUpdateItem(taxTotalHeader, decimalScale);//merge duplicated values for taxsubtotals from the header
+        taxTotalHeader = addOrUpdateItem(taxTotalHeader, japan ? 0 : decimalScale);//merge duplicated values for taxsubtotals from the header
         legalMonetaryTotal.getLineExtensionAmount().setValue( legalMonetaryTotal.getLineExtensionAmount().getValue().setScale(decimalScale, RoundingMode.HALF_UP));
         legalMonetaryTotal.getTaxExclusiveAmount().setValue( legalMonetaryTotal.getTaxExclusiveAmount().getValue().setScale(decimalScale, RoundingMode.HALF_UP));
 
@@ -2556,6 +2631,10 @@ OrderProductDownloadRepository orderProductDownloadRepository) {
                 line.getPrice().setUBLExtensions(null);
                 line.setItemPriceExtension(null);
             }
+        } else if (profileRoute == Route.GREECE_B2G) {
+            GreeceInvoice.apply(eInv, invoiceExtension, order, sellerVat);
+        } else if (profileRoute != null && "RO".equals(profileRoute.country())) {
+            RomaniaInvoice.apply(eInv, invoiceExtension, store, order.getBilling());
         } else if (franceB2b) {
             invoiceExtension.getRoutingDetails().setSender(HardcodedValueFetcher.sandboxValue("FR", "Sender", configuration));
             setFranceCheckoutParty(eInv.getAccountingSupplierParty().getParty(), store.getStorename(), "Sender", configuration);

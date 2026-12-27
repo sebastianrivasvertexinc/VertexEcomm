@@ -117,6 +117,8 @@ public class TaxConfiguration implements JSONAware {
 	private boolean peppolCheckoutSandbox;
 	private String peppolCheckoutSender = "";
 	private String peppolCheckoutSellerScheme = "";
+	private String uaeSellerTradeLicense = "";
+	private String uaeSellerLicensingAuthority = "";
 	private String peppolCheckoutSellerEndpoint = "";
 	private String peppolCheckoutPayeeIban = "";
 	private boolean slovakiaInvoicePreview;
@@ -191,6 +193,8 @@ public class TaxConfiguration implements JSONAware {
 		data.put("peppolCheckoutSandbox", peppolCheckoutSandbox);
 		data.put("peppolCheckoutSender", peppolCheckoutSender);
 		data.put("peppolCheckoutSellerScheme", peppolCheckoutSellerScheme);
+		data.put("uaeSellerTradeLicense", uaeSellerTradeLicense);
+		data.put("uaeSellerLicensingAuthority", uaeSellerLicensingAuthority);
 		data.put("peppolCheckoutSellerEndpoint", peppolCheckoutSellerEndpoint);
 		data.put("peppolCheckoutPayeeIban", peppolCheckoutPayeeIban);
 		data.put("slovakiaInvoicePreview", slovakiaInvoicePreview);
@@ -275,6 +279,22 @@ public class TaxConfiguration implements JSONAware {
 
 	public void setPeppolCheckoutSellerScheme(String peppolCheckoutSellerScheme) {
 		this.peppolCheckoutSellerScheme = peppolCheckoutSellerScheme;
+	}
+
+	public String getUaeSellerTradeLicense() {
+		return uaeSellerTradeLicense;
+	}
+
+	public void setUaeSellerTradeLicense(String value) {
+		uaeSellerTradeLicense = value;
+	}
+
+	public String getUaeSellerLicensingAuthority() {
+		return uaeSellerLicensingAuthority;
+	}
+
+	public void setUaeSellerLicensingAuthority(String value) {
+		uaeSellerLicensingAuthority = value;
 	}
 
 	public String getPeppolCheckoutSellerEndpoint() {

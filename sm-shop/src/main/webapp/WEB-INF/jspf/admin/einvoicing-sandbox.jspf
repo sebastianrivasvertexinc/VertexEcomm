@@ -30,11 +30,14 @@
               data-buyer-reference="<c:out value='${storeSandboxBuyerReference}' />"
               data-submitted-seller="<c:out value='${storeSandboxSlovakEndpoints.seller()}' />"
               data-submitted-buyer="<c:out value='${storeSandboxSlovakEndpoints.buyer()}' />">
-        <h2 id="einvoicing-sandbox-title">${croatianStore ? 'Croatia domestic sandbox' : (polishStore ? 'Poland invoice sandbox' : 'Vertex sandbox test')}</h2>
+        <h2 id="einvoicing-sandbox-title">${einvoicingStore.country.isoCode eq 'RS' ? 'Serbia eFaktura example' : (croatianStore ? 'Croatia domestic sandbox' : (polishStore ? 'Poland invoice sandbox' : 'Vertex sandbox test'))}</h2>
         <p class="form-text">
             Uses seller details from <strong><c:out value="${einvoicingStore.storename}" /></strong>.
             Vertex TEST &middot; <strong data-profile-flow aria-live="polite"><c:out value="${storeSandboxProfile}" /></strong>
             <c:choose>
+                <c:when test="${einvoicingStore.country.isoCode eq 'RS'}">The XML download uses synthetic registration and buyer details.</c:when>
+                <c:when test="${einvoicingStore.country.isoCode eq 'JP'}">XML downloads use illustrative endpoints. Sending to TEST requires registered seller and buyer details for the selected route.</c:when>
+                    <c:when test="${einvoicingStore.country.isoCode eq 'IS'}">XML downloads use example endpoints. Sending to TEST requires registered Icelandic seller and buyer endpoints.</c:when>
                 <c:when test="${storeSandboxUsesRegisteredSeller}">Use a store registered as a seller in this test profile. The invoice uses the registered test buyer.</c:when>
                 <c:otherwise>The sandbox uses the buyer details entered above or the test profile defaults.</c:otherwise>
             </c:choose>
@@ -43,11 +46,11 @@
             <p class="form-text" data-croatia-workflow="CROATIA_B2B">CIUS-HR requires a registered buyer OIB and sends the invoice in EUR.</p>
             <p class="form-text" data-croatia-workflow="CROATIA_B2G">The Peppol sample uses the registered seller VAT ID and public authority endpoint.</p>
         </c:if>
-        <div class="d-flex flex-wrap gap-2">
+        <div class="${einvoicingStore.country.isoCode eq 'PT' or einvoicingStore.country.isoCode eq 'GR' or einvoicingStore.country.isoCode eq 'RS' ? 'd-none' : 'd-flex flex-wrap gap-2'}">
             <button type="button" class="btn btn-primary" data-sandbox-send>Send synthetic test invoice</button>
             <button type="button" class="btn btn-outline-secondary" data-sandbox-status disabled>Check message status</button>
         </div>
-        <div class="invoice-transmission mt-3" data-invoice-transmission data-transmission-state="ready">
+        <div class="invoice-transmission mt-3 ${einvoicingStore.country.isoCode eq 'PT' or einvoicingStore.country.isoCode eq 'GR' or einvoicingStore.country.isoCode eq 'RS' ? 'd-none' : ''}" data-invoice-transmission data-transmission-state="ready">
             <div class="invoice-transmission-bar">
                 <p class="invoice-transmission-badge" data-sandbox-badge role="status">Ready to send</p>
                 <p class="invoice-transmission-label" data-sandbox-route-label></p>

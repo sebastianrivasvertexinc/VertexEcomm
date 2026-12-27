@@ -61,6 +61,7 @@ import jakarta.xml.bind.annotation.*;
     "reducedTotals",
     "routingDetails",
     "sdIReceiverCode",
+    "supplyThroughEcommerceIndicator",
     "thirdPartyPayment",
     "transmissionFormatCode",
     "vehicleDetails"
@@ -92,12 +93,18 @@ public class InvoiceExtensionType {
     protected RoutingDetailsType routingDetails;
     @XmlElement(name = "SdIReceiverCode")
     protected String sdIReceiverCode;
+    @XmlElement(name = "SupplyThroughEcommerceIndicator")
+    protected Boolean supplyThroughEcommerceIndicator;
     @XmlElement(name = "ThirdPartyPayment")
     protected List<ThirdPartyPaymentType> thirdPartyPayment;
     @XmlElement(name = "TransmissionFormatCode")
     protected String transmissionFormatCode;
     @XmlElement(name = "VehicleDetails")
     protected VehicleDetailsType vehicleDetails;
+
+    public void setSupplyThroughEcommerceIndicator(Boolean value) {
+        supplyThroughEcommerceIndicator = value;
+    }
 
     /**
      * Gets the value of the article73Indicator property.

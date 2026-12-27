@@ -1,13 +1,21 @@
 package com.salesmanager.shop.store.controller.order;
 
+import com.salesmanager.core.business.services.order.BelgiumInvoice;
+
 import com.fasterxml.jackson.databind.JsonNode;
 import com.salesmanager.core.business.services.order.CheckoutInvoiceOptions;
 import com.salesmanager.core.business.services.order.CountryProfileInvoice;
+import com.salesmanager.core.business.services.order.RomaniaInvoice;
+import com.salesmanager.core.business.services.order.PortugalInvoice;
 import com.salesmanager.core.business.services.reference.zone.MalaysiaState;
 import com.salesmanager.core.business.services.order.GermanyInvoice;
+import com.salesmanager.core.business.services.order.GreeceInvoice;
 import com.salesmanager.core.business.services.order.HardcodedValueFetcher;
 import com.salesmanager.core.business.services.order.PeppolCheckoutInvoice;
+import com.salesmanager.core.business.services.order.SlovakiaInvoice;
 import com.salesmanager.core.business.services.tax.SandboxInvoiceReference.Route;
+import com.salesmanager.core.business.services.tax.MexicoCheckoutInvoice;
+import com.salesmanager.core.model.common.InvoiceBuyerType;
 import com.salesmanager.core.business.services.tax.SuccessfulSandboxFields;
 import com.salesmanager.core.business.services.tax.SandboxProfiles;
 import com.salesmanager.core.model.tax.TaxConfiguration;
@@ -52,6 +60,61 @@ final class CheckoutTestBuyerFields {
             var state = MalaysiaState.find(saved.path("BuyerState").asText());
             if (state != null) result.put("billingStateList", state.zoneCode());
         }
+        if (route == Route.PORTUGAL_B2G) {
+            String vat = HardcodedValueFetcher.sandboxValue(country, "AccountingCustomerPartyVAT", config);
+            String reference = HardcodedValueFetcher.sandboxValue(country, "BuyerReference", config);
+            if (!PortugalInvoice.validVat(vat) || reference.isBlank()) return Map.of();
+            return Map.of("customerBillingVatNumber", vat, "invoice-buyer-reference", reference);
+        }
+        if ("RO".equals(country)) {
+            String taxId = HardcodedValueFetcher.sandboxValue(country, route.authority() ? "BuyerTaxIdB2G" : "BuyerTaxIdB2B", config);
+            String reference = HardcodedValueFetcher.sandboxValue(country, "BuyerReferenceB2G", config);
+            if (!RomaniaInvoice.validBuyerTaxId(taxId) || route.authority() && reference.isBlank()) return Map.of();
+            result.put("customerBillingVatNumber", RomaniaInvoice.taxId(taxId));
+            if (route.authority()) result.put("invoice-buyer-reference", reference);
+            return result;
+        }
+        if ("RS".equals(country)) return Map.of(); // Serbian TEST requires a fully registered buyer.
+        if (route.belgium()) {
+            String suffix = route.authority() ? "B2G" : "";
+            String scheme = HardcodedValueFetcher.sandboxValue(country, "ReceiverEndpointIDSchemeID" + suffix, config);
+            String endpoint = HardcodedValueFetcher.sandboxValue(country, "ReceiverEndpointID" + suffix, config);
+            String vat = HardcodedValueFetcher.sandboxValue(country,
+                    route.authority() ? "BuyerVatB2G" : "AccountingCustomerPartyVAT", config);
+            String reference = HardcodedValueFetcher.sandboxValue(country, "BuyerReferenceB2G", config);
+            if (!BelgiumInvoice.validEndpoint(scheme, endpoint)
+                    || (route.authority() ? reference.isBlank() || !BelgiumInvoice.optionalVat(vat) : !BelgiumInvoice.validVat(vat))) {
+                return Map.of();
+            }
+            result.put("invoice-peppol-scheme", scheme);
+            result.put("invoice-peppol-endpoint", endpoint);
+            if (BelgiumInvoice.validVat(vat)) result.put("customerBillingVatNumber", vat);
+            if (route.authority()) result.put("invoice-buyer-reference", reference);
+            return result;
+        }
+        if ("SK".equals(country) && config != null) {
+            String dic = route.authority() ? HardcodedValueFetcher.sandboxValue(country, "ReceiverEndpointIDB2G", config)
+                    : config.getSlovakiaSandboxBuyerDic();
+            if (!SlovakiaInvoice.validDic(dic)) return Map.of();
+            result.put("invoice-peppol-endpoint", StringUtils.deleteWhitespace(dic));
+            if (route.authority()) {
+                String reference = HardcodedValueFetcher.sandboxValue(country, "BuyerReferenceB2G", config);
+                if (StringUtils.isBlank(reference)) return Map.of();
+                result.put("invoice-buyer-reference", reference);
+                String vat = HardcodedValueFetcher.sandboxValue(country, "BuyerVatB2G", config);
+                if (SlovakiaInvoice.validVat(vat)) result.put("customerBillingVatNumber", vat);
+            }
+            return result;
+        }
+        if (route == Route.DENMARK_B2B) {
+            String scheme = HardcodedValueFetcher.sandboxValue(country, "ReceiverEndpointIDSchemeIDB2B", config);
+            String endpoint = HardcodedValueFetcher.sandboxValue(country, "ReceiverEndpointIDB2B", config);
+            String vat = HardcodedValueFetcher.sandboxValue(country, "BuyerVatB2B", config);
+            if (!PeppolCheckoutInvoice.validDenmarkEndpoint(route, scheme, endpoint)
+                    || !PeppolCheckoutInvoice.validVat(country, vat)) return Map.of();
+            return Map.of("invoice-peppol-scheme", scheme, "invoice-peppol-endpoint", endpoint,
+                    "customerBillingVatNumber", vat);
+        }
         if ("IT".equals(country)) {
             String sdi = HardcodedValueFetcher.sandboxValue(country, CountryProfileInvoice.italySdiField(route), config);
             if (!CountryProfileInvoice.italySdi(route.authority(), sdi)) return Map.of();
@@ -62,16 +125,47 @@ final class CheckoutTestBuyerFields {
             return result;
         }
         var profile = PeppolCheckoutInvoice.Country.forCode(country);
+        if ("JP".equals(country) || "AE".equals(country)) {
+            String suffix = route.authority() ? "B2G" : "B2B";
+            String scheme = HardcodedValueFetcher.sandboxValue(country, "ReceiverEndpointIDSchemeID" + suffix, config);
+            String endpoint = HardcodedValueFetcher.sandboxValue(country, "ReceiverEndpointID" + suffix, config);
+            String vat = HardcodedValueFetcher.sandboxValue(country, "BuyerVat" + suffix, config);
+            String reference = HardcodedValueFetcher.sandboxValue(country, "BuyerReference" + suffix, config);
+            if (!PeppolCheckoutInvoice.validBuyerEndpoint(profile, scheme, endpoint)
+                    || (route.authority() && reference.isBlank())
+                    || ("AE".equals(country) ? !PeppolCheckoutInvoice.validUaeBuyerTax(endpoint, vat)
+                            : !vat.isBlank() && !PeppolCheckoutInvoice.validVat(country, vat))) return Map.of();
+            result.put("invoice-peppol-scheme", scheme);
+            result.put("invoice-peppol-endpoint", endpoint);
+            result.put("customerBillingVatNumber", vat);
+            if (route.authority()) result.put("invoice-buyer-reference", reference);
+            return result;
+        }
+        if (route == Route.AUSTRALIA_B2G) {
+            String scheme = HardcodedValueFetcher.sandboxValue(country, "ReceiverEndpointIDSchemeID", config);
+            String endpoint = HardcodedValueFetcher.sandboxValue(country, "ReceiverEndpointID", config);
+            String abn = HardcodedValueFetcher.sandboxValue(country, "AccountingCustomerPartyVAT", config);
+            String reference = HardcodedValueFetcher.sandboxValue(country, "BuyerReference", config);
+            if (!PeppolCheckoutInvoice.validBuyerEndpoint(profile, scheme, endpoint)
+                    || !PeppolCheckoutInvoice.validVat(country, abn) || reference.isBlank()) return Map.of();
+            return Map.of("invoice-peppol-scheme", scheme, "invoice-peppol-endpoint", endpoint,
+                    "customerBillingVatNumber", abn, "invoice-buyer-reference", reference);
+        }
         // Older Swedish responses can contain routing data for the retired business route or the invalid TEST IDs.
         if (route == Route.SWEDEN_B2G && !CountryProfileInvoice.validEndpoint(country,
                 saved.path("ReceiverEndpointIDSchemeID").asText(), saved.path("ReceiverEndpointID").asText())) {
             saved = com.fasterxml.jackson.databind.node.MissingNode.getInstance();
         }
         String vat = saved.path("BuyerTaxId").asText(HardcodedValueFetcher.sandboxValue(country, "AccountingCustomerPartyVAT", config));
-        if (route == Route.MEXICO_B2B) {
-            result.put("customer.billing.company", HardcodedValueFetcher.sandboxValue(country, "BuyerLegalName", config));
-            result.put("billingPostalCode", HardcodedValueFetcher.sandboxValue(country, "BuyerFiscalPostalCode", config));
-            result.put("mexico-cfdi-rfc", vat);
+        if (route.mexico()) {
+            var type = route.authority() ? InvoiceBuyerType.PUBLIC_AUTHORITY : InvoiceBuyerType.BUSINESS;
+            java.util.function.Function<String, String> fiscal = field -> HardcodedValueFetcher.sandboxValue(country,
+                    MexicoCheckoutInvoice.fiscalField(type, field), config);
+            String rfc = fiscal.apply("AccountingCustomerPartyVAT");
+            String name = fiscal.apply("BuyerLegalName");
+            String zip = fiscal.apply("BuyerFiscalPostalCode");
+            if (!MexicoCheckoutInvoice.validRfc(rfc) || name.isBlank() || !zip.matches("[0-9]{5}")) return Map.of();
+            return Map.of("customer.billing.company", name, "billingPostalCode", zip, "mexico-cfdi-rfc", rfc);
         } else if (profile == null || PeppolCheckoutInvoice.hasSeparateBusinessRoute(country) || PeppolCheckoutInvoice.validVat(country, vat)) {
             result.put("customerBillingVatNumber", vat);
         }
@@ -100,6 +194,8 @@ final class CheckoutTestBuyerFields {
                 result.put("customer.billing.city", HardcodedValueFetcher.checkoutTestValue(country, "BuyerCity"));
                 result.put("billingPostalCode", HardcodedValueFetcher.checkoutTestValue(country, "BuyerPostalCode"));
             }
+            if (route == Route.GREECE_B2G && (!CountryProfileInvoice.validEndpoint(country, scheme, endpoint)
+                    || !GreeceInvoice.validVat(vat))) return Map.of();
             boolean valid = route == Route.SWEDEN_B2G ? CountryProfileInvoice.validEndpoint(country, scheme, endpoint)
                     : profile == null || PeppolCheckoutInvoice.validBuyerEndpoint(profile, scheme, endpoint);
             if (valid) {

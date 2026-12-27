@@ -96,11 +96,14 @@ public final class CountryProfileInvoice {
     }
 
     public static boolean hasEndpoints(String country) {
-        return !"IT".equals(country)
-                && StringUtils.isNotBlank(HardcodedValueFetcher.sandboxValue(country, "ReceiverEndpointID"));
+        return !"PT".equals(country) && !"RO".equals(country) && ("RS".equals(country) || "GR".equals(country) || (!"IT".equals(country)
+                && StringUtils.isNotBlank(HardcodedValueFetcher.sandboxValue(country, "ReceiverEndpointID"))));
     }
 
     public static boolean validEndpoint(String country, String scheme, String endpoint) {
+        if ("GR".equals(country)) return GreeceInvoice.validEndpoint(scheme, endpoint);
+        if ("RS".equals(country)) return SerbiaInvoice.ENDPOINT_SCHEME.equals(scheme)
+                && SerbiaInvoice.validPib(endpoint);
         if ("SE".equals(country)) {
             if (endpoint == null) return false;
             if ("0007".equals(scheme)) return validSwedishOrganisationNumber(endpoint);
@@ -222,6 +225,22 @@ public final class CountryProfileInvoice {
             throw new IllegalArgumentException("Select a matching country invoice route.");
         }
         String country = route.country();
+        if (route == Route.PORTUGAL_B2G) {
+            PortugalInvoice.validateSeller(store);
+            return;
+        }
+        if (route == Route.GREECE_B2G) {
+            GreeceInvoice.validateSeller(store);
+            return;
+        }
+        if (route == Route.SERBIA_B2B) {
+            SerbiaInvoice.validateSeller(store);
+            return;
+        }
+        if ("RO".equals(country)) {
+            RomaniaInvoice.validateSeller(store);
+            return;
+        }
         if (!route.receiver().equals(HardcodedValueFetcher.sandboxValue(country, "Receiver", settings))
                 || (route != Route.SWEDEN_B2G && !"IT".equals(country) && StringUtils.isBlank(sender(country, settings)))) {
             throw new IllegalArgumentException("Check the Vertex TEST sender and receiver for " + country + ".");
@@ -263,6 +282,18 @@ public final class CountryProfileInvoice {
     }
 
     static void validateBuyer(Route route, Billing buyer) {
+        if (route == Route.SERBIA_B2B) {
+            SerbiaInvoice.validateBuyer(buyer);
+            return;
+        }
+        if (route == Route.PORTUGAL_B2G) {
+            PortugalInvoice.validateBuyer(buyer);
+            return;
+        }
+        if (route == Route.GREECE_B2G) {
+            GreeceInvoice.validateBuyer(buyer);
+            return;
+        }
         if ("IT".equals(route.country())) {
             if (buyer.getBuyerType() != (route.authority() ? InvoiceBuyerType.PUBLIC_AUTHORITY : InvoiceBuyerType.BUSINESS)
                     || buyer.getCountry() == null || !"IT".equals(buyer.getCountry().getIsoCode())
@@ -290,6 +321,7 @@ public final class CountryProfileInvoice {
             }
             validateDutchBuyer(buyer.getPeppolScheme(), buyer.getPeppolEndpoint(), buyer.getVatNumber());
         }
+        if ("RO".equals(route.country())) RomaniaInvoice.validateBuyer(buyer);
         boolean government = buyer.getBuyerType() == InvoiceBuyerType.PUBLIC_AUTHORITY;
         if (buyer.getBuyerType() == null || route.authority() != government || !EInvoiceRouting.businessNamed(buyer)
                 || StringUtils.isBlank(buyer.getVatNumber()) || (government && StringUtils.isBlank(buyer.getBuyerReference()))
@@ -300,6 +332,53 @@ public final class CountryProfileInvoice {
 
     static String value(Route route, TaxConfiguration settings, Billing buyer, String field) {
         String country = route.country();
+        if (route == Route.PORTUGAL_B2G) {
+            return switch (field) {
+                case "Receiver" -> route.receiver();
+                case "InvoiceTypeCode" -> "380";
+                case "TaxSchemeID" -> "VAT";
+                case "TaxCategoryId" -> "S";
+                case "DecimalScale", "DecimalScalePercent" -> "2";
+                case "BuyerReference" -> buyer.getBuyerReference().trim();
+                default -> "";
+            };
+        }
+        if (route == Route.GREECE_B2G) {
+            return switch (field) {
+                case "Receiver" -> route.receiver();
+                case "InvoiceTypeCode" -> "380";
+                case "TaxSchemeID" -> "VAT";
+                case "TaxCategoryId" -> "S";
+                case "DecimalScale", "DecimalScalePercent" -> "2";
+                case "BuyerReference" -> buyer.getBuyerReference().trim();
+                case "ReceiverEndpointIDSchemeID" -> "9933";
+                case "ReceiverEndpointID" -> buyer.getPeppolEndpoint().trim();
+                default -> "";
+            };
+        }
+        if (route == Route.SERBIA_B2B) {
+            return switch (field) {
+                case "Receiver" -> route.receiver();
+                case "InvoiceTypeCode" -> "380";
+                case "TaxSchemeID" -> "VAT";
+                case "TaxCategoryId" -> "S";
+                case "DecimalScale", "DecimalScalePercent" -> "2";
+                case "ReceiverEndpointIDSchemeID" -> SerbiaInvoice.ENDPOINT_SCHEME;
+                case "ReceiverEndpointID" -> buyer.getPeppolEndpoint();
+                default -> "";
+            };
+        }
+        if ("RO".equals(country)) {
+            return switch (field) {
+                case "Receiver" -> route.receiver();
+                case "InvoiceTypeCode" -> RomaniaInvoice.SALES_INVOICE;
+                case "TaxSchemeID" -> "VAT";
+                case "TaxCategoryId" -> "S";
+                case "DecimalScale", "DecimalScalePercent" -> "2";
+                case "BuyerReference" -> StringUtils.trimToEmpty(buyer.getBuyerReference());
+                default -> "";
+            };
+        }
         String fallback = HardcodedValueFetcher.sandboxValue(country, field, settings);
         if ("IT".equals(country)) {
             return switch (field) {

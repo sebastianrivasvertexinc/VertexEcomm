@@ -29,6 +29,7 @@ public class PersistableCustomerPopulator extends
 				address.setPeppolEndpoint(source.getBilling().getPeppolEndpoint());
 				address.setLeitwegId(source.getBilling().getLeitwegId());
 				address.setBuyerReference(source.getBilling().getBuyerReference());
+				address.setCompanyRegistrationNumber(source.getBilling().getCompanyRegistrationNumber());
 				address.setFirstName(source.getBilling().getFirstName());
 				address.setLastName(source.getBilling().getLastName());
 				address.setPostalCode(source.getBilling().getPostalCode());

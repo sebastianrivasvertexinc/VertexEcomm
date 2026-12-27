@@ -5,19 +5,27 @@ import com.salesmanager.core.business.services.tax.SandboxInvoiceReference.Route
 import com.salesmanager.core.business.services.tax.ecosio.vrbl.oasis.names.specification.ubl.schema.xsd.commonaggregatecomponents_2.AddressType;
 import com.salesmanager.core.business.services.tax.ecosio.vrbl.oasis.names.specification.ubl.schema.xsd.commonaggregatecomponents_2.AllowanceChargeType;
 import com.salesmanager.core.business.services.tax.ecosio.vrbl.oasis.names.specification.ubl.schema.xsd.commonaggregatecomponents_2.BranchType;
+import com.salesmanager.core.business.services.tax.ecosio.vrbl.oasis.names.specification.ubl.schema.xsd.commonaggregatecomponents_2.PeriodType;
 import com.salesmanager.core.business.services.tax.ecosio.vrbl.oasis.names.specification.ubl.schema.xsd.commonbasiccomponents_2.AmountType;
 import com.salesmanager.core.business.services.tax.ecosio.vrbl.oasis.names.specification.ubl.schema.xsd.commonbasiccomponents_2.BaseAmountType;
 import com.salesmanager.core.business.services.tax.ecosio.vrbl.oasis.names.specification.ubl.schema.xsd.commonbasiccomponents_2.BaseQuantityType;
 import com.salesmanager.core.business.services.tax.ecosio.vrbl.oasis.names.specification.ubl.schema.xsd.commonbasiccomponents_2.ChargeIndicatorType;
 import com.salesmanager.core.business.services.tax.ecosio.vrbl.oasis.names.specification.ubl.schema.xsd.commonbasiccomponents_2.CompanyIDType;
 import com.salesmanager.core.business.services.tax.ecosio.vrbl.oasis.names.specification.ubl.schema.xsd.commonbasiccomponents_2.CountrySubentityType;
+import com.salesmanager.core.business.services.tax.ecosio.vrbl.oasis.names.specification.ubl.schema.xsd.commonbasiccomponents_2.EndDateType;
 import com.salesmanager.core.business.services.tax.ecosio.vrbl.oasis.names.specification.ubl.schema.xsd.commonbasiccomponents_2.IDType;
+import com.salesmanager.core.business.services.tax.ecosio.vrbl.oasis.names.specification.ubl.schema.xsd.commonbasiccomponents_2.PaymentChannelCodeType;
+import com.salesmanager.core.business.services.tax.ecosio.vrbl.oasis.names.specification.ubl.schema.xsd.commonaggregatecomponents_2.PartyIdentificationType;
+import com.salesmanager.core.business.services.tax.ecosio.vrbl.oasis.names.specification.ubl.schema.xsd.commonaggregatecomponents_2.PartyType;
+import com.salesmanager.core.business.services.tax.ecosio.vrbl.oasis.names.specification.ubl.schema.xsd.commonbasiccomponents_2.StartDateType;
+import com.salesmanager.core.business.services.tax.ecosio.vrbl.oasis.names.specification.ubl.schema.xsd.commonbasiccomponents_2.TaxInclusiveLineExtensionAmountType;
 import com.salesmanager.core.business.services.tax.ecosio.vrbl.oasis.names.specification.ubl.schema.xsd.invoice_2.InvoiceType;
 import com.salesmanager.core.business.services.tax.ecosio.vrbl.vertexinc.vrbl.extensioncomponent._1.InvoiceExtensionType;
 import com.salesmanager.core.business.services.tax.vertex.VtxTaxCalc;
 import com.salesmanager.core.model.common.InvoiceBuyerType;
 import com.salesmanager.core.model.merchant.MerchantStore;
 import com.salesmanager.core.model.order.Order;
+import com.salesmanager.core.model.payments.PaymentType;
 import com.salesmanager.core.model.reference.zone.Zone;
 import com.salesmanager.core.model.tax.TaxConfiguration;
 import org.apache.commons.lang3.StringUtils;
@@ -27,6 +35,14 @@ import java.nio.file.Path;
 import java.util.Locale;
 
 public final class PeppolCheckoutInvoice {
+    public static final String AE_PROFILE = "urn:vertexinc:vrbl:billing:1";
+    public static final String AE_CUSTOMIZATION = AE_PROFILE + "#Invoice#VRBL-Invoice-AE-1p0";
+    public static final String JP_CUSTOMIZATION = "urn:vertexinc:vrbl:billing:1#Invoice#VRBL-Invoice-JP-1p0";
+    public static final String JP_PROFILE = "urn:vertexinc:vrbl:billing:1";
+    public static final String AU_CUSTOMIZATION = "urn:vertexinc:billing:1#Invoice#VRBL-Invoice-AU-1p0";
+    public static final String AU_PROFILE = "urn:vertexinc:billing:1";
+    private static final int[] ABN_WEIGHTS = {10, 1, 3, 5, 7, 9, 11, 13, 15, 17, 19};
+
     private PeppolCheckoutInvoice() { }
 
     public enum Country {
@@ -39,6 +55,7 @@ public final class PeppolCheckoutInvoice {
         HR("EUR", "croatia", Route.CROATIA_B2G, Route.CROATIA_B2G.receiver()),
         FI("EUR", "finland", Route.FINLAND_B2G, Route.FINLAND_B2G.receiver()),
         IS("ISK", "iceland", Route.ICELAND_B2G, Route.ICELAND_B2G.receiver()),
+        JP("JPY", "japan", Route.JAPAN_B2G, Route.JAPAN_B2G.receiver()),
         LV("EUR", "latvia", Route.LATVIA_B2G, Route.LATVIA_B2G.receiver()),
         LU("EUR", "luxembourg", Route.LUXEMBOURG_B2G, Route.LUXEMBOURG_B2G.receiver()),
         LT("EUR", "lithuania", Route.LITHUANIA_B2G, Route.LITHUANIA_B2G.receiver()),
@@ -71,7 +88,7 @@ public final class PeppolCheckoutInvoice {
         }
 
         public boolean authorityOnly() {
-            return this != ES && this != AE;
+            return this != ES && this != AE && this != DK && this != IS && this != JP;
         }
     }
 
@@ -110,7 +127,7 @@ public final class PeppolCheckoutInvoice {
         Country profile = Country.forCode(country);
         if (profile == null) return false;
         return switch (profile) {
-            case AU -> value.matches("[0-9]{11}");
+            case AU -> validAustralianAbn(value);
             case ES -> value.matches("ES[A-Z0-9][0-9]{7}[A-Z0-9]");
             case SI -> value.matches("SI[0-9]{8}");
             case DK -> value.matches("DK[0-9]{8}");
@@ -118,6 +135,7 @@ public final class PeppolCheckoutInvoice {
             case FR -> value.matches("FR[A-Z0-9]{2}[0-9]{9}");
             case HR -> value.matches("HR[0-9]{11}");
             case FI -> value.matches("FI[0-9]{8}");
+            case JP -> value.matches("T[0-9]{13}");
             case IS -> value.matches("IS[0-9]{5,6}");
             case LV -> value.matches("LV[0-9]{11}");
             case LU -> value.matches("LU[0-9]{8}");
@@ -125,27 +143,36 @@ public final class PeppolCheckoutInvoice {
             case NO -> value.matches("NO[0-9]{9}MVA");
             case GB -> value.matches("GB([0-9]{9}([0-9]{3})?|(GD|HA)[0-9]{3})");
             case IE -> value.matches("IE([0-9]{7}[A-Z]{1,2}|[0-9][A-Z][0-9]{5}[A-Z])");
-            case AE -> value.matches("[0-9]{15}");
+            case AE -> value.matches("1[0-9]{12}03");
         };
+    }
+
+    private static boolean validAustralianAbn(String value) {
+        if (!value.matches("[0-9]{11}")) return false;
+        int sum = -10;
+        for (int index = 0; index < ABN_WEIGHTS.length; index++) {
+            sum += (value.charAt(index) - '0') * ABN_WEIGHTS[index];
+        }
+        return sum % 89 == 0;
     }
 
     public static boolean validSeller(TaxConfiguration configuration, MerchantStore store) {
         Country country = Country.forCode(EInvoiceRouting.countryCode(store.getCountry()));
         if (country == null) return false;
         String iban = PeppolOrderInvoice.compact(configuration.getPeppolCheckoutPayeeIban());
-        return StringUtils.isNoneBlank(configuration.getPeppolCheckoutSender(), store.getStorename(),
+        return (country == Country.IS || country == Country.JP || StringUtils.isNotBlank(configuration.getPeppolCheckoutSender()))
+                && StringUtils.isNoneBlank(store.getStorename(),
                 store.getStoreaddress(), store.getStorecity(),
                 store.getStorephone(), store.getStoreEmailAddress())
                 && (country == Country.AE ? emirate(store.getZone(), store.getStorestateprovince()) != null
+                        && StringUtils.isNoneBlank(configuration.getUaeSellerTradeLicense(), configuration.getUaeSellerLicensingAuthority())
                         : StringUtils.isNotBlank(store.getStorepostalcode()))
                 && validVat(country.name(), store.getVatNumber())
                 && validSellerEndpoint(country, configuration.getPeppolCheckoutSellerScheme(), configuration.getPeppolCheckoutSellerEndpoint())
                 && (country != Country.FR || (!FranceFlux.bic(configuration).isEmpty()
                         && configuration.getPeppolCheckoutSellerEndpoint().trim().startsWith(FranceFlux.siren(store.getVatNumber()))))
-                && (country != Country.IS || !icelandRegistrationId(true, configuration.getPeppolCheckoutSellerScheme(),
-                        configuration.getPeppolCheckoutSellerEndpoint()).isBlank())
-                && (country == Country.AU || (iban.matches(switch (country) {
-                    case AU -> "";
+                && (country == Country.AU || country == Country.JP || country == Country.AE && iban.isEmpty() || (iban.matches(switch (country) {
+                    case AU, JP -> "";
                     case ES -> "ES[0-9]{22}";
                     case SI -> "SI[0-9]{17}";
                     case DK -> "DK[0-9]{16}";
@@ -173,13 +200,20 @@ public final class PeppolCheckoutInvoice {
         if (!GermanyInvoice.validEndpoint(scheme, endpoint)) return false;
         return switch (country) {
             case FR -> FranceFlux.endpoint(scheme, endpoint, true);
-            case AU -> "0151".equals(scheme.trim()) && validVat("AU", endpoint);
+            case AU -> "0151".equals(scheme.trim()) && validAustralianAbn(endpoint.trim());
             case AE -> "0235".equals(scheme.trim()) && endpoint.trim().matches("[0-9]{10}");
             case DK -> switch (scheme.trim()) {
                 case "0184" -> endpoint.trim().matches("(?:DK)?[0-9]{8}");
                 case "0198" -> endpoint.trim().matches("DK[0-9]{8}");
-                default -> true;
+                case "0088" -> validGln(endpoint.trim());
+                default -> false;
             };
+            case JP -> switch (scheme.trim()) {
+                case "0188" -> endpoint.trim().matches("[0-9]{13}");
+                case "0221" -> endpoint.trim().matches("T[0-9]{13}");
+                default -> false;
+            };
+            case IS -> "0196".equals(scheme.trim()) && endpoint.trim().matches("[0-9]{10}");
             case NO -> "0192".equals(scheme.trim()) && endpoint.trim().matches("[0-9]{9}");
             case IE -> switch (scheme.trim()) {
                 case "9935" -> endpoint.trim().equals(PeppolOrderInvoice.compact(endpoint)) && validVat("IE", endpoint);
@@ -190,7 +224,13 @@ public final class PeppolCheckoutInvoice {
         };
     }
 
-    private static boolean validGln(String value) {
+    public static boolean validDenmarkEndpoint(Route route, String scheme, String endpoint) {
+        return validEndpoint(Country.DK, scheme, endpoint)
+                && (route != Route.DENMARK_B2B || "0088".equals(scheme.trim())
+                    || ("0184".equals(scheme.trim()) && endpoint.trim().startsWith("DK")));
+    }
+
+    static boolean validGln(String value) {
         if (!value.matches("[0-9]{13}")) return false;
         int sum = 0;
         for (int index = 0; index < value.length(); index++) {
@@ -219,16 +259,34 @@ public final class PeppolCheckoutInvoice {
         var delivery = order.getDelivery();
         if (country == Country.AE && (emirate(buyer.getZone(), buyer.getState()) == null
                 || (delivery != null && delivery.getCountry() != null
-                        && emirate(delivery.getZone(), delivery.getState()) == null))) {
+                        && (!StringUtils.isNoneBlank(delivery.getAddress(), delivery.getCity())
+                            || emirate(delivery.getZone(), delivery.getState()) == null))
+                || !validUaeBuyerTax(buyer.getPeppolEndpoint(), buyer.getVatNumber())
+                || (order.getPaymentType() == PaymentType.DIRECTBANK && StringUtils.isBlank(configuration.getPeppolCheckoutPayeeIban()))
+                || tax.data.getlineItems().stream().anyMatch(line -> line.getTaxes().getFirst().getNominalRate() != 0.05))) {
             return null;
         }
+        if (country == Country.JP) {
+            if (StringUtils.isNotBlank(buyer.getVatNumber()) && !validVat("JP", buyer.getVatNumber())) return null;
+            if (tax.data.getlineItems().stream().anyMatch(line -> {
+                double rate = line.getTaxes().getFirst().getNominalRate();
+                return rate != 0.08 && rate != 0.10;
+            })) return null;
+            if (buyer.getBuyerType() == InvoiceBuyerType.BUSINESS) return country;
+        }
         if (buyer.getBuyerType() == InvoiceBuyerType.BUSINESS && !country.authorityOnly()
-                && validVat(country.name(), buyer.getVatNumber())
+                && (country == Country.AE || validVat(country.name(), buyer.getVatNumber()))
+                && (country != Country.DK || (validDenmarkEndpoint(Route.DENMARK_B2B,
+                        buyer.getPeppolScheme(), buyer.getPeppolEndpoint())
+                    && validDenmarkEndpoint(Route.DENMARK_B2B, configuration.getPeppolCheckoutSellerScheme(),
+                            configuration.getPeppolCheckoutSellerEndpoint())))
                 && (country == Country.AE || EInvoiceRouting.verifiedBusiness(buyer))) {
             return country;
         }
         if (buyer.getBuyerType() == InvoiceBuyerType.PUBLIC_AUTHORITY
                 && StringUtils.isNotBlank(buyer.getBuyerReference())
+                && (country != Country.AU || StringUtils.isBlank(buyer.getVatNumber()) || validVat("AU", buyer.getVatNumber()))
+                && (country != Country.IS || StringUtils.isBlank(buyer.getVatNumber()) || validVat("IS", buyer.getVatNumber()))
                 && (country != Country.FR || buyer.getBuyerReference().trim().length() <= 50)) {
             return country;
         }
@@ -236,36 +294,26 @@ public final class PeppolCheckoutInvoice {
     }
 
     static boolean supportsReceiver(String receiver) {
-        if (Route.SPAIN_B2G.receiver().equals(receiver)) return true;
+        if (Route.SPAIN_B2G.receiver().equals(receiver) || Route.DENMARK_B2B.receiver().equals(receiver)) return true;
         for (Country country : Country.values()) {
             if (country.receiver.equals(receiver)) return true;
         }
         return false;
     }
 
-    // The Iceland TEST receiver's Peppol scheme differs from its legal registration scheme.
-    // Only reuse registered identities for the exact party configured in the profile.
-    private static String icelandRegistrationId(boolean seller, String scheme, String endpoint) {
-        String prefix = seller ? "Sender" : "Receiver";
-        String id = "0196".equals(scheme.trim()) ? endpoint.trim() : "";
-        if (scheme.trim().equals(HardcodedValueFetcher.sandboxValue("IS", prefix + "EndpointIDSchemeID"))
-                && endpoint.trim().equals(HardcodedValueFetcher.sandboxValue("IS", prefix + "EndpointID"))) {
-            id = HardcodedValueFetcher.sandboxValue("IS", seller ? "SellerLegalRegistrationID" : "BuyerLegalRegistrationID");
-        }
-        return id;
-    }
-
     public static boolean validBuyerEndpoint(Country country, String scheme, String endpoint) {
-        return validEndpoint(country, scheme, endpoint)
-                && (country != Country.IS || !icelandRegistrationId(false, scheme, endpoint).isBlank());
+        return validEndpoint(country, scheme, endpoint);
     }
 
-    private static CompanyIDType icelandRegistration(boolean seller, String scheme, String endpoint) {
-        String id = icelandRegistrationId(seller, scheme, endpoint);
-        if (id.isBlank()) throw new IllegalArgumentException("Use the Iceland TEST party or its 0196 legal registration endpoint.");
+    public static boolean validUaeBuyerTax(String endpoint, String vat) {
+        return StringUtils.isBlank(vat)
+                ? StringUtils.trimToEmpty(endpoint).matches("1[0-9]{9}") : validVat("AE", vat);
+    }
+
+    private static CompanyIDType icelandRegistration(String endpoint) {
         var registration = new CompanyIDType();
         registration.setSchemeID("0196");
-        registration.setValue(id);
+        registration.setValue(endpoint.trim());
         return registration;
     }
 
@@ -274,6 +322,10 @@ public final class PeppolCheckoutInvoice {
         registration.setSchemeID("0151");
         registration.setValue(PeppolOrderInvoice.compact(abn));
         return registration;
+    }
+
+    public static String japanSender(String vat) {
+        return validVat("JP", vat) ? PeppolOrderInvoice.compact(vat).substring(1) : "";
     }
 
     public static String peppolBisCustomization(String country) {
@@ -286,12 +338,39 @@ public final class PeppolCheckoutInvoice {
 
     static void apply(InvoiceType invoice, InvoiceExtensionType extension, Order order, MerchantStore store,
             TaxConfiguration configuration, Country country, String receiver) {
-        var seller = new PeppolOrderInvoice.Seller(configuration.getPeppolCheckoutSender(),
+        String sender = switch (country) {
+            case JP -> japanSender(store.getVatNumber());
+            case IS -> PeppolOrderInvoice.compact(store.getVatNumber());
+            default -> configuration.getPeppolCheckoutSender();
+        };
+        var seller = new PeppolOrderInvoice.Seller(sender,
                 configuration.getPeppolCheckoutSellerScheme(), configuration.getPeppolCheckoutSellerEndpoint(),
                 store.getVatNumber(), configuration.getPeppolCheckoutPayeeIban());
         String buyerReference = order.getBilling().getBuyerType() == InvoiceBuyerType.PUBLIC_AUTHORITY
                 ? order.getBilling().getBuyerReference().trim() : order.getId().toString();
         PeppolOrderInvoice.apply(invoice, extension, order, store, receiver, seller, buyerReference);
+        if (country == Country.JP) {
+            invoice.getCustomizationID().setValue(JP_CUSTOMIZATION);
+            invoice.getProfileID().setValue(JP_PROFILE);
+            var period = new PeriodType();
+            period.setStartDate(new StartDateType());
+            period.setEndDate(new EndDateType());
+            period.getStartDate().setValue(invoice.getIssueDate().getValue());
+            period.getEndDate().setValue(invoice.getIssueDate().getValue());
+            invoice.getInvoicePeriod().add(period);
+            extension.getRoutingDetails().setReceiverDetails(null);
+            invoice.getPaymentMeans().clear();
+            var buyerTax = invoice.getAccountingCustomerParty().getParty().getPartyTaxScheme();
+            buyerTax.clear();
+            if (validVat("JP", order.getBilling().getVatNumber())) {
+                buyerTax.add(PeppolOrderInvoice.vatScheme(order.getBilling().getVatNumber()));
+            }
+            for (var line : invoice.getInvoiceLine()) {
+                line.getTaxTotal().clear();
+                line.getPrice().setUBLExtensions(null);
+                line.setItemPriceExtension(null);
+            }
+        }
         if (country == Country.IE) {
             var routing = extension.getRoutingDetails();
             String configuredReceiver = HardcodedValueFetcher.sandboxValue("IE", "Receiver", configuration);
@@ -307,25 +386,38 @@ public final class PeppolCheckoutInvoice {
         }
         if (country == Country.IS) {
             var buyer = order.getBilling();
+            extension.getRoutingDetails().setReceiverDetails(null);
             invoice.getAccountingSupplierParty().getParty().getPartyLegalEntity().getFirst()
-                    .setCompanyID(icelandRegistration(true, seller.scheme(), seller.endpoint()));
+                    .setCompanyID(icelandRegistration(seller.endpoint()));
             invoice.getAccountingCustomerParty().getParty().getPartyLegalEntity().getFirst()
-                    .setCompanyID(icelandRegistration(false, buyer.getPeppolScheme(), buyer.getPeppolEndpoint()));
+                    .setCompanyID(icelandRegistration(buyer.getPeppolEndpoint()));
+            var buyerTaxSchemes = invoice.getAccountingCustomerParty().getParty().getPartyTaxScheme();
+            if (buyerTaxSchemes.isEmpty() && validVat("IS", buyer.getVatNumber())) {
+                buyerTaxSchemes.add(PeppolOrderInvoice.vatScheme(buyer.getVatNumber()));
+            }
             invoice.getPaymentMeans().getFirst().getPaymentMeansCode().setValue("31");
         }
-        if (country == Country.NO || country == Country.GB || country == Country.AE) {
+        if (country == Country.NO || country == Country.GB) {
             invoice.getPaymentMeans().getFirst().getPaymentMeansCode().setValue("30");
         }
         if (country == Country.AU) {
+            invoice.getCustomizationID().setValue(AU_CUSTOMIZATION);
+            invoice.getProfileID().setValue(AU_PROFILE);
+            extension.getRoutingDetails().setReceiverDetails(null);
             invoice.getPaymentMeans().clear();
             var supplier = invoice.getAccountingSupplierParty().getParty();
             var buyer = invoice.getAccountingCustomerParty().getParty();
             supplier.getPartyLegalEntity().getFirst().setCompanyID(australianRegistration(seller.vat()));
             var billing = order.getBilling();
-            String buyerAbn = validVat("AU", billing.getVatNumber()) ? billing.getVatNumber() : billing.getPeppolEndpoint();
+            String buyerAbn = StringUtils.defaultIfBlank(billing.getVatNumber(), billing.getPeppolEndpoint());
             buyer.getPartyLegalEntity().getFirst().setCompanyID(australianRegistration(buyerAbn));
             supplier.getPartyTaxScheme().getFirst().getTaxScheme().getID().setValue("GST");
-            buyer.getPartyTaxScheme().forEach(scheme -> scheme.getTaxScheme().getID().setValue("GST"));
+            buyer.getPartyTaxScheme().clear();
+            for (var line : invoice.getInvoiceLine()) {
+                line.getTaxTotal().clear();
+                line.getPrice().setUBLExtensions(null);
+                line.setItemPriceExtension(null);
+            }
         }
         if (country == Country.DK || country == Country.NO) {
             var supplier = invoice.getAccountingSupplierParty().getParty();
@@ -336,8 +428,35 @@ public final class PeppolCheckoutInvoice {
             supplier.getPartyLegalEntity().getFirst().setCompanyID(registration);
         }
         if (country == Country.DK) {
+            boolean oioubl = Route.DENMARK_B2B.receiver().equals(receiver);
+            var supplier = invoice.getAccountingSupplierParty().getParty();
+            var buyer = invoice.getAccountingCustomerParty().getParty();
+            var billing = order.getBilling();
+            extension.getRoutingDetails().setSender(PeppolOrderInvoice.compact(seller.vat()));
+            extension.getRoutingDetails().setReceiverDetails(null);
+            addDenmarkPartyId(supplier, PeppolOrderInvoice.compact(seller.vat()));
+            if (StringUtils.isAllBlank(billing.getFirstName(), billing.getLastName())) buyer.getContact().setName(null);
+            if (oioubl) {
+                var contactId = new IDType();
+                contactId.setValue(StringUtils.defaultIfBlank(StringUtils.trimToNull(order.getCustomerEmailAddress()), "-"));
+                buyer.getContact().setID(contactId);
+            }
+            if (validVat("DK", billing.getVatNumber())) {
+                String vat = PeppolOrderInvoice.compact(billing.getVatNumber());
+                var registration = new CompanyIDType();
+                registration.setSchemeID("0184");
+                registration.setValue(vat);
+                buyer.getPartyLegalEntity().getFirst().setCompanyID(registration);
+                if (buyer.getPartyTaxScheme().isEmpty()) buyer.getPartyTaxScheme().add(PeppolOrderInvoice.vatScheme(vat));
+                if (oioubl) addDenmarkPartyId(buyer, vat);
+            }
             var payment = invoice.getPaymentMeans().getFirst();
             payment.getPaymentMeansCode().setValue("42");
+            if (oioubl) {
+                var channel = new PaymentChannelCodeType();
+                channel.setValue("DK:BANK");
+                payment.setPaymentChannelCode(channel);
+            }
             String iban = PeppolOrderInvoice.compact(seller.iban());
             var account = payment.getPayeeFinancialAccount();
             account.getID().setValue(iban.substring(8));
@@ -350,7 +469,22 @@ public final class PeppolCheckoutInvoice {
             var buyer = order.getBilling();
             var supplierParty = invoice.getAccountingSupplierParty().getParty();
             var buyerParty = invoice.getAccountingCustomerParty().getParty();
-            invoice.getCustomizationID().setValue("urn:vertexinc:vrbl:billing:1#Invoice#VRBL-Invoice-AE-1p0");
+            invoice.getCustomizationID().setValue(AE_CUSTOMIZATION);
+            invoice.getProfileID().setValue(AE_PROFILE);
+            extension.setSupplyThroughEcommerceIndicator(true);
+            var payment = invoice.getPaymentMeans().getFirst();
+            payment.getPaymentMeansCode().setValue(switch (order.getPaymentType()) {
+                case DIRECTBANK -> "30";
+                case CREDITCARD -> "54";
+                case PAYPAL -> "68";
+                case null, default -> "1";
+            });
+            if (order.getPaymentType() != PaymentType.DIRECTBANK) payment.setPayeeFinancialAccount(null);
+            var licence = new CompanyIDType();
+            licence.setValue(configuration.getUaeSellerTradeLicense().trim());
+            licence.setSchemeAgencyID("TL");
+            licence.setSchemeAgencyName(configuration.getUaeSellerLicensingAuthority().trim());
+            supplierParty.getPartyLegalEntity().getFirst().setCompanyID(licence);
             addUaePriceDetails(invoice);
             extension.getRoutingDetails().setReceiverDetails(buyer.getPeppolScheme().trim() + ":" + buyer.getPeppolEndpoint().trim());
             setEmirate(supplierParty.getPostalAddress(), emirate(store.getZone(), store.getStorestateprovince()));
@@ -359,15 +493,32 @@ public final class PeppolCheckoutInvoice {
             if (delivery != null && delivery.getCountry() != null) {
                 setEmirate(invoice.getDelivery().getFirst().getDeliveryLocation().getAddress(),
                         emirate(delivery.getZone(), delivery.getState()));
+            } else {
+                invoice.getDelivery().getFirst().getDeliveryLocation().setAddress(buyerParty.getPostalAddress());
             }
-            if (validVat(country.name(), buyer.getVatNumber()) && buyerParty.getPartyTaxScheme().isEmpty()) {
+            buyerParty.getPartyTaxScheme().clear();
+            if (validVat(country.name(), buyer.getVatNumber())) {
                 buyerParty.getPartyTaxScheme().add(PeppolOrderInvoice.vatScheme(buyer.getVatNumber()));
             }
         }
     }
 
+    private static void addDenmarkPartyId(PartyType party, String vat) {
+        var identification = new PartyIdentificationType();
+        var id = new IDType();
+        id.setSchemeID("0184");
+        id.setValue(vat);
+        identification.setID(id);
+        party.getPartyIdentification().add(identification);
+    }
+
     private static void addUaePriceDetails(InvoiceType invoice) {
         for (var line : invoice.getInvoiceLine()) {
+            var gross = new TaxInclusiveLineExtensionAmountType();
+            gross.setValue(line.getLineExtensionAmount().getValue()
+                    .add(line.getTaxTotal().getFirst().getTaxAmount().getValue()));
+            gross.setCurrencyID(line.getLineExtensionAmount().getCurrencyID());
+            line.setTaxInclusiveLineExtensionAmount(gross);
             var price = line.getPrice();
             var baseQuantity = new BaseQuantityType();
             baseQuantity.setValue(BigDecimal.ONE);
@@ -394,6 +545,9 @@ public final class PeppolCheckoutInvoice {
         var subdivision = new CountrySubentityType();
         subdivision.setValue(code);
         address.setCountrySubentity(subdivision);
+        if (address.getPostalZone() != null && StringUtils.isBlank(address.getPostalZone().getValue())) {
+            address.setPostalZone(null);
+        }
     }
 
     public static String emirate(Zone zone, String state) {

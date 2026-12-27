@@ -1,5 +1,6 @@
 package com.salesmanager.shop.populator.order;
 
+import com.salesmanager.core.business.services.order.PortugalInvoice;
 import java.math.BigDecimal;
 import java.util.Date;
 import java.util.HashSet;
@@ -123,6 +124,7 @@ public class PersistableOrderApiPopulator extends AbstractDataPopulator<Persista
 			if(source.getAttributes() != null && source.getAttributes().size() > 0) {
 				Set<OrderAttribute> attrs = new HashSet<OrderAttribute>();
 				for(com.salesmanager.shop.model.order.OrderAttribute attribute : source.getAttributes()) {
+					if (PortugalInvoice.isFiscalAttribute(attribute.getKey())) continue;
 					OrderAttribute attr = new OrderAttribute();
 					attr.setKey(attribute.getKey());
 					attr.setValue(attribute.getValue());

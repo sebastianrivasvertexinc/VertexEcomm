@@ -11,6 +11,9 @@ import org.apache.commons.lang3.StringUtils;
 
 public final class BelgiumInvoice {
     public static final String RECEIVER = "GENERIC_PEPPOL_UBL_BE_1p0p0";
+    public static final String CUSTOMIZATION = "urn:vertexinc:vrbl:billing:1";
+    public static final String PROFILE = "urn:vertexinc:vrbl:billing:1";
+    public static final String SALES_INVOICE = "380";
 
     private BelgiumInvoice() {
     }
@@ -23,22 +26,24 @@ public final class BelgiumInvoice {
     static boolean eligible(Order order, MerchantStore store, VtxTaxCalc tax, TaxConfiguration config) {
         if (config == null || !(config.isBelgiumInvoicePreview() || config.isPeppolCheckoutSandbox())
                 || !"BE".equals(EInvoiceRouting.domesticCountry(order, store, tax))
+                || !"EUR".equals(InvoiceCurrency.code(order, store))
                 || !validSeller(config, store) || !GermanyInvoice.supportsTax(tax)) {
             return false;
         }
         var buyer = order.getBilling();
-        if (!EInvoiceRouting.businessNamed(buyer) || !validEndpoint(buyer.getPeppolScheme(), buyer.getPeppolEndpoint())) {
+        if (StringUtils.isAnyBlank(buyer.getCompany(), buyer.getAddress(), buyer.getCity(), buyer.getPostalCode())
+                || !validEndpoint(buyer.getPeppolScheme(), buyer.getPeppolEndpoint())) {
             return false;
         }
         return buyer.getBuyerType() == InvoiceBuyerType.PUBLIC_AUTHORITY
-                ? StringUtils.isNotBlank(buyer.getBuyerReference())
+                ? StringUtils.isNotBlank(buyer.getBuyerReference()) && optionalVat(buyer.getVatNumber())
                 : buyer.getBuyerType() == InvoiceBuyerType.BUSINESS && EInvoiceRouting.verifiedBusiness(buyer)
                         && validVat(buyer.getVatNumber());
     }
 
     public static boolean validSeller(TaxConfiguration config, MerchantStore store) {
-        return StringUtils.isNoneBlank(config.getBelgiumInvoiceSender(), store.getStorename(), store.getStoreaddress(),
-                store.getStorecity(), store.getStorepostalcode(), store.getStorephone(), store.getStoreEmailAddress())
+        return StringUtils.isNoneBlank(store.getStorename(), store.getStoreaddress(), store.getStorecity(),
+                store.getStorepostalcode())
                 && validVat(store.getVatNumber())
                 && validEndpoint(config.getBelgiumSellerPeppolScheme(), config.getBelgiumSellerPeppolEndpoint())
                 && PeppolOrderInvoice.compact(config.getBelgiumPayeeIban()).matches("BE[0-9]{14}")
@@ -51,8 +56,17 @@ public final class BelgiumInvoice {
     }
 
     public static boolean validEndpoint(String scheme, String id) {
-        return GermanyInvoice.validEndpoint(scheme, id)
-                && (!"0208".equals(scheme.trim()) || validEnterpriseNumber(id.trim()));
+        if (!GermanyInvoice.validEndpoint(scheme, id)) return false;
+        return switch (scheme.trim()) {
+            case "0208" -> validEnterpriseNumber(id.trim());
+            case "9925" -> validVat(id);
+            case "0088" -> PeppolCheckoutInvoice.validGln(id.trim());
+            default -> false;
+        };
+    }
+
+    public static boolean optionalVat(String value) {
+        return StringUtils.isBlank(value) || "N/A".equalsIgnoreCase(value.trim()) || validVat(value);
     }
 
     private static boolean validEnterpriseNumber(String id) {
@@ -62,10 +76,23 @@ public final class BelgiumInvoice {
 
     static void apply(InvoiceType invoice, InvoiceExtensionType extension, Order order, MerchantStore store,
             TaxConfiguration config) {
-        var seller = new PeppolOrderInvoice.Seller(config.getBelgiumInvoiceSender(), config.getBelgiumSellerPeppolScheme(),
+        var seller = new PeppolOrderInvoice.Seller(PeppolOrderInvoice.compact(store.getVatNumber()), config.getBelgiumSellerPeppolScheme(),
                 config.getBelgiumSellerPeppolEndpoint(), store.getVatNumber(), config.getBelgiumPayeeIban());
         String buyerReference = StringUtils.defaultIfBlank(StringUtils.trimToNull(order.getBilling().getBuyerReference()),
                 order.getId().toString());
         PeppolOrderInvoice.apply(invoice, extension, order, store, RECEIVER, seller, buyerReference);
+        invoice.getCustomizationID().setValue(CUSTOMIZATION);
+        invoice.getProfileID().setValue(PROFILE);
+        invoice.getInvoiceTypeCode().setValue(SALES_INVOICE);
+        invoice.setUUID(null);
+        var buyer = invoice.getAccountingCustomerParty().getParty();
+        if (order.getBilling().getBuyerType() == InvoiceBuyerType.PUBLIC_AUTHORITY
+                && validVat(order.getBilling().getVatNumber()) && buyer.getPartyTaxScheme().isEmpty()) {
+            buyer.getPartyTaxScheme().add(PeppolOrderInvoice.vatScheme(order.getBilling().getVatNumber()));
+        }
+        var supplier = invoice.getAccountingSupplierParty().getParty();
+        if (StringUtils.isBlank(store.getStorephone())) supplier.getContact().setTelephone(null);
+        if (StringUtils.isBlank(store.getStoreEmailAddress())) supplier.getContact().setElectronicMail(null);
+        if (StringUtils.isAllBlank(store.getStorephone(), store.getStoreEmailAddress())) supplier.setContact(null);
     }
 }

@@ -17,6 +17,7 @@ import com.salesmanager.shop.model.order.ShopOrder;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
 import org.junit.jupiter.params.provider.NullSource;
 import org.junit.jupiter.params.provider.ValueSource;
 import org.springframework.test.util.ReflectionTestUtils;
@@ -148,6 +149,35 @@ class GermanyCheckoutBuyerTest {
         assertTrue(errors.hasFieldErrors("customer.billing.buyerReference"));
     }
 
+    @Test
+    void validatesSerbianBusinessRegistrationAndDerivesTheEndpoint() throws Exception {
+        store.getCountry().setIsoCode("RS");
+        configuration.setPeppolCheckoutPreview(true);
+        configuration.setEinvoicingSandboxInputs(Map.of("country", "RS"));
+        billing.setCountry("RS");
+        billing.setCompany("Example buyer");
+        billing.setAddress("2 Example Street");
+        billing.setCity("Belgrade");
+        billing.setPostalCode("11000");
+        billing.setVatNumber("RS234567894");
+        facade.validateGermanyBuyer(billing, store, errors, messages);
+        assertTrue(errors.hasFieldErrors("customer.billing.companyRegistrationNumber"));
+
+        billing.setCompanyRegistrationNumber(" 01234560 ");
+        var valid = new BeanPropertyBindingResult(order, "order");
+        facade.validateGermanyBuyer(billing, store, valid, new LinkedHashMap<>());
+        assertFalse(valid.hasErrors(), valid::toString);
+        assertEquals(InvoiceBuyerType.BUSINESS, billing.getBuyerType());
+        assertEquals("01234560", billing.getCompanyRegistrationNumber());
+        assertEquals("9948", billing.getPeppolScheme());
+        assertEquals("234567894", billing.getPeppolEndpoint());
+
+        billing.setBuyerType(InvoiceBuyerType.PUBLIC_AUTHORITY);
+        var government = new BeanPropertyBindingResult(order, "order");
+        facade.validateGermanyBuyer(billing, store, government, new LinkedHashMap<>());
+        assertTrue(government.hasFieldErrors("customer.billing.buyerType"));
+    }
+
     @ParameterizedTest
     @ValueSource(strings = {"CREDITCARD", "MONEYORDER", "COD", "PAYPAL", "INVOICE", "DIRECTBANK", "FREE", "UNKNOWN"})
     void validatesDutchPaymentBeforeOrderPlacement(String method) throws Exception {
@@ -226,7 +256,7 @@ class GermanyCheckoutBuyerTest {
         facade.validateGermanCheckoutVat(order, true, errors, messages);
         assertFalse(errors.hasErrors(), messages::toString);
         assertEquals(InvoiceBuyerType.BUSINESS, billing.getBuyerType());
-        assertNull(billing.getBuyerReference());
+        assertEquals("BE".equals(country) ? "PO-42" : null, billing.getBuyerReference());
         assertNull(billing.getLeitwegId());
     }
 
@@ -241,12 +271,11 @@ class GermanyCheckoutBuyerTest {
 
     @ParameterizedTest
     @ValueSource(strings = {"MX", "SK"})
-    void businessOnlySellerRejectsGovernmentSelection(String country) throws Exception {
+    void sellerWithoutGovernmentInvoicingRejectsGovernmentSelection(String country) throws Exception {
         store.getCountry().setIsoCode(country);
         billing.setCountry(country);
-        configuration.setPeppolCheckoutSandbox(true);
+        configuration.setPeppolCheckoutSandbox(!"SK".equals(country));
         configuration.setCroatiaCheckoutSandbox(true);
-        configuration.setMexicoCheckoutSandbox(true);
         billing.setCompany("Test Organization");
         bindSummaryCheckbox(true);
         facade.validateGermanyBuyer(billing, store, errors, messages);
@@ -284,7 +313,7 @@ class GermanyCheckoutBuyerTest {
     }
 
     @ParameterizedTest
-    @ValueSource(strings = {"GR", "JP", "MY", "NL", "PT", "RO", "SA", "RS", "SE"})
+    @ValueSource(strings = {"GR", "MY", "NL", "PT", "RO", "SA", "SE"})
     void countryProfilesUseTheSelectedBuyerAndRequireGovernmentReferences(String code) throws Exception {
         store.getCountry().setIsoCode(code);
         billing.setCountry(code);
@@ -293,6 +322,28 @@ class GermanyCheckoutBuyerTest {
         billing.setCompany("Test buyer");
         billing.setVatNumber("NL".equals(code) ? "NL001474273B01" : "TEST123");
         if ("NL".equals(code)) endpoint("9944", billing.getVatNumber());
+        else if ("GR".equals(code)) {
+            billing.setVatNumber("EL987654324");
+            billing.setAddress("2 Example Street");
+            billing.setCity("Athens");
+            billing.setPostalCode("105 58");
+            endpoint("9933", "997001671");
+        }
+        else if ("PT".equals(code)) {
+            billing.setVatNumber("PT987654322");
+            billing.setAddress("2 Example Street");
+            billing.setCity("Amadora");
+            billing.setPostalCode("2610-011");
+            endpoint("0002", "legacy-endpoint");
+        }
+        else if ("RO".equals(code)) {
+            billing.setVatNumber(" 87654329 ");
+            billing.setAddress("2 Example Street");
+            billing.setCity("Constanta");
+            billing.setPostalCode("900001");
+            billing.setStateProvince("RO-CT");
+            endpoint("9947", "old-endpoint");
+        }
         else if ("SE".equals(code)) {
             billing.setVatNumber("SE111111132200");
             billing.setAddress("2 Example Street");
@@ -309,26 +360,50 @@ class GermanyCheckoutBuyerTest {
         facade.validateGermanyBuyer(billing, store, valid, new LinkedHashMap<>());
         assertFalse(valid.hasErrors());
         assertEquals(InvoiceBuyerType.PUBLIC_AUTHORITY, billing.getBuyerType());
+        if ("RO".equals(code)) {
+            assertEquals("87654329", billing.getVatNumber());
+            assertNull(billing.getPeppolScheme());
+            assertNull(billing.getPeppolEndpoint());
+            billing.setStateProvince("RO-B");
+            var invalid = new BeanPropertyBindingResult(order, "order");
+            facade.validateGermanyBuyer(billing, store, invalid, new LinkedHashMap<>());
+            assertTrue(invalid.hasFieldErrors("customer.billing.address"));
+            billing.setStateProvince("RO-CT");
+        }
+        if ("PT".equals(code)) {
+            assertNull(billing.getPeppolScheme());
+            assertNull(billing.getPeppolEndpoint());
+            billing.setVatNumber("PT987654321");
+            var invalid = new BeanPropertyBindingResult(order, "order");
+            facade.validateGermanyBuyer(billing, store, invalid, new LinkedHashMap<>());
+            assertTrue(invalid.hasFieldErrors("customer.billing.vatNumber"));
+            billing.setVatNumber("PT987654322");
+        }
         bindSummaryCheckbox(false);
         facade.validateGermanyBuyer(billing, store, valid, new LinkedHashMap<>());
         assertFalse(valid.hasErrors());
         assertNull(billing.getBuyerReference());
-        if (List.of("NL", "PT", "SE").contains(code)) assertNull(billing.getBuyerType());
+        if (List.of("GR", "NL", "PT", "SE").contains(code)) assertNull(billing.getBuyerType());
         else assertEquals(InvoiceBuyerType.BUSINESS, billing.getBuyerType());
     }
 
-    @Test
-    void mexicoCheckoutUsesTheDedicatedRfcInsteadOfTheGenericVatInput() throws Exception {
+    @ParameterizedTest
+    @ValueSource(booleans = {false, true})
+    void mexicoCheckoutUsesTheDedicatedRfcInsteadOfTheGenericVatInput(boolean authority) throws Exception {
         store.getCountry().setIsoCode("MX");
         billing.setCountry("MX");
         configuration.setMexicoCheckoutSandbox(true);
         billing.setCompany("Mexican buyer");
+        bindSummaryCheckbox(authority);
+        endpoint("0192", "stale");
         billing.setVatNumber(",BUY010101B12");
         billing.setMexicoCfdiRfc("BUY010101B12");
         facade.validateGermanyBuyer(billing, store, errors, messages);
         assertFalse(errors.hasErrors());
         assertEquals("BUY010101B12", billing.getVatNumber());
-        assertEquals(InvoiceBuyerType.BUSINESS, billing.getBuyerType());
+        assertEquals(authority ? InvoiceBuyerType.PUBLIC_AUTHORITY : InvoiceBuyerType.BUSINESS, billing.getBuyerType());
+        assertNull(billing.getPeppolScheme());
+        assertNull(billing.getPeppolEndpoint());
         facade.validateGermanCheckoutVat(order, null, errors, messages);
         assertFalse(errors.hasErrors());
 
@@ -538,6 +613,16 @@ class GermanyCheckoutBuyerTest {
         assertTrue(errors.hasFieldErrors("customer.billing.buyerReference"));
 
         billing.setBuyerReference("  PO-42  ");
+        if ("AU".equals(country)) {
+            endpoint("0088", "1234567890128");
+            billing.setVatNumber("47555222001");
+            var invalid = new BeanPropertyBindingResult(order, "order");
+            facade.validateGermanyBuyer(billing, store, invalid, new LinkedHashMap<>());
+            assertTrue(invalid.hasFieldErrors("customer.billing.peppolEndpoint"));
+            assertTrue(invalid.hasFieldErrors("customer.billing.vatNumber"));
+            endpoint("0151", "47555222000");
+            billing.setVatNumber(null);
+        }
         var valid = new BeanPropertyBindingResult(order, "order");
         facade.validateGermanyBuyer(billing, store, valid, new LinkedHashMap<>());
         facade.validateGermanCheckoutVat(order, null, valid, new LinkedHashMap<>());
@@ -549,7 +634,7 @@ class GermanyCheckoutBuyerTest {
     }
 
     @Test
-    void icelandRequiresTheRegisteredPartyOrAnExplicitLegalRegistrationEndpoint() throws Exception {
+    void icelandRequiresAKennitalaEndpoint() throws Exception {
         store.getCountry().setIsoCode("IS");
         billing.setCountry("IS");
         configuration.setPeppolCheckoutSandbox(true);
@@ -559,10 +644,37 @@ class GermanyCheckoutBuyerTest {
         endpoint("0188", "OTHER_BUYER");
         facade.validateGermanyBuyer(billing, store, errors, messages);
         assertTrue(errors.hasFieldErrors("customer.billing.peppolEndpoint"));
-        endpoint("0188", "VERTEX_PROD_SALES_COR_A_UNIT1");
+        endpoint("0196", "5002012699");
         var valid = new BeanPropertyBindingResult(order, "order");
         facade.validateGermanyBuyer(billing, store, valid, new LinkedHashMap<>());
         assertFalse(valid.hasErrors());
+    }
+
+    @Test
+    void japanCheckoutUsesRegisteredEndpointsWithOptionalBuyerVat() throws Exception {
+        store.getCountry().setIsoCode("JP");
+        billing.setCountry("JP");
+        configuration.setPeppolCheckoutSandbox(true);
+        billing.setCompany("Japanese buyer");
+        billing.setAddress("2 Test Street");
+        billing.setCity("Tokyo");
+        billing.setPostalCode("100-0001");
+        endpoint("0221", "1234567890124");
+        facade.validateGermanyBuyer(billing, store, errors, messages);
+        assertTrue(errors.hasFieldErrors("customer.billing.peppolEndpoint"));
+
+        endpoint("0221", "T1234567890124");
+        var valid = new BeanPropertyBindingResult(order, "order");
+        facade.validateGermanyBuyer(billing, store, valid, new LinkedHashMap<>());
+        facade.validateGermanCheckoutVat(order, null, valid, new LinkedHashMap<>());
+        assertFalse(valid.hasErrors(), valid::toString);
+        assertEquals(InvoiceBuyerType.BUSINESS, billing.getBuyerType());
+
+        billing.setBuyerType(InvoiceBuyerType.PUBLIC_AUTHORITY);
+        endpoint("0188", "1234567890124");
+        var authority = new BeanPropertyBindingResult(order, "order");
+        facade.validateGermanyBuyer(billing, store, authority, new LinkedHashMap<>());
+        assertTrue(authority.hasFieldErrors("customer.billing.buyerReference"));
     }
 
     private void endpoint(String scheme, String id) {
@@ -583,6 +695,21 @@ class GermanyCheckoutBuyerTest {
         assertFalse(errors.hasErrors());
         assertEquals(InvoiceBuyerType.BUSINESS, billing.getBuyerType());
         assertEquals("1234567890", billing.getPeppolEndpoint());
+    }
+
+    @ParameterizedTest
+    @CsvSource({"0235, 1234567890, true", "0235, 2234567890, false", "0088, 1234567890128, false"})
+    void emiratesBusinessWithoutTrnUsesItsRegisteredEndpoint(String scheme, String id, boolean valid) throws Exception {
+        store.getCountry().setIsoCode("AE");
+        billing.setCountry("AE");
+        configuration.setPeppolCheckoutSandbox(true);
+        billing.setCompany("Test Business");
+        endpoint(scheme, id);
+
+        facade.validateGermanyBuyer(billing, store, errors, messages);
+
+        assertEquals(valid, !errors.hasErrors(), messages::toString);
+        assertEquals(InvoiceBuyerType.BUSINESS, billing.getBuyerType());
     }
 
     private void configureBelgium() {
@@ -616,6 +743,29 @@ class GermanyCheckoutBuyerTest {
         facade.validateGermanCheckoutVat(order, false, errors, messages);
         assertTrue(errors.hasFieldErrors("customer.billing.peppolEndpoint"));
         assertTrue(errors.hasFieldErrors("customer.billing.vatNumber"));
+    }
+
+    @Test
+    void slovakAuthorityKeepsItsTypeAndRequiresDicAndBuyerReference() throws Exception {
+        store.getCountry().setIsoCode("SK");
+        billing.setCountry("SK");
+        configuration.setSlovakiaInvoicePreview(true);
+        billing.setBuyerType(InvoiceBuyerType.PUBLIC_AUTHORITY);
+        billing.setCompany("Test Authority");
+        billing.setPeppolEndpoint("2020001006");
+        facade.validateGermanyBuyer(billing, store, errors, messages);
+        assertTrue(errors.hasFieldErrors("customer.billing.buyerReference"));
+        assertTrue(errors.hasFieldErrors("customer.billing.peppolEndpoint"));
+
+        billing.setPeppolEndpoint(" 2020002006 ");
+        billing.setBuyerReference(" SK-AUTHORITY-PO ");
+        var valid = new org.springframework.validation.BeanPropertyBindingResult(order, "order");
+        facade.validateGermanyBuyer(billing, store, valid, new java.util.HashMap<>());
+        assertFalse(valid.hasErrors());
+        assertEquals(InvoiceBuyerType.PUBLIC_AUTHORITY, billing.getBuyerType());
+        assertEquals("0245", billing.getPeppolScheme());
+        assertEquals("2020002006", billing.getPeppolEndpoint());
+        assertEquals("SK-AUTHORITY-PO", billing.getBuyerReference());
     }
 
     @ParameterizedTest

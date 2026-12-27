@@ -8,11 +8,12 @@
             <c:set var="storeTaxIdField" value="einvoicing-mx-store-tax-id" />
             <%@ include file="/WEB-INF/jspf/admin/einvoicing-store-tax-id.jspf" %>
             <fieldset class="tax-configuration-card einvoicing-card einvoicing-inputs">
-                <legend>Mexico domestic B2B CFDI inputs</legend>
+                <legend>Mexico domestic B2B and B2G CFDI inputs</legend>
                 <c:set var="checkoutDraftPath" value="mexicoCheckoutPreview" />
                 <c:set var="checkoutDraftId" value="mexico-checkout-preview" />
                 <%@ include file="/WEB-INF/jspf/admin/einvoicing-checkout-draft-option.jspf" %>
                 <%@ include file="/WEB-INF/jspf/admin/einvoicing-checkout-test-option.jspf" %>
+                <p class="form-text">B2G checkout requires the public authority fiscal details in the selected Vertex TEST buyer profile. The downloadable B2B and B2G examples use synthetic fiscal details.</p>
                 <label class="form-label" for="mexico-checkout-sat">SAT product and unit codes by SKU</label>
                 <form:textarea path="mexicoCheckoutSat" id="mexico-checkout-sat" cssClass="form-control" rows="4" aria-describedby="mexico-checkout-sat-help" />
                 <form:errors path="mexicoCheckoutSat" cssClass="error" />

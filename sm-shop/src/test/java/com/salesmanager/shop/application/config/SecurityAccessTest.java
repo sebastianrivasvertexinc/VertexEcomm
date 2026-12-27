@@ -1167,7 +1167,7 @@ class SecurityAccessTest {
                     assertThat(form.select("[data-croatia-workflow=CROATIA_B2G]").text()).contains("HR32586971314");
                     assertThat(form.select("[data-sandbox-vrbl]")).hasSize(1);
                 }
-                assertThat(form.select("#peppolCheckoutSender")).hasSize(1);
+                assertThat(form.select("#peppolCheckoutSender")).hasSize("IS".equals(country) ? 0 : 1);
                 assertThat(form.select("#einvoicing-sandbox-route option[value$=_B2G]")).hasSize(1);
             }
             var data = new LinkedMultiValueMap<String, String>();
