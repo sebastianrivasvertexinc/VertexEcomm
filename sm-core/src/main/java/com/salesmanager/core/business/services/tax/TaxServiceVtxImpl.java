@@ -497,19 +497,15 @@ public class  TaxServiceVtxImpl
 	private Boolean doVatValidation(String taxRegistrationNumber, String countryCode, TaxConfiguration taxConfiguration) {
 		String service = "Taxamo VAT validation";
 		String endpoint = taxamoEndpoint(taxConfiguration, TaxamoClient.REDACTED_VAT_VALIDATION);
-		int status = 0;
 		try {
-			TaxamoClient.Exchange response = new TaxamoClient(taxConfiguration).validateVatNumber(taxRegistrationNumber, countryCode);
-			status = response.status();
-			JsonNode result = mapper.readTree(response.body());
+			TaxamoClient.VatValidation response = new TaxamoClient(taxConfiguration).reviewVatNumber(taxRegistrationNumber, countryCode);
+			JsonNode result = response.details();
 			ObjectNode details = mapper.createObjectNode();
-			Boolean valid = null;
+			Boolean valid = response.valid();
+			if (valid != null) {
+				details.put("buyer_tax_number_valid", valid);
+			}
 			if (result != null) {
-				JsonNode validNumber = result.path("buyer_tax_number_valid");
-				if (validNumber.isBoolean()) {
-					valid = validNumber.booleanValue();
-					details.put("buyer_tax_number_valid", valid);
-				}
 				JsonNode formatValid = result.path("buyer_tax_number_format_valid");
 				if (formatValid.isBoolean()) {
 					details.set("buyer_tax_number_format_valid", formatValid);
@@ -522,13 +518,10 @@ public class  TaxServiceVtxImpl
 			if (valid == null) {
 				details.put("status", "VAT validation unavailable");
 			}
-			recordRestCall(service, "GET", endpoint, status, "", details.toString());
+			recordRestCall(service, "GET", endpoint, response.status(), "", details.toString());
 			return valid;
 		} catch (TaxamoClient.Failure e) {
 			recordRestCall(service, "GET", endpoint, e.status(), "", e.getMessage());
-			return null;
-		} catch (IOException e) {
-			recordRestCall(service, "GET", endpoint, status, "", "VAT validation response unavailable");
 			return null;
 		}
 	}

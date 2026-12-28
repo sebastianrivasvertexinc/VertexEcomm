@@ -2,6 +2,8 @@ package com.salesmanager.core.business.services.tax.taxamo;
 
 import com.google.gson.Gson;
 import com.google.gson.JsonParseException;
+import com.fasterxml.jackson.databind.JsonNode;
+import com.fasterxml.jackson.databind.ObjectMapper;
 import com.salesmanager.core.business.services.common.IntegrationHttpClient;
 import com.salesmanager.core.model.tax.TaxConfiguration;
 import org.apache.commons.lang3.StringUtils;
@@ -18,6 +20,8 @@ import java.net.URLEncoder;
 import java.nio.charset.StandardCharsets;
 import java.util.Arrays;
 import java.util.List;
+import java.util.Locale;
+import java.util.Set;
 import java.util.concurrent.TimeUnit;
 
 public final class TaxamoClient {
@@ -27,6 +31,11 @@ public final class TaxamoClient {
     public static final String REDACTED_VAT_VALIDATION = "/tax/vat_numbers/[REDACTED]/validate";
 
     private static final Gson GSON = new Gson();
+    private static final ObjectMapper JSON = new ObjectMapper();
+    private static final Set<String> VAT_PREFIXES = Set.of(
+            "AT", "BE", "BG", "CH", "CY", "CZ", "DE", "DK", "EE", "EL", "ES", "FI", "FR", "GB", "GR",
+            "HR", "HU", "IE", "IS", "IT", "LT", "LU", "LV", "MT", "NL", "NO", "PL", "PT", "RO", "SE",
+            "SI", "SK", "XI");
     private static final int MAX_PDF_BYTES = 10 * 1024 * 1024;
     private static final byte[] PDF_SIGNATURE = "%PDF-".getBytes(StandardCharsets.US_ASCII);
     private final String baseUrl;
@@ -179,8 +188,48 @@ public final class TaxamoClient {
     public Exchange validateVatNumber(String number, String country) throws Failure {
         String encodedNumber = URLEncoder.encode(number, StandardCharsets.UTF_8).replace("+", "%20");
         String encodedCountry = URLEncoder.encode(country, StandardCharsets.UTF_8);
-        return get("/tax/vat_numbers/" + encodedNumber + "/validate?country_code=" + encodedCountry);
+        HttpGet request = new HttpGet(baseUrl + "/tax/vat_numbers/" + encodedNumber + "/validate?country_code=" + encodedCountry);
+        request.setHeader("Private-Token", privateToken);
+        return execute(request, true);
     }
+
+    public static String vatCountry(String number, String fallback) {
+        String compact = number.replaceAll("[\\s.-]", "").toUpperCase(Locale.ROOT);
+        if (compact.length() < 3 || !VAT_PREFIXES.contains(compact.substring(0, 2))) {
+            return fallback;
+        }
+        return switch (compact.substring(0, 2)) {
+            case "EL" -> "GR";
+            case "XI" -> "GB";
+            default -> compact.substring(0, 2);
+        };
+    }
+
+    public VatValidation reviewVatNumber(String number, String country) throws Failure {
+        Exchange exchange = validateVatNumber(number, vatCountry(number, country));
+        JsonNode details;
+        try {
+            details = JSON.readTree(exchange.body().replace(privateToken, "[REDACTED]"));
+        } catch (IOException e) {
+            details = null;
+        }
+        JsonNode verdict = details == null ? null : details.get("buyer_tax_number_valid");
+        Boolean valid = exchange.status() >= 200 && exchange.status() < 300
+                && verdict != null && verdict.isBoolean() ? verdict.booleanValue() : null;
+        String validatedNumber = null;
+        if (Boolean.TRUE.equals(valid)) {
+            JsonNode returned = details.path("buyer_tax_number");
+            String normalized = returned.isTextual()
+                    ? returned.textValue().strip().replaceAll("[\\s.-]", "").toUpperCase(Locale.ROOT) : "";
+            validatedNumber = normalized.matches("[A-Z0-9]{3,40}") ? normalized : number;
+            if (vatCountry(number, null) != null && vatCountry(validatedNumber, null) == null) {
+                validatedNumber = number;
+            }
+        }
+        return new VatValidation(valid, validatedNumber, exchange.status(), details);
+    }
+
+    public record VatValidation(Boolean valid, String number, int status, JsonNode details) { }
 
     private Exchange get(String path) throws Failure {
         HttpGet request = new HttpGet(baseUrl + path);
@@ -247,11 +296,15 @@ public final class TaxamoClient {
     public record InvoicePdf(String url, byte[] bytes) { }
 
     private Exchange execute(HttpUriRequestBase request) throws Failure {
+        return execute(request, false);
+    }
+
+    private Exchange execute(HttpUriRequestBase request, boolean includeErrorResponse) throws Failure {
         request.setHeader("Accept", ContentType.APPLICATION_JSON.getMimeType());
         try {
             return IntegrationHttpClient.CLIENT.execute(request, response -> {
                 int status = response.getCode();
-                if (status < 200 || status >= 300) {
+                if (!includeErrorResponse && (status < 200 || status >= 300)) {
                     throw new Failure(status, "Taxamo returned HTTP " + status);
                 }
                 String body = response.getEntity() == null ? ""

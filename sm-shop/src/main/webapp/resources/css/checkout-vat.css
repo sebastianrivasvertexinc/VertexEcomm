@@ -1,0 +1,59 @@
+.checkout-vat-dialog {
+    position: fixed;
+    inset: 0 0 0 auto;
+    width: min(100%, 31rem);
+    height: 100%;
+    max-width: none;
+    max-height: none;
+    margin: 0;
+    padding: clamp(1rem, 4vw, 2rem);
+    border: 0;
+    background: var(--store-surface, #fff);
+    color: var(--store-ink, #25212a);
+    box-shadow: -12px 0 40px #21162926;
+    overflow: auto;
+}
+
+.checkout-vat-dialog[open] { animation: checkout-vat-slide 220ms ease-out; }
+.checkout-vat-dialog::backdrop { background: #21162966; }
+.checkout-vat-dialog [hidden] { display: none !important; }
+.vat-check input[aria-haspopup="dialog"]:enabled { cursor: pointer; }
+
+@keyframes checkout-vat-slide {
+    from { transform: translateX(100%); }
+    to { transform: translateX(0); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .checkout-vat-dialog[open] { animation: none; }
+}
+
+.checkout-vat-header,
+.checkout-vat-input,
+.checkout-vat-actions {
+    display: flex;
+    align-items: center;
+    gap: .75rem;
+}
+
+.checkout-vat-header { justify-content: space-between; margin-bottom: 1.5rem; }
+.checkout-vat-header h2 { margin: 0; font-size: 1.5rem; }
+.checkout-vat-dialog h3 { font-size: 1.12rem; }
+.checkout-vat-input input { min-width: 0; flex: 1; padding: .65rem; }
+.checkout-vat-input [data-vat-flag] { object-fit: contain; }
+.checkout-vat-actions { justify-content: flex-end; flex-wrap: wrap; margin-top: 1.25rem; }
+.checkout-vat-dialog button { padding: .6rem .85rem; border: 1px solid #cfc7d2; border-radius: .45rem; background: #fff; color: #25212a; }
+.checkout-vat-dialog .checkout-vat-primary { background: var(--store-accent, #563369); border-color: transparent; color: #fff; }
+.checkout-vat-dialog button:disabled { opacity: .55; }
+.checkout-vat-dialog :focus-visible { outline: 2px solid #704386; outline-offset: 3px; }
+.checkout-vat-dialog [data-vat-status]:empty { display: none; }
+.checkout-vat-dialog [data-vat-status] { padding: .65rem .85rem; border-radius: .45rem; background: #f3edf5; }
+.checkout-vat-dialog [data-vat-status][data-verdict="valid"] { background: #e7f4eb; color: #205c37; }
+.checkout-vat-dialog [data-vat-status][data-verdict="invalid"] { background: #fceeee; color: #862c2c; }
+.checkout-vat-dialog [data-vat-details] { border: 1px solid #ded6e2; border-radius: .55rem; padding: .75rem; }
+.checkout-vat-dialog summary { cursor: pointer; font-weight: 700; }
+.checkout-vat-dialog dl { margin: .45rem 0 0; }
+.checkout-vat-dialog dl > div { padding: .45rem 0; border-top: 1px solid #e8e2ea; overflow-wrap: anywhere; }
+.checkout-vat-dialog dt { font-weight: 600; }
+.checkout-vat-dialog dd { margin: .15rem 0 0; white-space: pre-wrap; }
+.checkout-vat-dialog dd dl { padding-inline-start: .75rem; }

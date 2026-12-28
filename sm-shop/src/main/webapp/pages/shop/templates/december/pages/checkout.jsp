@@ -25,6 +25,8 @@ response.setDateHeader ("Expires", -1);
 	<c:param name="v" value="order-routing-19"/>
 </c:url>
 <script src="${checkoutScriptUrl}"></script>
+<script defer src="<c:url value='/resources/js/checkout-vat.js?v=1'/>"></script>
+<link rel="stylesheet" href="<c:url value='/resources/css/checkout-vat.css?v=1'/>">
 <link rel="stylesheet" href="<c:url value='/resources/css/checkout-tax-routing.css?v=2' />">
 <c:if test="${not empty checkoutInvoiceCountry}">
 	<link rel="stylesheet" href="<c:url value='/resources/css/checkout-purchase-type.css?v=4' />">
@@ -1095,6 +1097,7 @@ function initPayment(paymentSelection) {
 						</div>
 						</div>
 					</form:form>
+					<%@ include file="/WEB-INF/jspf/shop/checkout-vat.jspf" %>
 				</div>
 			</div>
 		</div>

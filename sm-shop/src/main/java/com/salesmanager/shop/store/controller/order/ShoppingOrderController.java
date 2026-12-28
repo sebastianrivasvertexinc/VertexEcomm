@@ -31,11 +31,13 @@ import org.springframework.validation.ObjectError;
 import org.springframework.web.bind.annotation.CookieValue;
 import org.springframework.web.bind.annotation.ModelAttribute;
 import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RequestMethod;
 import org.springframework.web.bind.annotation.ResponseBody;
 
 import com.salesmanager.core.business.exception.ServiceException;
 import com.salesmanager.core.business.services.tax.TaxServiceVtx;
+import com.salesmanager.core.business.services.tax.taxamo.TaxamoClient;
 import com.salesmanager.core.business.services.catalog.product.PricingService;
 import com.salesmanager.core.business.services.catalog.product.ProductService;
 import com.salesmanager.core.business.services.customer.CustomerService;
@@ -956,6 +958,27 @@ public class ShoppingOrderController extends AbstractController {
 	
 
 	
+	@RequestMapping(value = "/validateVatNumber.json", method = RequestMethod.POST)
+	public @ResponseBody TaxamoClient.VatValidation validateVatNumber(
+			@CookieValue(value = "cart", required = false) String cookie, @RequestParam("number") String number,
+			@RequestParam("country") String country, HttpServletRequest request, HttpServletResponse response) throws Exception {
+		response.setHeader("Cache-Control", "no-store");
+		MerchantStore store = (MerchantStore) request.getAttribute(Constants.MERCHANT_STORE);
+		if (!number.matches("[A-Z0-9]{3,40}") || !country.matches("[A-Z]{2}") || "US".equals(country)) {
+			response.setStatus(HttpServletResponse.SC_BAD_REQUEST);
+			return new TaxamoClient.VatValidation(false, null, 0, null);
+		}
+		if (checkoutQuoteCart(cookie, new ShopOrder(), store, request) == null) {
+			response.setStatus(HttpServletResponse.SC_GONE);
+			return new TaxamoClient.VatValidation(null, null, 0, null);
+		}
+		try {
+			return new TaxamoClient(taxService.getTaxConfiguration(store)).reviewVatNumber(number, country);
+		} catch (TaxamoClient.Failure e) {
+			return new TaxamoClient.VatValidation(null, null, e.status(), null);
+		}
+	}
+
 	/**
 	 * Recalculates shipping and tax following a change in country or province
 	 * @param order
