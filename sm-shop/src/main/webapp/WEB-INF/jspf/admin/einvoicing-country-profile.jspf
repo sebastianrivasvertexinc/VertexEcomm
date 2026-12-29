@@ -32,14 +32,14 @@
                             <%@ include file="/WEB-INF/jspf/admin/einvoicing-checkout-draft-option.jspf" %>
                             <%@ include file="/WEB-INF/jspf/admin/einvoicing-checkout-test-option.jspf" %>
                             <div class="row g-3">
-                                <c:if test="${countryStoreCode ne 'IT'}">
+                                <c:if test="${countryStoreCode ne 'PT' and countryStoreCode ne 'IT' and countryStoreCode ne 'GR' and countryStoreCode ne 'RS' and countryStoreCode ne 'RO'}">
                                 <div class="col-md-4">
                                     <label for="peppolCheckoutSender" class="form-label">Vertex sender ID</label>
                                     <form:input path="peppolCheckoutSender" id="peppolCheckoutSender" cssClass="form-control"
                                                 placeholder="Use profile sender" maxlength="100" spellcheck="false" />
                                 </div>
                                 </c:if>
-                                <c:if test="${invoiceProfileEndpoints}">
+                                <c:if test="${invoiceProfileEndpoints and countryStoreCode ne 'GR' and countryStoreCode ne 'RS'}">
                                     <div class="col-md-4">
                                         <label for="peppolCheckoutSellerScheme" class="form-label">Seller endpoint scheme</label>
                                         <form:input path="peppolCheckoutSellerScheme" id="peppolCheckoutSellerScheme"
@@ -52,6 +52,23 @@
                                     </div>
                                 </c:if>
                             </div>
+                            <c:if test="${countryStoreCode eq 'RS'}">
+                                <label for="rsSellerLegalRegistration" class="form-label">Seller company registration number</label>
+                                <input id="rsSellerLegalRegistration" name="rsSellerLegalRegistration" class="form-control" maxlength="8"
+                                       inputmode="numeric" value="<c:out value='${sandboxFormInputs.rsSellerLegalRegistration}' />" />
+                                <p class="form-text">Serbian business invoices use RSD, the merchant VAT ID as sender, and scheme 9948 with the nine-digit PIB. The XML example includes synthetic registration data.</p>
+                            </c:if>
+                            <c:if test="${countryStoreCode eq 'GR'}">
+                                <p class="form-text">Greece supports public authorities through Vertex. The seller endpoint uses scheme 9933 and the digits of the store VAT ID.
+                                    Checkout requires AADE registration and the authority's procurement references for the order. The XML example contains synthetic registration data.</p>
+                            </c:if>
+                            <c:if test="${countryStoreCode eq 'PT'}">
+                                <p class="form-text">Portugal supports public authorities through FE-AP. The downloadable example uses illustrative fiscal data.
+                                    Checkout requires certified invoice data for the order, the authority reference and CPV codes.</p>
+                            </c:if>
+                            <c:if test="${countryStoreCode eq 'RO'}">
+                                <p class="form-text">RO e-Factura uses the seller VAT ID and the buyer VAT ID or fiscal code. Use RON, an ISO county code and a six-digit postal code. For Bucharest, the postal code supplies the sector.</p>
+                            </c:if>
                             <c:if test="${countryStoreCode eq 'IT'}">
                                 <p class="form-text">FatturaPA uses the merchant VAT ID as the sender. Checkout takes the SdI recipient code from the buyer.
                                     TEST submission requires the registered buyer tax ID and the route-specific SdI code in the selected buyer profile.</p>

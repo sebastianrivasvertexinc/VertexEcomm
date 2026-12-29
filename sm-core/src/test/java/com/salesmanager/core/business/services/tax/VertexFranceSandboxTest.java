@@ -210,6 +210,35 @@ class VertexFranceSandboxTest {
                 .flatMap(route -> Stream.of(Arguments.of(route, false), Arguments.of(route, true)));
     }
 
+    @ParameterizedTest
+    @EnumSource(value = Route.class, names = {"BELGIUM_B2B", "BELGIUM_B2G"})
+    void rendersBelgianSampleWithoutTestRegistration(Route route) throws Exception {
+        var store = new MerchantStore(45, "TEST_BE", "Belgian sample seller");
+        var country = new Country();
+        country.setIsoCode("BE");
+        store.setCountry(country);
+        store.setVatNumber("BE0999000129");
+        store.setStoreaddress("1 Teststraat");
+        store.setStorecity("Brussels");
+        store.setStorepostalcode("1000");
+        var documents = mock(VertexEInvoiceDocuments.class);
+        var client = mock(HttpClient.class);
+        var sandbox = new VertexFranceSandbox(documents, client, tempDirectory.resolve("unused-profile.json"));
+
+        var invoice = InvoiceRestCall.parse(sandbox.renderStoreSample(route, store, null, null, null, null));
+        assertEquals("BE0999000129", invoice.getElementsByTagNameNS("*", "Sender").item(0).getTextContent());
+        assertEquals("GENERIC_PEPPOL_UBL_BE_1p0p0", invoice.getElementsByTagNameNS("*", "Receiver").item(0).getTextContent());
+        assertEquals("urn:vertexinc:vrbl:billing:1", invoice.getElementsByTagNameNS("*", "CustomizationID").item(0).getTextContent());
+        assertEquals("urn:vertexinc:vrbl:billing:1", invoice.getElementsByTagNameNS("*", "ProfileID").item(0).getTextContent());
+        assertEquals("380", invoice.getElementsByTagNameNS("*", "InvoiceTypeCode").item(0).getTextContent());
+        assertEquals("12.10", invoice.getElementsByTagNameNS("*", "PayableAmount").item(0).getTextContent());
+        var endpoint = (org.w3c.dom.Element) invoice.getElementsByTagNameNS("*", "EndpointID").item(1);
+        assertEquals("0208", endpoint.getAttribute("schemeID"));
+        assertEquals(route.authority() ? "0999000327" : "0999000228", endpoint.getTextContent());
+        assertEquals(route.authority() ? 1 : 2, invoice.getElementsByTagNameNS("*", "PartyTaxScheme").getLength());
+        verifyNoInteractions(documents, client);
+    }
+
     @Test
     void retrievesTheArchiveAndReadsTheMexicoFiscalFolioFromTheDigitalStamp() throws Exception {
         var documents = mock(VertexEInvoiceDocuments.class);
@@ -306,18 +335,18 @@ class VertexFranceSandboxTest {
                 default -> "12.00";
             };
             var sellerEndpoint = (org.w3c.dom.Element) supplier.getElementsByTagNameNS("*", "EndpointID").item(0);
-            if (route == Route.SLOVAKIA_B2B) {
+            if ("SK".equals(route.country())) {
                 var buyerEndpoint = (org.w3c.dom.Element) buyer.getElementsByTagNameNS("*", "EndpointID").item(0);
                 assertEquals("0245", sellerEndpoint.getAttribute("schemeID"));
                 assertEquals(effectiveVat.substring(2), sellerEndpoint.getTextContent());
                 assertEquals("0245", buyerEndpoint.getAttribute("schemeID"));
-                assertEquals("2020001005", buyerEndpoint.getTextContent());
+                assertEquals(route.authority() ? "2020002006" : "2020001005", buyerEndpoint.getTextContent());
                 assertEquals("urn:vertexinc:vrbl:billing:1#Invoice#VRBL-Invoice-SK-PeppolBIS-3p0",
                         invoice.getElementsByTagNameNS("*", "CustomizationID").item(0).getTextContent());
                 assertEquals(0, invoice.getElementsByTagNameNS("*", "UUID").getLength());
             } else {
                 assertEquals(switch (route.country()) {
-                    case "BE" -> "END2END_BE_SENDER";
+                    case "BE" -> "0999000129";
                     case "DE" -> "END2END_DE_SENDER";
                     default -> override ? "123456789" : "100000009_10000000900017";
                 }, sellerEndpoint.getTextContent());
@@ -346,9 +375,9 @@ class VertexFranceSandboxTest {
         }
         var sample = service.submitStoreSample(route, seller, configuration, null, vatInput);
         assertEquals(MESSAGE_ID, sample.receipt().messageId());
-        if (route == Route.SLOVAKIA_B2B) {
+        if ("SK".equals(route.country())) {
             assertEquals("0245:" + effectiveVat.substring(2), sample.slovakEndpoints().seller());
-            assertEquals("0245:2020001005", sample.slovakEndpoints().buyer());
+            assertEquals(route.authority() ? "0245:2020002006" : "0245:2020001005", sample.slovakEndpoints().buyer());
         }
         assertFalse(sample.receipt().restCall().contains("seller@example.test"));
         if (!expectedIban.isEmpty()) assertFalse(sample.receipt().restCall().contains(expectedIban));
@@ -509,7 +538,7 @@ class VertexFranceSandboxTest {
 
     @ParameterizedTest
     @EnumSource(value = Route.class, names = {"SPAIN_B2B", "SLOVENIA_B2G", "DENMARK_B2G", "ESTONIA_B2G", "FINLAND_B2G", "LITHUANIA_B2G",
-            "ICELAND_B2G", "LATVIA_B2G", "LUXEMBOURG_B2G"})
+            "ICELAND_B2B", "ICELAND_B2G", "LATVIA_B2G", "LUXEMBOURG_B2G"})
     void sendsTheUnchangedCheckoutXmlToTestForRegisteredPeppolParties(Route route) throws Exception {
         var documents = mock(VertexEInvoiceDocuments.class);
         stubEnd2EndToken(documents);
@@ -522,8 +551,10 @@ class VertexFranceSandboxTest {
         String sellerVat = country.path("AccountingSupplierPartyVAT").asText();
         String sellerEndpoint = country.path("SenderEndpointID").asText();
         String buyerEndpoint = country.path("ReceiverEndpointID").asText();
+        String sender = "IS".equals(route.country()) ? sellerVat : country.path("Sender").asText();
         String buyerVat = !route.authority()
-                ? "<cac:PartyTaxScheme><cbc:CompanyID>ESA28198752</cbc:CompanyID></cac:PartyTaxScheme>" : "";
+                ? "<cac:PartyTaxScheme><cbc:CompanyID>" + country.path("AccountingCustomerPartyVAT").asText()
+                    + "</cbc:CompanyID></cac:PartyTaxScheme>" : "";
         String invoice = """
                 <Invoice xmlns="urn:oasis:names:specification:ubl:schema:xsd:Invoice-2"
                          xmlns:cac="urn:oasis:names:specification:ubl:schema:xsd:CommonAggregateComponents-2"
@@ -531,7 +562,7 @@ class VertexFranceSandboxTest {
                          xmlns:cec="urn:oasis:names:specification:ubl:schema:xsd:CommonExtensionComponents-2"
                          xmlns:vrbl="urn:vertexinc:vrbl:ExtensionComponent:1">
                   <cec:UBLExtensions><cec:UBLExtension><cec:ExtensionContent><vrbl:InvoiceExtension>
-                    <vrbl:RoutingDetails><vrbl:Sender>TEST_SENDER</vrbl:Sender><vrbl:Receiver>%s</vrbl:Receiver></vrbl:RoutingDetails>
+                    <vrbl:RoutingDetails><vrbl:Sender>%s</vrbl:Sender><vrbl:Receiver>%s</vrbl:Receiver></vrbl:RoutingDetails>
                   </vrbl:InvoiceExtension></cec:ExtensionContent></cec:UBLExtension></cec:UBLExtensions>
                   <cbc:InvoiceTypeCode>380</cbc:InvoiceTypeCode>
                   <cac:AccountingSupplierParty><cac:Party>
@@ -543,7 +574,8 @@ class VertexFranceSandboxTest {
                     %s
                   </cac:Party></cac:AccountingCustomerParty>
                 </Invoice>
-                """.formatted(route.receiver(), scheme, sellerEndpoint, sellerVat, country.path("ReceiverEndpointIDSchemeID").asText(), buyerEndpoint, buyerVat);
+                """.formatted(sender, route.receiver(), scheme, sellerEndpoint, sellerVat,
+                        country.path("ReceiverEndpointIDSchemeID").asText(), buyerEndpoint, buyerVat);
         assertThrows(IllegalArgumentException.class, () -> sandbox.submitPeppolCheckout(route,
                 invoice.replace(buyerEndpoint, "OTHER_BUYER").getBytes(StandardCharsets.UTF_8)));
         assertThrows(IllegalArgumentException.class, () -> sandbox.submitPeppolCheckout(route,
@@ -605,8 +637,38 @@ class VertexFranceSandboxTest {
     }
 
     @ParameterizedTest
+    @EnumSource(value = Route.class, names = {"SLOVAKIA_B2B", "SLOVAKIA_B2G"})
+    void rendersSlovakSampleWithoutRegisteredTestParties(Route route) throws Exception {
+        var documents = mock(VertexEInvoiceDocuments.class);
+        var client = mock(HttpClient.class);
+        var sandbox = new VertexFranceSandbox(documents, client, tempDirectory.resolve("missing.json"));
+        var store = new MerchantStore(10, "SK_TEST", "Synthetic Seller");
+        var country = new Country();
+        country.setIsoCode("SK");
+        store.setCountry(country);
+        store.setStoreaddress("1 Test Street");
+        store.setStorecity("Bratislava");
+        store.setStorepostalcode("811 01");
+        store.setStorephone("+421 2 1234 5678");
+        store.setStoreEmailAddress("seller@example.test");
+        var invoice = InvoiceRestCall.parse(sandbox.renderStoreSample(route, store, null, null, null, null));
+        assertEquals("GENERIC_PEPPOL_UBL_SK_1p0", invoice.getElementsByTagNameNS("*", "Receiver").item(0).getTextContent());
+        assertEquals("urn:vertexinc:vrbl:billing:1#Invoice#VRBL-Invoice-SK-PeppolBIS-3p0",
+                invoice.getElementsByTagNameNS("*", "CustomizationID").item(0).getTextContent());
+        assertEquals("urn:vertexinc:vrbl:billing:1", invoice.getElementsByTagNameNS("*", "ProfileID").item(0).getTextContent());
+        assertEquals("380", invoice.getElementsByTagNameNS("*", "InvoiceTypeCode").item(0).getTextContent());
+        var endpoints = invoice.getElementsByTagNameNS("*", "EndpointID");
+        assertEquals(2, endpoints.getLength());
+        assertEquals("0245", ((org.w3c.dom.Element) endpoints.item(1)).getAttribute("schemeID"));
+        assertEquals(route.authority() ? "2020002006" : "2020001005", endpoints.item(1).getTextContent());
+        assertEquals("12.30", invoice.getElementsByTagNameNS("*", "PayableAmount").item(0).getTextContent());
+        assertEquals(0, invoice.getElementsByTagNameNS("*", "ReceiverDetails").getLength());
+        verifyNoInteractions(documents, client);
+    }
+
+    @ParameterizedTest
     @EnumSource(value = Route.class, names = {"GERMANY_B2B", "GERMANY_B2G", "BELGIUM_B2B", "BELGIUM_B2G",
-            "SLOVAKIA_B2B", "IRELAND_B2G", "UAE_B2B", "UAE_B2G"})
+            "SLOVAKIA_B2B", "SLOVAKIA_B2G", "IRELAND_B2G", "UAE_B2B", "UAE_B2G"})
     void submitsNewCheckoutRoutesOnlyForTheirTestProfile(Route route) throws Exception {
         var documents = mock(VertexEInvoiceDocuments.class);
         var client = mock(HttpClient.class);
@@ -628,20 +690,43 @@ class VertexFranceSandboxTest {
             case "SK" -> "SK2021234567";
             default -> "DE123456788";
         };
-        String scheme = "AE".equals(route.country()) ? "0235" : route == Route.SLOVAKIA_B2B ? "0245" : "0088";
-        String seller = "AE".equals(route.country()) ? "1234567890" : route == Route.SLOVAKIA_B2B ? "2021234567"
-                : route == Route.IRELAND_B2G ? "1234567890135" : "TEST_SELLER";
-        String buyer = "AE".equals(route.country()) ? "1234567891" : route == Route.SLOVAKIA_B2B ? seller
-                : route == Route.IRELAND_B2G ? "1234567890128" : "TEST_BUYER";
-        String sender = route == Route.SLOVAKIA_B2B ? "SAVED_SLOVAK_SENDER" : "TEST_SENDER";
+        boolean slovak = "SK".equals(route.country());
+        String scheme = route.belgium() ? "0208" : "AE".equals(route.country()) ? "0235" : slovak ? "0245" : "0088";
+        String seller = "AE".equals(route.country()) ? "1234567890" : slovak ? "2021234567"
+                : route.belgium() ? "0999000228" : route == Route.IRELAND_B2G ? "1234567890135" : "TEST_SELLER";
+        String buyer = "AE".equals(route.country()) ? "1234567891" : slovak ? "2020002006"
+                : route.belgium() ? "0999000327" : route == Route.IRELAND_B2G ? "1234567890128" : "TEST_BUYER";
+        String sender = route.belgium() ? vat : slovak ? "SAVED_SLOVAK_SENDER" : "TEST_SENDER";
         checkout.setSlovakiaInvoiceSender(sender);
         checkout.setSlovakiaSellerDic(seller);
         checkout.setSlovakiaSandboxBuyerDic(buyer);
-        String profileSellerEndpoint = route == Route.SLOVAKIA_B2B ? "2020213393" : seller;
-        account.putObject(route.country()).put("Sender", "TEST_SENDER").put("Receiver", "REGISTERED_TEST_RECEIVER")
+        String profileSellerEndpoint = slovak ? "2020213393" : seller;
+        var settings = account.putObject(route.country()).put("Sender", "TEST_SENDER").put("Receiver", "REGISTERED_TEST_RECEIVER")
                 .put("SenderEndpointIDSchemeID", scheme).put("SenderEndpointID", profileSellerEndpoint)
                 .put("ReceiverEndpointIDSchemeID", scheme).put("ReceiverEndpointID", route == Route.SLOVAKIA_B2B ? profileSellerEndpoint : buyer)
                 .put("AccountingSupplierPartyVAT", vat).put("AccountingCustomerPartyVAT", vat);
+        if ("AE".equals(route.country())) {
+            String suffix = route.authority() ? "B2G" : "B2B";
+            settings.put("Receiver" + suffix, "REGISTERED_TEST_RECEIVER")
+                    .put("ReceiverEndpointID" + suffix, buyer).put("ReceiverEndpointIDSchemeID" + suffix, scheme)
+                    .put("BuyerVat" + suffix, vat).put("BuyerReference" + suffix, "99000000-18188-18");
+            checkout.setUaeSellerTradeLicense("TEST-LICENCE");
+            checkout.setUaeSellerLicensingAuthority("Test Licensing Authority");
+        }
+        if (route == Route.SLOVAKIA_B2G) {
+            mapper.writeValue(fixture.toFile(), root);
+            assertThrows(IllegalArgumentException.class, () -> sandbox.checkoutReceiver(route, checkout));
+            settings.put("ReceiverEndpointIDB2G", buyer).put("BuyerReferenceB2G", "99000000-18188-18");
+        }
+        if (route.belgium()) {
+            settings.put("Receiver", route.receiver());
+            if (route.authority()) {
+                mapper.writeValue(fixture.toFile(), root);
+                assertThrows(IllegalArgumentException.class, () -> sandbox.checkoutReceiver(route, checkout));
+                settings.put("ReceiverEndpointIDB2G", buyer).put("ReceiverEndpointIDSchemeIDB2G", scheme)
+                        .put("BuyerReferenceB2G", "99000000-18188-18");
+            }
+        }
         mapper.writeValue(fixture.toFile(), root);
         String receiver = route.profileReceiverRequired() ? "REGISTERED_TEST_RECEIVER" : route.receiver();
         assertEquals(receiver, sandbox.checkoutReceiver(route, checkout));
@@ -652,7 +737,10 @@ class VertexFranceSandboxTest {
                          xmlns:cbc="urn:oasis:names:specification:ubl:schema:xsd:CommonBasicComponents-2"
                          xmlns:vrbl="urn:vertexinc:vrbl:ExtensionComponent:1">
                   <vrbl:RoutingDetails><vrbl:Sender>%s</vrbl:Sender><vrbl:Receiver>%s</vrbl:Receiver></vrbl:RoutingDetails>
+                  <cbc:CustomizationID>urn:vertexinc:vrbl:billing:1#Invoice#VRBL-Invoice-SK-PeppolBIS-3p0</cbc:CustomizationID>
+                  <cbc:ProfileID>urn:vertexinc:vrbl:billing:1</cbc:ProfileID>
                   <cbc:InvoiceTypeCode>380</cbc:InvoiceTypeCode>
+                  <cbc:DocumentCurrencyCode>EUR</cbc:DocumentCurrencyCode>
                   <cbc:BuyerReference>99000000-18188-18</cbc:BuyerReference>
                   <cac:AccountingSupplierParty><cac:Party>
                     <cbc:EndpointID schemeID="%s">%s</cbc:EndpointID>
@@ -663,10 +751,31 @@ class VertexFranceSandboxTest {
                     %s
                   </cac:Party></cac:AccountingCustomerParty>
                 </Invoice>
-                """.formatted(sender, receiver, scheme, seller, vat, scheme, buyer, route.authority() || route == Route.SLOVAKIA_B2B
+                """.formatted(sender, receiver, scheme, seller, vat, scheme, buyer, (route.authority() && !"AE".equals(route.country())) || route == Route.SLOVAKIA_B2B
                         ? "" : "<cac:PartyTaxScheme><cbc:CompanyID>" + vat + "</cbc:CompanyID></cac:PartyTaxScheme>");
+        if ("AE".equals(route.country())) {
+            invoice = invoice.replace("SK-PeppolBIS-3p0", "AE-1p0").replace(">EUR<", ">AED<")
+                    .replace("</vrbl:RoutingDetails>", "<vrbl:ReceiverDetails>" + scheme + ":" + buyer
+                            + "</vrbl:ReceiverDetails></vrbl:RoutingDetails>");
+            byte[] wrongProfile = invoice.replace("VRBL-Invoice-AE-1p0", "VRBL-Invoice-AE-incorrect").getBytes(StandardCharsets.UTF_8);
+            assertThrows(IllegalArgumentException.class, () -> sandbox.submitPeppolCheckout(route, wrongProfile, checkout));
+            verifyNoInteractions(documents, client);
+        }
+        if (route.belgium()) {
+            invoice = invoice.replace("#Invoice#VRBL-Invoice-SK-PeppolBIS-3p0", "");
+        }
+        String validInvoice = invoice;
         assertThrows(IllegalArgumentException.class, () -> sandbox.submitPeppolCheckout(route,
-                invoice.replace(buyer, "UNREGISTERED").getBytes(StandardCharsets.UTF_8), checkout));
+                validInvoice.replace(buyer, "UNREGISTERED").getBytes(StandardCharsets.UTF_8), checkout));
+        if (route == Route.SLOVAKIA_B2G || route == Route.BELGIUM_B2G) {
+            assertThrows(IllegalArgumentException.class, () -> sandbox.submitPeppolCheckout(route,
+                    validInvoice.replace("99000000-18188-18", "OTHER-REFERENCE").getBytes(StandardCharsets.UTF_8), checkout));
+        }
+        if (route.belgium()) {
+            assertThrows(IllegalArgumentException.class, () -> sandbox.submitPeppolCheckout(route,
+                    validInvoice.replace("billing:1</cbc:CustomizationID>", "billing:2</cbc:CustomizationID>")
+                            .getBytes(StandardCharsets.UTF_8), checkout));
+        }
         verifyNoInteractions(documents, client);
 
         stubEnd2EndToken(documents);
@@ -696,11 +805,20 @@ class VertexFranceSandboxTest {
             if (route == Route.IRELAND_B2G) store.setStorepostalcode("D02 X285");
             store.setStorephone("+123456789");
             store.setStoreEmailAddress("seller@example.test");
+            if ("AE".equals(route.country())) {
+                var example = InvoiceRestCall.parse(new VertexFranceSandbox(documents, client, fixture.resolveSibling("missing.json"))
+                        .renderStoreSample(route, store, checkout, null, null, null));
+                assertEquals(route.receiver(), example.getElementsByTagNameNS("*", "Receiver").item(0).getTextContent());
+                assertEquals(route.authority() ? "0235:1000000002" : "0235:1000000001",
+                        example.getElementsByTagNameNS("*", "ReceiverDetails").item(0).getTextContent());
+                assertEquals("380", example.getElementsByTagNameNS("*", "InvoiceTypeCode").item(0).getTextContent());
+                UUID.fromString(example.getElementsByTagNameNS("*", "UUID").item(0).getTextContent());
+            }
             checkout.setPeppolCheckoutPayeeIban("not an IBAN");
             assertThrows(IllegalArgumentException.class, () -> sandbox.submitStoreSample(route, store, checkout, null));
             String expectedIban = switch (route) {
                 case IRELAND_B2G -> "IE89TEST000000000001";
-                case UAE_B2B -> "AE360000000000000000001";
+                case UAE_B2B, UAE_B2G -> "AE360000000000000000001";
                 default -> "";
             };
             checkout.setPeppolCheckoutPayeeIban(expectedIban);
@@ -729,9 +847,12 @@ class VertexFranceSandboxTest {
                     assertEquals(price.getElementsByTagNameNS("*", "PriceAmount").item(0).getTextContent(), gross.getTextContent());
                     assertEquals("0", price.getElementsByTagNameNS("*", "Amount").item(0).getTextContent());
                     var entities = sample.getElementsByTagNameNS("*", "PartyLegalEntity");
-                    for (int i = 0; i < entities.getLength(); i++) {
-                        assertEquals(0, ((org.w3c.dom.Element) entities.item(i)).getElementsByTagNameNS("*", "CompanyID").getLength());
-                    }
+                    var licence = (org.w3c.dom.Element) ((org.w3c.dom.Element) entities.item(0))
+                            .getElementsByTagNameNS("*", "CompanyID").item(0);
+                    assertEquals("TEST-LICENCE", licence.getTextContent());
+                    assertEquals("TL", licence.getAttribute("schemeAgencyID"));
+                    assertEquals("DXB", sample.getElementsByTagNameNS("*", "CountrySubentity").item(1).getTextContent());
+                    assertEquals("10.50", sample.getElementsByTagNameNS("*", "TaxInclusiveLineExtensionAmount").item(0).getTextContent());
                 }
             });
             assertEquals(MESSAGE_ID, sandbox.submitStoreSample(route, store, checkout, null).receipt().messageId());
@@ -830,8 +951,9 @@ class VertexFranceSandboxTest {
         assertEquals(MESSAGE_ID, sandbox.submitStoreSample(Route.IRELAND_B2G, store, null, null).receipt().messageId());
     }
 
-    @Test
-    void submitsMexicoCfdiOnlyForTheConfiguredFiscalParties() throws Exception {
+    @ParameterizedTest
+    @CsvSource({"MEXICO_B2B,BUY010101B12", "MEXICO_B2G,GOB010101A12"})
+    void submitsMexicoCfdiOnlyForTheConfiguredFiscalParties(Route route, String rfc) throws Exception {
         var documents = mock(VertexEInvoiceDocuments.class);
         stubEnd2EndToken(documents);
         var client = mock(HttpClient.class);
@@ -847,8 +969,10 @@ class VertexFranceSandboxTest {
         seller.setVatNumber("TST010101A12");
         seller.setStorepostalcode("06600");
         var buyer = new com.salesmanager.core.model.common.Billing();
-        buyer.setCompany("Buyer & Company");
-        buyer.setVatNumber("BUY010101B12");
+        buyer.setBuyerType(route.authority() ? com.salesmanager.core.model.common.InvoiceBuyerType.PUBLIC_AUTHORITY
+                : com.salesmanager.core.model.common.InvoiceBuyerType.BUSINESS);
+        buyer.setCompany(route.authority() ? "Test authority" : "Buyer & Company");
+        buyer.setVatNumber(rfc);
         buyer.setPostalCode("06601");
         var lines = List.of(
                 new MexicoCheckoutInvoice.Line("BAG", "Travel bag", "Canvas & leather",
@@ -864,22 +988,39 @@ class VertexFranceSandboxTest {
                 {"Sender":"TEST_CFDi","Receiver":"GENERIC_JSON_MX_1p0","AccountingSupplierPartyVAT":"TST010101A12",
                  "AccountingCustomerPartyVAT":"BUY010101B12","SellerLegalName":"Test Seller",
                  "BuyerLegalName":"Buyer & Company","SellerFiscalPostalCode":"06600","BuyerFiscalPostalCode":"06601",
-                 "SellerTaxRegime":"601","BuyerTaxRegime":"601","CfdiUse":"G01","SellerTimeZone":"America/Mexico_City"}
+                 "SellerTaxRegime":"601","BuyerTaxRegime":"601","CfdiUse":"G01","SellerTimeZone":"America/Mexico_City",
+                 "BuyerRfcB2G":"GOB010101A12","BuyerLegalNameB2G":"Test authority","BuyerFiscalPostalCodeB2G":"06602",
+                 "BuyerTaxRegimeB2G":"603","BuyerCfdiUseB2G":"G03"}
                 """));
+        // Keep the merged buyer fixture in the default buyer source as well.
+        ((com.fasterxml.jackson.databind.node.ObjectNode) all.path(VertexFranceSandbox.SALES_PROFILE))
+                .set("MX", profile.path("MX").deepCopy());
         mapper.writeValue(configuration.toFile(), all);
         buyer.setPostalCode("06700");
         assertThrows(IllegalArgumentException.class, () -> sandbox.submitMexicoCheckout(seller, buyer, 41, issued,
                 lines, new BigDecimal("127.60")));
-        buyer.setPostalCode("06601");
+        buyer.setPostalCode(route.authority() ? "06602" : "06601");
         assertThrows(IllegalArgumentException.class, () -> sandbox.submitMexicoCheckout(seller, buyer, 41, issued,
                 lines, new BigDecimal("127.61")));
+        if (route.authority()) {
+            buyer.setVatNumber("BUY010101B12");
+            assertThrows(IllegalArgumentException.class, () -> sandbox.renderMexicoCheckout(seller, buyer, 41, issued,
+                    lines, new BigDecimal("127.60")));
+            buyer.setVatNumber(rfc);
+        }
         assertThrows(IllegalArgumentException.class, () -> MexicoCheckoutInvoice.classifications("BAG=53121600,H87\nBAG=53121600,H87"));
+        byte[] checkoutXml = sandbox.renderMexicoCheckout(seller, buyer, 41, issued, lines, new BigDecimal("127.60"));
+        var wrongRoute = route.authority() ? Route.MEXICO_B2B : Route.MEXICO_B2G;
+        assertThrows(IllegalArgumentException.class, () -> sandbox.submitCheckoutVrbl(wrongRoute, checkoutXml));
         verifyNoInteractions(client);
         respond(client, "{\"messageId\":\"" + MESSAGE_ID + "\"}", request -> {
             assertEquals(SANDBOX, request.getUri().toString());
             var body = mapper.readTree(EntityUtils.toString(request.getEntity()));
             var xml = InvoiceRestCall.parseDocument(Base64.getDecoder().decode(body.path("message").asText()));
-            assertEquals("GENERIC_JSON_MX_1p0", xml.getElementsByTagNameNS("*", "Receiver").item(0).getTextContent());
+            assertMexicoHeader(route, xml);
+            assertEquals(rfc, xml.getElementsByTagNameNS("*", "CompanyID").item(1).getTextContent());
+            assertEquals(route.authority() ? "VRBL:MX:G03" : "VRBL:MX:G01",
+                    xml.getElementsByTagNameNS("*", "InvoiceSubtypeCode").item(0).getTextContent());
             assertEquals("08:34:56", xml.getElementsByTagNameNS("*", "IssueTime").item(0).getTextContent());
             assertEquals("VRBL:MX:PPD", xml.getElementsByTagNameNS("*", "SettlementMethod").item(0).getTextContent());
             assertEquals("Canvas & leather", xml.getElementsByTagNameNS("*", "Description").item(0).getTextContent());
@@ -896,16 +1037,50 @@ class VertexFranceSandboxTest {
             var body = mapper.readTree(EntityUtils.toString(request.getEntity()));
             var xml = InvoiceRestCall.parseDocument(Base64.getDecoder().decode(body.path("message").asText()));
             assertEquals("MXN", xml.getElementsByTagNameNS("*", "DocumentCurrencyCode").item(0).getTextContent());
-            assertEquals("BUY010101B12", xml.getElementsByTagNameNS("*", "CompanyID").item(1).getTextContent());
+            assertEquals(rfc, xml.getElementsByTagNameNS("*", "CompanyID").item(1).getTextContent());
             assertEquals("116.00", xml.getElementsByTagNameNS("*", "PayableAmount").item(0).getTextContent());
         });
-        assertEquals(MESSAGE_ID, sandbox.submitStoreSample(Route.MEXICO_B2B, seller, null, null).receipt().messageId());
+        assertEquals(MESSAGE_ID, sandbox.submitStoreSample(route, seller, null, null).receipt().messageId());
+    }
+
+    @ParameterizedTest
+    @CsvSource({"MEXICO_B2B,BUY010101B12,06601", "MEXICO_B2G,GOB010101A12,06602"})
+    void downloadsMexicoCfdiExampleWithoutRegisteredParties(Route route, String rfc, String postalCode) throws Exception {
+        var client = mock(HttpClient.class);
+        var sandbox = new VertexFranceSandbox(mock(VertexEInvoiceDocuments.class), client, profileFile());
+        var seller = new MerchantStore();
+        var mexico = new Country();
+        mexico.setIsoCode("MX");
+        seller.setCountry(mexico);
+        var xml = InvoiceRestCall.parseDocument(sandbox.renderStoreSample(route, seller, null, null, null, null));
+        assertMexicoHeader(route, xml);
+        assertEquals(rfc, xml.getElementsByTagNameNS("*", "CompanyID").item(1).getTextContent());
+        assertEquals(postalCode, xml.getElementsByTagNameNS("*", "PostalZone").item(1).getTextContent());
+        assertEquals("43211706", xml.getElementsByTagNameNS("*", "ItemClassificationCode").item(0).getTextContent());
+        assertEquals("116.00", xml.getElementsByTagNameNS("*", "PayableAmount").item(0).getTextContent());
+        verifyNoInteractions(client);
+    }
+
+    private static void assertMexicoHeader(Route route, org.w3c.dom.Element xml) {
+        assertEquals("urn:oasis:names:specification:ubl:schema:xsd:Invoice-2", xml.getNamespaceURI());
+        assertEquals("GENERIC_JSON_MX_1p0", xml.getElementsByTagNameNS("*", "Receiver").item(0).getTextContent());
+        assertEquals("urn:vertexinc:vrbl:billing:1#Invoice#VRBL-Invoice-MX-1p0",
+                xml.getElementsByTagNameNS("*", "CustomizationID").item(0).getTextContent());
+        assertEquals("urn:vertexinc:vrbl:billing:1", xml.getElementsByTagNameNS("*", "ProfileID").item(0).getTextContent());
+        assertEquals("380", xml.getElementsByTagNameNS("*", "InvoiceTypeCode").item(0).getTextContent());
+        assertEquals("VRBL:MX:01", xml.getElementsByTagNameNS("*", "ExportTypeCode").item(0).getTextContent());
+        assertEquals("VRBL:MX:99", xml.getElementsByTagNameNS("*", "PaymentMeansCode").item(0).getTextContent());
+        assertTrue(xml.getElementsByTagNameNS("*", "ID").item(0).getTextContent()
+                .startsWith(route.authority() ? "MX-B2G-" : "MX-B2B-"));
+        for (String field : List.of("EndpointID", "ReceiverDetails", "SdIReceiverCode", "TransmissionFormatCode")) {
+            assertEquals(0, xml.getElementsByTagNameNS("*", field).getLength(), field);
+        }
     }
 
     @ParameterizedTest
     @CsvSource({
-            "AUSTRALIA_B2G,AUD", "DENMARK_B2G,DKK", "ESTONIA_B2G,EUR", "FINLAND_B2G,EUR",
-            "FRANCE_B2G,EUR", "CROATIA_B2G,EUR", "ICELAND_B2G,ISK", "LATVIA_B2G,EUR", "LUXEMBOURG_B2G,EUR",
+            "AUSTRALIA_B2G,AUD", "DENMARK_B2B,DKK", "DENMARK_B2G,DKK", "ESTONIA_B2G,EUR", "FINLAND_B2G,EUR",
+            "FRANCE_B2G,EUR", "CROATIA_B2G,EUR", "ICELAND_B2B,ISK", "ICELAND_B2G,ISK", "LATVIA_B2G,EUR", "LUXEMBOURG_B2G,EUR",
             "LITHUANIA_B2G,EUR", "NORWAY_B2G,NOK", "POLAND_B2G,PLN", "SLOVENIA_B2G,EUR", "SPAIN_B2B,EUR", "SPAIN_B2G,EUR", "UK_B2G,GBP"})
     void sendsStandalonePeppolSamplesInTheLocalCurrency(Route route, String currency) throws Exception {
         var mapper = new ObjectMapper();
@@ -929,7 +1104,49 @@ class VertexFranceSandboxTest {
         assertThrows(IllegalArgumentException.class, () -> sandbox.submitStoreSample(route, seller, null, null));
         verifyNoInteractions(client);
         seller.setVatNumber(settings.path("AccountingSupplierPartyVAT").asText());
+        TaxConfiguration config = null;
+        if (route == Route.AUSTRALIA_B2G) {
+            byte[] example = sandbox.renderStoreSample(route, seller, null, null, null, null);
+            var xml = InvoiceRestCall.parseDocument(example);
+            assertAustralianInvoice(xml);
+            assertEquals("AU91888222000", xml.getElementsByTagNameNS("*", "Sender").item(0).getTextContent());
+            var configured = new TaxConfiguration();
+            configured.setPeppolCheckoutSender("AU91888222000");
+            String payload = new String(example, StandardCharsets.UTF_8);
+            for (String invalid : List.of(payload.replace("TEST-AU-AUTHORITY", "UNRELATED-ORDER"),
+                    payload.replace("VRBL-Invoice-AU-1p0", "VRBL-Invoice-AU-2p0"),
+                    payload.replace("schemeID=\"0151\">47555222000</cbc:CompanyID>", "schemeID=\"0088\">47555222000</cbc:CompanyID>"))) {
+                assertFalse(payload.equals(invalid));
+                assertThrows(IllegalArgumentException.class, () -> sandbox.submitPeppolCheckout(route,
+                        invalid.getBytes(StandardCharsets.UTF_8), configured));
+            }
+            verifyNoInteractions(client, documents);
+        }
+        if ("DK".equals(route.country())) {
+            var xml = InvoiceRestCall.parseDocument(sandbox.renderStoreSample(route, seller, null, null, null, null));
+            assertEquals(route.receiver(), xml.getElementsByTagNameNS("*", "Receiver").item(0).getTextContent());
+            assertEquals("DK30698894", xml.getElementsByTagNameNS("*", "Sender").item(0).getTextContent());
+            assertEquals("380", xml.getElementsByTagNameNS("*", "InvoiceTypeCode").item(0).getTextContent());
+            for (String id : List.of("CustomizationID", "ProfileID")) {
+                assertEquals("urn:vertexinc:vrbl:billing:1", xml.getElementsByTagNameNS("*", id).item(0).getTextContent());
+            }
+            assertEquals("12.50", xml.getElementsByTagNameNS("*", "PayableAmount").item(0).getTextContent());
+            assertEquals(route.authority() ? 1 : 2, xml.getElementsByTagNameNS("*", "TaxTotal").getLength());
+            assertEquals(route.authority() ? 0 : 1, xml.getElementsByTagNameNS("*", "PaymentChannelCode").getLength());
+            if (!route.authority()) {
+                var contact = (org.w3c.dom.Element) xml.getElementsByTagNameNS("*", "Contact").item(1);
+                assertTrue(contact.getElementsByTagNameNS("*", "ID").item(0).getTextContent().startsWith("TEST-"));
+            }
+            verifyNoInteractions(client, documents);
+            config = new TaxConfiguration();
+            config.setPeppolCheckoutPayeeIban("DK5000400440116243");
+        }
 
+        if ("IS".equals(route.country())) {
+            var xml = InvoiceRestCall.parseDocument(sandbox.renderStoreSample(route, seller, null, null, null, null));
+            assertIcelandSample(xml, route);
+            verifyNoInteractions(client, documents);
+        }
         respond(client, "{\"messageId\":\"" + MESSAGE_ID + "\"}", request -> {
             assertEquals("POST", request.getMethod());
             assertEquals(SANDBOX, request.getUri().toString());
@@ -955,22 +1172,92 @@ class VertexFranceSandboxTest {
                 assertEquals("23", xml.getElementsByTagNameNS("*", "Percent").item(0).getTextContent());
                 assertEquals("Synthetic Public Authority", xml.getElementsByTagNameNS("*", "RegistrationName").item(1).getTextContent());
             }
-            if (route == Route.ICELAND_B2G) {
-                var parties = xml.getElementsByTagNameNS("*", "PartyLegalEntity");
-                for (int i = 0; i < 2; i++) {
-                    var party = (org.w3c.dom.Element) parties.item(i);
-                    var id = (org.w3c.dom.Element) party.getElementsByTagNameNS("*", "CompanyID").item(0);
-                    assertEquals("0196", id.getAttribute("schemeID"));
-                    assertEquals(i == 0 ? "IS123456" : "IS654321", id.getTextContent());
-                }
-            }
+            if ("IS".equals(route.country())) assertIcelandSample(xml, route);
+            if (route == Route.AUSTRALIA_B2G) assertAustralianInvoice(xml);
             assertEquals(currency, ((org.w3c.dom.Element) xml.getElementsByTagNameNS("*", "PayableAmount").item(0))
                     .getAttribute("currencyID"));
             assertEquals("Test Merchant", xml.getElementsByTagNameNS("*", "RegistrationName").item(0).getTextContent());
         });
-        var sample = sandbox.submitStoreSample(route, seller, null, null);
+        var sample = sandbox.submitStoreSample(route, seller, config, null);
         assertEquals(MESSAGE_ID, sample.receipt().messageId());
         assertTrue(sample.buyerReference().startsWith("TEST-"));
+    }
+
+    @ParameterizedTest
+    @EnumSource(value = Route.class, names = {"JAPAN_B2B", "JAPAN_B2G"})
+    void japanSamplesUseRouteSpecificRegisteredTestEndpoints(Route route) throws Exception {
+        var mapper = new ObjectMapper();
+        var file = profileFile();
+        var profiles = mapper.readTree(file.toFile());
+        var account = (com.fasterxml.jackson.databind.node.ObjectNode) profiles.path(VertexFranceSandbox.DEFAULT_PROFILE);
+        var settings = account.putObject("JP");
+        settings.put("Receiver", "GENERIC_PEPPOL_UBL_JP_1p0p0");
+        String suffix = route.authority() ? "B2G" : "B2B";
+        settings.put("AccountingSupplierPartyVAT", "T1234567890005");
+        settings.put("SenderEndpointIDSchemeID", "0188").put("SenderEndpointID", "1234567890005");
+        settings.put("ReceiverEndpointIDSchemeID" + suffix, route.authority() ? "0188" : "0221");
+        settings.put("ReceiverEndpointID" + suffix, route.authority() ? "1234567890005" : "T1234567890124");
+        settings.put("BuyerReferenceB2G", "TEST-JP-AUTHORITY");
+        mapper.writeValue(file.toFile(), profiles);
+        var client = mock(HttpClient.class);
+        var documents = mock(VertexEInvoiceDocuments.class);
+        var sandbox = new VertexFranceSandbox(documents, client, file);
+        var country = new Country();
+        country.setIsoCode("JP");
+        var seller = new MerchantStore(1, "JP_TEST", "Japanese Seller");
+        seller.setCountry(country);
+        seller.setStoreaddress("1 Test Street");
+        seller.setStorecity("Tokyo");
+        seller.setStorepostalcode("100-0001");
+        seller.setStorephone("+81 3 0000 0000");
+        seller.setStoreEmailAddress("seller@example.test");
+        seller.setVatNumber("T1234567890005");
+
+        byte[] download = sandbox.renderStoreSample(route, seller, null, null, null, null);
+        var invoice = InvoiceRestCall.parseDocument(download);
+        assertEquals("GENERIC_PEPPOL_UBL_JP_1p0p0", invoice.getElementsByTagNameNS("*", "Receiver").item(0).getTextContent());
+        assertEquals("urn:vertexinc:vrbl:billing:1#Invoice#VRBL-Invoice-JP-1p0",
+                invoice.getElementsByTagNameNS("*", "CustomizationID").item(0).getTextContent());
+        assertEquals("urn:vertexinc:vrbl:billing:1", invoice.getElementsByTagNameNS("*", "ProfileID").item(0).getTextContent());
+        assertEquals("380", invoice.getElementsByTagNameNS("*", "InvoiceTypeCode").item(0).getTextContent());
+        assertEquals("JPY", invoice.getElementsByTagNameNS("*", "DocumentCurrencyCode").item(0).getTextContent());
+        assertEquals("1", invoice.getElementsByTagNameNS("*", "TaxAmount").item(0).getTextContent());
+        assertEquals("11.00", invoice.getElementsByTagNameNS("*", "PayableAmount").item(0).getTextContent());
+        assertEquals(1, invoice.getElementsByTagNameNS("*", "InvoicePeriod").getLength());
+        assertEquals(1, invoice.getElementsByTagNameNS("*", "PartyTaxScheme").getLength());
+        for (String field : List.of("SdIReceiverCode", "TransmissionFormatCode", "PaymentMeans")) {
+            assertEquals(0, invoice.getElementsByTagNameNS("*", field).getLength(), field);
+        }
+
+        String xml = new String(download, StandardCharsets.UTF_8);
+        for (String field : List.of("VRBL-Invoice-JP-1p0", "T1234567890005", settings.path("ReceiverEndpointID" + suffix).asText())) {
+            byte[] changed = xml.replace(field, "invalid").getBytes(StandardCharsets.UTF_8);
+            assertThrows(IllegalArgumentException.class, () -> sandbox.submitPeppolCheckout(route, changed));
+        }
+        verifyNoInteractions(client, documents);
+        stubEnd2EndToken(documents);
+        respond(client, "{\"messageId\":\"" + MESSAGE_ID + "\"}", request -> assertEquals(SANDBOX, request.getUri().toString()));
+        assertEquals(MESSAGE_ID, sandbox.submitStoreSample(route, seller, null, null).receipt().messageId());
+    }
+
+    private static void assertAustralianInvoice(org.w3c.dom.Element xml) {
+        assertEquals("urn:vertexinc:billing:1#Invoice#VRBL-Invoice-AU-1p0", xml.getElementsByTagNameNS("*", "CustomizationID").item(0).getTextContent());
+        assertEquals("urn:vertexinc:billing:1", xml.getElementsByTagNameNS("*", "ProfileID").item(0).getTextContent());
+        assertEquals("380", xml.getElementsByTagNameNS("*", "InvoiceTypeCode").item(0).getTextContent());
+        assertEquals("AUD", xml.getElementsByTagNameNS("*", "DocumentCurrencyCode").item(0).getTextContent());
+        assertEquals("11.00", xml.getElementsByTagNameNS("*", "PayableAmount").item(0).getTextContent());
+        assertEquals(0, xml.getElementsByTagNameNS("*", "PaymentMeans").getLength());
+        var parties = xml.getElementsByTagNameNS("*", "PartyLegalEntity");
+        assertEquals(2, parties.getLength());
+        for (int index = 0; index < parties.getLength(); index++) {
+            var legal = (org.w3c.dom.Element) parties.item(index);
+            var abn = (org.w3c.dom.Element) legal.getElementsByTagNameNS("*", "CompanyID").item(0);
+            var endpoint = (org.w3c.dom.Element) xml.getElementsByTagNameNS("*", "EndpointID").item(index);
+            assertEquals("0151", abn.getAttribute("schemeID"));
+            assertEquals("0151", endpoint.getAttribute("schemeID"));
+            assertEquals(index == 0 ? "91888222000" : "47555222000", abn.getTextContent());
+            assertEquals(abn.getTextContent(), endpoint.getTextContent());
+        }
     }
 
     @Test
@@ -1018,7 +1305,20 @@ class VertexFranceSandboxTest {
         var error = assertThrows(IllegalArgumentException.class,
                 () -> sandbox.submitPeppolCheckout(Route.DENMARK_B2G, new byte[0]));
 
-        assertTrue(error.getMessage().contains("valid seller and buyer Peppol endpoints for DK"));
+        assertTrue(error.getMessage().contains("registered Sender endpoint for Denmark B2G"));
+        verifyNoInteractions(client, documents);
+    }
+
+    @Test
+    void danishOioublCannotUseTheConfiguredGovernmentBuyer() throws Exception {
+        var documents = mock(VertexEInvoiceDocuments.class);
+        var client = mock(HttpClient.class);
+        var configuration = profileFile();
+        Files.writeString(configuration, Files.readString(configuration)
+                .replace("\"ReceiverEndpointIDB2B\": \"1234567890128\"", "\"ReceiverEndpointIDB2B\": \"\""));
+        var sandbox = new VertexFranceSandbox(documents, client, configuration);
+        assertEquals(Route.DENMARK_B2G.receiver(), sandbox.checkoutReceiver(Route.DENMARK_B2G, null));
+        assertThrows(IllegalArgumentException.class, () -> sandbox.checkoutReceiver(Route.DENMARK_B2B, null));
         verifyNoInteractions(client, documents);
     }
 
@@ -1279,6 +1579,29 @@ class VertexFranceSandboxTest {
                 new VertexFranceSandbox(documents, client, profileFile()).status(MESSAGE_ID));
     }
 
+    private static void assertIcelandSample(org.w3c.dom.Element xml, Route route) {
+        assertEquals("GENERIC_PEPPOL_UBL_IS_1p0", xml.getElementsByTagNameNS("*", "Receiver").item(0).getTextContent());
+        assertEquals("IS123456", xml.getElementsByTagNameNS("*", "Sender").item(0).getTextContent());
+        assertEquals("380", xml.getElementsByTagNameNS("*", "InvoiceTypeCode").item(0).getTextContent());
+        assertEquals("ISK", xml.getElementsByTagNameNS("*", "DocumentCurrencyCode").item(0).getTextContent());
+        assertEquals("12.40", xml.getElementsByTagNameNS("*", "PayableAmount").item(0).getTextContent());
+        assertEquals("urn:vertexinc:vrbl:billing:1", xml.getElementsByTagNameNS("*", "ProfileID").item(0).getTextContent());
+        assertEquals("urn:vertexinc:vrbl:billing:1#Invoice#VRBL-Invoice-IS-PeppolBIS-3p0",
+                xml.getElementsByTagNameNS("*", "CustomizationID").item(0).getTextContent());
+        var parties = xml.getElementsByTagNameNS("*", "PartyLegalEntity");
+        for (int i = 0; i < 2; i++) {
+            var party = (org.w3c.dom.Element) parties.item(i);
+            var id = (org.w3c.dom.Element) party.getElementsByTagNameNS("*", "CompanyID").item(0);
+            var endpoint = (org.w3c.dom.Element) xml.getElementsByTagNameNS("*", "EndpointID").item(i);
+            assertEquals("0196", id.getAttribute("schemeID"));
+            assertEquals("0196", endpoint.getAttribute("schemeID"));
+            assertEquals(i == 0 ? "4501692349" : "5002012699", id.getTextContent());
+            assertEquals(id.getTextContent(), endpoint.getTextContent());
+        }
+        assertEquals(route.authority() ? "Synthetic Public Authority" : "Synthetic Business Buyer",
+                xml.getElementsByTagNameNS("*", "RegistrationName").item(1).getTextContent());
+    }
+
     private Path profileFile() throws IOException {
         return Files.writeString(tempDirectory.resolve("eInvoicing.cfg"), """
                 {
@@ -1288,7 +1611,7 @@ class VertexFranceSandboxTest {
                            "SenderEndpointID": "111111155", "ReceiverEndpointIDSchemeID": "0225",
                            "ReceiverEndpointID": "111111151", "ReceiverEndpointIDB2G": "111111151_11111115100010",
                            "AccountingSupplierPartyVAT": "FR58111111155", "AccountingCustomerPartyVAT": "FR46111111151"},
-                    "SK": {"Sender": "SALES_TEST_SK_SENDER"}
+                    "SK": {"Sender": "SALES_TEST_SK_SENDER", "ReceiverEndpointIDB2G": "2020002006", "BuyerReferenceB2G": "SK-AUTH-PO"}
                   },
                   "Vertex Inc - End2End": {
                     "GENERIC": {
@@ -1303,10 +1626,13 @@ class VertexFranceSandboxTest {
                     "DE": {"Sender": "END2END_DE_SENDER", "SenderEndpointIDSchemeID": "9930",
                            "SenderEndpointID": "END2END_DE_SENDER", "ReceiverEndpointIDSchemeID": "9930",
                            "ReceiverEndpointID": "END2END_DE_BUYER"},
-                    "BE": {"Sender": "END2END_BE_SENDER", "SenderEndpointIDSchemeID": "9925",
-                           "SenderEndpointID": "END2END_BE_SENDER", "ReceiverEndpointIDSchemeID": "9925",
-                           "ReceiverEndpointID": "END2END_BE_BUYER"},
-                    "SK": {"Sender": "END2END_SK_SENDER"},
+                    "BE": {"Sender": "END2END_BE_SENDER", "Receiver": "GENERIC_PEPPOL_UBL_BE_1p0p0",
+                           "SenderEndpointIDSchemeID": "0208", "SenderEndpointID": "0999000129",
+                           "ReceiverEndpointIDSchemeID": "9925", "ReceiverEndpointID": "BE0999000228",
+                           "AccountingCustomerPartyVAT": "BE0999000228",
+                           "ReceiverEndpointIDSchemeIDB2G": "0208", "ReceiverEndpointIDB2G": "0999000327",
+                           "BuyerReferenceB2G": "BE-TEST-AUTHORITY"},
+                    "SK": {"Sender": "END2END_SK_SENDER", "ReceiverEndpointIDB2G": "2020002006", "BuyerReferenceB2G": "SK-AUTH-PO"},
                     "PL": {"Sender": "END2END_PL_SENDER", "Receiver": "GENERIC_PL_KSeF-FA_2p0p0",
                            "SenderEndpointIDSchemeID": "9945", "SenderEndpointID": "PL1200000005",
                            "ReceiverEndpointIDSchemeID": "9945", "ReceiverEndpointID": "PL2300000005",
@@ -1314,8 +1640,10 @@ class VertexFranceSandboxTest {
                     "ES": {"Sender": "TEST_SENDER", "SenderEndpointIDSchemeID": "9920", "SenderEndpointID": "TEST_SELLER",
                            "ReceiverEndpointIDSchemeID": "9920", "ReceiverEndpointID": "TEST_BUYER",
                            "AccountingSupplierPartyVAT": "ESX1234567T", "AccountingCustomerPartyVAT": "ESA28198752"},
-                    "DK": {"Sender": "TEST_SENDER", "SenderEndpointIDSchemeID": "0198", "SenderEndpointID": "DK30698894",
+                    "DK": {"Sender": "DK30698894", "SenderEndpointIDSchemeID": "0184", "SenderEndpointID": "DK30698894",
                            "ReceiverEndpointIDSchemeID": "0198", "ReceiverEndpointID": "DK12345678",
+                           "ReceiverEndpointIDSchemeIDB2B": "0088", "ReceiverEndpointIDB2B": "1234567890128",
+                           "BuyerVatB2B": "DK10000011",
                            "AccountingSupplierPartyVAT": "DK30698894"},
                     "EE": {"Sender": "TEST_SENDER", "SenderEndpointIDSchemeID": "9931", "SenderEndpointID": "TEST_SELLER",
                            "ReceiverEndpointIDSchemeID": "9931", "ReceiverEndpointID": "TEST_BUYER",
@@ -1323,10 +1651,10 @@ class VertexFranceSandboxTest {
                     "FI": {"Sender": "TEST_SENDER", "SenderEndpointIDSchemeID": "9932", "SenderEndpointID": "TEST_SELLER",
                            "ReceiverEndpointIDSchemeID": "9932", "ReceiverEndpointID": "TEST_BUYER",
                            "AccountingSupplierPartyVAT": "FI23292720"},
-                    "IS": {"Sender": "TEST_SENDER", "SenderEndpointIDSchemeID": "0196", "SenderEndpointID": "TEST_SELLER",
-                           "ReceiverEndpointIDSchemeID": "0188", "ReceiverEndpointID": "TEST_BUYER",
-                           "SellerLegalRegistrationID": "IS123456", "BuyerLegalRegistrationID": "IS654321",
-                           "AccountingSupplierPartyVAT": "IS123456"},
+                    "IS": {"Receiver": "GENERIC_PEPPOL_UBL_IS_1p0", "SenderEndpointIDSchemeID": "0196",
+                           "SenderEndpointID": "4501692349", "ReceiverEndpointIDSchemeID": "0196",
+                           "ReceiverEndpointID": "5002012699", "AccountingSupplierPartyVAT": "IS123456",
+                           "AccountingCustomerPartyVAT": "IS654321"},
                     "LV": {"Sender": "TEST_SENDER", "SenderEndpointIDSchemeID": "0218", "SenderEndpointID": "TEST_SELLER",
                            "ReceiverEndpointIDSchemeID": "0218", "ReceiverEndpointID": "TEST_BUYER",
                            "AccountingSupplierPartyVAT": "LV00000000000"},
@@ -1341,6 +1669,7 @@ class VertexFranceSandboxTest {
                            "AccountingSupplierPartyVAT": "SI40014312", "AccountingCustomerPartyVAT": "SI18441503"},
                     "AU": {"Sender": "TEST_SENDER", "SenderEndpointIDSchemeID": "0151", "SenderEndpointID": "91888222000",
                            "ReceiverEndpointIDSchemeID": "0151", "ReceiverEndpointID": "47555222000",
+                           "Receiver": "GENERIC_PEPPOL_UBL_AU_1p0p0", "BuyerReference": "TEST-AU-AUTHORITY",
                            "AccountingSupplierPartyVAT": "91888222000", "AccountingCustomerPartyVAT": "47555222000"},
                     "NO": {"Sender": "TEST_SENDER", "SenderEndpointIDSchemeID": "0192", "SenderEndpointID": "123456789",
                            "ReceiverEndpointIDSchemeID": "0192", "ReceiverEndpointID": "234567890",

@@ -37,6 +37,6 @@ public record SandboxProfiles(boolean salesSeller, boolean salesBuyer) {
 
     public static boolean buyerField(String field) {
         return field.startsWith("ReceiverEndpointID") || field.startsWith("Buyer")
-                || field.equals("AccountingCustomerPartyVAT") || field.equals("LeitwegId");
+                || field.equals("AccountingCustomerPartyVAT") || field.equals("LeitwegId") || field.equals("CfdiUse");
     }
 }

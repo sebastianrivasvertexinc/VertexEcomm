@@ -34,6 +34,7 @@
                             <label class="form-label" for="slovakia-sandbox-buyer-dic">Sandbox buyer DIČ</label>
                             <form:input path="slovakiaSandboxBuyerDic" id="slovakia-sandbox-buyer-dic" cssClass="form-control"
                                         maxlength="10" inputmode="numeric" aria-describedby="slovakia-sandbox-help" />
+                            <p class="form-text">For government TEST invoices, set the authority DI&#268; and buyer reference in the selected Vertex TEST buyer profile.</p>
                             <div id="slovakia-sandbox-help" class="form-text">Use a buyer DIČ registered in the Vertex sandbox. To link the sample, place a test order with that DIČ, an @example.test email address and an empty buyer VAT number.</div>
                         </div>
                     </div>

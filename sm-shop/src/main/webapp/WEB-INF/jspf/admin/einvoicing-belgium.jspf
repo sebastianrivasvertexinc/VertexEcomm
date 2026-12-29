@@ -17,8 +17,7 @@
                     <%@ include file="/WEB-INF/jspf/admin/einvoicing-checkout-test-option.jspf" %>
                     <div class="row g-3">
                         <div class="col-md-6">
-                            <label class="form-label" for="belgium-invoice-sender">Vertex sender ID</label>
-                            <form:input path="belgiumInvoiceSender" id="belgium-invoice-sender" cssClass="form-control" maxlength="100" />
+                            <p class="form-text mb-0">Vertex uses the seller VAT number as the sender ID.</p>
                         </div>
                         <div class="col-md-6">
                             <label class="form-label" for="belgium-seller-iban">Belgian payee IBAN</label>
@@ -27,6 +26,7 @@
                         <div class="col-md-4">
                             <label class="form-label" for="belgium-seller-scheme">Seller Peppol scheme</label>
                             <form:input path="belgiumSellerPeppolScheme" id="belgium-seller-scheme" cssClass="form-control" maxlength="4" />
+                            <div class="form-text">0208 for enterprise number, 9925 for VAT number, or 0088 for GLN.</div>
                         </div>
                         <div class="col-md-8">
                             <label class="form-label" for="belgium-seller-endpoint">Seller Peppol endpoint ID</label>

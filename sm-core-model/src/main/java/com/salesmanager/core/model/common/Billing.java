@@ -72,6 +72,9 @@ public class Billing {
 	@jakarta.validation.constraints.Size(max = 100)
 	private String buyerReference;
 
+	@Column(name = "BILLING_COMPANY_REGISTRATION", length = 8)
+	private String companyRegistrationNumber;
+
 	@Column (name ="VAT_VALID", length=5)
 	private String isVatValid;
 
@@ -108,6 +111,14 @@ public class Billing {
 
 	public void setPeppolEndpoint(String peppolEndpoint) {
 		this.peppolEndpoint = peppolEndpoint;
+	}
+
+	public String getCompanyRegistrationNumber() {
+		return companyRegistrationNumber;
+	}
+
+	public void setCompanyRegistrationNumber(String companyRegistrationNumber) {
+		this.companyRegistrationNumber = companyRegistrationNumber;
 	}
 
 	public String getBuyerReference() {

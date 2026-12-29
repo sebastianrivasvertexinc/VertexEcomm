@@ -27,7 +27,7 @@ public record CheckoutInvoiceOptions(boolean business, boolean government) {
         for (Route route : Route.values()) {
             if (!country.equals(route.country())) continue;
             if (!route.supportsPeppolCheckout() && !route.countryProfile()
-                    && route != Route.CROATIA_B2B && route != Route.MEXICO_B2B) continue;
+                    && route != Route.CROATIA_B2B && !route.mexico()) continue;
             if (route.authority()) government = true;
             else business = true;
         }

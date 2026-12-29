@@ -6,7 +6,7 @@ import org.apache.commons.lang3.StringUtils;
 /** The scheme belongs to the invoice profile. Never take it from a submitted cart. */
 public enum InvoiceClassificationRule {
     HR("Croatia", "KPD 2025", "VRBL:HR:KPD", "B2B", true, "[0-9]{2}\\.[0-9]{2}\\.[0-9]{2}"),
-    MX("Mexico", "SAT", "VRBL:MX:ProductService", "B2B", true, "[0-9]{8}"),
+    MX("Mexico", "SAT", "VRBL:MX:ProductService", "Both", true, "[0-9]{8}"),
     MY("Malaysia", "MyInvois", "VRBL:MY:CLASS", "Both", true, "0(?:0[1-9]|[1-3][0-9]|4[0-5])"),
     AE("United Arab Emirates", "HS", "HS", "Both", true, "[0-9]{6}(?:[0-9]{2}){0,3}"),
     PT("Portugal", "CPV", "STI", "B2G", true, "[0-9]{8}-[0-9]"),
