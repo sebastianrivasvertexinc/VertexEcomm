@@ -1,0 +1,36 @@
+<dialog id="checkout-vat-dialog" class="checkout-vat-dialog"
+        data-validation-url="<c:url value='/shop/order/validateVatNumber.json'/>"
+        data-flag-directory="<c:url value='/resources/img/checkout-vat/'/>"
+        aria-labelledby="checkout-vat-title">
+    <header class="checkout-vat-header">
+        <h2 id="checkout-vat-title">Enter VAT number</h2>
+        <button type="button" data-vat-close aria-label="Close VAT panel">&times;</button>
+    </header>
+    <form data-vat-entry>
+        <label for="checkout-vat-number">VAT number</label>
+        <div class="checkout-vat-input">
+            <img data-vat-flag alt="" width="32" height="22" hidden>
+            <input id="checkout-vat-number" name="number" type="text" autocomplete="off"
+                   autocapitalize="characters" spellcheck="false" maxlength="64" required
+                   aria-describedby="checkout-vat-country">
+        </div>
+        <p id="checkout-vat-country" aria-live="polite"></p>
+        <div class="checkout-vat-actions">
+            <button type="button" data-vat-remove hidden>Remove VAT number</button>
+            <button type="submit" class="checkout-vat-primary">Validate VAT number</button>
+        </div>
+    </form>
+    <p data-vat-status role="status"></p>
+    <section data-vat-review aria-labelledby="checkout-vat-review-title" hidden>
+        <h3 id="checkout-vat-review-title" tabindex="-1">Review VAT validation</h3>
+        <p data-vat-reviewed-number></p>
+        <details data-vat-details open hidden>
+            <summary>Taxamo response details</summary>
+            <div data-vat-response></div>
+        </details>
+        <div class="checkout-vat-actions">
+            <button type="button" data-vat-edit>Edit VAT number</button>
+            <button type="button" class="checkout-vat-primary" data-vat-confirm hidden>Confirm VAT number</button>
+        </div>
+    </section>
+</dialog>

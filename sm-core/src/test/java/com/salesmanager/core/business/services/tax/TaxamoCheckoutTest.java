@@ -4,6 +4,7 @@ import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.salesmanager.core.business.services.merchant.MerchantStoreService;
 import com.salesmanager.core.business.services.tax.taxamo.Invoice;
+import com.salesmanager.core.business.services.tax.taxamo.TaxamoClient;
 import com.salesmanager.core.model.common.Billing;
 import com.salesmanager.core.model.customer.Customer;
 import com.salesmanager.core.model.merchant.MerchantStore;
@@ -110,6 +111,41 @@ class TaxamoCheckoutTest {
         String diagnostic = service.getRestCalls().getFirst();
         assertFalse(diagnostic.contains("IE1234567V"));
         assertFalse(diagnostic.contains("test-token"));
+    }
+
+    @Test
+    void reviewsVatUsingItsCountryPrefixAndRetainsNestedResponseDetails() throws Exception {
+        AtomicReference<String> query = new AtomicReference<>();
+        server.createContext("/api/v2/tax/vat_numbers/EL123456789/validate", exchange -> {
+            query.set(exchange.getRequestURI().getQuery());
+            respond(exchange, 200, """
+                    {"buyer_tax_number_valid":true,"buyer_tax_number":"EL 123 456 789",
+                     "registration":{"names":["Example Company"]},"echo":"test-token"}
+                    """);
+        });
+
+        var review = new TaxamoClient(configuration).reviewVatNumber("EL123456789", "IE");
+
+        assertEquals("country_code=GR", query.get());
+        assertEquals(Boolean.TRUE, review.valid());
+        assertEquals("EL123456789", review.number());
+        assertEquals("Example Company", review.details().at("/registration/names/0").asText());
+        assertFalse(review.details().toString().contains("test-token"));
+    }
+
+    @Test
+    void retainsProviderErrorDetailsWithoutConfirmingTheNumber() throws Exception {
+        server.createContext("/api/v2/tax/vat_numbers/IE1234567V/validate", exchange ->
+                respond(exchange, 503, """
+                        {"buyer_tax_number_valid":true,"error":{"message":"Registry unavailable"}}
+                        """));
+
+        var review = new TaxamoClient(configuration).reviewVatNumber("IE1234567V", "IE");
+
+        assertEquals(503, review.status());
+        assertNull(review.valid());
+        assertNull(review.number());
+        assertEquals("Registry unavailable", review.details().at("/error/message").asText());
     }
 
     @ParameterizedTest
